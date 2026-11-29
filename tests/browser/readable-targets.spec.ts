@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 const DATA = 'tests/fixtures/site-data';
 const frozenAt = new Date(JSON.parse(readFileSync(resolve(DATA, 'catalog.json'), 'utf8')).generated_at);
 const pages = ['index.html', 'games.html', 'upcoming.html', 'released.html', 'explore.html', 'growth.html', 'analysis.html',
-  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'twitch.html', 'stream-planning.html'];
+  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'stream-planning.html'];
 
 async function problems(page: Page) {
   return page.evaluate(() => {

@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route('**/data/twitch_live.json', route => route.fulfill({ json: {
     schema_version: 2, generated_at: generated, min_viewers: 7000, coverage: { collection_complete: true },
-    candidate_games: [row('1', 20000, 300), row('2', 10000, 800), { ...row('3', 9000, 0), audience_regions: undefined }],
+    candidate_games: [row('1', 20000, 300), row('2', 10000, 800), { ...row('3', 9000, 0), audience_regions: undefined }, row('4', 8000, 2000)],
   } }));
   for (const name of ['twitch_tracking', 'twitch_steam_mapping', 'catalog'])
     await page.route(`**/data/${name}.json`, route => route.fulfill({ status: 404, body: '{}' }));
@@ -37,47 +37,44 @@ test.beforeEach(async ({ page }) => {
   } }));
 });
 
-test('overview defaults to global, switches sorting and metrics, and carries scope to history', async ({ page }) => {
+test('the planning list shows the current hour for its region, sorts by it and carries the region to the game page', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('twitch.html?sort=viewers');
+  await page.clock.setFixedTime(new Date('2026-10-31T00:20:00Z'));
+  await page.goto('stream-planning.html?sort=now');
   await expect(page.locator('#audienceRegion')).toHaveValue('global');
-  await expect(page.locator('.tw-game').first()).toHaveAttribute('data-game-id', '1');
-  await expect(page.locator('.tw-game').first().locator('[data-kind="viewers"] strong')).toHaveText('20,000');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  const now = (id: string) => page.locator(`.tw-plan-card[data-game="${id}"] .tw-plan-now`);
+  const order = () => page.locator('.tw-plan-group[data-group="none"] .tw-plan-card')
+    .evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.game));
+  await expect(now('1')).toHaveText('現在 20,000 人看・4 台在播・每台中位數 5,000 人（4 台）');
+  // The games without hourly records keep the current hour's order.
+  await expect.poll(order).toEqual(['2', '3', '4']);
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
-  await expect(page.locator('.tw-game').first()).toHaveAttribute('data-game-id', '2');
-  await expect(page.locator('.tw-game[data-game-id="1"] [data-kind="viewers"] strong')).toHaveText('300');
-  await expect(page.locator('.tw-game[data-game-id="3"]')).toContainText('未收集中文區');
-  // The loader asks again past the CDN (?r=…); an outage fails both requests.
-  await page.route(/\/data\/twitch_live\.json(\?.*)?$/, route => route.fulfill({ status: 503, body: 'Unavailable' }));
-  await page.locator('#snapshotRefresh').click();
-  await expect(page.locator('#noticeTitle')).toHaveText('暫時無法更新，保留上次讀取的快照');
-  await page.locator('#audienceRegion').selectOption('global');
-  await expect(page.locator('#snapshotNotice')).toBeVisible();
-  await expect(page).not.toHaveURL(/region=/);
-  await expect(page.locator('.tw-game').first()).toHaveAttribute('data-game-id', '1');
-  await expect(page.locator('.tw-game').first().locator('[data-kind="viewers"] strong')).toHaveText('20,000');
-  await page.locator('.tw-game').first().locator('.tw-detail-link').click();
-  await expect(page.locator('#pageRegion [data-region="global"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(now('1')).toHaveText('現在 300 人看・2 台在播・每台中位數 150 人（2 台）');
+  await expect(now('3')).toHaveText('現在：未收集中文區');
+  await expect.poll(order).toEqual(['4', '2', '3']);
+  await page.locator('.tw-plan-card[data-game="1"]').getByRole('link', { name: /詳細分析/ }).click();
+  await expect(page.locator('#pageRegion [data-region="zh"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#moreHistory > summary').click();
-  await expect(page.locator('#historyTableBody tr').first().locator('td').nth(1)).toHaveText('20,000');
-  await page.locator('#pageRegion [data-region="zh"]').click();
-  await expect(page).toHaveURL(/region=zh/);
-  await expect(page.locator('#historyChart [data-region="zh"]')).toHaveCount(1);
   await expect(page.locator('#historyTableBody tr').first().locator('td').nth(1)).toHaveText('300');
   await expect(page.locator('#historyTableBody tr').nth(1).locator('td').nth(1)).toHaveText('—');
   await expect(page.locator('#historyTableBody tr').nth(1).locator('td').nth(1)).toHaveAttribute('title', /未收集中文區/);
-  await expect(page.locator('#historyBack')).not.toHaveAttribute('href', /region=zh/);
   const download = page.waitForEvent('download');
   await page.locator('#historyExport').click();
   expect((await download).suggestedFilename()).toContain('-zh-');
   await page.reload(); await expect(page.locator('#pageRegion [data-region="zh"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#historyBack')).toHaveText('← 開台選題');
+  await page.locator('#historyBack').click();
+  await expect(page).toHaveURL(/stream-planning\.html/);
+  await expect(page.locator('#audienceRegion')).toHaveValue('zh');
+  await expect(page.locator('#gameSort')).toHaveValue('now');
   expect(errors).toEqual([]);
 });
 
 test('archive preserves its query when changing region and uses regional peaks on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('twitch.html?view=archive&q=遊戲');
+  await page.goto('stream-planning.html?view=archive&q=遊戲');
   await expect(page.locator('#archiveRegion')).toHaveValue('global');
   await expect(page.locator('.tw-archive-card')).toContainText('20,000');
   await page.locator('#archiveRegion').selectOption('zh');
@@ -126,60 +123,20 @@ test('the game page has one region switch for every section and keeps missing Ch
   expect(errors).toEqual([]);
 });
 
-test('current list and archive keep separate comparison choices', async ({ page }) => {
-  await page.goto('twitch.html?sort=viewers');
-  await page.locator('#audienceRegion').selectOption('compare');
-  const first = page.locator('.tw-game').first();
-  await expect(first.locator('[data-kind="viewers"] [data-region="global"] strong')).toHaveText('20,000');
-  await expect(first.locator('[data-kind="viewers"] [data-region="zh"] strong')).toHaveText('300');
-  await first.locator('summary').first().click();
-  await first.locator('.tw-history > summary').click();
-  const chartScope = first.getByRole('combobox', { name: '遊戲 1逐時圖表範圍' });
-  await chartScope.selectOption('zh');
-  await expect(first.locator('.tw-inline-region-panel')).toHaveCount(1);
-  await expect(first.locator('.tw-inline-region-panel')).toHaveAttribute('data-region', 'zh');
-  await expect(page.locator('#audienceRegion')).toHaveValue('compare');
-  await chartScope.selectOption('compare');
-  await expect(first.locator('.tw-inline-region-panel')).toHaveCount(2);
+test('the planning list and the archive keep separate region choices', async ({ page }) => {
+  await page.goto('stream-planning.html?region=zh');
+  await expect(page.locator('#audienceRegion')).toHaveValue('zh');
   await page.locator('#archiveTab').click();
   await expect(page.locator('#archiveRegion')).toHaveValue('global');
-  await page.locator('#archiveRegion').selectOption('zh');
-  await page.locator('#currentTab').click();
-  await expect(page.locator('#audienceRegion')).toHaveValue('compare');
-  await page.locator('#archiveTab').click();
-  await expect(page.locator('#archiveRegion')).toHaveValue('zh');
   await page.locator('#archiveRegion').selectOption('compare');
   await expect(page.locator('.tw-archive-card')).toContainText('20,000');
   await expect(page.locator('.tw-archive-card')).toContainText('300');
-});
-
-const compactDay = (day: string, hours: Record<string, object>) => ({ schema_version: 1, date: day, timezone: 'Asia/Taipei', view: 'compact', hours });
-const earlier = { generated_at: '2026-10-30T23:10:00Z', games: [{ game_id: '1', viewer_count: 12000, streamer_count: 4 }] };
-const latest = { generated_at: generated, games: [{ game_id: '1', viewer_count: 20000, streamer_count: 4, filtered_audience: audience(20000, 4) }] };
-
-test('the hourly panel reads the compact history without downloading raw day files', async ({ page }) => {
-  const raw: string[] = [];
-  page.on('request', request => { if (request.url().includes('/data/twitch_history/')) raw.push(request.url()); });
-  await page.route('**/data/twitch_history/**', route => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/data/twitch_history_compact/2026-10-30.json', route => route.fulfill({ json: compactDay('2026-10-30', {}) }));
-  await page.route('**/data/twitch_history_compact/2026-10-31.json', route => route.fulfill({ json:
-    compactDay('2026-10-31', { '2026-10-30T23:00:00Z': earlier, [hour]: latest }) }));
-  await page.goto('twitch.html?sort=viewers');
-  const first = page.locator('.tw-game').first();
-  await first.locator('summary').first().click();
-  await first.locator('.tw-history > summary').click();
-  await expect(first.locator('.tw-history-chart .tw-chart-value')).toHaveText('20,000');
-  expect(raw).toEqual([]);
-});
-
-test('the hourly panel falls back to the raw day file when no compact view exists', async ({ page }) => {
-  await page.route('**/data/twitch_history_compact/**', route => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/data/twitch_history/2026-10-30.json', route => route.fulfill({ json: { ...compactDay('2026-10-30', {}), view: undefined } }));
-  await page.route('**/data/twitch_history/2026-10-31.json', route => route.fulfill({ json:
-    { schema_version: 1, date: '2026-10-31', timezone: 'Asia/Taipei', hours: { '2026-10-30T23:00:00Z': earlier, [hour]: latest } } }));
-  await page.goto('twitch.html?sort=viewers');
-  const first = page.locator('.tw-game').first();
-  await first.locator('summary').first().click();
-  await first.locator('.tw-history > summary').click();
-  await expect(first.locator('.tw-history-chart .tw-chart-value')).toHaveText('20,000');
+  await page.locator('#planCurrentTab').click();
+  await expect(page).not.toHaveURL(/view=archive/);
+  await expect(page.locator('#audienceRegion')).toHaveValue('zh');
+  await page.locator('#archiveTab').click();
+  await expect(page.locator('#archiveRegion')).toHaveValue('compare');
+  await page.goBack();
+  await expect(page.locator('#planCurrent')).toBeVisible();
+  await expect(page.locator('#audienceRegion')).toHaveValue('zh');
 });

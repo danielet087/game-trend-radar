@@ -105,7 +105,7 @@ const routes = [
   `index.html?month=${month}`, 'games.html', 'upcoming.html', 'released.html',
   'saved.html', `date.html?date=${dataset.games[0].date}`, 'explore.html',
   steamRoute, nativeRoute,
-  'growth.html', 'analysis.html', 'twitch.html', 'scheduler.html', 'discover.html',
+  'growth.html', 'analysis.html', 'stream-planning.html', 'scheduler.html', 'discover.html',
 ];
 
 for (const route of routes) {
@@ -148,7 +148,7 @@ for (const route of routes) {
       expect(maximum).toBeLessThanOrEqual(2);
     }
     if (route.startsWith('game.html')) await expect(page.locator('#detailPage')).toBeVisible();
-    if (route.startsWith('twitch')) await expect(page.locator('#gameResults')).toHaveAttribute('aria-busy', 'false');
+    if (route.startsWith('stream-planning')) await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
     expect(failures).toEqual([]);
   });
 }
@@ -210,14 +210,14 @@ test('search, card reuse, collection and filtered return remain usable', async (
   await expect(page.locator('#gamesGrid .game-card')).toHaveCount(72);
 });
 
-for (const route of [`index.html?month=${month}`, 'games.html', steamRoute, 'twitch.html', 'scheduler.html']) {
+for (const route of [`index.html?month=${month}`, 'games.html', steamRoute, 'stream-planning.html', 'scheduler.html']) {
   test(`mobile layout stays within the viewport: ${route}`, async ({ page }) => {
     await page.clock.install({ time: frozenAt });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(route);
     if (route.startsWith('game.html')) await expect(page.locator('#detailPage')).toBeVisible();
     else if (route.startsWith('games')) await expect(page.locator('#gamesGrid .game-card')).toHaveCount(36);
-    else if (route.startsWith('twitch')) await expect(page.locator('#gameResults')).toHaveAttribute('aria-busy', 'false');
+    else if (route.startsWith('stream-planning')) await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
     else if (route.startsWith('index')) await expect(page.locator('#resultCount')).not.toContainText('正在');
     else await expect(page.locator('#scheduleTimeline')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

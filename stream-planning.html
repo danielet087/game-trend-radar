@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4dcf7">
-  <meta name="description" content="依現在還值不值得播，把 Twitch 上的新遊戲分成值得開、值得試播、黑馬候選、已退燒和先不用排，全球和中文區分開看。">
+  <meta name="description" content="依現在還值不值得播，把 Twitch 上的新遊戲分成值得開、值得試播、黑馬候選、已退燒和先不用排，全球和中文區分開看；也能看每款現在的觀眾、在播台數，和曾經觀測過的歷史資料庫。">
   <title>開台選題｜Game Trend Radar</title>
   <link rel="icon" id="siteFavicon" type="image/svg+xml">
   <link rel="preconnect" href="https://static-cdn.jtvnw.net">
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/stream-planning-B4KrpU83.js"></script>
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/rolldown-runtime-DK3Fl9T5.js">
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/stream-planning-gH4GEaG8.js"></script>
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/modulepreload-polyfill-x2j8sQu_.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-CXfvy2kB.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/storage-VL_uWBfh.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-CCKYeDRV.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-BG3Fjp3r.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-oTuMO7h7.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/stream-planning-DhwwkAKW.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/stream-planning-az6J6sk5.css">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-DD39h6jP.css">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-B-3qoBmv.css">
 </head>
@@ -34,6 +34,9 @@
             <p><strong>中文區・每天</strong>：只算中文直播，取一天裡第 4 多人的那一小時（至少 4 個小時有這麼多人）；線是最近 7 天，線的高度至少代表 100 人，人少時的小起伏畫得很平。</p>
             <p id="planInfoBusiest">數字下面是最近 3 天比前 3 天；紀錄還不到 6 天、不能這樣比時，改放那天最多人的一小時。</p>
             <p id="planInfoHours">上市當天還沒有完整的一天時，格子先放上市以來每小時的中間值和在播台數，標「每小時」。</p>
+            <p id="planInfoNow"><strong>現在</strong>：最新一次快照（每小時一次）裡的總觀眾、在播台數和每台中位數，照「地區」看全球或中文區。每台中位數只算追隨者超過 1,000、觀眾至少 10 人的台，括號是這種台有幾台。看過去的日期時寫「當時」，是那天最後一次快照。</p>
+            <p id="planInfoSorts"><strong>現在的排序</strong>：每組裡照這一小時的數字排。「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
+            <p id="planInfoSources"><strong>來源</strong>：全部追蹤是 Twitch 熱門新作加上 Steam 近期上市；IGDB 推算命中是距 IGDB 首次發售未滿 30 天；所有觀測是這次快照裡的每個類別。</p>
             <p id="planInfoDetail">卡片只寫結論；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。</p>
             <p>兩區建議不同時，卡片上分開標出。</p>
             <details class="tw-info-more">
@@ -50,35 +53,70 @@
         </div>
         <p class="tw-plan-status" id="streamPlanStatus" role="status"></p>
       </header>
-      <div class="tw-plan-tools">
-        <label class="tw-plan-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-          <input id="gameSearch" type="search" placeholder="搜尋遊戲" aria-label="搜尋遊戲" maxlength="160" autocomplete="off">
-        </label>
-        <button type="button" class="tw-plan-filter-toggle" id="planFilterToggle" aria-expanded="false" aria-controls="planFilters">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>篩選
-        </button>
-        <div class="tw-plan-filters" id="planFilters">
-          <label>地區<select id="audienceRegion"><option value="global">全球優先</option><option value="zh">中文區優先</option></select></label>
-          <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="viewers">人數多到少</option><option value="change">最近變多</option></select></label>
-          <label>來源<select id="streamSource"><option value="signals">全部追蹤</option><option value="twitch_new">Twitch 熱門新作</option><option value="steam_recent">Steam 近期上市</option><option value="igdb">IGDB 推算命中</option><option value="all">所有觀測</option></select></label>
-          <label>日期<input id="streamDate" type="date" aria-label="觀測日期（台灣）"></label>
-          <button id="streamRefresh" type="button" class="tw-plan-refresh">重新讀取</button>
-          <a class="tw-plan-link" href="./growth.html?period=future">找待上市遊戲 →</a>
-        </div>
+      <div class="tw-plan-tabs" role="tablist" aria-label="開台選題的兩種清單">
+        <button type="button" role="tab" id="planCurrentTab" data-plan-view="current" aria-selected="true" aria-controls="planCurrent">選題<span class="tw-plan-tab-count" id="planCurrentCount"></span></button>
+        <button type="button" role="tab" id="archiveTab" data-plan-view="archive" aria-selected="false" aria-controls="historyArchive" tabindex="-1">歷史資料庫<span class="tw-plan-tab-count" id="archiveCount"></span></button>
       </div>
-      <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
-        <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
-        <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
-        <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
-        <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
-        <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
-        <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
-      </nav>
-      <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>
-      <section id="streamArchiveMatches" class="tw-plan-archive" aria-labelledby="streamArchiveTitle" hidden>
-        <h2 id="streamArchiveTitle">其他遊戲</h2>
-        <div id="streamGameMatches"></div>
+      <div id="planCurrent" class="tw-plan-panel" role="tabpanel" aria-labelledby="planCurrentTab">
+        <div class="tw-plan-tools">
+          <label class="tw-plan-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <input id="gameSearch" type="search" placeholder="搜尋遊戲或 ID" aria-label="搜尋遊戲名稱、Steam AppID 或 Twitch 類別 ID" maxlength="160" autocomplete="off">
+          </label>
+          <button type="button" class="tw-plan-filter-toggle" id="planFilterToggle" aria-expanded="false" aria-controls="planFilters">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>篩選
+          </button>
+          <div class="tw-plan-filters" id="planFilters">
+            <label>地區<select id="audienceRegion"><option value="global">全球優先</option><option value="zh">中文區優先</option></select></label>
+            <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="viewers">每天人數多到少</option><option value="change">最近變多</option><option value="now">現在觀眾最多</option><option value="streamers">現在開台最多</option><option value="median">每台中位數最高</option></select></label>
+            <label>日期<input id="streamDate" type="date" aria-label="觀測日期（台灣）"></label>
+            <button id="streamRefresh" type="button" class="tw-plan-refresh">重新讀取</button>
+            <a class="tw-plan-link" href="./growth.html?period=future">找待上市遊戲 →</a>
+            <div class="tw-plan-sources" id="planSources" role="group" aria-label="來源">
+              <span class="tw-plan-sources-label" aria-hidden="true">來源</span>
+              <button type="button" data-source="signals" aria-pressed="true">全部追蹤<span class="tw-plan-source-count"></span></button>
+              <button type="button" data-source="twitch_new" aria-pressed="false">Twitch 熱門新作<span class="tw-plan-source-count"></span></button>
+              <button type="button" data-source="steam_recent" aria-pressed="false">Steam 近期上市<span class="tw-plan-source-count"></span></button>
+              <button type="button" data-source="igdb" aria-pressed="false">IGDB 推算命中<span class="tw-plan-source-count"></span></button>
+              <button type="button" data-source="all" aria-pressed="false">所有觀測<span class="tw-plan-source-count"></span></button>
+            </div>
+          </div>
+        </div>
+        <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
+          <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
+        </nav>
+        <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>
+        <section id="streamArchiveMatches" class="tw-plan-archive" aria-labelledby="streamArchiveTitle" hidden>
+          <h2 id="streamArchiveTitle">其他遊戲</h2>
+          <div id="streamGameMatches"></div>
+          <a id="streamArchiveAll" class="tw-plan-archive-all" href="./stream-planning.html?view=archive"></a>
+        </section>
+      </div>
+      <section id="historyArchive" class="tw-plan-panel tw-plan-history" role="tabpanel" aria-labelledby="archiveTab" hidden>
+        <h2 id="archiveTitle" class="sr-only" tabindex="-1">歷史資料庫</h2>
+        <div class="tw-plan-tools tw-plan-history-tools">
+          <label class="tw-plan-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <input id="archiveSearch" type="search" placeholder="搜尋中文、英文名稱或 ID" aria-label="搜尋歷史遊戲中文、英文名稱或 ID" maxlength="160" autocomplete="off">
+          </label>
+          <label>範圍<select id="archiveRegion"><option value="global">全球</option><option value="zh">中文區</option><option value="compare">兩區比較</option></select></label>
+          <label>狀態<select id="archiveState"><option value="all">全部狀態</option><option value="active">追蹤中</option><option value="ended">已結束追蹤</option></select></label>
+          <label>排序<select id="archiveSort"><option value="recent">最後觀測時間</option><option value="peak">最高觀眾</option><option value="records">紀錄筆數</option><option value="name">遊戲名稱</option></select></label>
+          <button id="archiveRefresh" type="button" class="tw-plan-refresh">重新讀取</button>
+        </div>
+        <div class="tw-plan-history-bar">
+          <p id="archiveStatus" role="status" aria-live="polite">正在讀取歷史資料庫…</p>
+          <span id="archiveUpdated"></span>
+          <button id="archiveReset" class="tw-plan-text-button" type="button" hidden>清除篩選 ×</button>
+        </div>
+        <div id="archiveResults" class="tw-plan-history-results" aria-busy="false"></div>
+        <div id="archivePagination" class="tw-plan-pagination" hidden><button id="archivePrevious" type="button">← 上一頁</button><span id="archivePage"></span><button id="archiveNext" type="button">下一頁 →</button></div>
+        <p class="tw-plan-history-note">收錄曾經是 Twitch 熱門新作或 Steam 近期上市的遊戲，追蹤中和已結束的都在。紀錄筆數是實際保存的觀測時段，最高觀眾取自這些紀錄；缺測不當成 0。</p>
       </section>
     </div>
     <noscript><p class="tw-notice">請啟用 JavaScript 以讀取選題清單。</p></noscript>

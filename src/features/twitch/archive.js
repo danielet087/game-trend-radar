@@ -4,7 +4,9 @@ import { validIndex, detailHref } from './series.js';
 import { archiveStates, archiveGames, archiveURLState, selectArchive, PAGE_SIZE } from './archive-model.js';
 import { regionNames, viewOf } from './audience-region.js';
 
-export function createTwitchArchive({ $, signal }) {
+// The history archive: the second tab of 開台選題. onIndex hears how many
+// games it holds once the index is read.
+export function createTwitchArchive({ $, signal, onIndex = null }) {
   let state = archiveURLState(location.search), index, games = [], pending, timer, composing = false, hintQuery = '', failed = false;
   let region = 'global';
   const active = () => !$('historyArchive').hidden;
@@ -25,9 +27,10 @@ export function createTwitchArchive({ $, signal }) {
     $('archiveRegion').value = region;
     $('archiveSearch').value = state.query; $('archiveState').value = state.filter; $('archiveSort').value = state.sort;
   }
+  // A card: the cover, the names with the tracking state and 查看歷史, then
+  // three tiles (the saved period, the records and the busiest hour).
   function card(game) {
     const link = node('a', 'tw-archive-card'); link.href = detailHref(game.id, location.search);
-    const identity = node('div', 'tw-archive-identity');
     const cover = node('span', 'tw-cover tw-archive-cover', game.displayName.charAt(0).toUpperCase());
     cover.setAttribute('aria-hidden', 'true');
     if (game.cover) {
@@ -37,11 +40,13 @@ export function createTwitchArchive({ $, signal }) {
       image.src = game.cover; cover.append(image);
     }
     const info = node('div', 'tw-archive-info');
+    const title = node('h3', '', game.displayName); title.title = game.displayName;
     const badge = node('span', 'tw-state', archiveStates[game.status]);
     badge.dataset.tone = game.status === 'active' ? 'yes' : 'official';
-    const title = node('h3', '', game.displayName); title.title = game.displayName;
-    info.append(badge, title, node('p', '', game.name === game.displayName ? `TWITCH CATEGORY ${game.id}` : game.name));
-    identity.append(cover, info);
+    const actions = node('div', 'tw-archive-actions');
+    actions.append(badge, node('span', 'tw-archive-open', '查看歷史 →'));
+    info.append(title, node('p', '', game.name === game.displayName ? `TWITCH CATEGORY ${game.id}` : game.name), actions);
+    if (!game.regionAvailable) info.append(node('p', 'tw-archive-missing', '未收集中文區'));
     const period = node('div', 'tw-archive-period');
     period.append(node('span', '', '已保存觀測期間'), node('time', '', time(game.first)), node('time', '', `至 ${time(game.last)}`));
     const stats = node('dl', 'tw-archive-stats');
@@ -53,8 +58,7 @@ export function createTwitchArchive({ $, signal }) {
           node('small', '', '中文區'), node('dd', '', fmt(chinese)));
       }
     }
-    link.append(identity, period, stats, node('span', 'tw-archive-open', '查看歷史 →'));
-    if (!game.regionAvailable) link.append(node('p', '', '未收集中文區'));
+    link.append(cover, info, period, stats);
     return link;
   }
   function render() {
@@ -78,15 +82,16 @@ export function createTwitchArchive({ $, signal }) {
     $('archivePrevious').disabled = state.page === 1; $('archiveNext').disabled = state.page === pages;
   }
   function paintHint() {
-    if (signal.aborted) return;
+    const hint = $('archiveSearchHint');
+    if (signal.aborted || !hint) return;
     const found = hintQuery.trim() && index ? selectArchive(games, { query: hintQuery, filter: 'all', sort: 'recent' }).length : 0;
-    $('archiveSearchHint').hidden = !found;
+    hint.hidden = !found;
     if (found) {
       const params = new URLSearchParams(location.search);
       params.set('view', 'archive'); params.set('q', hintQuery);
       for (const key of ['archive_page', 'archive_state']) params.delete(key);
-      $('archiveSearchHint').textContent = `歷史資料庫找到 ${fmt(found)} 款相關遊戲（含已結束追蹤）· 前往查看 →`;
-      $('archiveSearchHint').href = `./twitch.html?${params}`;
+      hint.textContent = `歷史資料庫找到 ${fmt(found)} 款相關遊戲（含已結束追蹤）· 前往查看 →`;
+      hint.href = `./stream-planning.html?${params}`;
     }
   }
   async function load(refresh = false) {
@@ -99,7 +104,7 @@ export function createTwitchArchive({ $, signal }) {
         const result = await RadarStorage.readJSONResult('./data/twitch_series/index.json', validIndex, { force: true, allowStale: false });
         if (signal.aborted) return;
         if (!result.data) throw new Error('Unavailable');
-        index = result.data; games = archiveGames(index); failed = false; render(); paintHint();
+        index = result.data; games = archiveGames(index); failed = false; onIndex?.(games.length); render(); paintHint();
       } catch {
         if (signal.aborted) return;
         failed = true;

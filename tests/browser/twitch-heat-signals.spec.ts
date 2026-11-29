@@ -102,7 +102,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   // Grouping by the Chinese region puts every game in 先不用排.
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
-  await expect(page.locator('.tw-plan-more[data-group="skip"] .tw-plan-card')).toHaveCount(5);
+  await expect(page.locator('.tw-plan-group[data-group="skip"] .tw-plan-card')).toHaveCount(5);
   await page.locator('#planInfoButton').click();
   await expect(page.locator('#planInfoGrouping')).toContainText('分組照中文區的建議');
   await page.locator('#planInfo .tw-info-more summary').click();

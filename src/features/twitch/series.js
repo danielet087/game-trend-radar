@@ -69,14 +69,16 @@ export function fullSeriesRows(index, chunks, id) {
   if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) throw new Error('這款遊戲的完整觀測期間尚無法確認。');
   return seriesRows(index, chunks, id, start, end);
 }
+export const PLANNING_SORTS = Object.freeze(['advice', 'viewers', 'change', 'now', 'streamers', 'median']);
 export function overviewQuery(search) {
   const input = new URLSearchParams(search), output = new URLSearchParams();
   const q = input.get('q')?.slice(0, 160);
   if (q) output.set('q', q);
   if (['signals', 'twitch_new', 'steam_recent', 'igdb', 'all'].includes(input.get('state'))) output.set('state', input.get('state'));
-  // The planning list sorts by advice, viewers or the recent change; the
-  // observation list by median, viewers or channels.
-  const sorts = input.get('view') === 'streamer' ? ['advice', 'viewers', 'change'] : ['median', 'viewers', 'streamers'];
+  // The planning list sorts by advice, daily viewers, the recent change or
+  // the current hour (now, streamers, median); the old observation list by
+  // the current hour's median, viewers or channels.
+  const sorts = input.get('view') === 'streamer' ? PLANNING_SORTS : ['median', 'viewers', 'streamers'];
   if (sorts.includes(input.get('sort'))) output.set('sort', input.get('sort'));
   if (['global', 'zh', 'compare'].includes(input.get('region'))) output.set('region', input.get('region'));
   if (['global', 'zh', 'compare'].includes(input.get('archive_region'))) output.set('archive_region', input.get('archive_region'));
@@ -100,6 +102,23 @@ export function streamPlanningHref(search = '') {
   input.set('view', 'streamer');
   const output = new URLSearchParams(overviewQuery(input));
   output.delete('view');
+  return './stream-planning.html' + (output.size ? '?' + output : '');
+}
+/**
+ * Where an address of the old Twitch 新作觀測 page (merged into 開台選題 on
+ * 2026-11-29) or a game page's way back lands: the planning list with its
+ * search, source, sort and region, or its history archive tab.
+ */
+export function planningRedirectHref(search = '') {
+  const input = new URLSearchParams(search);
+  if (input.get('view') !== 'archive') {
+    // The old list's sorts were the current hour's numbers.
+    const sort = { viewers: 'now', streamers: 'streamers', median: 'median' }[input.get('sort')];
+    if (input.get('view') !== 'streamer' && sort) input.set('sort', sort);
+    if (input.get('region') === 'compare') input.delete('region');
+    return streamPlanningHref(input);
+  }
+  const output = new URLSearchParams(overviewQuery(input));
   return './stream-planning.html' + (output.size ? '?' + output : '');
 }
 export function detailHref(id, search = '') {

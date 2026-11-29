@@ -31,8 +31,9 @@ test('Chinese archive search opens retained history and returns with filters int
   const errors: string[] = [], liveRequests: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/twitch_(live|tracking|steam_mapping)\.json/.test(request.url())) liveRequests.push(request.url()); });
-  await page.goto('twitch.html?region=global&view=archive');
+  await page.goto('stream-planning.html?view=archive');
   await expect(page.getByRole('tab', { name: '歷史資料庫' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: '歷史資料庫' })).toContainText('28');
   await page.locator('#archiveSearch').fill('鬼武者');
   await page.locator('#archiveState').selectOption('ended');
   await page.locator('#archiveSort').selectOption('peak');
@@ -58,7 +59,11 @@ test('Chinese archive search opens retained history and returns with filters int
 });
 
 test('archive pagination, keyboard tabs, browser back and current search referral work', async ({ page }) => {
-  await page.goto('twitch.html?region=global&view=archive');
+  // A small current list, so 選題 can search the archive.
+  await page.route('**/data/twitch_live.json', route => route.fulfill({ json: { schema_version: 2, generated_at: latest, min_viewers: 7000,
+    coverage: { collection_complete: true }, candidate_games: [{ game_id: '7', game_name: '別的遊戲', viewer_count: 100, streamer_count: 2,
+      verification: { status: 'new', observed_at: latest } }] } }));
+  await page.goto('stream-planning.html?view=archive');
   await expect(page.locator('.tw-archive-card')).toHaveCount(24);
   await page.locator('#archiveNext').click();
   await expect(page).toHaveURL(/archive_page=2/);
@@ -68,15 +73,19 @@ test('archive pagination, keyboard tabs, browser back and current search referra
   await expect(page.locator('#archivePage')).toHaveText('第 2 / 2 頁');
   await page.getByRole('tab', { name: '歷史資料庫' }).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: '目前觀測' })).toBeFocused();
-  await expect(page.locator('#currentObservation')).toBeVisible();
+  await expect(page.getByRole('tab', { name: '選題' })).toBeFocused();
+  await expect(page.locator('#planCurrent')).toBeVisible();
+  await expect(page.locator('#historyArchive')).toBeHidden();
   await page.goBack();
   await expect(page.locator('#historyArchive')).toBeVisible();
   await expect(page.locator('#archivePage')).toHaveText('第 2 / 2 頁');
-  await page.getByRole('tab', { name: '目前觀測' }).click();
+  await page.getByRole('tab', { name: '選題' }).click();
+  // A search in 選題 also finds the archive's games, and opens them all there.
   await page.locator('#gameSearch').fill('鬼武者');
-  await expect(page.locator('#archiveSearchHint')).toContainText('找到 1 款');
-  await page.locator('#archiveSearchHint').click();
+  await expect(page.locator('#streamArchiveMatches .tw-plan-match')).toContainText('鬼武者 Way of the Sword');
+  await expect(page.locator('#streamArchiveAll')).toHaveText('在歷史資料庫看全部 1 款 →');
+  await page.locator('#streamArchiveAll').click();
+  await expect(page.getByRole('tab', { name: '歷史資料庫' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#archiveSearch')).toHaveValue('鬼武者');
   await expect(page.locator('.tw-archive-card')).toHaveCount(1);
 });
@@ -85,7 +94,7 @@ test('archive failure is retryable and mobile search has no horizontal overflow'
   await page.setViewportSize({ width: 390, height: 844 });
   let fail = true;
   await page.route('**/data/twitch_series/index.json', route => fail ? route.fulfill({ status: 503, body: 'Unavailable' }) : route.fulfill({ json: fixtures().index }));
-  await page.goto('twitch.html?region=global&view=archive&q=鬼武者');
+  await page.goto('stream-planning.html?view=archive&q=鬼武者');
   await expect(page.locator('#archiveStatus')).toContainText('暫時無法讀取');
   fail = false;
   await page.locator('#archiveRefresh').click();
@@ -100,7 +109,7 @@ test('archive failure is retryable and mobile search has no horizontal overflow'
 test('unqualified raw games cannot appear in archive search or open through a direct history URL', async ({ page }) => {
   let monthlyRequest = false;
   page.on('request', request => { if (request.url().includes('/twitch_series/32982/')) monthlyRequest = true; });
-  await page.goto('twitch.html?region=global&view=archive&q=Grand+Theft+Auto+V');
+  await page.goto('stream-planning.html?view=archive&q=Grand+Theft+Auto+V');
   await expect(page.locator('#archiveResults')).toContainText('沒有符合的歷史紀錄');
   await expect(page.locator('.tw-archive-card')).toHaveCount(0);
   await page.goto('twitch-game.html?region=global&game=32982');

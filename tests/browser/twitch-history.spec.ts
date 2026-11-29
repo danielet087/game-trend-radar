@@ -35,7 +35,7 @@ test('history ranges, metrics, selected hour, export and return filters work tog
   await expect(page.locator('#pageTitle')).toHaveText('測試遊戲');
   await page.locator('#moreHistory > summary').click();
   await expect(page.locator('#historyStatus')).toContainText('168 個小時');
-  await expect(page.locator('#historyBack')).toHaveAttribute('href', './twitch.html?q=Test&sort=viewers');
+  await expect(page.locator('#historyBack')).toHaveAttribute('href', './stream-planning.html?q=Test&sort=now');
   await expect(page.locator('.tw-chart')).toHaveAttribute('data-range', '168');
   await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'daily');
   await expect(page.locator('.tw-hourly')).not.toHaveAttribute('open', '');

@@ -56,21 +56,6 @@ test('ties are deterministic; source filtering, search and input order are prese
   assert.deepEqual(rows.map(g=>g.game_id),before);
 });
 
-test('UI defaults, URL fallback, reset and HTML selection use the new default', () => {
-  // The shipped page keeps its state, reset and rendering in these modules.
-  const ui = ['state.js','index.js','render.js'].map(file =>
-    fs.readFileSync(path.join(__dirname,'../src/features/twitch',file),'utf8')).join('\n');
-  const html = fs.readFileSync(path.join(__dirname,'../twitch.html'),'utf8');
-  assert.match(ui,/sort:D\.DEFAULT_SORT/);
-  assert.match(ui,/p\.get\("sort"\) : D\.DEFAULT_SORT/);
-  assert.match(ui,/\["sort",state\.sort,D\.DEFAULT_SORT\]/);
-  assert.match(ui,/state\.sort = D\.DEFAULT_SORT/);
-  assert.match(ui,/\$\("gameSort"\)\.value = D\.DEFAULT_SORT/);
-  assert.match(ui,/state\.sort === D\.DEFAULT_SORT/);
-  assert.match(html,/<option value="median" selected>篩選後中位數（萬人／千人分組）<\/option>/);
-});
-
-
 test('10,000 total viewers is inclusive and takes priority over streamer count', () => {
   assert.equal(D.VIEWER_PRIORITY_THRESHOLD,10000);
   const rows = [row(1,300,900,{viewer_count:9999}),row(2,1,10,{viewer_count:10000})];
@@ -127,8 +112,15 @@ test('threshold groups do not change explicit total-viewer or total-streamer sor
   assert.deepEqual(ids(rows,{sort:'streamers'}),['1','3','2']);
 });
 
-test('HTML refreshes the data asset and describes both inclusive thresholds', () => {
-  const html = fs.readFileSync(path.join(__dirname,'../twitch.html'),'utf8');
-  assert.match(html,/<script type="module"[^>]*src="\/game-trend-radar\/assets\/app\/twitch-/);
-  assert.match(html,/總觀眾依 ≥ 10,000、1,000～9,999、＜ 1,000 人分組；每組再以總開台 ≥ 40 台優先/);
+test('the planning page explains the tiered median sort, and the old address only redirects', () => {
+  const planning = fs.readFileSync(path.join(__dirname,'../stream-planning.html'),'utf8');
+  const redirect = fs.readFileSync(path.join(__dirname,'../twitch.html'),'utf8');
+  assert.match(planning,/<option value="median">每台中位數最高<\/option>/);
+  // The source buttons keep IGDB and leave out the removed filters.
+  assert.match(planning,/data-source="igdb"/);
+  assert.doesNotMatch(planning,/data-source="(?:official|twitch|pending)"/);
+  assert.match(planning,/先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前/);
+  assert.match(redirect,/<script type="module"[^>]*src="\/game-trend-radar\/assets\/app\/twitch-/);
+  assert.match(redirect,/<link rel="canonical" href="[^"]*stream-planning\.html">/);
+  assert.doesNotMatch(redirect,/id="gameResults"/);
 });
