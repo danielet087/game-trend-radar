@@ -47,7 +47,7 @@ test('探索 and 趨勢 open as sheets that close by scrim, button and Escape', 
   await expect(sheet).toBeHidden();
 
   await page.locator('.analysis-nav summary').click();
-  await expect(page.locator('#analysisMenu .explore-route')).toHaveCount(4);
+  await expect(page.locator('#analysisMenu .explore-route')).toHaveCount(3);
   await page.locator('#analysisMenu .explore-menu-close').click();
   await expect(page.locator('#analysisMenu')).toBeHidden();
 

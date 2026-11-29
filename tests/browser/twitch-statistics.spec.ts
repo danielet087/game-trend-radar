@@ -55,7 +55,7 @@ test('all supplementary modes work without changing the original chart, URL, dat
   await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-metric', 'streamers');
   expect(page.url()).toBe(originalURL);
   expect(dataReads).toHaveLength(reads);
-  await expect(page.locator('#historyBack')).toHaveAttribute('href', './twitch.html?q=Test&view=archive');
+  await expect(page.locator('#historyBack')).toHaveAttribute('href', './stream-planning.html?q=Test&view=archive');
   await page.locator('#moreHistory > summary').click();
   const download = page.waitForEvent('download');
   await page.locator('#historyExport').click();

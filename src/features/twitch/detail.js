@@ -2,7 +2,7 @@ import { RadarStorage } from '../../data/storage.ts';
 import { canonicalID, HOUR } from './metrics.js';
 import { mount, valueOf, statusOf } from './chart.js';
 import { node, fmt, time } from './presentation.js';
-import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, streamPlanningHref, dayOf, metrics, csvRows } from './series.js';
+import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dayOf, metrics, csvRows } from './series.js';
 import { cooldownThreshold } from './cooldown-model.js';
 import { CHINESE_MEASUREMENT_CHANGE_AT, regionNames, regionOf } from './audience-region.js';
 import { projectRows } from './region-views.js';
@@ -47,9 +47,9 @@ export function initTwitchDetail() {
   let releaseTime = null, heat = null;
   bindInfoNotes($('mainContent'), events.signal);
   const backView = new URLSearchParams(back).get('view');
-  $('historyBack').href = backView === 'streamer' ? streamPlanningHref(back) : './twitch.html' + (back ? '?' + back : '');
-  if (backView === 'archive') $('historyBack').textContent = '← 歷史資料庫';
-  if (backView === 'streamer') $('historyBack').textContent = '← 開台選題';
+  // Every way back lands on 開台選題: its list, or its history archive tab.
+  $('historyBack').href = planningRedirectHref(back);
+  $('historyBack').textContent = backView === 'archive' ? '← 歷史資料庫' : '← 開台選題';
   function syncURL() {
     params.set('game', id); params.set('metric', metric);
     for (const key of LEGACY_SCOPES) params.delete(key);

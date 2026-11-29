@@ -34,8 +34,10 @@ test('game page links carry the planning filters back and turn older planning pa
   assert.equal(planning.searchParams.get('view'), null);
   // Older planning links: an hour, a page size and a search of their own.
   const older = new URL(streamPlanningHref('view=streamer&sort=streamers&stream_hour=0&stream_region=zh&stream_q=Game&stream_limit=48'), 'https://example.com/');
-  assert.deepEqual([...older.searchParams.keys()].sort(), ['q', 'region']);
+  assert.deepEqual([...older.searchParams.keys()].sort(), ['q', 'region', 'sort']);
   assert.equal(older.searchParams.get('q'), 'Game');
+  // Their streamer sort is now the list's 現在開台最多.
+  assert.equal(older.searchParams.get('sort'), 'streamers');
 });
 
 test('planning replay selects the latest valid Taipei snapshot before the cutoff', () => {

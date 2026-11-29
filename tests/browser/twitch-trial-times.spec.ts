@@ -140,10 +140,9 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(chineseTile.locator('strong')).toHaveText('200');
   await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 60%');
   await expect(page.locator('#streamDailyRule')).toContainText('有 4 個小時達 100 人為「有熱度」');
-  // Games without hourly records wait at the bottom, folded.
-  const unrecorded = page.locator('.tw-plan-more[data-group="none"]');
-  await expect(unrecorded.locator('summary')).toContainText('沒有每小時紀錄');
-  await unrecorded.locator('summary').click();
+  // Games without hourly records are listed last, with only the current hour.
+  const unrecorded = page.locator('.tw-plan-group[data-group="none"]');
+  await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄');
   const storeOnly = page.locator('.tw-plan-card[data-game="2"]');
   await expect(storeOnly.locator('.tw-plan-meta')).toHaveText('尚無逐時紀錄');
   await expect(storeOnly.getByRole('link')).toHaveCount(0);
@@ -169,7 +168,14 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await date.fill('2026-11-10');
   await expect(page).toHaveURL(/stream_date=2026-11-10/);
   await expect(page.locator('#streamPlanStatus')).toContainText('23:18');
+  // That day's list: 24 of today's games and one of its own. Six of the
+  // games without hourly records show until 再看.
+  await expect(page.locator('#planCurrentCount')).toHaveText('25');
   await expect(page.locator('.tw-plan-card[data-game="99"]')).toHaveCount(1);
+  const rest = page.locator('.tw-plan-group[data-group="none"] .tw-plan-show');
+  await expect(rest).toHaveText('再看 17 款沒有每小時紀錄 ↓');
+  await rest.click();
+  await expect(page.locator('.tw-plan-card')).toHaveCount(25);
   await expect(page.locator('.tw-plan-card[data-game="25"]')).toHaveCount(0);
   await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('有熱度');
   await date.fill('2026-11-04');
@@ -178,13 +184,12 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await date.fill('2026-11-10');
   await page.locator('#gameSort').selectOption('viewers');
   await expect(page.locator('.tw-plan-card')).toHaveCount(25);
-  await page.locator('.tw-plan-more[data-group="none"] summary').click();
   await consoleProfile.click();
   await expect(page.locator('#gameTitle')).toHaveText('遊戲 3');
   const back = page.getByRole('link', { name:'← 返回開台選題', exact:true });
   await expect(back).toHaveAttribute('href', /stream-planning\.html\?.*stream_date=2026-11-10/);
   await back.click();
-  await expect(page.locator('.tw-plan-card')).toHaveCount(25);
+  await expect(page.locator('#planCurrentCount')).toHaveText('25');
   await expect(date).toHaveValue('2026-11-10');
   await expect(page.locator('#gameSort')).toHaveValue('viewers');
   await profile.click();
@@ -279,12 +284,11 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await page.locator('.analysis-nav > summary').click();
   const menu = page.locator('#analysisMenu');
   await expect(menu.getByRole('link', { name:/開台選題/ })).toHaveAttribute('aria-current', 'page');
-  await menu.getByRole('link', { name:/Twitch 新作觀測/ }).click();
-  await expect(page).toHaveURL(/twitch\.html$/);
-  await expect(page.getByRole('tab')).toHaveText(['目前觀測', '歷史資料庫']);
-  await page.locator('.analysis-nav > summary').click();
+  // Twitch 新作觀測 is part of 開台選題: one entry, two tabs.
+  await expect(menu.getByRole('link', { name:/Twitch 新作觀測/ })).toHaveCount(0);
   await menu.getByRole('link', { name:/開台選題/ }).click();
   await expect(page).toHaveURL(/stream-planning\.html$/);
+  await expect(page.getByRole('tab')).toHaveText([/^選題/, /^歷史資料庫/]);
   await expect(date).toHaveValue('2026-11-11');
 
 });

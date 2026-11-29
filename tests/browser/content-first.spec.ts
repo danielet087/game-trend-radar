@@ -129,7 +129,7 @@ test('desktop keeps the filters in the page and never shows the sheet parts', as
   await expect(page.locator('.filter-sheet')).toBeHidden();
 });
 
-test('Twitch on phones: region beside search, sources in one row, sort beside the count', async ({ page }) => {
+test('開台選題 on phones: the tabs and search come first, sources sit in 篩選, the archive keeps its tools', async ({ page }) => {
   // The fixed site data has no Twitch snapshot; a small one fills the list.
   const generated = frozenAt.toISOString().replace(/\.\d{3}Z$/, 'Z');
   await page.route('**/data/twitch_live.json', route => route.fulfill({ json: {
@@ -140,30 +140,33 @@ test('Twitch on phones: region beside search, sources in one row, sort beside th
   for (const name of ['twitch_tracking', 'twitch_steam_mapping'])
     await page.route(`**/data/${name}.json`, route => route.fulfill({ json: {
       schema_version: 1, updated_at: generated, games: {} } }));
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   await page.setViewportSize(phone);
-  await page.goto('twitch.html');
-  await expect(page.locator('.tw-game').first()).toBeVisible();
-  expect(await top(page, '.tw-game')).toBeLessThanOrEqual(470);
-  const region = await page.locator('#audienceRegion').boundingBox();
-  const search = await page.locator('#gameSearch').boundingBox();
-  expect(Math.abs(region!.y + region!.height / 2 - (search!.y + search!.height / 2))).toBeLessThanOrEqual(2);
-  const sources = page.locator('.tw-source-filters button');
-  const rows = new Set((await sources.evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)))));
-  expect(rows.size).toBe(1);
-  await expect(page.locator('.tw-results-bar #gameSort')).toBeVisible();
-  await expect(page.locator('.tw-guide-link')).toBeVisible();
-  // The scope bar only stays for screen readers and is no longer sticky.
-  expect(await page.locator('#currentObservation .tw-list-scope-toolbar').evaluate(element => getComputedStyle(element).position)).toBe('absolute');
-
-  await page.locator('#audienceRegion').selectOption('zh');
-  await expect(page).toHaveURL(/region=zh/);
-  // The archive keeps its own scope bar on phones, in the page flow.
+  await page.goto('stream-planning.html');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.tw-plan-card').first()).toBeVisible();
+  expect(await top(page, '.tw-plan-card')).toBeLessThanOrEqual(430);
+  // The two tabs share one row across the page.
+  const tabs = await page.getByRole('tab').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+  expect(new Set(tabs.map(Math.round)).size).toBe(1);
+  await expect(page.locator('#gameSearch')).toBeVisible();
+  // Region, sort, date and the sources wait behind 篩選.
+  await expect(page.locator('#planSources')).toBeHidden();
+  await page.locator('#planFilterToggle').click();
+  await expect(page.locator('#planSources [data-source="signals"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#planSources [data-source="signals"] .tw-plan-source-count')).toHaveText('3');
+  await page.locator('#planSources [data-source="all"]').click();
+  await expect(page).toHaveURL(/state=all/);
+  await expect(page.locator('#planSources [data-source="all"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await overflow()).toBe(false);
   await page.locator('#archiveTab').click();
+  await expect(page.locator('#archiveSearch')).toBeVisible();
   await expect(page.locator('#archiveRegion')).toBeVisible();
   await expect(page.locator('#archiveRefresh')).toBeVisible();
-  await expect(page.locator('#historyArchive .tw-list-scope-toolbar')).toHaveCSS('position', 'static');
-  await page.locator('#currentTab').click();
+  expect(await overflow()).toBe(false);
+  await page.locator('#planCurrentTab').click();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator('.tw-list-scope-toolbar #audienceRegion')).toBeVisible();
-  await expect(page.locator('.tw-tools #gameSort')).toBeVisible();
+  await expect(page.locator('#planFilterToggle')).toBeHidden();
+  await expect(page.locator('#planSources')).toBeVisible();
+  await expect(page.locator('#gameSort')).toBeVisible();
 });

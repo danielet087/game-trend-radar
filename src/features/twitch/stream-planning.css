@@ -1,5 +1,7 @@
 /* 開台選題: games grouped by whether they are worth streaming now, one card
-   each with a verdict, its tags and the worldwide and Chinese numbers. */
+   each with a verdict, its tags, the worldwide and Chinese numbers and the
+   current hour; the second tab is the history archive (formerly Twitch
+   新作觀測). */
 @import './verdict.css';
 .tw-plan {
   /* Desktop card: cover, name and links, advice, then the two region tiles. */
@@ -11,6 +13,17 @@
    background; the orbit rings move up with it. */
 body[data-page="stream-planning"]::before { height:var(--plan-wash,250px); }
 body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250px); }
+
+/* Two tabs, 選題 and 歷史資料庫, each with its count. */
+.tw-plan-tabs { display:inline-flex; align-self:flex-start; gap:4px; padding:4px; border:1px solid var(--sand-85); border-radius:var(--radius-pill); background:var(--white); }
+.tw-plan-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 20px; border:0; border-radius:var(--radius-pill);
+  background:transparent; color:var(--violet-21); font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer; }
+.tw-plan-tabs button[aria-selected="true"] { background:var(--violet-21); color:var(--white); }
+.tw-plan-tab-count { font-weight:400; font-variant-numeric:tabular-nums; }
+.tw-plan-tabs button[aria-selected="false"] .tw-plan-tab-count { color:var(--muted); }
+.tw-plan-tab-count:empty { display:none; }
+.tw-plan-panel { display:flex; flex-direction:column; gap:16px; }
+.tw-plan-panel[hidden] { display:none; }
 
 .tw-plan-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 16px; }
 .tw-plan-title h1 { margin:0; font-size:clamp(var(--text-xl),2.6vw,var(--text-2xl)); font-weight:700; letter-spacing:-.02em; line-height:1.3; }
@@ -34,6 +47,15 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-filters :is(select,input) { min-height:44px; max-width:100%; padding:0 10px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
   background:var(--white); color:var(--ink); font:inherit; font-size:var(--text-sm); }
 .tw-plan-link { display:inline-flex; align-items:center; min-height:44px; color:var(--violet-21); font-size:var(--text-sm); text-decoration:underline; text-underline-offset:3px; }
+/* The sources, each with how many games of the snapshot it holds. */
+.tw-plan-sources { display:flex; flex-wrap:wrap; flex-basis:100%; align-items:center; gap:8px; }
+.tw-plan-sources-label { margin-right:4px; color:var(--blue-34); font-size:var(--text-sm); }
+.tw-plan-sources button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
+  background:var(--white); color:var(--violet-21); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.tw-plan-sources button[aria-pressed="true"] { border-color:var(--violet-21); background:var(--violet-94); font-weight:700; }
+.tw-plan-source-count { color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums; }
+.tw-plan-sources button[aria-pressed="true"] .tw-plan-source-count { color:var(--violet-21); }
+.tw-plan-source-count:empty { display:none; }
 
 .tw-plan-chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
 .tw-plan-chips button { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px;
@@ -68,6 +90,9 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
 .tw-plan-title-row h3 { margin:0; font-size:var(--text-md); font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
 .tw-plan-meta { color:var(--muted); font-size:var(--text-xs); line-height:1.5; }
+/* The snapshot's hour: viewers, channels and the qualifying channels' median. */
+.tw-plan-now { color:var(--blue-34); font-size:var(--text-xs); line-height:1.5; }
+.tw-plan-now strong { color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; }
 .tw-chip-advice { display:none; }
 .tw-plan-advice { grid-area:advice; display:flex; flex-direction:column; gap:8px; min-width:0; }
 .tw-plan-region { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:4px 8px; }
@@ -95,24 +120,62 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-action-main { border-color:var(--violet-85); background:var(--violet-94); }
 .tw-plan-action-main:hover { background:var(--violet-91c); }
 
-.tw-plan-rest { display:flex; flex-wrap:wrap; gap:12px; }
-.tw-plan-more { flex:1 1 420px; min-width:0; padding:14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--white); }
-.tw-plan-more[open] { flex-basis:100%; }
-.tw-plan-more > summary { display:flex; flex-direction:column; gap:2px; min-height:44px; cursor:pointer; }
-.tw-plan-more > summary strong { font-size:var(--text-md); }
-.tw-plan-more > summary span { color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; overflow-wrap:anywhere; }
-.tw-plan-more[open] > summary { margin-bottom:12px; }
-.tw-plan-more > .tw-plan-card + .tw-plan-card { margin-top:10px; }
-
 .tw-plan-archive h2 { margin:0 0 4px; font-size:var(--text-md); }
 .tw-plan-match { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 16px; min-height:44px;
   border-bottom:1px solid var(--line); color:var(--violet-21); }
 .tw-plan-match span { color:var(--muted); font-size:var(--text-sm); }
 .tw-plan-match:hover strong { text-decoration:underline; }
+.tw-plan-archive-all { display:inline-flex; align-items:center; min-height:44px; color:var(--violet-21); font-size:var(--text-sm); font-weight:700; }
+
+/* 歷史資料庫: every game ever tracked, a card each. */
+.tw-plan-history-tools label { display:flex; align-items:center; gap:6px; color:var(--blue-34); font-size:var(--text-sm); }
+.tw-plan-history-tools select { min-height:44px; max-width:100%; padding:0 10px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
+  background:var(--white); color:var(--ink); font:inherit; font-size:var(--text-sm); }
+.tw-plan-history-tools .tw-plan-search { flex:1 1 260px; }
+.tw-plan-history-bar { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; color:var(--blue-34); font-size:var(--text-sm); line-height:1.5; }
+.tw-plan-history-bar p { margin:0; }
+.tw-plan-history-bar #archiveUpdated { color:var(--muted); font-size:var(--text-xs); }
+.tw-plan-text-button { min-height:44px; padding:0 8px; border:0; background:none; color:var(--violet-21); font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer; }
+.tw-plan-history-results { display:flex; flex-direction:column; gap:12px; }
+.tw-plan-history-results[aria-busy="true"]:empty::before { content:""; display:block; height:120px; border-radius:var(--radius-lg); background:var(--gray-95); }
+.tw-plan-history .tw-archive-card { display:grid; grid-template-columns:44px minmax(0,1fr); grid-template-areas:"cover info" "period period" "stats stats";
+  gap:10px 12px; padding:14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--white); color:var(--ink); text-decoration:none; }
+.tw-plan-history .tw-archive-card:hover { border-color:var(--sand-78); }
+.tw-plan-history .tw-archive-cover { grid-area:cover; width:44px; height:58px; }
+.tw-archive-info { grid-area:info; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.tw-archive-info h3 { margin:0; font-size:var(--text-md); font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+.tw-archive-info p { margin:0; color:var(--muted); font-size:var(--text-xs); line-height:1.5; overflow-wrap:anywhere; }
+.tw-archive-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }
+.tw-archive-open { display:inline-flex; align-items:center; min-height:36px; padding:0 14px; border:1px solid var(--violet-85); border-radius:var(--radius-pill);
+  background:var(--violet-94); color:var(--violet-21); font-size:var(--text-sm); font-weight:700; }
+.tw-archive-card:hover .tw-archive-open { background:var(--violet-91c); }
+.tw-archive-period { grid-area:period; display:flex; flex-direction:column; gap:2px; min-width:0; padding:10px 12px; border-radius:var(--radius-md);
+  background:var(--gray-95); font-size:var(--text-sm); line-height:1.5; font-variant-numeric:tabular-nums; }
+.tw-archive-period span { color:var(--muted); font-size:var(--text-xs); }
+.tw-archive-stats { grid-area:stats; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.tw-archive-stats > div { display:flex; flex-direction:column; gap:2px; min-width:0; padding:10px 12px; border-radius:var(--radius-md); background:var(--gray-95); }
+.tw-archive-stats dt { color:var(--muted); font-size:var(--text-xs); }
+.tw-archive-stats dd { margin:0; font-size:var(--text-lg); font-weight:700; line-height:1.3; font-variant-numeric:tabular-nums; }
+.tw-archive-stats small { color:var(--muted); font-size:var(--text-xs); }
+.tw-archive-stats .tw-archive-comparison { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; column-gap:8px; }
+.tw-archive-comparison dt { grid-column:1 / -1; }
+.tw-archive-comparison dd { font-size:var(--text-md); }
+.tw-plan-history .tw-archive-empty { padding:24px 16px; color:var(--muted); font-size:var(--text-sm); text-align:center; }
+.tw-archive-empty h3 { margin:0 0 4px; color:var(--ink); font-size:var(--text-md); }
+.tw-archive-empty p { margin:0; }
+.tw-plan-pagination { display:flex; align-items:center; justify-content:center; gap:16px; }
+.tw-plan-pagination[hidden] { display:none; }
+.tw-plan-pagination button { min-height:44px; padding:0 18px; border:1px solid var(--sand-85); border-radius:var(--radius-pill); background:var(--white);
+  color:var(--violet-21); font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer; }
+.tw-plan-pagination button:disabled { color:var(--muted); cursor:default; }
+.tw-plan-pagination span { color:var(--blue-34); font-size:var(--text-sm); }
+.tw-plan-history-note { margin:0; color:var(--muted); font-size:var(--text-xs); line-height:1.6; }
 
 @media (min-width:900px) {
   .tw-plan-filter-toggle { display:none; }
-  .tw-plan-filters { display:flex; flex-basis:auto; padding:0; border:0; background:none; }
+  /* The filters join the tools row; the sources take a row of their own. */
+  .tw-plan-filters { display:contents; }
+  .tw-plan-tools { gap:8px 12px; }
   .tw-plan-search { flex:0 1 240px; }
   .tw-plan-chips { flex-wrap:wrap; overflow:visible; }
   .tw-plan-chips button { min-height:38px; padding:0 16px; }
@@ -135,6 +198,13 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
     column-gap:12px; padding:10px 14px; }
   .tw-plan-tile strong { font-size:var(--text-xl); line-height:1.2; }
   .tw-spark { width:100%; height:40px; }
+  .tw-plan-history .tw-archive-card { grid-template-columns:48px minmax(200px,1fr) minmax(180px,240px) minmax(280px,360px);
+    grid-template-areas:"cover info period stats"; align-items:center; gap:0 16px; padding:14px 16px; }
+  .tw-plan-history .tw-archive-cover { width:48px; height:64px; }
+  .tw-archive-stats { gap:12px; }
+}
+@media (max-width:620px) {
+  .tw-plan-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-self:stretch; }
 }
 @media (max-width:800px) {
   body[data-page="stream-planning"]::before { height:var(--plan-wash,220px); }

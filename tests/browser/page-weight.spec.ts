@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 // data loader) are not loaded here either.
 const BUDGET_KB = 160;
 const pages = ['index.html', 'games.html', 'upcoming.html', 'released.html', 'explore.html', 'growth.html', 'analysis.html',
-  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'twitch.html', 'stream-planning.html',
+  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'stream-planning.html',
   'twitch-game.html?id=1867279146', 'scheduler.html'];
 
 test.beforeEach(async ({ page }) => {

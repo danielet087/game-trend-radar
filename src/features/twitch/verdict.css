@@ -12,7 +12,7 @@
 [data-group="trial"] { --chip-ink:var(--plan-trial-ink); --chip-bg:var(--plan-trial-bg); --chip-edge:var(--plan-trial-edge); }
 [data-group="horse"] { --chip-ink:var(--plan-horse-ink); --chip-bg:var(--plan-horse-bg); --chip-edge:var(--plan-horse-edge); }
 [data-group="cooled"] { --chip-ink:var(--plan-cooled-ink); --chip-bg:var(--plan-cooled-bg); --chip-edge:var(--plan-cooled-edge); }
-:is([data-group="skip"],[data-group="unknown"]) { --chip-ink:var(--plan-skip-ink); --chip-bg:var(--plan-skip-bg); --chip-edge:var(--plan-skip-edge); }
+:is([data-group="skip"],[data-group="unknown"],[data-group="none"]) { --chip-ink:var(--plan-skip-ink); --chip-bg:var(--plan-skip-bg); --chip-edge:var(--plan-skip-edge); }
 .tw-verdict-chip { flex:none; display:inline-flex; align-items:center; width:fit-content; padding:3px 10px; border-radius:var(--radius-pill);
   background:var(--chip-bg); color:var(--chip-ink); font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
 .tw-split-chip { flex:none; padding:2px 9px; border:1px solid var(--sand-78); border-radius:var(--radius-pill); background:var(--white);
