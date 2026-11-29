@@ -409,6 +409,15 @@ export function initStreamPlanningPage() {
         return { game, record, state: 'loading', profileHref, consoleId: profileHref ? null : canonicalID(game.igdb_id),
           href: record?.archive_eligible === true && Array.isArray(record.months) && record.months.length ? heatHref(game.game_id, date, record) : null };
       });
+      // A game with neither a Steam nor a console page gets the simple game
+      // page of its IGDB and Twitch data, once no console page is found.
+      const twitchPage = entry => {
+        if (entry.profileHref || !entry.record) return false;
+        entry.profileHref = `./game.html?twitch=${encodeURIComponent(entry.game.game_id)}`;
+        entry.cards = null;
+        return true;
+      };
+      for (const entry of entries) if (!entry.consoleId) twitchPage(entry);
       render();
       const consoles = entries.filter(entry => entry.consoleId);
       if (consoles.length) {
@@ -421,10 +430,14 @@ export function initStreamPlanningPage() {
           }
           for (const entry of consoles) {
             const href = pages.get(entry.consoleId);
-            if (href) { entry.profileHref = href; entry.cards = null; }
+            if (href) { entry.profileHref = href; entry.cards = null; } else twitchPage(entry);
           }
           schedule();
-        }).catch(() => { /* Console profiles are independent of the observation list. */ });
+        }).catch(() => {
+          // Console profiles are independent of the observation list.
+          if (!active()) return;
+          if (consoles.map(twitchPage).some(Boolean)) schedule();
+        });
       }
       // The visible games first, a few at a time.
       const first = visibleIds();

@@ -10,9 +10,9 @@ const awaitsDescription = (catalog, appid) => {
   return !!row && !['short_description', 'short_description_en'].some(field => Object.hasOwn(row, field));
 };
 /** Progressive hero loading: optional console/catalog failures do not block a known Steam game. */
-export function createDetailLoader(ctx, render, favorites, related) {
+export function createDetailLoader(ctx, render, favorites, related, twitch = null) {
   const { $, D, R, storage, location, document, window, today,
-    appid, igdbId, requestedDate, nintendoRoute } = ctx;
+    appid, igdbId, requestedDate, nintendoRoute, twitchId, twitchRoute } = ctx;
   const { updateSaveControls } = favorites;
   function setStatus(title, message, retry = false) {
     $("detailRetry").hidden = !retry;
@@ -109,6 +109,21 @@ export function createDetailLoader(ctx, render, favorites, related) {
     const active = () => !ctx.disposed && generation === requested;
     updateSaveControls();
     setBackLink();
+    if (twitchRoute && twitch) {
+      if (!twitchId) {
+        setStatus("找不到這款遊戲", "連結沒有有效的 Twitch 分類 ID，請返回 Twitch 頁重新選擇。");
+        return;
+      }
+      try {
+        const shown = await twitch.load(twitchId, { force, active });
+        if (active() && !shown) setStatus("這款遊戲目前沒有資料",
+          "雷達沒有這款遊戲的 Twitch 紀錄或 IGDB 資料；請稍後再試，或返回 Twitch 頁看看其他遊戲。", true);
+      } catch (error) {
+        console.error("Unable to display Twitch-only profile", error);
+        if (active()) setStatus("遊戲資訊暫時無法呈現", "請稍後再試，或返回 Twitch 頁。", true);
+      }
+      return;
+    }
     if (nintendoRoute) {
       if (!igdbId || (requestedDate !== null && !D.validDate(requestedDate))) {
         setStatus("找不到這款遊戲", "連結沒有有效的 IGDB ID 或發售日期，請返回遊戲清單重新選擇。");
