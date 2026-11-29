@@ -123,7 +123,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(card.getByRole('heading', { name:'試播遊戲', exact:true })).toBeVisible();
   await expect(card.getByRole('heading').getByRole('link')).toHaveCount(0);
   await expect(profile).toHaveAttribute('href', './game.html?appid=88001');
-  await expect(card.locator('.tw-plan-links a')).toHaveText(['遊戲頁', '詳細分析']);
+  await expect(card.locator('.tw-plan-links a')).toHaveText(['遊戲頁', '詳細分析 →']);
   await expect(page.locator('#streamTrendResults a[href^="https://store.steampowered.com/"]')).toHaveCount(0);
   const date = page.getByLabel('觀測日期（台灣）');
   await expect(date).toHaveValue('2026-11-11');

@@ -128,6 +128,8 @@ test('the Chinese region needs four hours at 100 viewers in a day', () => {
   const hot = judge(daily, { zh: (day, hour) => hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 } });
   assert.deepEqual(hot.zh, { group: 'hot', label: '有熱度', headline: '中文台可以繼續播', reason: '最近每天中文台都有熱度。' });
   assert.equal(regionTile(hot.days.zh, 'zh').value, '150');
+  // The Chinese tile draws its seven days too: the same 150 every day is a flat line at the bottom.
+  assert.match(regionTile(hot.days.zh, 'zh').spark, /^(\S+,28\.0 ){6}\S+,28\.0$/);
   const hotOn = days => (day, hour) => days(day) && hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 };
   assert.equal(judge(daily, { zh: hotOn(day => day !== 8) }).zh.reason, '最近大部分的日子中文台都有熱度。');
   assert.equal(judge(daily, { zh: hotOn(day => [6, 8, 10].includes(day)) }).zh.reason, '最近有幾天中文台有熱度。');
@@ -184,6 +186,10 @@ test('cards add the same-age, peak and dark-horse labels as tags, without their 
   assert.deepEqual(extraTags(null, { group: 'hot' }), []);
   assert.equal(sparkPoints([1, null]), null);
   assert.equal(sparkPoints([2, 2, 2]), '4.0,16.0 60.0,16.0 116.0,16.0');
+  // With a least height of 100 viewers, 0 to 20 stays low and flat; a bigger range fills the box.
+  assert.equal(sparkPoints([0, 20, 0], 100), '4.0,28.0 60.0,23.2 116.0,28.0');
+  assert.equal(sparkPoints([20, 20, 20], 100), '4.0,28.0 60.0,28.0 116.0,28.0');
+  assert.equal(sparkPoints([100, 400, 250], 100), '4.0,28.0 60.0,4.0 116.0,16.0');
 });
 
 function slotFixture({ legacyDays = 3 } = {}) {

@@ -89,10 +89,16 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(beta).toHaveAttribute('data-group', 'hot');
   await expect(beta.locator('.tw-plan-meta')).toHaveText('還沒上市・2027/01/20 上市');
   await expect(beta.locator('.tw-plan-tags')).toHaveCount(0);
-  // The worldwide tile: the last three days and their trend, with seven days of line.
+  // The worldwide tile: its own name, the last three days and their trend, with seven days of line.
+  await expect(page.locator('.tw-plan-columns')).toHaveCount(0);
+  await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・每天');
+  await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toBeVisible();
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('3,500');
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 8%');
-  await expect(lasting.locator('.tw-spark polyline')).toHaveAttribute('points', /^(\S+ ){6}\S+$/);
+  await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+ ){6}\S+$/);
+  // The Chinese tile has its line too; twenty viewers a day stays flat at the bottom.
+  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每天');
+  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+,28\.0 ){6}\S+,28\.0$/);
   // Grouping by the Chinese region puts every game in 先不用排.
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
@@ -156,6 +162,11 @@ test('the verdict chips and the search narrow the planning list, and the choice 
   await mockSignals(page);
   await page.goto('stream-planning.html?state=twitch_new');
   await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-card')).toHaveCount(4);
+  // Each chip and group says how many; a group adds its rule in one line.
+  await expect(page.locator('#verdictFilters [data-group="hot"] .tw-plan-chip-count')).toHaveText('4');
+  await expect(page.locator('#verdictFilters [data-group="horse"] .tw-plan-chip-count')).toHaveText('0');
+  await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-count')).toHaveText('4 款');
+  await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-group-rule')).toHaveText('到過全球每天 3,000 人，還沒退燒');
   await page.locator('#verdictFilters [data-group="cooled"]').click();
   await expect(page).toHaveURL(/group=cooled/);
   await expect(page.locator('#verdictFilters [data-group="cooled"]')).toHaveAttribute('aria-pressed', 'true');
@@ -172,6 +183,7 @@ test('the verdict chips and the search narrow the planning list, and the choice 
   await expect(page).toHaveURL(/q=/);
   await expect(page.locator('.tw-plan-card')).toHaveCount(1);
   await expect(page.locator('.tw-plan-card')).toHaveAttribute('data-game', '4');
+  await expect(page.locator('#verdictFilters [data-group="all"] .tw-plan-chip-count')).toHaveText('1');
   await page.locator('#gameSearch').fill('不存在的遊戲');
   await expect(page.locator('.tw-plan-empty')).toHaveText('找不到遊戲，試試英文名稱或遊戲 ID。');
   expect(errors).toEqual([]);

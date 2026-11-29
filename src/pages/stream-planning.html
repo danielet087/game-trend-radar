@@ -23,7 +23,7 @@
           <div class="tw-info-note" id="planInfo" role="note" hidden>
             <p id="planInfoGrouping">依現在還值不值得播分組；分組照全球的建議，篩選裡可改成照中文區。</p>
             <p><strong>全球・每天</strong>：一天裡每小時同時觀看人數的中間值；線是最近 7 天。</p>
-            <p><strong>中文區・每天</strong>：只算中文直播，取一天裡第 4 多人的那一小時（至少 4 個小時有這麼多人）。</p>
+            <p><strong>中文區・每天</strong>：只算中文直播，取一天裡第 4 多人的那一小時（至少 4 個小時有這麼多人）；線是最近 7 天，線的高度至少代表 100 人，人少時的小起伏畫得很平。</p>
             <p id="planInfoBusiest">數字下面是最近 3 天比前 3 天；紀錄還不到 6 天、不能這樣比時，改放那天最多人的一小時。</p>
             <p id="planInfoHours">上市當天還沒有完整的一天時，格子先放上市以來每小時的中間值和在播台數，標「每小時」。</p>
             <p id="planInfoDetail">卡片只寫結論；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。</p>
@@ -60,14 +60,13 @@
         </div>
       </div>
       <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
-        <button type="button" data-group="all" aria-pressed="true">全部</button>
-        <button type="button" data-group="hot" aria-pressed="false">值得開</button>
-        <button type="button" data-group="trial" aria-pressed="false">值得試播</button>
-        <button type="button" data-group="horse" aria-pressed="false">黑馬候選</button>
-        <button type="button" data-group="cooled" aria-pressed="false">已退燒</button>
-        <button type="button" data-group="skip" aria-pressed="false">先不用排</button>
+        <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
+        <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
+        <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
+        <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
+        <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
+        <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
       </nav>
-      <div class="tw-plan-columns" aria-hidden="true"><span>遊戲</span><span>建議</span><span>全球・每天</span><span>中文區・每天</span></div>
       <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>
       <section id="streamArchiveMatches" class="tw-plan-archive" aria-labelledby="streamArchiveTitle" hidden>
         <h2 id="streamArchiveTitle">其他遊戲</h2>
