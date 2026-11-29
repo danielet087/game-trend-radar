@@ -76,11 +76,15 @@ test(`plans from the list to the game page with a past date, a stream slot and o
     games:{ '1':{ name:'試播遊戲', archive_eligible:true, tracking_status:'active', months:['2026-11'],
       first_hour:'2026-11-04T16:00:00Z', last_hour:'2026-11-11T03:00:00Z', sample_count:156, peak_viewer_count:10000,
       release_reference:{ date:'2026-11-05', precision:'day', source:'Steam 台灣商店', steam_appid:'88001' },
-      audience_regions:{ zh:{ sample_count:152, peak_viewer_count:5000 } } } },
+      audience_regions:{ zh:{ sample_count:152, peak_viewer_count:5000 } } },
+      // Followed on Twitch with neither a Steam nor a console page.
+      '5':{ name:'遊戲 5', archive_eligible:true, tracking_status:'active', months:['2026-11'],
+        first_hour:'2026-11-04T16:00:00Z', last_hour:'2026-11-11T03:00:00Z', sample_count:156, peak_viewer_count:10000 } },
   } }));
-  await page.route('**/data/twitch_series/1/2026-11.json', route => route.fulfill({ json:{
-    schema_version:1, timezone:'Asia/Taipei', game_id:'1', month:'2026-11', hours,
-  } }));
+  for (const id of ['1', '5'])
+    await page.route(`**/data/twitch_series/${id}/2026-11.json`, route => route.fulfill({ json:{
+      schema_version:1, timezone:'Asia/Taipei', game_id:id, month:'2026-11', hours,
+    } }));
   // The planning page reads the month's heat file and falls back to the full
   // month when it is missing; each run covers one of the two paths.
   const heatHours = Object.fromEntries(Object.entries(hours).map(([hour, row]: [string, any]) => [hour, {
@@ -149,6 +153,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const consoleProfile = page.locator('.tw-plan-card[data-game="3"]').getByRole('link', { name:'遊戲頁（遊戲 3）', exact:true });
   await expect(consoleProfile).toHaveAttribute('href', './game.html?igdb=303&date=2026-11-20');
   await expect(page.locator('.tw-plan-card[data-game="4"]').getByRole('link')).toHaveCount(0);
+  await expect(page.locator('.tw-plan-card[data-game="5"]').getByRole('link', { name:'遊戲頁（遊戲 5）', exact:true }))
+    .toHaveAttribute('href', './game.html?twitch=5');
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height:844 });
     const [left, right] = await Promise.all([globalTile.boundingBox(), chineseTile.boundingBox()]);

@@ -5,8 +5,11 @@ import { RadarDiscovery } from '../discovery/index.js';
 export function parseDetailRoute(search) {
   const query = new URLSearchParams(search);
   const positiveId = value => /^[1-9][0-9]{0,9}$/.test(value || '') ? Number(value) : null;
+  // Twitch category IDs: a game the radar follows on Twitch without a Steam or console page.
+  const twitchId = /^[1-9][0-9]{0,15}$/.test(query.get('twitch') || '') ? query.get('twitch') : null;
   return { appid: positiveId(query.get('appid')), igdbId: positiveId(query.get('igdb')),
-    nintendoRoute: query.has('igdb'), requestedDate: query.get('date') };
+    nintendoRoute: query.has('igdb'), requestedDate: query.get('date'),
+    twitchId, twitchRoute: query.has('twitch') && !query.has('appid') && !query.has('igdb') };
 }
 
 export function createDetailContext(options = {}) {

@@ -13,6 +13,7 @@ import { createDescriptionTranslation } from './translate.js';
 import { createDetailSections } from './sections.js';
 import { createDetailRenderer } from './render.js';
 import { createDetailLoader } from './load.js';
+import { createTwitchProfilePage } from './twitch-profile.js';
 
 const controllers = new WeakMap();
 /** Initializes once per detail page and returns its explicit lifecycle. */
@@ -31,7 +32,8 @@ export function initGameDetail(options = {}) {
     overview: createDetailOverview(ctx), versions: createDetailVersions(ctx, policy),
     translation: createDescriptionTranslation(ctx), navigation: createDetailSections(ctx) };
   const render = createDetailRenderer(ctx, policy, release, metadata, artwork, favorites, related, sections);
-  const loader = createDetailLoader(ctx, render, favorites, related);
+  const twitch = createTwitchProfilePage(ctx, { translation: sections.translation, navigation: sections.navigation });
+  const loader = createDetailLoader(ctx, render, favorites, related, twitch);
   ctx.on(ctx.$('detailRetry'), 'click', async () => {
     ctx.$('detailRetry').disabled = true;
     ctx.$('detailStatusTitle').textContent = '正在重新讀取…';
