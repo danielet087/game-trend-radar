@@ -5,6 +5,7 @@ import { quantile } from './statistics-model.js';
 import { gameLaunches, launchPeakText } from './launches.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS } from './stream-heat-model.js';
+import { cooldownThreshold } from './cooldown-model.js';
 import { launchFlagShort, launchPeerShort } from './launch-advice.js';
 
 // One verdict per region for the planning list and the game page: which
@@ -223,15 +224,23 @@ export function combineVerdicts(verdicts, region = 'global') {
   return { ...verdicts, main, split };
 }
 
-/** The sparkline's points in a 120×32 box, oldest first; null with fewer than two values. */
-export function sparkPoints(values) {
+/**
+ * The sparkline's points in a 120×32 box, oldest first; null with fewer than
+ * two values. The box's height stands for at least `minSpan` viewers, so a
+ * few viewers more or less stay a flat line at the bottom.
+ */
+export function sparkPoints(values, minSpan = 0) {
   const known = values.map((value, i) => [i, value]).filter(([, value]) => Number.isFinite(value));
   if (known.length < 2) return null;
   const low = Math.min(...known.map(([, value]) => value)), high = Math.max(...known.map(([, value]) => value));
+  const span = Math.max(high - low, minSpan);
   const x = i => 4 + (values.length > 1 ? i / (values.length - 1) : 0) * 112;
-  const y = value => high > low ? 28 - (value - low) / (high - low) * 24 : 16;
+  const y = value => span > 0 ? 28 - (value - low) / span * 24 : 16;
   return known.map(([i, value]) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
 }
+// The Chinese line's height is at least its heat line (100 viewers in the
+// day's fourth busiest hour): 0 to 3 viewers is not drawn as a surge.
+const SPARK_MIN_SPAN = { global: 0, zh: cooldownThreshold('zh') };
 
 /** The last seven closed days' values up to `through`, oldest first (null for a gap). */
 export function lastDays(day, region, count = 7) {
@@ -254,7 +263,7 @@ export function regionTile(day, region, hours = null) {
   const trend = comparison ? trendOf(comparison, region)
     : { text: Number.isFinite(latest?.highestViewers) ? `最高 ${people(latest.highestViewers)}` : '', direction: null };
   return { per: '每天', value: compactCount(value), raw: Number.isFinite(value) ? value : null, trend: trend.text, direction: trend.direction,
-    change: comparison?.change ?? null, spark: region === 'global' ? sparkPoints(lastDays(day, region)) : null };
+    change: comparison?.change ?? null, spark: sparkPoints(lastDays(day, region), SPARK_MIN_SPAN[region] ?? 0) };
 }
 
 /**

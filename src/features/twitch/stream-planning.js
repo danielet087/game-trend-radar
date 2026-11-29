@@ -41,6 +41,15 @@ const GROUP_INFO = {
     `中文區的熱門線是「一天裡有 ${hours} 個小時 ${zhLine} 人以上」。`],
   skip: ['小遊戲首 24 小時不到 300 人，或最近一天不到 200 人。', `中文區：最近一天不到 ${hours} 個小時過 ${zhLine} 人。`],
 };
+// One line beside a group's title: the rule of the region the list is
+// grouped by (the Chinese verdicts have no 值得試播 or 黑馬候選).
+const GROUP_SUMMARY = {
+  hot: { global: `到過全球每天 ${hot} 人，還沒退燒`, zh: `中文區有過一天 ${hours} 個小時 ${zhLine} 人以上，還沒退燒` },
+  trial: { global: '小遊戲首日 300 人、最近一天 200 人以上；未滿 3 天的新遊戲也在這' },
+  horse: { global: '小遊戲第 3 天和最近一天都不比首日少' },
+  cooled: { global: `連續 3 天低於每天 ${hot} 人，或低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%`,
+    zh: `熱過之後，連續 3 天沒有 ${hours} 個小時 ${zhLine} 人以上` },
+};
 const REST = {
   skip: { title: '先不用排', reason: { global: '首日不到 300 人或最近一天不到 200 人。', zh: `中文區最近一天不到 ${hours} 個小時過 ${zhLine} 人。` } },
   unknown: { title: '還不能判斷', reason: { global: '剛開始記錄或最近缺資料，滿一天後再看。', zh: '中文區剛開始記錄或最近缺資料，滿一天後再看。' } },
@@ -102,15 +111,17 @@ function chip(verdict, label = verdict.label, className = '') {
 function tile(region, value) {
   const box = node('div', 'tw-plan-tile');
   box.dataset.region = region;
-  // Hours instead of days: the label shows even where the column heads name the day.
   if (value?.per === '每小時') box.dataset.per = 'hour';
+  // Each tile names its region and period itself; there are no column heads.
   box.append(node('span', 'tw-plan-tile-label', `${REGION_NAMES[region]}・${value?.per ?? '每天'}`), node('strong', '', value?.value ?? '—'));
   const trend = node('span', 'tw-plan-trend', value?.trend ?? '');
   if (value?.direction) trend.dataset.direction = value.direction;
   box.append(trend);
   if (value?.spark) {
+    // Stretched to the tile's box; the stroke keeps its width (CSS).
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 120 32'); svg.setAttribute('aria-hidden', 'true'); svg.classList.add('tw-spark');
+    svg.setAttribute('viewBox', '0 0 120 32'); svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('tw-spark');
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
     line.setAttribute('points', value.spark);
     svg.append(line); box.append(svg);
@@ -188,7 +199,7 @@ export function initStreamPlanningPage() {
     // behind the tags, are on the game page (詳細分析).
     const advice = node('div', 'tw-plan-advice');
     if (combined.split) {
-      advice.append(node('span', 'tw-split-label', '兩區建議不同'));
+      // The region names beside the two chips say the regions differ.
       for (const key of [region, REGIONS.find(other => other !== region)]) {
         const verdict = entry.verdicts[key], row = node('div', 'tw-plan-region');
         row.dataset.region = key;
@@ -209,7 +220,7 @@ export function initStreamPlanningPage() {
     const profile = profileLink(entry);
     if (profile) links.append(profile);
     if (entry.href) {
-      const analysis = node('a', 'tw-plan-action', '詳細分析');
+      const analysis = node('a', 'tw-plan-action tw-plan-action-main', '詳細分析 →');
       analysis.href = entry.href;
       analysis.setAttribute('aria-label', `詳細分析（${game.game_name}）`);
       links.append(analysis);
@@ -243,8 +254,12 @@ export function initStreamPlanningPage() {
   function groupSection(key, list, region) {
     const section = node('section', 'tw-plan-group');
     section.dataset.group = key;
-    const { wrap, heading } = infoHeading('h2', VERDICT_GROUPS[key], { id: `group-${key}-info`, label: `${VERDICT_GROUPS[key]}的標準`,
+    const { wrap, heading, button } = infoHeading('h2', VERDICT_GROUPS[key], { id: `group-${key}-info`, label: `${VERDICT_GROUPS[key]}的標準`,
       lines: GROUP_INFO[key], className: 'tw-plan-group-head' });
+    // How many, and the rule in one line; the ⓘ note has all of it.
+    wrap.insertBefore(node('span', 'tw-plan-count', `${fmt(list.length)} 款`), button);
+    const summary = GROUP_SUMMARY[key]?.[region] ?? GROUP_SUMMARY[key]?.global;
+    if (summary) wrap.append(node('span', 'tw-plan-group-rule', summary));
     section.setAttribute('aria-labelledby', heading.id);
     const open = expanded.has(key) || group !== 'all', shown = open ? list : list.slice(0, GROUP_PREVIEW);
     section.append(wrap, ...shown.map(entry => cardFor(entry, region)));
@@ -312,7 +327,12 @@ export function initStreamPlanningPage() {
     results.replaceChildren(...parts);
     renderArchive(new Set(shown.map(entry => entry.game.game_id)));
     $('planInfoGrouping').textContent = `依現在還值不值得播分組；分組照${REGION_NAMES[region]}的建議，篩選裡可改成照${REGION_NAMES[region === 'zh' ? 'global' : 'zh']}。`;
-    for (const button of document.querySelectorAll('#verdictFilters [data-group]')) button.setAttribute('aria-pressed', String(button.dataset.group === group));
+    const counts = { all: shown.length, ...Object.fromEntries(GROUP_ORDER.map(key => [key, buckets[key].length])) };
+    for (const button of document.querySelectorAll('#verdictFilters [data-group]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.group === group));
+      const count = button.querySelector('.tw-plan-chip-count');
+      if (count) count.textContent = data ? fmt(counts[button.dataset.group] ?? 0) : '';
+    }
     writeStatus(shown.length);
   }
 
@@ -498,6 +518,20 @@ export function initStreamPlanningPage() {
     filterToggle.setAttribute('aria-expanded', String(open));
     filters.classList.toggle('is-open', open);
   }, { signal });
+  // The page's color field (body::before, CSS --plan-wash) ends under the
+  // verdict chips wherever the filters wrap; its lower edge curves up toward
+  // the sides, hence ÷ 0.88.
+  const washEnd = $('verdictFilters');
+  const fitWash = () => {
+    const top = parseFloat(getComputedStyle(document.body, '::before').top);
+    const bottom = washEnd.getBoundingClientRect().bottom + scrollY;
+    if (Number.isFinite(top) && bottom > top) document.body.style.setProperty('--plan-wash', `${Math.ceil((bottom + 12 - top) / 0.88)}px`);
+  };
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(fitWash);
+    for (const element of [status.parentElement, filters.parentElement, washEnd]) observer.observe(element);
+    signal.addEventListener('abort', () => { observer.disconnect(); document.body.style.removeProperty('--plan-wash'); });
+  }
   document.addEventListener('keydown', event => {
     if (event.key === '/' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
         !event.target.closest?.('input,textarea,select,[contenteditable]')) {
