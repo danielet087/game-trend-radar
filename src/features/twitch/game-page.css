@@ -63,6 +63,7 @@
 .tw-daily-launch { stroke:var(--violet-42); stroke-width:1; stroke-dasharray:4 4; }
 .tw-daily-launch-label { fill:var(--violet-29); font-size:var(--text-xs); }
 .tw-daily-line { fill:none; stroke:var(--violet-39b); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
+.tw-daily-gap { fill:none; stroke:var(--violet-39b); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:0.5 7; opacity:.45; }
 .tw-daily-dot { fill:var(--violet-39b); }
 .tw-daily-peak { fill:var(--violet-21); font-size:var(--text-xs); }
 .tw-game-caption,.tw-next-line { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }

@@ -97,6 +97,15 @@ export function dailyChart(points, { threshold, cooledOn, launchOn = null, regio
     chart.append(svg('line', { x1: left, y1: y(value), x2: right, y2: y(value), class: value ? 'tw-daily-grid' : 'tw-daily-axis' }),
       svg('text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end', class: 'tw-daily-tick' }, axisLabel(value)));
   }
+  // Days without a value (not followed then, or nothing collected) join the
+  // line with a light dotted stretch, under the hot line and its label.
+  const known = points.flatMap((item, i) => item.value === null ? [] : [{ i, at: `${x(i).toFixed(1)},${y(item.value).toFixed(1)}` }]);
+  const runs = [];
+  known.forEach((point, n) => {
+    if (n > 0 && point.i > known[n - 1].i + 1) chart.append(svg('polyline', { points: `${known[n - 1].at} ${point.at}`, class: 'tw-daily-gap' }));
+    if (n === 0 || point.i > known[n - 1].i + 1) runs.push([]);
+    runs.at(-1).push(point.at);
+  });
   if (showLine) chart.append(svg('line', { x1: left, y1: y(threshold), x2: right, y2: y(threshold), class: 'tw-daily-hot' }),
     svg('text', { x: right, y: y(threshold) - 6, 'text-anchor': 'end', class: 'tw-daily-hot-label' },
       region === 'zh' ? `熱門線：${hours} 小時 ${zhLine} 人` : `熱門線 ${globalLine} 人`));
@@ -114,13 +123,7 @@ export function dailyChart(points, { threshold, cooledOn, launchOn = null, regio
       svg('text', { x: at > (left + right) / 2 ? at - 6 : at + 6, y: top + 14, 'text-anchor': at > (left + right) / 2 ? 'end' : 'start', class: 'tw-daily-cooled-label' },
         `${shortDate(cooledOn)} 確認退燒`));
   }
-  let run = [];
-  const flush = () => { if (run.length > 1) chart.append(svg('polyline', { points: run.join(' '), class: 'tw-daily-line' })); run = []; };
-  points.forEach((item, i) => {
-    if (item.value === null) { flush(); return; }
-    run.push(`${x(i).toFixed(1)},${y(item.value).toFixed(1)}`);
-  });
-  flush();
+  for (const run of runs) if (run.length > 1) chart.append(svg('polyline', { points: run.join(' '), class: 'tw-daily-line' }));
   for (const item of new Set([peak, last].filter(Boolean))) {
     const i = points.indexOf(item);
     chart.append(svg('circle', { cx: x(i).toFixed(1), cy: y(item.value).toFixed(1), r: 5, class: 'tw-daily-dot' }));
@@ -234,11 +237,14 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const hourly = closed.length < 2 ? hourlyPoints(state.rows, region, state.now) : null;
     const shown = hourly ?? closed;
     const title = `${launch && shown[0]?.date >= launch ? '上市後' : ''}每${hourly ? '小時' : '天'}有多少人在看`;
+    const known = shown.flatMap((item, i) => item.value === null ? [] : [i]);
+    const gap = known.some((i, n) => n > 0 && i > known[n - 1] + 1)
+      ? `中間沒有資料的${hourly ? '小時' : '日子'}（那段時間沒在追蹤，或沒收到資料）用淡色點線接起來。` : null;
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: hourly ? [
       '還沒有兩個完整的一天，先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。',
-      `虛線是熱門線：全球每天 ${globalLine} 人；中文區一天要有 ${hours} 個小時過 ${zhLine} 人。`] : [
+      `虛線是熱門線：全球每天 ${globalLine} 人；中文區一天要有 ${hours} 個小時過 ${zhLine} 人。`, gap] : [
       '每天約多少人在看：一天裡每小時同時觀看人數的中間值。', `虛線是熱門線：全球每天 ${globalLine} 人。`,
-      `切到中文區時只算中文直播，取一天裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`] });
+      `切到中文區時只算中文直播，取一天裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`, gap] });
     dailyPanel.replaceChildren(wrap);
     dailyPanel.hidden = false;
     if (shown.length < 2) { dailyPanel.append(node('p', 'tw-game-empty', '還沒有兩個完整的一天，畫不出走勢。')); return; }
