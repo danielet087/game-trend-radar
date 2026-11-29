@@ -215,3 +215,28 @@ for (const elapsedHours of [5, 12, 13]) {
     await expect(page.locator('#cooldownEvents')).toContainText('2026/10/04 00:00');
   });
 }
+
+test('days the game was not followed keep the daily line joined with a light dotted stretch', async ({ page }) => {
+  const data = fixtures(24 * 14, 'active');
+  const days = [20000, 26000, 21000, 19000, 15000, null, null, null, null, null, 4000, 3500, 3300, 3200];
+  for (const chunk of Object.values(data.chunks)) {
+    for (const [hour, row] of Object.entries(chunk.hours) as [string, any][]) {
+      const value = days[Math.floor((Date.parse(hour) - Date.parse('2026-09-28T16:00:00Z')) / 86400000)];
+      // Collected hours without the game: the five days it was not followed.
+      if (value === null) delete chunk.hours[hour]; else row.viewer_count = value;
+    }
+  }
+  await mock(page, data); await page.goto('twitch-game.html?region=global&game=42');
+  await expect(page.locator('#dailyPanel .tw-daily-line')).toHaveCount(2);
+  await expect(page.locator('#dailyPanel .tw-daily-gap')).toHaveCount(1);
+  await expect(page.locator('#dailyPanel .tw-daily-gap')).toHaveAttribute('points', /^\S+,\S+ \S+,\S+$/);
+  await expect(page.locator('#dailyInfo')).toContainText('中間沒有資料的日子（那段時間沒在追蹤，或沒收到資料）用淡色點線接起來。');
+  await expect(page.locator('#dailyPanel .tw-daily-peak')).toHaveText('高峰 26,000');
+});
+
+test('a daily line without missing days has no dotted stretch or its note', async ({ page }) => {
+  await mock(page, fixtures(24 * 6, 'active')); await page.goto('twitch-game.html?region=global&game=42');
+  await expect(page.locator('#dailyPanel .tw-daily-line')).toHaveCount(1);
+  await expect(page.locator('#dailyPanel .tw-daily-gap')).toHaveCount(0);
+  await expect(page.locator('#dailyInfo')).not.toContainText('點線');
+});
