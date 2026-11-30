@@ -4,6 +4,8 @@ import { catalogCardDate, catalogEntity } from './boundary';
 import type { GameEntity } from '../../domain/contracts';
 import type { CatalogAPI, CatalogDomainModel, CatalogGame, CatalogMode, TagFilters } from './types';
 import { artShape } from '../../shared/artwork.js';
+import { earlyChip, earlyChipDetail } from '../detail/store.js';
+import type { EarlyPlayInfo } from './early-play';
 
 export interface CardOptions { eager?: boolean; priority?: boolean; event?: boolean }
 export interface CardEnvironment {
@@ -12,6 +14,8 @@ export interface CardEnvironment {
   tags: () => TagFilters; isSaved: (game: CatalogGame, entity?: GameEntity | null) => boolean;
   subscribeSaved: (listener: () => void) => () => void;
   artwork: { load: (image: HTMLImageElement, game: CatalogGame, options: any) => void };
+  /** Steam Advance Access still ahead or open (early-play.ts); reactive, so cards add it when the file arrives. */
+  earlyPlay?: (game: CatalogGame) => EarlyPlayInfo | null;
 }
 
 /** Shared Vue card for every catalog view, including platform-specific release events. */
@@ -59,6 +63,9 @@ export const GameCard = defineComponent({
       const clock = days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
+      // Steam's edition that plays early, on a card that shows the Steam day.
+      const steamDay = shownPlatforms.length ? shownPlatforms.includes('Steam') : game.source !== 'nintendo';
+      const early = steamDay ? env.earlyPlay?.(game) ?? null : null;
       const nativePlatforms = (game.releasePlatforms || []).filter(platform => NATIVE_PLATFORMS.includes(platform));
       const nativeEvent = event && nativePlatforms.length > 0 && !game.releasePlatforms?.includes('Steam');
       const nativeLanguages = nativeEvent || game.source === 'nintendo';
@@ -122,6 +129,7 @@ export const GameCard = defineComponent({
                 h('span', { class: ['card-countdown', days < 0 && 'released'] }, shortCountdown)]),
               otherPhrases.length ? h('span', { class: 'card-release-platform', title: `其他平台：${otherPhrases.join('；')}` },
                 otherPhrases.join('・')) : null,
+              early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early) }, earlyChip(early)) : null,
             ]),
             h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
               metric.value, h('small', null, metric.unit),

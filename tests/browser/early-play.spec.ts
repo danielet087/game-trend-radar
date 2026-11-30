@@ -1,0 +1,74 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Steam Advance Access on the catalog pages and the game page (2026-11-30,
+// the owner's ask). The fixture's Steam games release in October; at 10/16
+// 12:00 Taiwan time 我們曾到此：明日's edition is open already, Nomad Drive's
+// opens tomorrow evening and 戰錘倖存者's on 11/07, beyond the reminders'
+// week. Star Trek's would open after its launch, so it never counts.
+const DATA = 'tests/fixtures/site-data';
+const now = new Date('2026-10-16T04:00:00Z');
+const facts = JSON.parse(readFileSync(resolve(DATA, 'store_facts.json'), 'utf8'));
+const early = (appid: number, starts_at: string, editions: string[]) => { facts.games[String(appid)].advance_access = { starts_at, editions }; };
+early(2315050, '2026-10-15T12:55:21Z', ['我們曾到此：明日 豪華版']);
+early(2223980, '2026-10-17T15:00:00Z', ['Nomad Drive Deluxe Edition']);
+early(3669620, '2026-11-07T09:51:02Z', ['Warhammer Survivors - Deluxe Edition']);
+early(3469910, '2026-10-22T16:00:00Z', ['Star Trek: Outposts Unknown Deluxe Edition']);
+
+async function open(page: Page, path: string, saved: number[] = []) {
+  await page.clock.install({ time: now });
+  if (saved.length) await page.addInitScript(ids => localStorage.setItem('game-trend-radar:saved:v1', JSON.stringify(ids)), saved);
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
+  await page.goto(path);
+}
+
+test('the home page lists the editions opening within a week, above the carousel', async ({ page }) => {
+  await open(page, 'index.html');
+  const reminder = page.locator('#earlyPlay');
+  await expect(reminder).toBeVisible();
+  await expect(reminder.locator('h2')).toHaveText('7 天內可以提前玩');
+  await expect(reminder.locator('li')).toHaveText([
+    '我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）',
+    'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）',
+  ]);
+  expect(await reminder.locator('li a').evaluateAll(links => links.map(link => link.getAttribute('href'))))
+    .toEqual(['./game.html?appid=2315050', './game.html?appid=2223980']);
+  await expect(reminder.locator('.early-play-note')).toHaveText('買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。');
+  await expect(page.locator('#earlyPlay + #homeHero')).toHaveCount(1);
+});
+
+test('game cards carry the edition that plays early, and its hours in the title', async ({ page }) => {
+  await open(page, 'upcoming.html');
+  const chip = (appid: number) => page.locator(`#gamesGrid .game-card[data-appid="${appid}"] .card-early`);
+  await expect(chip(2223980)).toHaveText('提前玩 10/17');
+  await expect(chip(2223980)).toHaveAttribute('title', '買 Steam Deluxe Edition，10/17 23:00 起可以提前玩，比正式上市早 3 天；主機版沒有這項');
+  await expect(chip(2315050)).toHaveText('提前玩已開放');
+  await expect(chip(2315050)).toHaveClass(/is-open/);
+  // Beyond the week the card still says it.
+  await expect(chip(3669620)).toHaveText('提前玩 11/07');
+  await expect(chip(3469910)).toHaveCount(0);
+  await expect(page.locator('#gamesGrid .card-early')).toHaveCount(3);
+  // Only the home page and 我的收藏 have the reminder.
+  await expect(page.locator('#earlyPlay')).toHaveCount(0);
+});
+
+test('我的收藏 lists only the saved games, and follows the hearts', async ({ page }) => {
+  await open(page, 'saved.html', [2223980, 3669620]);
+  const reminder = page.locator('#earlyPlay');
+  await expect(reminder.locator('h2')).toHaveText('你收藏的遊戲 7 天內可以提前玩');
+  await expect(reminder.locator('li')).toHaveText(['Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）']);
+  await page.locator('#gamesGrid .game-card[data-appid="2223980"] .save-button').click();
+  await expect(reminder).toBeHidden();
+});
+
+test('the game page says it under the release day', async ({ page }) => {
+  await open(page, 'game.html?appid=2223980');
+  await expect(page.locator('#gameHeroEarly')).toHaveText('Deluxe Edition 10/17 23:00 起可提前玩（早 3 天）');
+  await page.goto('game.html?appid=2315050');
+  await expect(page.locator('#gameHeroEarly')).toHaveText('豪華版 已開放提前玩（10/15 20:55 起，早 5 天）');
+  await page.goto('game.html?appid=3469910');
+  await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
+  await expect(page.locator('#gameHeroEarly')).toBeHidden();
+});

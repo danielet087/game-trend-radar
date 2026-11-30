@@ -8,6 +8,7 @@
 @import "../../features/calendar/styles.css";
 @import "../../features/catalog/collections.css";
 @import "../../features/catalog/cards.css";
+@import "../../features/catalog/early-play.css";
 @import "../../features/catalog/results.css";
 @import "./footer.css";
 @import "./motion.css";

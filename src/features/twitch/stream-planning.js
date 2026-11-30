@@ -1,6 +1,6 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
-import { storeFacts } from '../detail/store.js';
+import { earlyPlay, storeFacts } from '../detail/store.js';
 import { archiveGames, selectArchive } from './archive-model.js';
 import { createTwitchArchive } from './archive.js';
 import { forRegion, regionOf } from './audience-region.js';
@@ -490,17 +490,18 @@ export function initStreamPlanningPage() {
     return row;
   }
 
-  // 快上市's note: games nobody streams yet whose Steam edition plays before the launch.
+  // Above the list (11-30 evening, the owner's ask): every game before its
+  // launch whose Steam edition plays early, streamed yet (快上市) or not.
   function earlyNote() {
     if (!facts?.document || search.value.trim()) return null;
-    const items = entries.filter(entry => entry.plan && !entry.plan.pre && entry.plan.launch.stage === 'prelaunch').flatMap(entry => {
-      const access = accessOf(entry), launch = upcomingLaunch(entry.record), launchAt = launchAtOf(entry);
-      if (!access || !launch || !(access.startsAt < launchAt) || !(entry.asOf < launchAt)) return [];
-      return [{ at: access.startsAt, text: earlyPlayNote(entry.game.game_name, access, namesOf(entry), launch) }];
+    const items = entries.filter(entry => entry.plan?.launch?.stage === 'prelaunch').flatMap(entry => {
+      const launch = upcomingLaunch(entry.record);
+      const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
+      return play ? [{ at: play.startsAt, text: earlyPlayNote(entry.game.game_name, play, launch, !!entry.plan.pre) }] : [];
     }).sort((a, b) => a.at - b.at);
     if (!items.length) return null;
-    const note = node('p', 'tw-plan-group-note');
-    note.append(node('strong', '', '還沒人播、想搶先可以買高級版：'), `${items.map(item => item.text).join('；')}。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。`);
+    const note = node('p', 'tw-plan-early-note');
+    note.append(node('strong', '', '想搶先開播，可以買高級版提前玩：'), `${items.map(item => item.text).join('；')}。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。`);
     return note;
   }
 
@@ -518,8 +519,6 @@ export function initStreamPlanningPage() {
     section.setAttribute('aria-labelledby', heading.id);
     const open = expanded.has(key) || group !== 'all', shown = open ? list : list.slice(0, GROUP_PREVIEW);
     section.append(wrap, ...shown.map(entry => key === 'none' ? plainRow(entry, region) : cardFor(entry, region)));
-    const note = key === 'pre' ? earlyNote() : null;
-    if (note) section.append(note);
     if (shown.length < list.length) {
       const more = node('button', 'tw-plan-show', `再看 ${list.length - shown.length} 款${title} ↓`);
       more.type = 'button';
@@ -599,7 +598,8 @@ export function initStreamPlanningPage() {
       // 今天新進 and 昨天還… first in their group.
       if (sort === 'advice' && previous) buckets[key] = [...buckets[key]].sort((a, b) => Number(!markOf(a, region)) - Number(!markOf(b, region)));
     }
-    const parts = [];
+    const parts = [], earlyReminder = earlyNote();
+    if (earlyReminder) parts.push(earlyReminder);
     if (group === 'all') {
       for (const key of LIST_ORDER) if (buckets[key].length) parts.push(groupSection(key, buckets[key], region, sort));
     } else if (buckets[group].length) parts.push(groupSection(group, buckets[group], region, sort));

@@ -4,6 +4,9 @@ import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 import { gameLaunches } from './launches.js';
 import { dateStart } from './series.js';
 import { shortDate } from './trend-verdict.js';
+import { earlyAfterName, earlyPlay, taipeiClock } from '../detail/store.js';
+
+export { editionName, taipeiClock } from '../detail/store.js';
 
 // 快上市 (開台選題, called 上市前就有人在播 until 11-30): games before their
 // launch (the Steam or IGDB date; an Early Access game launches when Early
@@ -96,38 +99,25 @@ export function prereleaseMeta(record, date) {
   return parts.join('・');
 }
 
-const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-/** "12/01 00:00" in Taiwan time. */
-export const taipeiClock = at => clock.format(new Date(at)).replace(/\s+/, ' ');
-
-/** An edition's name without the game's name in front or Steam's pre-purchase note behind. */
-export function editionName(edition, names = []) {
-  let text = String(edition).replace(/\s+with\s+pre-?purchase\s+bonus$/i, '').trim();
-  for (const name of [...new Set(names.filter(Boolean).map(String))].sort((a, b) => b.length - a.length)) {
-    if (text.length > name.length && text.toLocaleLowerCase().startsWith(name.toLocaleLowerCase())) {
-      const rest = text.slice(name.length).replace(/^[\s:：\-–—]+/, '');
-      if (rest) { text = rest; break; }
-    }
-  }
-  return text;
-}
-
 /**
  * Steam Advance Access on a 快上市 card: "想搶先：買 Commander Edition，12/01
  * 00:00 起可以播", or once open "想搶先：買 Commander Edition 已經可以播
  * （12/01 00:00 起）". Empty without access before the launch.
  */
 export function earlyPlayText(access, names, launchAt, now) {
-  if (!access || !Number.isFinite(access.startsAt) || !(access.startsAt < launchAt) || !(now < launchAt)) return '';
-  const editions = access.editions.map(edition => editionName(edition, names)).filter(Boolean).join(' 或 ');
+  const play = earlyPlay(access, launchAt, names, now);
+  if (!play) return '';
   // A space only before a Latin name: 「買 Commander Edition」 but 「買怪物大師版」.
-  const buy = editions ? `買${/^[A-Za-z0-9]/.test(editions) ? ' ' : ''}${editions}` : '買高級版';
-  return now >= access.startsAt ? `想搶先：${buy} 已經可以播（${taipeiClock(access.startsAt)} 起）` : `想搶先：${buy}，${taipeiClock(access.startsAt)} 起可以播`;
+  const buy = play.edition ? `買${/^[A-Za-z0-9]/.test(play.edition) ? ' ' : ''}${play.edition}` : '買高級版';
+  return play.open ? `想搶先：${buy} 已經可以播（${taipeiClock(play.startsAt)} 起）` : `想搶先：${buy}，${taipeiClock(play.startsAt)} 起可以播`;
 }
 
-/** "進擊的巨人３ 數位豪華版 12/07 09:00 起（12/10 上市）" for the group's note on games nobody streams yet. */
-export function earlyPlayNote(name, access, names, launch) {
-  const editions = access.editions.map(edition => editionName(edition, names)).filter(Boolean);
-  const edition = editions.join(' 或 ');
-  return `${name}${edition ? ` ${edition}` : ''} ${taipeiClock(access.startsAt)} 起（${shortDate(launch.date)} ${launch.label}）`;
+/**
+ * The reminder above 開台選題's list for one game: "進擊的巨人３ 數位豪華版
+ * 12/07 09:00 起（12/10 上市・還沒人播）"; 還沒人播 when no hour reached
+ * 100 viewers in the last three days (not in 快上市).
+ */
+export function earlyPlayNote(name, play, launch, streamed) {
+  const text = `${name}${earlyAfterName(play, launch.label)}`;
+  return streamed ? text : text.replace(/）$/, '・還沒人播）');
 }

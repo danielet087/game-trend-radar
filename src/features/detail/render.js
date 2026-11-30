@@ -1,6 +1,7 @@
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
 import { hasChineseName } from './overview.js';
 import { consoleMedia } from './media.js';
+import { earlyHeroText, earlyPlay, steamReleaseAt } from './store.js';
 
 // Long descriptions (console summaries) open as four lines with a toggle.
 const CLAMP_CHARS = 180;
@@ -74,6 +75,19 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     });
   }
 
+  // Under the release day (11-30, the owner's ask): the Steam edition that
+  // plays before the launch and from when; 平台版本 keeps the full note.
+  function renderHeroEarly(game, store) {
+    const line = $("gameHeroEarly");
+    if (!line) return;
+    const releaseAt = steamReleaseAt(game) ?? store?.release?.at ?? NaN;
+    const play = !game.delayed && store?.advanceAccess
+      ? earlyPlay(store.advanceAccess, releaseAt, [game.name, game.nameEn], ctx.now?.() ?? Date.now()) : null;
+    const consoles = (Array.isArray(game.releases) ? game.releases : []).some(row => row?.platform && row.platform !== "Steam");
+    line.textContent = play ? earlyHeroText(play, consoles ? "Steam " : "") : "";
+    line.hidden = !play;
+  }
+
   function render(game, data, pending = false, extras = {}) {
     const unchangedArt = state.currentGame?.art === game.art && state.currentGame?.art2x === game.art2x;
     state.currentGame = game;
@@ -106,6 +120,7 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     );
     $("gameGenres").hidden = !game.genres.length;
     const hero = renderHeroRelease(game);
+    renderHeroEarly(game, extras.store);
     renderHeroChips(game, hero.days);
     const targets = versions?.render(game, extras.store, hero.date) || [];
     // A Steam version the radar does not measure leads with the console interest it has.
