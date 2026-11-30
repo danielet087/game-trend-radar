@@ -1,4 +1,10 @@
-import { earlyAfterName, taipeiClock, taipeiDay } from './store.js';
+import { buyText, earlySoon, launchWord, openingWords, taipeiDate, taipeiDayWeek, taipeiHour, taipeiWeekday } from './store.js';
+
+// Steam early play in the tickers of the home page, 我的收藏 and 開台選題 and
+// in their lists (2026-11-30, the owner: "到底是前面日期 還是後面日期").
+// Every date says what it is: a ticker line has one date (the window's
+// opening time, or once open the launch); the list puts the two side by side
+// on a line, 提前玩 first, 早 N 天 between.
 
 const make = (tag, className = '', text = null) => {
   const element = document.createElement(tag);
@@ -7,30 +13,121 @@ const make = (tag, className = '', text = null) => {
   return element;
 };
 
+const yearOf = at => taipeiDate(at).slice(0, 4);
+
 /**
- * One entry of an early-play ticker (shared/flip-ticker.js): when it opens
- * (or 已開放), the game, the edition and the launch day, with the whole
- * sentence in its title (or `sentence`). `extra` adds a flag such as
- * 還沒人播; `href` makes it a link. Returns a factory, item(clone) → element.
+ * The whole entry in words, for its title and for screen readers:
+ * 「進擊的巨人３：買數位豪華版，12/07（一）09:00 起可以玩，比正式上市早 3 天」,
+ * once open 「…：買數位豪華版，現在就能玩，12/10（四）正式上市」.
  */
-export function earlyTickerItem({ name, play, launch = '上市', href = '', extra = '', sentence = '' }) {
+export function earlySentence({ name, play, verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
+  const buy = buyText(play.edition), word = launchWord(launch);
+  const text = play.open ? `${name}：${buy}，現在就能${verb}，${taipeiDayWeek(play.releaseAt, yearOf(now))}${word}`
+    : `${name}：${buy}，${taipeiDayWeek(play.startsAt, yearOf(now))}${taipeiHour(play.startsAt)} 起可以${verb}，比${word}早 ${play.lead}`;
+  return extra ? `${text}・${extra}` : text;
+}
+
+/**
+ * One line of a ticker (shared/flip-ticker.js), as a factory item(clone) →
+ * element: 「12/02（三）01:00 開放」 (開台選題: 可以播), the name, then
+ * 「買怪物大師版・比正式上市早 2 天」; once open 「現在可以玩」 and
+ * 「買 Commander Edition・12/04（五）正式上市」. Phones keep the day and the
+ * name. `extra` adds a flag such as 還沒人播; `href` makes it a link.
+ */
+export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
+  const buy = buyText(play.edition), word = launchWord(launch), year = yearOf(now);
+  const sentence = earlySentence({ name, play, verb, launch, extra, now });
   return clone => {
     const item = make(href ? 'a' : 'span', 'flip-ticker-item');
     if (href) item.href = href;
-    // 「12/07 09:00 起」; phones drop the hour to leave the name its room.
-    const when = make('span', `flip-ticker-when${play.open ? ' is-open' : ''}`, play.open ? '已開放' : null);
+    const when = make('span', `flip-ticker-when${play.open ? ' is-open' : ''}`, play.open ? `現在可以${verb}` : null);
     if (!play.open) {
-      const clock = taipeiClock(play.startsAt);
-      when.append(clock.slice(0, 5), make('span', 'flip-ticker-time', ` ${clock.slice(6)}`), ' 起');
+      const day = taipeiDayWeek(play.startsAt, year);
+      when.append(day.replace(/（.）$/, ''), make('span', 'flip-ticker-week', `（${taipeiWeekday(play.startsAt)}）`),
+        make('span', 'flip-ticker-time', taipeiHour(play.startsAt)), verb === '播' ? ' 可以播' : ' 開放');
     }
-    item.append(when,
-      make('span', 'flip-ticker-name', name),
-      ...(play.edition ? [make('span', 'flip-ticker-edition', play.edition)] : []),
-      make('span', 'flip-ticker-meta', `${taipeiDay(play.releaseAt)} ${launch}`),
+    item.append(when, make('span', 'flip-ticker-name', name),
+      make('span', 'flip-ticker-meta', play.open ? `${buy}・${taipeiDayWeek(play.releaseAt, year)}${word}` : `${buy}・比${word}早 ${play.lead}`),
       ...(extra ? [make('span', 'flip-ticker-flag', extra)] : []));
-    const words = sentence || `${name}${earlyAfterName(play, launch)}`;
-    item.title = words;
-    if (!clone) item.setAttribute('aria-label', words);
+    item.title = sentence;
+    if (!clone) item.setAttribute('aria-label', sentence);
     return item;
   };
+}
+
+const ARROW = 'M0 0l8 5-8 5z';
+
+function arrow() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 8 10');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ARROW);
+  svg.append(path);
+  return svg;
+}
+
+function earlyRow({ name, play, href = '', extra = '', launch = '上市' }, { now, verb }) {
+  const row = make('li', `early-row${play.open ? ' is-open' : ''}`);
+  const head = make('div', 'early-row-head');
+  const title = make('p', 'early-row-title');
+  const label = make(href ? 'a' : 'span', 'early-row-name', name);
+  if (href) label.href = href;
+  const buy = make('span', 'early-row-buy', '要買 ');
+  buy.append(make('strong', '', play.edition || '高級版'));
+  title.append(label, buy);
+  head.append(title);
+  const status = play.open ? `現在就能${verb}` : earlySoon(play, now) ? openingWords(play.startsAt, now) : '';
+  if (status || extra) {
+    const pills = make('span', 'early-row-pills');
+    if (status) pills.append(make('span', `early-pill ${play.open ? 'is-open' : 'is-soon'}`, status));
+    if (extra) pills.append(make('span', 'early-pill is-flag', extra));
+    head.append(pills);
+  }
+  // 提前玩 12/02（三）01:00 ── 早 2 天 ──▶ 正式上市 12/04（五）; phones stand it up.
+  const year = yearOf(play.startsAt);
+  const line = make('p', 'early-line');
+  const start = make('span', `early-line-start${play.open ? ' is-open' : ''}`);
+  start.append(make('span', 'early-dot'), `提前玩 ${taipeiDayWeek(play.startsAt, year)}${taipeiHour(play.startsAt)}`);
+  const gap = make('span', 'early-line-gap');
+  gap.append(make('span', 'early-rule'), `早 ${play.lead}`, make('span', 'early-rule'), arrow());
+  const end = make('span', 'early-line-launch');
+  end.append(make('span', 'early-dot'), `${launchWord(launch)} ${taipeiDayWeek(play.releaseAt, year)}`);
+  line.append(start, gap, end);
+  row.append(head, line);
+  return row;
+}
+
+const GROUPS = [['open', verb => `現在就能${verb}`], ['soon', () => '7 天內開放'], ['later', () => '之後']];
+
+/**
+ * The list behind 全部 N 款 (the owner picked A on 2026-11-30): 現在就能玩,
+ * 7 天內開放 and 之後, soonest first; a line for each year after the
+ * current one, so the days can go without it. `entries`: { name, play,
+ * href?, extra?, launch? }.
+ */
+export function earlyList(entries, { now = Date.now(), verb = '玩' } = {}) {
+  const groups = new Map(GROUPS.map(([key]) => [key, []]));
+  for (const entry of entries) groups.get(entry.play.open ? 'open' : earlySoon(entry.play, now) ? 'soon' : 'later').push(entry);
+  return GROUPS.flatMap(([key, title]) => {
+    const list = groups.get(key);
+    if (!list.length) return [];
+    const section = make('section', 'early-group');
+    section.dataset.group = key;
+    const heading = make('h3', 'early-group-title', title(verb));
+    heading.append(make('span', 'early-group-count', `${list.length} 款`));
+    section.append(heading);
+    let shown = yearOf(now), ol = null;
+    for (const entry of list) {
+      const year = yearOf(entry.play.startsAt);
+      if (year !== shown) {
+        section.append(make('p', 'early-year', `${year} 年`));
+        shown = year;
+        ol = null;
+      }
+      if (!ol) section.append(ol = make('ol', 'early-list'));
+      ol.append(earlyRow(entry, { now, verb }));
+    }
+    return [section];
+  });
 }

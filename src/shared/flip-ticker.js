@@ -35,14 +35,17 @@ export function hideClone(element) {
 }
 
 /**
+ * `shortLabel` stands in for the label on phones; `lead(count)` is a line
+ * under the list's title.
  * @param {HTMLElement} root
- * @param {{ label: string, title: string, note?: string, unit?: string }} options
+ * @param {{ label: string, shortLabel?: string, title: string, lead?: ((count: number) => string) | null, note?: string, unit?: string }} options
  */
-export function createFlipTicker(root, { label, title, note = '', unit = '款' }) {
+export function createFlipTicker(root, { label, shortLabel = '', title, lead = null, note = '', unit = '款' }) {
   const id = root.id || 'flipTicker';
   const heading = make('h2', 'flip-ticker-label');
   heading.id = `${id}Title`;
-  heading.append(icon(), make('span', '', label));
+  heading.append(icon(), make('span', shortLabel ? 'flip-ticker-label-long' : '', label),
+    ...(shortLabel ? [make('span', 'flip-ticker-label-short', shortLabel)] : []));
   const viewport = make('div', 'flip-ticker-viewport'), track = make('div', 'flip-ticker-track');
   viewport.append(track);
   const pause = make('button', 'flip-ticker-pause');
@@ -56,9 +59,12 @@ export function createFlipTicker(root, { label, title, note = '', unit = '款' }
   dialogTitle.id = `${id}DialogTitle`;
   close.type = 'button';
   close.setAttribute('aria-label', `關閉${label}清單`);
-  head.append(dialogTitle, close);
-  const list = make('ol', 'flip-ticker-list');
-  dialog.append(head, list, ...(note ? [make('p', 'flip-ticker-note', note)] : []));
+  const headText = make('div', 'flip-ticker-dialog-text'), leadLine = lead ? make('p', 'flip-ticker-lead') : null;
+  headText.append(dialogTitle, ...(leadLine ? [leadLine] : []));
+  head.append(headText, close);
+  // The entries as they run, unless render() is given a list of its own.
+  const list = make('ol', 'flip-ticker-list'), body = make('div', 'flip-ticker-body');
+  dialog.append(head, body, ...(note ? [make('p', 'flip-ticker-note', note)] : []));
   root.classList.add('flip-ticker');
   root.setAttribute('aria-labelledby', heading.id);
   root.replaceChildren(heading, viewport, pause, more, dialog);
@@ -128,11 +134,13 @@ export function createFlipTicker(root, { label, title, note = '', unit = '款' }
 
   return {
     /**
-     * Shows `items` (factories); the same `itemsKey` as last time keeps the ticker where it is.
+     * Shows `items` (factories); the same `itemsKey` as last time keeps the
+     * ticker where it is. `listNodes` replaces the list of the entries.
      * @param {Array<(clone: boolean) => HTMLElement>} items
      * @param {string | null} [itemsKey]
+     * @param {Node[] | null} [listNodes]
      */
-    render(items, itemsKey = null) {
+    render(items, itemsKey = null, listNodes = null) {
       if (itemsKey !== null && itemsKey === key && entries.length) return;
       key = itemsKey;
       cancelFlip();
@@ -142,7 +150,12 @@ export function createFlipTicker(root, { label, title, note = '', unit = '款' }
       track.replaceChildren(...(entries.length ? [entries[0](false)] : []));
       more.replaceChildren(make('span', 'flip-ticker-more-text', `全部 ${entries.length} ${unit}`), make('span', '', ' ↗'));
       more.setAttribute('aria-label', `看全部 ${entries.length} ${unit}${label}`);
-      list.replaceChildren(...entries.map(item => { const row = make('li'); row.append(item(false)); return row; }));
+      if (leadLine && lead) leadLine.textContent = lead(entries.length);
+      if (listNodes) body.replaceChildren(...listNodes);
+      else {
+        list.replaceChildren(...entries.map(item => { const row = make('li'); row.append(item(false)); return row; }));
+        body.replaceChildren(list);
+      }
       if (!entries.length && dialog.open) dialog.close();
       sync();
     },

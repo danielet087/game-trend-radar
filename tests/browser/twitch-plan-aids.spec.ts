@@ -295,14 +295,20 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(group.locator('.flip-ticker')).toHaveCount(0);
   const early = page.locator('#planEarlyPlay');
   await expect(page.locator('#planEarlyPlay + #streamTrendResults')).toHaveCount(1);
-  await expect(early.locator('.flip-ticker-label')).toHaveText('想搶先開播');
-  await expect(early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])')).toHaveAttribute('aria-label', '上市前大作 豪華版 12/01 00:00 起（12/03 上市）');
+  await expect(early.locator('.flip-ticker-label-long')).toHaveText('想搶先開播');
+  await expect(early.locator('.flip-ticker-label-short')).toBeHidden();
+  // One date a line: the opening time and how early (whichever runs now; it flips on real time here).
+  await expect(early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])')).toHaveAttribute('aria-label',
+    /^(上市前大作：買豪華版，12\/01（二）00:00 起可以播，比正式上市早 2 天|高級版先玩：買數位豪華版，12\/07（一）09:00 起可以播，比正式上市早 3 天・還沒人播)$/);
   await early.locator('.flip-ticker-more').click();
-  await expect(early.locator('dialog h2')).toHaveText('想搶先開播：可以買高級版提前玩');
-  expect(await early.locator('dialog li .flip-ticker-item').evaluateAll(items => items.map(item => item.getAttribute('aria-label'))))
-    .toEqual(['上市前大作 豪華版 12/01 00:00 起（12/03 上市）', '高級版先玩 數位豪華版 12/07 09:00 起（12/10 上市・還沒人播）']);
-  await expect(early.locator('dialog li .flip-ticker-flag')).toHaveText(['還沒人播']);
-  await expect(early.locator('.flip-ticker-note')).toHaveText('資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。');
+  await expect(early.locator('.flip-ticker-dialog-head h2')).toHaveText('想搶先開播：可以買高級版提前玩');
+  await expect(early.locator('.flip-ticker-lead')).toHaveText('2 款・資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項');
+  expect(await early.locator('dialog .early-row').evaluateAll(rows => rows.map(row => [row.querySelector('.early-row-name')?.textContent,
+    row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
+    row.querySelector('.early-line')?.textContent]))).toEqual([
+    ['上市前大作', '要買 豪華版', '明天開放', '提前玩 12/01（二）00:00早 2 天正式上市 12/03（四）'],
+    ['高級版先玩', '要買 數位豪華版', '7 天後開放|還沒人播', '提前玩 12/07（一）09:00早 3 天正式上市 12/10（四）']]);
+  await expect(early.locator('.flip-ticker-note')).toHaveText('時間都是台灣時間。');
   await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
   // 全部追蹤 and the chip count it; Steam 近期上市 does not hold it before the release.
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
