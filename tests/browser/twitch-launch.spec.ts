@@ -73,7 +73,8 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   // A dark horse past 3,000 a day is worth streaming; the label rides along.
   const horse = page.locator('.tw-plan-card[data-game="2"]');
   await expect(horse).toHaveAttribute('data-group', 'hot');
-  await expect(horse.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '黑馬候選']);
+  // Twenty Chinese viewers an hour: the Chinese region is still open.
+  await expect(horse.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '黑馬候選', '中文區還沒什麼人播']);
   await page.locator('#planInfoButton').click();
   await page.locator('#planInfo .tw-info-more summary').click();
   await expect(page.locator('#streamLaunchRule')).toContainText('首 24 小時有 300 人、最近一天有 200 人以上');

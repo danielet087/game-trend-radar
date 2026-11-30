@@ -6,11 +6,13 @@ import { HOUR } from './metrics.js';
 import { compactCount, shortDate } from './trend-verdict.js';
 import { SLOT_DEFAULTS, VIEWER_CHOICES, busiestSlot, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from './stream-slot-model.js';
 import { TRIAL_MIN_DAYS } from './stream-planning-model.js';
+import { onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 
 // 什麼時候開: the viewer's usual audience and stream slot (60 viewers and
 // 11:00～15:00 by default), its typical numbers and rank, and one other slot
 // of the same length to compare (by default the busiest one that does not
-// overlap).
+// overlap). The audience and slot are 我的台 (my-channel.js), shared with
+// 開台選題; the address keeps this page's own choice too.
 
 const hh = hour => `${String(hour).padStart(2, '0')}:00`;
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
@@ -37,15 +39,15 @@ function options(select, values, label) {
   }));
 }
 
-export function createStreamSlots({ $, params, onChange, onRank }) {
+export function createStreamSlots({ $, params, onChange, onRank, signal }) {
   const panel = $('slotPanel'), tiles = $('slotTiles'), rankLine = $('slotRank'), status = $('slotStatus'), info = $('slotInfo');
   const viewersSelect = $('slotViewers'), startSelect = $('slotStart'), endSelect = $('slotEnd'), compareSelect = $('slotCompare');
   options(viewersSelect, VIEWER_CHOICES, value => `${value} 人`);
   options(startSelect, Array.from({ length: 24 }, (_, i) => i), hh);
   options(endSelect, Array.from({ length: 24 }, (_, i) => i + 1), hh);
-  const chosen = Number(params.get('slot_viewers'));
-  viewersSelect.value = String(VIEWER_CHOICES.includes(chosen) ? chosen : SLOT_DEFAULTS.viewers);
-  const initial = slotOf(params.get('slot_start'), params.get('slot_end'));
+  const saved = readMyChannel(), chosen = Number(params.get('slot_viewers'));
+  viewersSelect.value = String(VIEWER_CHOICES.includes(chosen) ? chosen : saved.viewers);
+  const initial = slotOf(params.get('slot_start') ?? String(saved.start), params.get('slot_end') ?? String(saved.end));
   startSelect.value = String(initial.start); endSelect.value = String(initial.end);
   let current = null, region = 'global', request = 0;
 
@@ -122,15 +124,26 @@ export function createStreamSlots({ $, params, onChange, onRank }) {
     if (value === String(fallback)) params.delete(key); else params.set(key, value);
     onChange();
   }
-  viewersSelect.addEventListener('change', () => { change('slot_viewers', viewersSelect.value, SLOT_DEFAULTS.viewers); render(); });
+  // 我的台 follows this page's choice, and this page follows a change made on 開台選題.
+  const remember = () => saveMyChannel({ viewers: Number(viewersSelect.value), ...slot() });
+  viewersSelect.addEventListener('change', () => { change('slot_viewers', viewersSelect.value, SLOT_DEFAULTS.viewers); remember(); render(); });
   for (const [select, key, fallback] of [[startSelect, 'slot_start', SLOT_DEFAULTS.start], [endSelect, 'slot_end', SLOT_DEFAULTS.end]]) {
     select.addEventListener('change', () => {
       const value = slot();
       startSelect.value = String(value.start); endSelect.value = String(value.end);
       change(key, select.value, fallback);
-      compareOptions(); render();
+      remember(); compareOptions(); render();
     });
   }
+  onMyChannelChange(channel => {
+    const same = Number(viewersSelect.value) === channel.viewers && slot().start === channel.start && slot().end === channel.end;
+    if (same) return;
+    viewersSelect.value = String(channel.viewers);
+    startSelect.value = String(channel.start); endSelect.value = String(channel.end);
+    for (const [key, value, fallback] of [['slot_viewers', channel.viewers, SLOT_DEFAULTS.viewers], ['slot_start', channel.start, SLOT_DEFAULTS.start],
+      ['slot_end', channel.end, SLOT_DEFAULTS.end]]) if (params.has(key) || value !== fallback) change(key, String(value), fallback);
+    compareOptions(); render();
+  }, signal);
   compareSelect.addEventListener('change', () => { change('slot_compare', compareSelect.value, 'auto'); render(); });
   compareOptions();
 

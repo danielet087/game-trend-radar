@@ -26,8 +26,10 @@
             <p><strong>中文區・每天</strong>：只算中文直播，取一天裡第 4 多人的那一小時（至少 4 個小時有這麼多人）；線是最近 7 天，線的高度至少代表 100 人，人少時的小起伏畫得很平。</p>
             <p id="planInfoBusiest">數字下面是最近 3 天比前 3 天；紀錄還不到 6 天、不能這樣比時，改放那天最多人的一小時。</p>
             <p id="planInfoHours">上市當天還沒有完整的一天時，格子先放上市以來每小時的中間值和在播台數，標「每小時」。</p>
-            <p id="planInfoNow"><strong>現在</strong>：最新一次快照（每小時一次）裡的總觀眾、在播台數和每台中位數，照「地區」看全球或中文區。每台中位數只算追隨者超過 1,000、觀眾至少 10 人的台，括號是這種台有幾台。看過去的日期時寫「當時」，是那天最後一次快照。</p>
-            <p id="planInfoSorts"><strong>現在的排序</strong>：每組裡照這一小時的數字排。「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
+            <p id="planInfoNow"><strong>現在</strong>：最新一次快照（每小時一次）裡的總觀眾、在播台數和每台中位數，照「地區」看全球或中文區。每台中位數只算追隨者超過 1,000、觀眾至少 10 人的台，括號是這種台有幾台。總觀眾 100 人以上、2 台以上，而最大一台占一半以上時，後面加「最大一台占幾 %」：人多半在同一台，換一台開不一定看得到這麼多人。看過去的日期時寫「當時」，是那天最後一次快照。</p>
+            <p id="planInfoChannel"><strong>你開的話</strong>：照「我的台」的平常同時觀眾和開台時段，算平常觀眾跟你差不多的台在這段時間開，常見排第幾（最近 7 個已結束日，至少 3 天）；紀錄不到 3 天時先看最近一個小時。排進前 10 名、這段又有你平常人數 2 倍以上在看時，標成深色。設定存在這個瀏覽器，遊戲頁「什麼時候開」也用同一組。</p>
+            <p id="planInfoSorts"><strong>排序</strong>：「我開的話排得前面」先放你排得進前 10 名、這段又有你平常人數 2 倍以上在看的遊戲，照這段的人數多到少；接著照名次；這段看的人比你平常人數還少的放最後。現在的排序照這一小時的數字排；「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
+            <p id="planInfoTags"><strong>中文區還沒什麼人播</strong>：全球值得開、試播或黑馬，但最近 3 天中文台沒有一個小時到 50 人。<strong>中文區多半是一台在播</strong>：最近一天中文區有熱度，但一半以上的小時裡 8 成以上的人在同一台；回測裡這種隔天通常只剩 1 成的人。</p>
             <p id="planInfoSources"><strong>來源</strong>：全部追蹤是 Twitch 熱門新作加上 Steam 近期上市；IGDB 推算命中是距 IGDB 首次發售未滿 30 天；所有觀測是這次快照裡的每個類別。</p>
             <p id="planInfoDetail">卡片只寫結論；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。</p>
             <p>兩區建議不同時，卡片上分開標出。</p>
@@ -60,7 +62,7 @@
           </button>
           <div class="tw-plan-filters" id="planFilters">
             <label>地區<select id="audienceRegion"><option value="global">全球優先</option><option value="zh">中文區優先</option></select></label>
-            <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="viewers">每天人數多到少</option><option value="change">最近變多</option><option value="now">現在觀眾最多</option><option value="streamers">現在開台最多</option><option value="median">每台中位數最高</option></select></label>
+            <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="mine">我開的話排得前面</option><option value="viewers">每天人數多到少</option><option value="change">最近變多</option><option value="now">現在觀眾最多</option><option value="streamers">現在開台最多</option><option value="median">每台中位數最高</option></select></label>
             <label>日期<input id="streamDate" type="date" aria-label="觀測日期（台灣）"></label>
             <button id="streamRefresh" type="button" class="tw-plan-refresh">重新讀取</button>
             <a class="tw-plan-link" href="./growth.html?period=future">找待上市遊戲 →</a>
@@ -73,15 +75,37 @@
               <button type="button" data-source="all" aria-pressed="false">所有觀測<span class="tw-plan-source-count"></span></button>
             </div>
           </div>
+          <div class="tw-plan-channel" id="planChannel" role="group" aria-labelledby="planChannelLabel">
+            <span class="tw-plan-channel-label" id="planChannelLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg>我的台</span>
+            <button type="button" class="tw-plan-channel-toggle" id="planChannelToggle" aria-expanded="false" aria-controls="planChannelFields"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg><strong>我的台</strong><span id="planChannelSummary">平常 60 人・11:00～15:00</span><span class="tw-plan-channel-edit" aria-hidden="true">改 ›</span></button>
+            <div class="tw-plan-channel-fields" id="planChannelFields">
+              <label>平常同時觀眾<select id="planChannelViewers"></select></label>
+              <label>開台時段<select id="planChannelStart" aria-label="開台時段從"></select>～<select id="planChannelEnd" aria-label="開台時段到"></select></label>
+              <p class="tw-plan-channel-note">每張卡片算「你開的話排第幾」；遊戲頁「什麼時候開」也用這組設定，改一邊另一邊跟著變。</p>
+            </div>
+          </div>
         </div>
         <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
           <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="pre" aria-pressed="false">上市前有人播<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
         </nav>
+        <section id="planChanges" class="tw-plan-changes" aria-labelledby="planChangesTitle" hidden>
+          <div class="tw-plan-changes-head">
+            <h2 id="planChangesTitle">比昨天</h2>
+            <span class="tw-plan-changes-range" id="planChangesRange"></span>
+            <button type="button" class="tw-plan-changes-fold" id="planChangesFold" aria-expanded="true" aria-controls="planChangesBody">收起</button>
+          </div>
+          <div id="planChangesBody" class="tw-plan-changes-body">
+            <ul id="planChangesList" class="tw-plan-changes-list"></ul>
+            <button type="button" class="tw-plan-changes-more" id="planChangesMore" hidden></button>
+            <p class="tw-plan-changes-note">收藏的遊戲有變化時排在最前面。收起後今天都不再展開，明天有新的比對時再打開。</p>
+          </div>
+        </section>
         <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>
         <section id="streamArchiveMatches" class="tw-plan-archive" aria-labelledby="streamArchiveTitle" hidden>
           <h2 id="streamArchiveTitle">其他遊戲</h2>

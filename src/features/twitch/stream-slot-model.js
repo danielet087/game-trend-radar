@@ -110,7 +110,7 @@ export function slotStats(index, chunks, gameId, period, slot, region, viewers) 
 // and the channels above `viewers` in each region then.
 export const LATEST_HOURS = 3;
 
-/** The latest hour's rank in both regions ({ at, global, zh }, each a channelsAboveRange), or null. */
+/** The latest hour's rank in both regions ({ at, global, zh }, each a channelsAboveRange) and its viewers, or null. */
 export function latestRanks(index, chunks, gameId, now, viewers) {
   if (index.games[gameId]?.tracking_status === 'ended' || !Number.isFinite(now)) return null;
   const top = now - now % HOUR;
@@ -121,7 +121,7 @@ export function latestRanks(index, chunks, gameId, now, viewers) {
     if (!global) continue;
     const [zh] = seriesRows(index, chunks, gameId, at, at, 'zh');
     const chinese = counts(zh) ? channelsAboveRange(zh.streamer_counts_above_viewers, viewers) : null;
-    return { at, global, zh: chinese };
+    return { at, global, zh: chinese, viewers: { global: row.viewer_count, zh: chinese ? zh.viewer_count : null } };
   }
   return null;
 }
