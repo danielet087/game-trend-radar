@@ -5,9 +5,9 @@ import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 import { latestRanks } from '../src/features/twitch/stream-slot-model.js';
 import { MY_CHANNEL_KEY, channelKey, channelOf, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
 import { channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from '../src/features/twitch/plan-ranks.js';
-import { editionName, earlyPlayNote, earlyPlayText, prereleaseActivity, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
+import { PRE_CALLS, editionName, earlyPlayNote, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
 import { chineseConcentration, chineseGap, largestShare } from '../src/features/twitch/plan-tags.js';
-import { dailyChanges, namesText, statusOf, verdictChange } from '../src/features/twitch/plan-changes.js';
+import { ACTIONABLE, changeMark, planGroup, recomputedGroups, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
 import { planGame } from '../src/features/twitch/plan-game.js';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
@@ -125,6 +125,11 @@ test('上市前 activity is the last three days with an hour of 100 viewers, and
   assert.deepEqual(prereleaseTags(activity), ['broad']);
   assert.deepEqual(prereleaseTags({ peak:{ viewers:6576, channels:6 }, zh:{ viewers:0 } }), ['narrow']);
   assert.deepEqual(prereleaseTags({ peak:{ viewers:111, channels:4 }, zh:{ viewers:93 } }), ['zh']);
+  // 快上市's one conclusion: plan the launch day only when many channels carried the busiest hour.
+  assert.equal(prereleaseCall(activity), 'plan');
+  assert.equal(prereleaseCall({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } }), 'wait');
+  assert.equal(prereleaseCall({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } }), 'wait');
+  assert.deepEqual(PRE_CALLS, { plan:'上市當天可以排', wait:'上市當天再看' });
   const quiet = hours(top + HOUR, 72, () => ({ viewer_count:99, streamer_count:1 }));
   assert.equal(prereleaseActivity(quiet, projectRows(quiet, 'zh'), now), null);
   // An hour collected after `now` does not count.
@@ -142,11 +147,11 @@ test('上市前 cards say when the game launches, who streams it already and whi
   assert.equal(editionName('Deluxe Edition', names), 'Deluxe Edition');
   const access = { startsAt:Date.parse('2026-11-30T16:00:00Z'), editions:['Warhammer 40,000: Dawn of War IV Commander Edition'] };
   const launchAt = Date.parse('2026-12-03T16:00:00Z');
-  assert.equal(earlyPlayText(access, names, launchAt, now), '買 Commander Edition：12/01 00:00 起可以先玩');
-  assert.equal(earlyPlayText(access, names, launchAt, Date.parse('2026-12-02T00:00:00Z')), '買 Commander Edition 已經可以先玩（12/01 00:00 起）');
+  assert.equal(earlyPlayText(access, names, launchAt, now), '想搶先：買 Commander Edition，12/01 00:00 起可以播');
+  assert.equal(earlyPlayText(access, names, launchAt, Date.parse('2026-12-02T00:00:00Z')), '想搶先：買 Commander Edition 已經可以播（12/01 00:00 起）');
   assert.equal(earlyPlayText(access, names, launchAt, launchAt), '');
-  assert.equal(earlyPlayText({ ...access, editions:[] }, names, launchAt, now), '買高級版：12/01 00:00 起可以先玩');
-  assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '買怪物大師版：12/01 00:00 起可以先玩');
+  assert.equal(earlyPlayText({ ...access, editions:[] }, names, launchAt, now), '想搶先：買高級版，12/01 00:00 起可以播');
+  assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '想搶先：買怪物大師版，12/01 00:00 起可以播');
   assert.equal(earlyPlayNote('進擊的巨人３', { startsAt:Date.parse('2026-12-07T01:00:00Z'), editions:['進擊的巨人３ 數位豪華版 with Pre-purchase Bonus'] },
     ['進擊的巨人３'], { date:'2026-12-10', label:'上市' }), '進擊的巨人３ 數位豪華版 12/07 09:00 起（12/10 上市）');
 });
@@ -180,39 +185,20 @@ test('the Chinese tags: hardly any Chinese audience for a game worth streaming, 
 
 const v = (group, label) => ({ group, label });
 
-test('比昨天 lists verdicts that moved, first judgements, the 上市前 group and the games that joined or left', () => {
-  assert.equal(statusOf(v('hot', '開始降溫')), 'cooling');
-  assert.equal(verdictChange(v('skip', '零星有熱度'), v('skip', '熱度偏低'), 'zh'), null);
-  assert.equal(verdictChange(v('hot', '回到高檔'), v('hot', '還很熱'), 'global'), null);
-  assert.equal(verdictChange(v('hot', '還很熱'), v('unknown', '資料不足'), 'global'), null);
-  assert.deepEqual(verdictChange(v('hot', '還很熱'), v('hot', '開始降溫'), 'zh'), { kind:'cooling', from:'還很熱', to:'開始降溫' });
-  assert.equal(verdictChange(v('unknown', '剛開始記錄'), v('skip', '熱度偏低'), 'zh'), null);
-  const day = (global, zh, pre = false) => ({ global, zh, pre });
-  const games = [
-    { id:'shred', name:'SHRED A BILLION', before:day(v('skip', '先不用排'), v('hot', '有熱度')), after:day(v('trial', '值得試播'), v('hot', '開始降溫')) },
-    { id:'noa', name:'No Asteroids', before:day(v('hot', '開始降溫'), v('skip', '熱度偏低')), after:day(v('cooled', '已退燒'), v('skip', '熱度偏低')) },
-    ...['PC Store Together', 'Zombies', 'TEMPPAL'].map(name => ({ id:name, name,
-      before:day(v('unknown', '剛開始記錄'), v('unknown', '剛開始記錄')), after:day(v('skip', '先不用排'), v('skip', '熱度偏低')) })),
-    { id:'hunger', name:'HUNGER', before:day(v('hot', '開始降溫'), v('skip', '熱度偏低')), after:day(v('hot', '開始降溫'), v('skip', '熱度偏低'), true) },
-    { id:'guns', name:'末世神槍', before:day(v('skip', '還沒上市'), v('skip', '熱度偏低'), true), after:day(v('skip', '還沒上市'), v('skip', '熱度偏低'), true) },
-    { id:'hela', name:'Hela', before:day(v('skip', '還沒上市'), v('skip', '熱度偏低'), true), after:day(v('trial', '等首日數據'), v('unknown', '剛開始記錄')) },
-    { id:'scam', name:'Scam With Your Friends', saved:true, before:null, after:day(v('unknown', '剛開始記錄'), v('unknown', '剛開始記錄')) },
-  ];
-  const listed = { yesterday:new Set(['shred', 'noa', 'PC Store Together', 'Zombies', 'TEMPPAL', 'guns']),
-    today:new Set(['shred', 'noa', 'PC Store Together', 'Zombies', 'TEMPPAL', 'guns', 'hela', 'scam']) };
-  const removed = [{ id:'queen', name:"Queen's Domain", ended:true }];
-  const lines = dailyChanges({ games, listed, removed });
-  assert.deepEqual(lines.map(line => line.badge), ['新加入 1 款', '值得試播 +1', '確認退燒 +1', '開始降溫 +1', '上市前有人播 +1', '上市了', '判斷出來了', '不再列出 1 款']);
-  assert.deepEqual(lines.map(line => namesText(line.games)), ['Scam With Your Friends', 'SHRED A BILLION', 'No Asteroids', 'SHRED A BILLION', 'HUNGER', 'Hela',
-    'PC Store Together、Zombies、TEMPPAL', "Queen's Domain"]);
-  assert.deepEqual(lines.map(line => line.region ?? null), [null, 'global', 'global', 'zh', null, 'global', 'global', null]);
-  assert.deepEqual([lines[1].from, lines[1].to, lines[5].from, lines[5].to], ['先不用排', '值得試播', '上市前有人播', '等首日數據']);
-  assert.deepEqual(lines.map(line => line.tone), ['skip', 'trial', 'cooled', 'warn', 'pre', 'trial', 'skip', 'skip']);
-  assert.equal(lines.at(-1).ended, true);
-  // Grouped by the Chinese region, its lines come first; without yesterday's list nothing joins or leaves.
-  const chinese = dailyChanges({ games, listed:{ yesterday:null, today:listed.today }, region:'zh' });
-  assert.deepEqual(chinese.map(line => line.badge), ['開始降溫 +1', '值得試播 +1', '確認退燒 +1', '上市前有人播 +1', '上市了', '判斷出來了']);
-  assert.equal(namesText(['A', 'B', 'C', 'D', 'E'].map(name => ({ name }))), 'A、B、C 等 5 款');
+test('a card marks what changed since the end of yesterday: newly worth streaming, or no longer', () => {
+  assert.deepEqual([...ACTIONABLE], ['hot', 'trial', 'horse']);
+  assert.deepEqual(changeMark('trial', 'skip'), { kind:'new', text:'今天新進' });
+  // Just added, or just launched from 快上市.
+  assert.deepEqual(changeMark('hot', null), { kind:'new', text:'今天新進' });
+  assert.deepEqual(changeMark('hot', 'pre'), { kind:'new', text:'今天新進' });
+  assert.deepEqual(changeMark('hot', 'trial'), { kind:'new', text:'今天新進' });
+  assert.equal(changeMark('hot', 'hot'), null);
+  assert.deepEqual(changeMark('cooled', 'hot'), { kind:'left', text:'昨天還值得開' });
+  assert.deepEqual(changeMark('skip', 'trial'), { kind:'left', text:'昨天還值得試播' });
+  assert.deepEqual(changeMark('unknown', 'horse'), { kind:'left', text:'昨天還是黑馬候選' });
+  assert.equal(changeMark('skip', 'unknown'), null);
+  assert.equal(changeMark('pre', null), null);
+  assert.equal(changeMark('skip', null), null);
 });
 
 test('a card compares today with the list as it stood at the end of yesterday', () => {
@@ -230,6 +216,21 @@ test('a card compares today with the list as it stood at the end of yesterday', 
   assert.deepEqual([plan.before.global.label, plan.before.pre], ['先不用排', false]);
   assert.deepEqual(plan.flags, ['gap']);
   assert.equal(planGame(record, rows, { date:'2026-11-30', now, releaseTime:null }).before, null);
+  // Yesterday's groups worked out again, only for the games yesterday's list held.
+  assert.deepEqual(recomputedGroups([['2', plan.before], ['3', null], ['4', plan.before]], new Set(['2', '3'])), { '2':{ global:'skip', zh:'skip' } });
+  assert.deepEqual(Object.keys(recomputedGroups([['2', plan.before], ['4', plan.before]], null)), ['2', '4']);
+  assert.equal(planGroup(plan, 'global'), 'trial');
+  assert.equal(changeMark(planGroup(plan, 'global'), recomputedGroups([['2', plan.before]], null)['2'].global).text, '今天新進');
+  // What the published list keeps of a card, and what the page accepts.
+  const kept = storedPlan(plan);
+  assert.deepEqual(Object.keys(kept).sort(), ['asOf', 'event', 'flags', 'launch', 'pre', 'tags', 'tiles', 'verdicts']);
+  assert.deepEqual(JSON.parse(JSON.stringify(kept)), kept);
+  const file = { schema_version:1, date:'2026-11-30', snapshot_generated_at:'2026-11-30T05:15:00Z', channel:{ viewers:60, start:11, end:15 },
+    previous:{ date:'2026-11-29', source:'published', groups:{} }, groups:{}, games:{} };
+  assert.equal(validPlan(file), true);
+  assert.equal(validPlan({ ...file, previous:null }), true);
+  assert.equal(validPlan({ ...file, schema_version:2 }), false);
+  assert.equal(validPlan({ ...file, channel:{ viewers:60 } }), false);
 });
 
 test('the snapshot keeps Steam games followed before their release apart from the list', () => {

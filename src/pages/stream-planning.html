@@ -31,7 +31,8 @@
             <p id="planInfoSorts"><strong>排序</strong>：「我開的話排得前面」先放你排得進前 10 名、這段又有你平常人數 2 倍以上在看的遊戲，照這段的人數多到少；接著照名次；這段看的人比你平常人數還少的放最後。現在的排序照這一小時的數字排；「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
             <p id="planInfoTags"><strong>中文區還沒什麼人播</strong>：全球值得開、試播或黑馬，但最近 3 天中文台沒有一個小時到 50 人。<strong>中文區多半是一台在播</strong>：最近一天中文區有熱度，但一半以上的小時裡 8 成以上的人在同一台；回測裡這種隔天通常只剩 1 成的人。</p>
             <p id="planInfoSources"><strong>來源</strong>：全部追蹤是 Twitch 熱門新作加上 Steam 近期上市；IGDB 推算命中是距 IGDB 首次發售未滿 30 天；所有觀測是這次快照裡的每個類別。</p>
-            <p id="planInfoDetail">卡片只寫結論；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。</p>
+            <p id="planInfoMarks"><strong>今天新進</strong>：跟昨天結束時的清單比，今天才進值得開、值得試播或黑馬候選的遊戲。<strong>昨天還值得開</strong>（或值得試播、黑馬候選）：昨天還在這幾組，今天退燒或先不用排了。這兩種在「建議優先」時排在那組最前面。</p>
+            <p id="planInfoDetail">卡片只寫結論；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。今天的清單每小時跟著資料一起算好；看過去的日期，或把「我的台」改成別的設定時，要在這台裝置上重算，會多等幾秒。</p>
             <p>兩區建議不同時，卡片上分開標出。</p>
             <details class="tw-info-more">
               <summary>完整判斷方式</summary>
@@ -87,25 +88,13 @@
         </div>
         <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
           <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="pre" aria-pressed="false">上市前有人播<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
+          <button type="button" data-group="pre" aria-pressed="false">快上市<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
           <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
         </nav>
-        <section id="planChanges" class="tw-plan-changes" aria-labelledby="planChangesTitle" hidden>
-          <div class="tw-plan-changes-head">
-            <h2 id="planChangesTitle">比昨天</h2>
-            <span class="tw-plan-changes-range" id="planChangesRange"></span>
-            <button type="button" class="tw-plan-changes-fold" id="planChangesFold" aria-expanded="true" aria-controls="planChangesBody">收起</button>
-          </div>
-          <div id="planChangesBody" class="tw-plan-changes-body">
-            <ul id="planChangesList" class="tw-plan-changes-list"></ul>
-            <button type="button" class="tw-plan-changes-more" id="planChangesMore" hidden></button>
-            <p class="tw-plan-changes-note">收藏的遊戲有變化時排在最前面。收起後今天都不再展開，明天有新的比對時再打開。</p>
-          </div>
-        </section>
         <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>
         <section id="streamArchiveMatches" class="tw-plan-archive" aria-labelledby="streamArchiveTitle" hidden>
           <h2 id="streamArchiveTitle">其他遊戲</h2>

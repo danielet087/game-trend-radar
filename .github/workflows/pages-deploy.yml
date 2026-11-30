@@ -198,6 +198,23 @@ jobs:
           python scripts/site_twitch_views.py _site --mode "$SITE_TWITCH_VIEWS"
           bytes=$(du -sb _site | cut -f1)
           [ "$bytes" -lt 1000000000 ] || { echo "::error::Site is larger than 1 GB"; exit 1; }
+      - uses: actions/setup-node@v7
+        if: ${{ !inputs.verify_live }}
+        with:
+          node-version: '24'
+      - name: Work out the stream planning list
+        if: ${{ !inputs.verify_live }}
+        run: |
+          # A commit published by verify_live may predate this step.
+          [ -f scripts/build_twitch_plan.mjs ] || { echo "No planning list step in this commit."; exit 0; }
+          # 開台選題 reads today's list from data/twitch_plan.json instead of
+          # judging every game in each visitor's browser. The list the live
+          # site shows now holds yesterday's groups for the cards' marks. When
+          # this step fails the page works the list out itself, as before.
+          curl -fsS --max-time 30 "https://danielet087.github.io/game-trend-radar/data/twitch_plan.json?run=$GITHUB_RUN_ID" \
+            -o "$RUNNER_TEMP/live-plan.json" || rm -f "$RUNNER_TEMP/live-plan.json"
+          node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-plan.json" \
+            || echo "::warning::The stream planning list was not worked out; the page works it out in the browser."
       - name: Record the data files this deploy publishes
         env:
           COMMIT: ${{ steps.target.outputs.commit }}

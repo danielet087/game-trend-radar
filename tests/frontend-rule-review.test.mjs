@@ -14,12 +14,13 @@ const healthy = {
   forecast: { backtest: { 48: { launches: 47, median_miss: 2.74, within_range: 0.64,
     thresholds: { 1000: { reached: 9, likely: 7, likely_reached: 6 } } } } },
   early: { launches: 102, open: 7, hot: { said: 15, right: 15 }, pass: { said: 46, right: 43 }, fail: { said: 34, right: 34 } },
+  prelaunch: { followed: 27, plan: { said: 10, hot: 10, lasting: 8 }, wait: { said: 12, hot: 3, lasting: 3 } },
 };
 const byId = checks => Object.fromEntries(checks.map(check => [check.id, check]));
 
 test('the rules as validated on 11-25 all pass, each with a plain summary and what it was validated on', () => {
   const checks = byId(reviewChecks(healthy));
-  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call']);
+  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch']);
   for (const check of Object.values(checks)) {
     assert.equal(check.status, 'ok', check.id);
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
@@ -28,6 +29,15 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.equal(checks.same_age_curve.summary, '用 88 款重算：第 3 天一般剩 34%（網站用 34%）、第 7 天一般剩 16%（網站用 16%）、第 14 天一般剩 8%（網站用 8%）。');
   assert.equal(checks.forecast.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。');
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
+  assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「上市當天可以排」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
+});
+
+test('快上市 needs another look when the launch days it plans miss 3,000 viewers too often', () => {
+  const prelaunch = plan => byId(reviewChecks({ ...healthy, prelaunch: { followed: 27, plan, wait: { said: 12, hot: 3, lasting: 3 } } })).prelaunch;
+  assert.equal(prelaunch({ said: 10, hot: 7, lasting: 5 }).status, 'watch');
+  assert.equal(prelaunch({ said: 10, hot: 8, lasting: 6 }).status, 'ok');
+  assert.equal(prelaunch({ said: 5, hot: 1, lasting: 0 }).status, 'few');
+  assert.equal(byId(reviewChecks({ ...healthy, prelaunch: undefined })).prelaunch.summary, '還沒有上市前有追蹤的上市。');
 });
 
 test('the launch-day calls need another look when a pass or a sure call goes wrong too often', () => {

@@ -83,35 +83,6 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-chip-count { font-weight:700; font-variant-numeric:tabular-nums; }
 .tw-plan-chip-count:empty { display:none; }
 
-/* 比昨天: what changed since the list at the end of yesterday, one line each. */
-.tw-plan-changes { display:flex; flex-direction:column; gap:6px; margin-top:8px; padding:14px 18px; border:1px solid var(--line);
-  border-radius:var(--radius-lg); background:var(--white); }
-.tw-plan-changes[hidden],.tw-plan-changes-body[hidden] { display:none; }
-.tw-plan-changes-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
-.tw-plan-changes-head h2 { margin:0; font-size:var(--text-lg); font-weight:700; line-height:1.4; }
-.tw-plan-changes-range { color:var(--muted); font-size:var(--text-sm); }
-.tw-plan-changes-fold { margin-left:auto; min-height:36px; padding:0 14px; border:1px solid var(--sand-85); border-radius:var(--radius-pill);
-  background:var(--white); color:var(--violet-21); font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer; }
-.tw-plan-changes-list { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
-.tw-plan-change { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:4px 12px; min-height:44px; padding:4px 0;
-  border-top:1px solid var(--line); }
-.tw-plan-change-none { display:flex; color:var(--muted); font-size:var(--text-sm); }
-.tw-plan-change-badge { justify-self:start; padding:2px 10px; border-radius:var(--radius-pill); background:var(--chip-bg); color:var(--chip-ink);
-  font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
-.tw-plan-change-badge[data-group="warn"] { --chip-ink:var(--orange-39); --chip-bg:var(--yellow-98); }
-.tw-plan-change-text { min-width:0; font-size:var(--text-sm); line-height:1.5; overflow-wrap:anywhere; }
-.tw-plan-change-text > strong { padding:2px 0; }
-.tw-plan-change-game { padding:2px 0; border:0; background:none; color:var(--ink); font:inherit; font-weight:700; line-height:1.5; text-align:left; cursor:pointer;
-  text-decoration:underline; text-decoration-color:var(--sand-78); text-underline-offset:3px; }
-.tw-plan-change-game:hover { text-decoration-color:currentColor; }
-.tw-plan-change-saved { margin-right:2px; color:var(--orange-39); }
-.tw-plan-change-what { color:var(--blue-34); }
-.tw-plan-change-go { min-height:36px; padding:0 4px; border:0; background:none; color:var(--violet-21); font:inherit; font-size:var(--text-sm); font-weight:700;
-  white-space:nowrap; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
-.tw-plan-changes-more { display:none; width:100%; min-height:44px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--violet-21);
-  font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer; }
-.tw-plan-changes-note { margin:4px 0 0; color:var(--muted); font-size:var(--text-xs); line-height:1.5; }
-
 .tw-plan-results { display:flex; flex-direction:column; gap:28px; margin-top:8px; }
 .tw-plan-results[aria-busy="true"]:empty::before { content:""; display:block; height:120px; border-radius:var(--radius-lg); background:var(--gray-95); }
 .tw-plan-group { display:flex; flex-direction:column; gap:12px; }
@@ -136,6 +107,12 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-name { flex:1; display:flex; flex-direction:column; gap:4px; min-width:0; }
 .tw-plan-title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
 .tw-plan-title-row h3 { margin:0; font-size:var(--text-md); font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
+/* The name and, since yesterday's list, 今天新進 or 昨天還… beside it. */
+.tw-plan-heading { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+.tw-plan-mark { flex:none; padding:1px 8px; border:1px solid transparent; border-radius:var(--radius-pill);
+  font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
+.tw-plan-mark[data-kind="new"] { background:var(--teal-36); color:var(--white); }
+.tw-plan-mark[data-kind="left"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }
 .tw-plan-meta { color:var(--muted); font-size:var(--text-xs); line-height:1.5; }
 /* The snapshot's hour: viewers, channels and the qualifying channels' median. */
 .tw-plan-now { color:var(--blue-34); font-size:var(--text-xs); line-height:1.5; }
@@ -163,7 +140,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-rank-note { color:var(--muted); }
 .tw-plan-rank-chip[data-kind="seen"] { background:var(--violet-94); color:var(--violet-21); }
 .tw-plan-rank-chip[data-kind="seen"] .tw-plan-rank-note { color:var(--violet-29); }
-/* 上市前: which edition plays before the launch, and the group's note on the games nobody streams yet. */
+/* 快上市: which edition plays before the launch, and the group's note on the games nobody streams yet. */
 .tw-plan-early { color:var(--plan-pre-ink); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
 .tw-plan-group-note { margin:0; padding:12px 16px; border:1px dashed var(--plan-pre-edge); border-radius:var(--radius-md); background:var(--white);
   color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }
@@ -281,13 +258,6 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 }
 @media (max-width:620px) {
   .tw-plan-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-self:stretch; }
-  /* 比昨天 on a phone: the badge over its line, and three lines until 看全部. */
-  .tw-plan-changes { padding:14px 14px 6px; }
-  .tw-plan-changes-range { order:3; flex-basis:100%; font-size:var(--text-xs); }
-  .tw-plan-change { grid-template-columns:minmax(0,1fr); justify-items:start; gap:4px; padding:10px 0; }
-  .tw-plan-change-card { display:none; }
-  .tw-plan-changes:not([data-all="true"]) .tw-plan-change:nth-child(n+4) { display:none; }
-  .tw-plan-changes-more:not([hidden]) { display:block; }
 }
 @media (max-width:800px) {
   body[data-page="stream-planning"]::before { height:var(--plan-wash,220px); }
