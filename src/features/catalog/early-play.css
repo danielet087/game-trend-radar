@@ -83,7 +83,6 @@ a.flip-ticker-item:hover .flip-ticker-name {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.flip-ticker-edition,
 .flip-ticker-meta {
   flex-shrink: 0;
   color: var(--muted);
@@ -135,7 +134,7 @@ a.flip-ticker-item:hover .flip-ticker-name {
 .flip-ticker-dialog-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 .flip-ticker-dialog h2 {
@@ -175,6 +174,171 @@ a.flip-ticker-item:hover .flip-ticker-name {
   font-size: var(--text-xs);
   line-height: 1.9;
 }
+.flip-ticker-lead {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+.flip-ticker-label-short {
+  display: none;
+}
+/* Steam early play's list (early-ticker.js; the owner picked A, 11-30): three
+   groups; each game says what to buy, then a line with its two dates, each
+   named: 提前玩 in teal, the launch in gray, 早 N 天 between. */
+.early-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 0 0;
+  color: var(--teal-36);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.early-group-count,
+.early-year {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.early-year {
+  margin: 8px 0 0;
+}
+.early-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.early-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.early-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.early-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  margin: 0;
+}
+.early-row-name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+a.early-row-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.early-row-buy {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.early-row-buy strong {
+  color: var(--blue-27);
+}
+.early-row-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.early-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.early-pill.is-open {
+  background: var(--teal-36);
+  color: var(--white);
+}
+.early-pill.is-soon,
+.early-pill.is-flag {
+  background: var(--yellow-92);
+  color: var(--orange-42);
+}
+.early-line {
+  display: grid;
+  grid-template-columns: minmax(max-content, 15em) minmax(48px, 1fr) minmax(max-content, 13.5em);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.early-line-start,
+.early-line-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.early-line-start {
+  justify-self: start;
+  background: var(--teal-90);
+  color: var(--teal-36);
+}
+.early-line-start.is-open {
+  background: var(--teal-36);
+  color: var(--white);
+}
+.early-line-launch {
+  justify-self: end;
+  padding: 4px 10px;
+  border: 1px solid var(--sand-81);
+  background: var(--white);
+  color: var(--blue-27);
+}
+.early-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: currentColor;
+}
+.early-line-launch .early-dot {
+  border: 2px solid var(--muted);
+  background: transparent;
+}
+.early-line-gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--teal-36);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.early-rule {
+  flex: 1;
+  height: 2px;
+  background: var(--teal-83);
+}
+.early-line-gap svg {
+  flex-shrink: 0;
+  width: 8px;
+  height: 10px;
+  margin-left: -8px;
+  fill: var(--teal-83);
+}
 /* 我的收藏: under the heading, above the data line. 開台選題: above the list. */
 body[data-page="saved"] .flip-ticker {
   margin: 0 0 20px;
@@ -203,15 +367,74 @@ body[data-page="saved"] .flip-ticker {
     gap: 6px;
     padding: 0;
   }
-  .flip-ticker .flip-ticker-edition,
   .flip-ticker .flip-ticker-meta,
-  .flip-ticker .flip-ticker-time {
+  .flip-ticker .flip-ticker-week,
+  .flip-ticker .flip-ticker-time,
+  .flip-ticker-label-long {
     display: none;
   }
-  .flip-ticker-list .flip-ticker-edition,
+  .flip-ticker-label-short {
+    display: inline;
+  }
   .flip-ticker-list .flip-ticker-meta,
+  .flip-ticker-list .flip-ticker-week,
   .flip-ticker-list .flip-ticker-time {
     display: inline;
+  }
+  /* The list's line stands up: 提前玩, 早 N 天, then the launch, on a rail. */
+  .early-row {
+    gap: 6px;
+    padding: 12px 0;
+  }
+  .early-row-head {
+    gap: 8px;
+  }
+  .early-row-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .early-line {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .early-line::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    bottom: 11px;
+    left: 4px;
+    width: 2px;
+    background: var(--teal-83);
+  }
+  .early-line-start,
+  .early-line-start.is-open,
+  .early-line-launch {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--teal-36);
+  }
+  .early-line-launch {
+    color: var(--blue-27);
+  }
+  .early-dot {
+    width: 10px;
+    height: 10px;
+  }
+  .early-line-launch .early-dot {
+    background: var(--paper);
+  }
+  .early-line-gap {
+    padding-left: 16px;
+    font-weight: 400;
+  }
+  .early-rule,
+  .early-line-gap svg {
+    display: none;
   }
   .flip-ticker > button {
     min-width: 44px;

@@ -5,7 +5,7 @@ import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 import { latestRanks } from '../src/features/twitch/stream-slot-model.js';
 import { MY_CHANNEL_KEY, channelKey, channelOf, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
 import { channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from '../src/features/twitch/plan-ranks.js';
-import { PRE_CALLS, editionName, earlyPlayNote, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
+import { PRE_CALLS, editionName, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
 import { earlyPlay } from '../src/features/detail/store.js';
 import { chineseConcentration, chineseGap, largestShare } from '../src/features/twitch/plan-tags.js';
 import { ACTIONABLE, changeMark, planGroup, recomputedGroups, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
@@ -153,13 +153,6 @@ test('上市前 cards say when the game launches, who streams it already and whi
   assert.equal(earlyPlayText(access, names, launchAt, launchAt), '');
   assert.equal(earlyPlayText({ ...access, editions:[] }, names, launchAt, now), '想搶先：買高級版，12/01 00:00 起可以播');
   assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '想搶先：買怪物大師版，12/01 00:00 起可以播');
-  // Above the list: 還沒人播 for a game not in 快上市, 已開放 once it opens.
-  const titan = { startsAt:Date.parse('2026-12-07T01:00:00Z'), editions:['進擊的巨人３ 數位豪華版 with Pre-purchase Bonus'] };
-  const titanLaunch = Date.parse('2026-12-10T01:00:00Z'), launch = { date:'2026-12-10', label:'上市' };
-  assert.equal(earlyPlayNote('進擊的巨人３', earlyPlay(titan, titanLaunch, ['進擊的巨人３'], now), launch, false), '進擊的巨人３ 數位豪華版 12/07 09:00 起（12/10 上市・還沒人播）');
-  assert.equal(earlyPlayNote('進擊的巨人３', earlyPlay(titan, titanLaunch, ['進擊的巨人３'], now), launch, true), '進擊的巨人３ 數位豪華版 12/07 09:00 起（12/10 上市）');
-  assert.equal(earlyPlayNote('進擊的巨人３', earlyPlay(titan, titanLaunch, ['進擊的巨人３'], Date.parse('2026-12-08T00:00:00Z')), launch, true),
-    '進擊的巨人３ 數位豪華版 已開放（12/07 09:00 起，12/10 上市）');
 });
 
 test('the Chinese tags: hardly any Chinese audience for a game worth streaming, and a day carried by one channel', () => {

@@ -5,8 +5,9 @@ import { resolve } from 'node:path';
 // Steam Advance Access on the catalog pages and the game page (2026-11-30,
 // the owner's ask). The fixture's Steam games release in October; at 10/16
 // 12:00 Taiwan time 我們曾到此：明日's edition is open already, Nomad Drive's
-// opens tomorrow evening and 戰錘倖存者's on 11/07, beyond the reminders'
-// week. Star Trek's would open after its launch, so it never counts.
+// opens tomorrow evening and 戰錘倖存者's on 11/07. 阿瑪塔斯 is a console game
+// whose Steam version opens on 2027/01/06. Star Trek's would open after its
+// launch, so it never counts.
 const DATA = 'tests/fixtures/site-data';
 const now = new Date('2026-10-16T04:00:00Z');
 const facts = JSON.parse(readFileSync(resolve(DATA, 'store_facts.json'), 'utf8'));
@@ -15,6 +16,8 @@ early(2315050, '2026-10-15T12:55:21Z', ['我們曾到此：明日 豪華版']);
 early(2223980, '2026-10-17T15:00:00Z', ['Nomad Drive Deluxe Edition']);
 early(3669620, '2026-11-07T09:51:02Z', ['Warhammer Survivors - Deluxe Edition']);
 early(3469910, '2026-10-22T16:00:00Z', ['Star Trek: Outposts Unknown Deluxe Edition']);
+facts.games['3660710'] = { checked_at: '2026-10-16T00:00:00Z', advance_access: { starts_at: '2027-01-05T16:00:00Z', editions: ['阿瑪塔斯 數位豪華版'] },
+  release: { at: '2027-01-07T16:00:00Z', display: 'date_full' } };
 
 async function open(page: Page, path: string, saved: number[] = []) {
   await page.clock.install({ time: now });
@@ -24,40 +27,71 @@ async function open(page: Page, path: string, saved: number[] = []) {
   await page.goto(path);
 }
 
-test('the home page runs the editions opening within a week one at a time, above the carousel', async ({ page }) => {
+test('the home page runs every edition a visitor can still use, one date a line, above the carousel', async ({ page }) => {
   await open(page, 'index.html');
   const ticker = page.locator('#earlyPlay');
   await expect(ticker).toBeVisible();
   await expect(page.locator('#earlyPlay + #homeHero')).toHaveCount(1);
   await expect(ticker.locator('.flip-ticker-label')).toHaveText('提前玩');
   const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
-  await expect(shown).toHaveAttribute('aria-label', '我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）');
-  await expect(shown.locator('.flip-ticker-when')).toHaveText('已開放');
+  // Open already: no opening time, the launch named instead.
+  await expect(shown).toHaveAttribute('aria-label', '我們曾到此：明日：買豪華版，現在就能玩，10/20（二）正式上市');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('現在可以玩');
+  await expect(shown.locator('.flip-ticker-meta')).toHaveText('買豪華版・10/20（二）正式上市');
   await expect(shown).toHaveAttribute('href', './game.html?appid=2315050');
   await expect(ticker.locator('.flip-ticker-pause')).toHaveAttribute('aria-label', '暫停提前玩');
-  // It flips to the next one by itself.
+  // It flips to the next one by itself: the opening time, and how early.
   await page.clock.runFor(5_000);
-  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
-  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17 23:00 起');
-  await expect(shown.locator('.flip-ticker-edition')).toHaveText('Deluxe Edition');
-  await expect(shown.locator('.flip-ticker-meta')).toHaveText('10/20 上市');
+  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive：買 Deluxe Edition，10/17（六）23:00 起可以玩，比正式上市早 3 天');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17（六）23:00 開放');
+  await expect(shown.locator('.flip-ticker-meta')).toHaveText('買 Deluxe Edition・比正式上市早 3 天');
+  await expect(shown).not.toContainText('10/20');
   // Paused, it stays.
   await ticker.locator('.flip-ticker-pause').click();
   await expect(ticker.locator('.flip-ticker-pause')).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.move(5, 5);
   await page.clock.runFor(10_000);
-  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
-  // 全部 2 款 lists them all, with the note.
+  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive：買 Deluxe Edition，10/17（六）23:00 起可以玩，比正式上市早 3 天');
+  // 全部 4 款: every one, beyond the week and the console game's Steam version too.
+  await expect(ticker.locator('.flip-ticker-more')).toHaveText('全部 4 款 ↗');
   await ticker.locator('.flip-ticker-more').click();
   const dialog = ticker.locator('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('h2')).toHaveText('7 天內可以提前玩');
-  expect(await dialog.locator('li .flip-ticker-item').evaluateAll(items => items.map(item => [item.getAttribute('aria-label'), item.getAttribute('href')])))
-    .toEqual([['我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）', './game.html?appid=2315050'],
-      ['Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）', './game.html?appid=2223980']]);
-  await expect(dialog.locator('.flip-ticker-note')).toHaveText('買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。');
+  await expect(dialog.locator('.flip-ticker-dialog-head h2')).toHaveText('可以提前玩的遊戲');
+  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('4 款・買指定的 Steam 版本，正式上市前就能先玩；主機版沒有這項');
+  await expect(dialog.locator('.early-group-title')).toHaveText(['現在就能玩1 款', '7 天內開放1 款', '之後2 款']);
+  await expect(dialog.locator('.early-year')).toHaveText(['2027 年']);
+  const rows = dialog.locator('.early-row');
+  expect(await rows.evaluateAll(list => list.map(row => [row.querySelector('.early-row-name')?.textContent, row.querySelector('.early-row-name')?.getAttribute('href'),
+    row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
+    row.querySelector('.early-line')?.textContent]))).toEqual([
+    ['我們曾到此：明日', './game.html?appid=2315050', '要買 豪華版', '現在就能玩', '提前玩 10/15（四）20:55早 5 天正式上市 10/20（二）'],
+    ['Nomad Drive', './game.html?appid=2223980', '要買 Deluxe Edition', '明天開放', '提前玩 10/17（六）23:00早 3 天正式上市 10/20（二）'],
+    ['戰錘倖存者', './game.html?appid=3669620', '要買 Deluxe Edition', '', '提前玩 11/07（六）17:51早 3 天正式上市 11/10（二）'],
+    ['阿瑪塔斯', './game.html?igdb=378225&date=2027-01-07', '要買 數位豪華版', '', '提前玩 01/06（三）00:00早 2 天正式上市 01/08（五）']]);
+  await expect(rows.first()).toHaveClass(/is-open/);
+  await expect(dialog.locator('.flip-ticker-note')).toHaveText('時間都是台灣時間。點名稱開遊戲頁。');
   await dialog.getByRole('button', { name: '關閉提前玩清單' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('on a phone the ticker keeps the day and the name, and the list stands its line up', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'index.html');
+  const ticker = page.locator('#earlyPlay');
+  const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('現在可以玩');
+  await page.clock.runFor(5_000);
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17（六）23:00 開放');
+  expect(await shown.locator('.flip-ticker-when').evaluate(element => (element as HTMLElement).innerText)).toBe('10/17 開放');
+  await expect(shown.locator('.flip-ticker-meta')).toBeHidden();
+  expect(await ticker.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(56);
+  await ticker.locator('.flip-ticker-more').click();
+  const line = ticker.locator('dialog .early-row').nth(1).locator('.early-line');
+  const boxes = await line.locator('.early-line-start, .early-line-gap, .early-line-launch').evaluateAll(list => list.map(item => item.getBoundingClientRect().top));
+  expect(boxes[0]).toBeLessThan(boxes[1]);
+  expect(boxes[1]).toBeLessThan(boxes[2]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
 
 test('game cards carry the edition that plays early, and its hours in the title', async ({ page }) => {
@@ -108,12 +142,15 @@ test('我的收藏 lists only the saved games, and follows the hearts', async ({
   await open(page, 'saved.html', [2223980, 3669620]);
   const reminder = page.locator('#earlyPlay');
   await expect(reminder.locator('.flip-ticker-label')).toHaveText('提前玩');
-  await expect(reminder.locator('dialog h2')).toHaveText('你收藏的遊戲 7 天內可以提前玩');
-  await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
+  await expect(reminder.locator('.flip-ticker-dialog-head h2')).toHaveText('你收藏的遊戲可以提前玩');
+  await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', 'Nomad Drive：買 Deluxe Edition，10/17（六）23:00 起可以玩，比正式上市早 3 天');
+  await expect(reminder.locator('.flip-ticker-more')).toHaveText('全部 2 款 ↗');
+  await page.locator('#gamesGrid .game-card[data-appid="2223980"] .save-button').click();
+  await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', '戰錘倖存者：買 Deluxe Edition，11/07（六）17:51 起可以玩，比正式上市早 3 天');
   // One entry: nothing to flip or pause.
   await expect(reminder.locator('.flip-ticker-pause')).toBeHidden();
   await expect(reminder.locator('.flip-ticker-more')).toHaveText('全部 1 款 ↗');
-  await page.locator('#gamesGrid .game-card[data-appid="2223980"] .save-button').click();
+  await page.locator('#gamesGrid .game-card[data-appid="3669620"] .save-button').click();
   await expect(reminder).toBeHidden();
 });
 

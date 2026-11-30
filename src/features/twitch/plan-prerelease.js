@@ -4,7 +4,7 @@ import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 import { gameLaunches } from './launches.js';
 import { dateStart } from './series.js';
 import { shortDate } from './trend-verdict.js';
-import { earlyAfterName, earlyPlay, taipeiClock } from '../detail/store.js';
+import { buyText, earlyPlay, taipeiClock } from '../detail/store.js';
 
 export { editionName, taipeiClock } from '../detail/store.js';
 
@@ -107,17 +107,6 @@ export function prereleaseMeta(record, date) {
 export function earlyPlayText(access, names, launchAt, now) {
   const play = earlyPlay(access, launchAt, names, now);
   if (!play) return '';
-  // A space only before a Latin name: 「買 Commander Edition」 but 「買怪物大師版」.
-  const buy = play.edition ? `買${/^[A-Za-z0-9]/.test(play.edition) ? ' ' : ''}${play.edition}` : '買高級版';
+  const buy = buyText(play.edition);
   return play.open ? `想搶先：${buy} 已經可以播（${taipeiClock(play.startsAt)} 起）` : `想搶先：${buy}，${taipeiClock(play.startsAt)} 起可以播`;
-}
-
-/**
- * The reminder above 開台選題's list for one game: "進擊的巨人３ 數位豪華版
- * 12/07 09:00 起（12/10 上市・還沒人播）"; 還沒人播 when no hour reached
- * 100 viewers in the last three days (not in 快上市).
- */
-export function earlyPlayNote(name, play, launch, streamed) {
-  const text = `${name}${earlyAfterName(play, launch.label)}`;
-  return streamed ? text : text.replace(/）$/, '・還沒人播）');
 }

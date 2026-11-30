@@ -1,7 +1,7 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
 import { earlyPlay, storeFacts } from '../detail/store.js';
-import { earlyTickerItem } from '../detail/early-ticker.js';
+import { earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { archiveGames, selectArchive } from './archive-model.js';
 import { createTwitchArchive } from './archive.js';
@@ -25,7 +25,7 @@ import { GROUP_ORDER, VERDICT_GROUPS, combineVerdicts, compactCount, launchMeta,
 import { VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
 import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from './plan-ranks.js';
-import { PRE_CALLS, PRE_RULES, PRE_TAGS, earlyPlayNote, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
+import { PRE_CALLS, PRE_RULES, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { PLAN_TAGS, largestShare } from './plan-tags.js';
 import { PLAN_PATH, analyzeGame, changeMark, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
 import { bigLaunches } from './big-launches.js';
@@ -205,8 +205,8 @@ export function initStreamPlanningPage() {
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
   // Steam editions that play early, one at a time above the list (renderEarly).
   const earlyRoot = $('planEarlyPlay');
-  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', title: '想搶先開播：可以買高級版提前玩',
-    note: '資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。' }) : null;
+  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：可以買高級版提前玩',
+    lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項`, note: '時間都是台灣時間。' }) : null;
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   let entries = [], loaded = null, data = null, group = 'all', done = 0, sourceKey = 'signals', sourceCounts = null;
   // previous: yesterday's groups by game ({ global, zh }), for the cards' marks.
@@ -505,9 +505,12 @@ export function initStreamPlanningPage() {
       const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
       return play ? [{ entry, play, launch }] : [];
     }).sort((a, b) => a.play.startsAt - b.play.startsAt);
-    earlyTicker?.render(items.map(({ entry, play, launch }) => earlyTickerItem({ name: entry.game.game_name, play, launch: launch.label,
-      extra: entry.plan.pre ? '' : '還沒人播', sentence: earlyPlayNote(entry.game.game_name, play, launch, !!entry.plan.pre) })),
-    items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`).join('|'));
+    // One date a line in the ticker; the list sets both side by side (early-ticker.js).
+    const now = items[0]?.entry.asOf ?? Date.now();
+    const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: entry.plan.pre ? '' : '還沒人播' }));
+    earlyTicker?.render(shown.map(item => earlyTickerItem({ ...item, verb: '播', now })),
+      items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`).join('|'),
+      earlyList(shown, { now, verb: '播' }));
   }
 
   function groupSection(key, list, region, sort) {

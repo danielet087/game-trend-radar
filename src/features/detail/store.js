@@ -112,7 +112,7 @@ export function editionName(edition, names = []) {
 export const earlyEditions = (access, names = []) =>
   [...new Set(access.editions.map(edition => editionName(edition, names)).filter(Boolean))].join(' 或 ');
 
-/** The page-top reminders list the windows open now or opening within a week. */
+/** The reminders' lists put the windows opening within a week in a group of their own. */
 export const EARLY_SOON = 7 * DAY;
 
 /**
@@ -135,7 +135,7 @@ export function earlyPlay(access, releaseAt, names, now) {
   return span && now < releaseAt ? { ...span, open: now >= span.startsAt } : null;
 }
 
-/** Whether a page-top reminder lists it. */
+/** Open now or opening within a week. */
 export const earlySoon = (play, now) => !!play && (play.open || play.startsAt - now <= EARLY_SOON);
 
 /** A game card's chip: 「提前玩 12/07」, then 「提前玩已開放」. */
@@ -155,11 +155,35 @@ export const earlyDayChip = span => `提前玩・${taipeiDay(span.releaseAt)} �
 export const earlyDayDetail = span =>
   `買 Steam ${span.edition || '高級版'}，${taipeiClock(span.startsAt)} 起可以提前玩，比 ${taipeiDay(span.releaseAt)} 正式上市早 ${span.lead}；主機版沒有這項`;
 
-/** A reminder's words after the game's name: 「 數位豪華版 12/07 09:00 起（12/10 上市）」, or 「 … 已開放（12/01 00:00 起，12/04 上市）」. */
-export function earlyAfterName(play, launch = '上市') {
-  const edition = play.edition ? ` ${play.edition}` : '';
-  return play.open ? `${edition} 已開放（${taipeiClock(play.startsAt)} 起，${taipeiDay(play.releaseAt)} ${launch}）`
-    : `${edition} ${taipeiClock(play.startsAt)} 起（${taipeiDay(play.releaseAt)} ${launch}）`;
+// The tickers and their lists (2026-11-30, the owner: two dates in one line
+// left readers guessing which one they can play on). Every date says what it
+// is, and a line has one date: before the window opens its time, after it
+// the launch.
+
+const weekday = new Intl.DateTimeFormat('zh-TW', { timeZone: TAIPEI, weekday: 'narrow' });
+const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: TAIPEI, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** "2026-12-02", the Taiwan day. */
+export const taipeiDate = at => isoDay.format(new Date(at));
+/** "00:00" in Taiwan time. */
+export const taipeiHour = at => taipeiClock(at).slice(6);
+/** "三" for a Wednesday in Taiwan. */
+export const taipeiWeekday = at => weekday.format(new Date(at));
+/** 「12/02（三）」, with the year in front when it is not `year`: 「2027/01/20（三）」. */
+export function taipeiDayWeek(at, year = taipeiDate(at).slice(0, 4)) {
+  const date = taipeiDate(at);
+  return `${date.slice(0, 4) === String(year) ? '' : `${date.slice(0, 4)}/`}${taipeiDay(at)}（${taipeiWeekday(at)}）`;
+}
+
+/** What to buy: 「買怪物大師版」, 「買 Commander Edition」 (a space only before a Latin name), 「買高級版」. */
+export const buyText = edition => edition ? `買${/^[A-Za-z0-9]/.test(edition) ? ' ' : ''}${edition}` : '買高級版';
+
+/** The launch's name: 「正式上市」, or a label of its own (「開始搶先體驗」). */
+export const launchWord = (label = '上市') => label === '上市' ? '正式上市' : label;
+
+/** When a window opens, counted in Taiwan days: 「今天開放」, 「明天開放」, 「6 天後開放」. */
+export function openingWords(startsAt, now) {
+  const days = Math.round((Date.parse(`${taipeiDate(startsAt)}T00:00:00Z`) - Date.parse(`${taipeiDate(now)}T00:00:00Z`)) / DAY);
+  return days <= 0 ? '今天開放' : days === 1 ? '明天開放' : `${days} 天後開放`;
 }
 
 /** The line under the game page's release day: 「數位豪華版 12/7 09:00 起可提前玩（早 3 天）」. */
