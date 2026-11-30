@@ -26,10 +26,13 @@ test('monthly history keeps observed zero, absent census and missing hour distin
   assert.match(csvRows(rows), /"未列入本次觀測","","",""/);
 });
 
-test('heat files are accepted only with the current projection and for the requested month', () => {
+test('heat files are accepted only with a known projection and for the requested month', () => {
   const heat = { ...chunk, projection: HEAT_PROJECTION, hours: { [hour]: { generated_at: generated, viewer_count: 0, streamer_count: 0 } } };
+  assert.equal(HEAT_PROJECTION, 'stream_heat_v2');
   assert.equal(heatPath('42', '2026-10'), './data/twitch_series/42/2026-10-heat.json');
   assert.equal(validHeatChunk(heat, '42', '2026-10'), true);
+  // Files written before the backend moved to version 2 stay readable.
+  assert.equal(validHeatChunk({ ...heat, projection: 'stream_heat_v1' }, '42', '2026-10'), true);
   assert.equal(validHeatChunk(chunk, '42', '2026-10'), false);
   assert.equal(validHeatChunk({ ...heat, projection: 'stream_heat_v0' }, '42', '2026-10'), false);
   assert.equal(validHeatChunk(heat, '42', '2026-11'), false);

@@ -18,11 +18,15 @@ export function validChunk(value, id, month) {
 // The Twitch backend writes a heat file beside each month with only the hour
 // fields that seriesRows needs for analyzeStreamHeat (generated_at, both
 // totals and the Chinese counts, largest stream and measurement source).
+// Version 2 adds the channels above each viewer tier for both regions and
+// the largest stream worldwide. The backend rewrites every heat file each
+// hour, so version 1 files only remain until its first run on version 2.
 // Change the projection name with the backend whenever that list changes.
-export const HEAT_PROJECTION = 'stream_heat_v1';
+export const HEAT_PROJECTION = 'stream_heat_v2';
+const HEAT_PROJECTIONS = new Set(['stream_heat_v1', HEAT_PROJECTION]);
 export const heatPath = (id, month) => `./data/twitch_series/${id}/${month}-heat.json`;
 export function validHeatChunk(value, id, month) {
-  return validChunk(value, id, month) && value.projection === HEAT_PROJECTION;
+  return validChunk(value, id, month) && HEAT_PROJECTIONS.has(value.projection);
 }
 export function dateStart(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return NaN;
