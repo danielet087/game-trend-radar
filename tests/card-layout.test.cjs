@@ -113,8 +113,9 @@ test('merged PC and console card names each known platform, with the evidence on
   const data = D.datasets({ games: [steam()] }, null, nintendo());
   const card = renderer().card(D.cardGames(data.games)[0]);
   assert.deepEqual(chips(card), ['Steam', 'NS2']);
-  assert.deepEqual(filled(card), []);
-  assert.equal(card.querySelector('.card-platforms').attributes['aria-label'], '平台：Steam、NS2');
+  // Both launch on the card's day, so both are filled (2026-11-30: the day's platforms stand out).
+  assert.deepEqual(filled(card), ['Steam', 'NS2']);
+  assert.equal(card.querySelector('.card-platforms').attributes['aria-label'], '平台：Steam、NS2；本次發售：Steam、NS2');
   assert.match(card.querySelector('.card-platforms').title, /已確認平台：PC（Steam）／NS2。/);
   assert.match(card.querySelector('.card-platforms').title, /之後可能增加/);
   assert.deepEqual(card.querySelectorAll('.card-followers').map(metric => metric.textContent), ['39,021人關注', '46IGDB hypes']);
@@ -209,7 +210,7 @@ test('an NS2-only listing names NS2 without 獨佔 until official sole-platform 
   const listed = nintendo({ websites: [], known_platforms: [{ id: 508, code: 'NS2' }], exclusivity: { status: 'listed_only' } });
   const listedCard = renderer().card(D.nintendoGames(listed)[0]);
   assert.deepEqual(chips(listedCard), ['NS2']);
-  assert.deepEqual(filled(listedCard), []);
+  assert.deepEqual(filled(listedCard), ['NS2']);
   assert.match(listedCard.querySelector('.card-platforms').title, /之後可能增加/);
   const confirmed = nintendo({ websites: [], known_platforms: [{ id: 508, code: 'NS2' }],
     exclusivity: { status: 'confirmed', platform: 'NS2', url: 'https://www.nintendo.com/us/store/products/hela-switch-2/' } });
@@ -386,7 +387,10 @@ test('daily release card notes its edition under the game name while the general
   const generalCard = catalog.render()[0];
   assert.equal(catalog.render().length, 1);
   assert.equal(generalCard.querySelector('time').dateTime, '2027-02-18');
-  assert.deepEqual(filled(generalCard), []);
+  // The card's day is Steam's; NS2 stays, faded, with its own day.
+  assert.deepEqual(filled(generalCard), ['Steam']);
+  assert.deepEqual(generalCard.querySelectorAll('.platform-chip.is-elsewhere').map(chip => [chip.textContent, chip.title]),
+    [['NS2', '還沒上市：NS2 05/20 發售（全球日期）']]);
   assert.equal(generalCard.querySelector('.card-title').textContent, 'Hela：鼠鼠奇旅');
   assert.equal(generalCard.querySelector('.card-english').textContent, 'Hela: Of Mice & Magic');
   assert.equal(generalCard.querySelector('.card-edition'), null);

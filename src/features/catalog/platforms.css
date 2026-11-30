@@ -50,6 +50,15 @@
   background: var(--chip);
   color: var(--white);
 }
+/* The other platforms of a card (2026-11-30, the owner's ask): kept, faded,
+   and the title says when they launch. Gray text keeps 12px readable. */
+.platform-chip.is-elsewhere {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--chip) 30%, var(--white));
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
 .platform-release-note {
   margin: -7px 0 11px;
   font-size: var(--text-xs);
@@ -97,6 +106,8 @@
   line-height: 1.5;
   white-space: nowrap;
 }
+/* 提前玩: the Steam version on the day its edition opens (early-play.ts). */
+.day-platform.is-early { background: var(--teal-36); }
 /* *: not a Taiwan day yet (an IGDB worldwide day, for instance). */
 .day-platform.is-unconfirmed::after { content: "*"; margin-left: 1px; }
 .game-card[data-source="nintendo"] .cover-link img { object-position: center 35%; }

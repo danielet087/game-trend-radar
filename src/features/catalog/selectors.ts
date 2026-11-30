@@ -13,17 +13,20 @@ export function cardDate(game: CatalogGame, domain: CatalogAPI, event = false): 
 export function releaseEventGames(games: CatalogGame[]): CatalogGame[] {
   const events = new Map<string, CatalogGame>();
   for (const game of games) {
-    const key = `${game.identityKey || game.appid}@${game.date}`;
+    // A Steam version moved to its early day (early-play.ts) is its own event.
+    const key = `${game.identityKey || game.appid}@${game.date}${game.early ? '~early' : ''}`;
     if (!events.has(key)) events.set(key, game);
   }
   return [...events.values()];
 }
 
+/** `shift` moves release events of the calendar and the day page before they are picked by day (early-play.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
-  discovery: CatalogAPI, saved: Set<number | string>) {
+  discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null) {
   if (!data) return { source: [], items: [], events: [] };
   const f = filters.state, mode: CatalogMode = filters.mode, today = filters.today;
-  let source: CatalogGame[] = domain.selectGames(data, mode, today, f.date);
+  let source: CatalogGame[] = shift && (mode === 'home' || mode === 'date')
+    ? shift(data.games).filter(game => mode !== 'date' || game.date === f.date) : domain.selectGames(data, mode, today, f.date);
   if (mode === 'explore') source = source.filter(game => game.date >= today);
   if (mode === 'home') source = source.filter(game => game.date.startsWith(f.month));
   if (mode === 'saved') source = source.filter(game => domain.isSaved(game, saved));

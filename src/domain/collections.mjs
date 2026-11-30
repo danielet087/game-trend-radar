@@ -3,10 +3,13 @@ import { gameKey } from './identity.mjs';
 import { offsetDate } from './dates.mjs';
 import { consoleInterestCompare } from './interest.mjs';
 
+// A release event moved to another day (a Steam edition that plays early)
+// still opens the game page on its listed day (linkDate).
 export function detailURL(game) {
+  const date = game.linkDate || game.date;
   return game.source === "nintendo"
-    ? `./game.html?igdb=${game.igdbId}&date=${game.date}`
-    : `./game.html?appid=${game.appid}${game.hasNintendo ? `&date=${game.date}` : ""}`;
+    ? `./game.html?igdb=${game.igdbId}&date=${date}`
+    : `./game.html?appid=${game.appid}${game.hasNintendo ? `&date=${date}` : ""}`;
 }
 
 // A console game shown on its Steam version (a Steam reference) has no Steam

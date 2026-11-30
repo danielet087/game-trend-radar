@@ -1,5 +1,5 @@
 import { node } from './dom';
-import { earlyAfterName, earlyPlay, earlySoon, steamReleaseAt, storeFacts } from '../detail/store.js';
+import { earlyAfterName, earlyPlay, earlySoon, earlyWindow, steamReleaseAt, storeFacts } from '../detail/store.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
 // Steam Advance Access on the catalog pages (2026-11-30, the owner's ask): a
@@ -8,10 +8,12 @@ import type { CatalogAPI, CatalogGame } from './types';
 // Read from data/store_facts.json (about 10 KB compressed), the file the game
 // page and 開台選題 already read.
 
-export interface EarlyPlayInfo { startsAt: number; releaseAt: number; open: boolean; lead: string; edition: string }
+export interface EarlyWindow { startsAt: number; releaseAt: number; lead: string; edition: string }
+export interface EarlyPlayInfo extends EarlyWindow { open: boolean }
+/** A Steam version moved to the day its edition opens: the window and the day it left. */
+export interface EarlyEvent extends EarlyWindow { from: string }
 
-/** A Steam game's Advance Access while a visitor can still use it, else null. */
-export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAPI, now: number): EarlyPlayInfo | null {
+function steamAccess(document: unknown, game: CatalogGame, D: CatalogAPI) {
   if (!document || game.source === 'nintendo') return null;
   const appid = Number(game.appid);
   if (!Number.isSafeInteger(appid) || appid <= 0) return null;
@@ -21,7 +23,38 @@ export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAP
   // The catalog's own Steam day and time, as the card shows it; Steam's store
   // time when the catalog has none.
   const releaseAt = steamReleaseAt(game) ?? store.release?.at ?? NaN;
-  return earlyPlay(store.advanceAccess, releaseAt, [game.name, game.nameEn, display.name, display.nameEn], now);
+  return { access: store.advanceAccess, releaseAt, names: [game.name, game.nameEn, display.name, display.nameEn] };
+}
+
+/** A Steam game's Advance Access while a visitor can still use it, else null. */
+export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAPI, now: number): EarlyPlayInfo | null {
+  const found = steamAccess(document, game, D);
+  return found ? earlyPlay(found.access, found.releaseAt, found.names, now) : null;
+}
+
+/**
+ * 月曆, its list, 每日發售 and 近期新作 (11-30 evening, the owner's ask): the
+ * Steam version of a game whose edition plays early sits on the day it opens,
+ * marked 提前玩; versions on the other platforms keep their own day, so a day
+ * the Steam version shared with consoles splits in two. It stays there after
+ * the launch. The link still opens the game page on its listed day.
+ */
+export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
+  if (!document) return games;
+  return games.flatMap(game => {
+    const platforms = game.releasePlatforms || [];
+    if (!platforms.includes('Steam')) return [game];
+    const found = steamAccess(document, game, D);
+    const span = found ? earlyWindow(found.access, found.releaseAt, found.names) : null;
+    const day: string = span ? D.todayInTaipei(new Date(span.startsAt)) : '';
+    if (!span || !(day < game.date)) return [game];
+    const rows = (game.dateReleases || []) as any[];
+    const steam: CatalogGame = { ...game, key: `${D.gameKey(game)}~early`, date: day, linkDate: game.date,
+      releasePlatforms: platforms.filter(code => code === 'Steam'),
+      dateReleases: rows.filter(row => row?.platform === 'Steam'), early: { ...span, from: game.date } as EarlyEvent };
+    if (platforms.length === 1) return [steam];
+    return [steam, { ...game, releasePlatforms: platforms.filter(code => code !== 'Steam'), dateReleases: rows.filter(row => row?.platform !== 'Steam') }];
+  });
 }
 
 export const REMINDER_TITLES: Partial<Record<string, string>> = {

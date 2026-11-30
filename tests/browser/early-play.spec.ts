@@ -50,8 +50,37 @@ test('game cards carry the edition that plays early, and its hours in the title'
   await expect(chip(3669620)).toHaveText('提前玩 11/07');
   await expect(chip(3469910)).toHaveCount(0);
   await expect(page.locator('#gamesGrid .card-early')).toHaveCount(3);
+  // A Steam-only game: its one platform is the card's day, so it is filled.
+  await expect(page.locator('#gamesGrid .game-card[data-appid="2223980"] .platform-chip.is-released')).toHaveText(['Steam']);
   // Only the home page and 我的收藏 have the reminder.
   await expect(page.locator('#earlyPlay')).toHaveCount(0);
+});
+
+test('月曆, 每日發售 and 近期新作 put the Steam version on the day its edition opens', async ({ page }) => {
+  await open(page, 'index.html');
+  const cell = (day: string) => page.locator('.calendar-day').filter({ has: page.locator(`a.date-link[href="./date.html?date=${day}"]`) });
+  const entry = cell('2026-10-17').locator('.day-game').filter({ hasText: 'Nomad Drive' });
+  await expect(entry.locator('.day-platform')).toHaveText('提前玩');
+  await expect(entry.locator('.day-platform')).toHaveClass(/is-early/);
+  await expect(entry.locator('.day-flag')).toHaveCount(0);
+  await expect(entry.locator('.day-platform')).toHaveAttribute('title',
+    /^本日開放提前玩：Steam（買 Steam Deluxe Edition，10\/17 23:00 起可以提前玩，比 10\/20 正式上市早 3 天；主機版沒有這項）。/);
+  await expect(cell('2026-10-20').locator('.day-game').filter({ hasText: 'Nomad Drive' })).toHaveCount(0);
+  const band = page.locator('#homeReleases .release-day[data-date="2026-10-17"] .release-card').filter({ hasText: 'Nomad Drive' });
+  await expect(band.locator('.release-card-platform')).toHaveText('Steam・提前玩');
+  await expect(page.locator('#homeReleases .release-day[data-date="2026-10-20"] .release-card').filter({ hasText: 'Nomad Drive' })).toHaveCount(0);
+
+  await page.goto('date.html?date=2026-10-17');
+  const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
+  await expect(card.locator('time')).toHaveText('2026/10/17 23:00');
+  await expect(card.locator('.countdown')).toHaveText('1 天後提前玩');
+  await expect(card.locator('.card-early')).toHaveText('提前玩・10/20 上市');
+  await expect(card.locator('.card-names')).toHaveAttribute('href', './game.html?appid=2223980');
+  // Both Steam games of 10/20 open early, so their launch day is empty now.
+  await page.goto('date.html?date=2026-10-20');
+  await expect(page.locator('#gamesGrid')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#gamesGrid .game-card')).toHaveCount(0);
+  await expect(page.locator('#gamesGrid .empty-state')).toBeVisible();
 });
 
 test('我的收藏 lists only the saved games, and follows the hearts', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EARLY_SOON, earlyAfterName, earlyChip, earlyChipDetail, earlyEditions, earlyHeroText, earlyPlay, earlySoon, taipeiDay } from '../src/features/detail/store.js';
+import { EARLY_SOON, earlyAfterName, earlyChip, earlyChipDetail, earlyDayChip, earlyDayDetail, earlyEditions, earlyHeroText, earlyPlay, earlySoon, earlyWindow, taipeiDay } from '../src/features/detail/store.js';
 import { gameEarlyPlay } from '../src/features/catalog/early-play.ts';
 
 // Steam Advance Access on the cards, the game page and the page-top reminders
@@ -19,6 +19,9 @@ test('early play counts only while the launch is ahead and the edition opens bef
   assert.equal(earlyPlay({ ...access, startsAt: releaseAt }, releaseAt, names, tonight), null);
   assert.equal(earlyPlay(access, NaN, names, tonight), null);
   assert.equal(earlyPlay(null, releaseAt, names, tonight), null);
+  // The calendar keeps the window after the launch.
+  assert.deepEqual(earlyWindow(access, releaseAt, names), { startsAt, releaseAt, lead: '3 天', edition: '數位豪華版' });
+  assert.equal(earlyWindow({ ...access, startsAt: releaseAt }, releaseAt, names), null);
   // Several editions once each, without the game's name; none named: ''.
   assert.equal(earlyEditions({ editions: ['FINAL FANTASY VII REVELATION Premium Edition', 'FINAL FANTASY VII REVELATION Premium Plus Edition',
     'FINAL FANTASY VII REVELATION Premium Edition'] }, ['FINAL FANTASY VII REVELATION']), 'Premium Edition 或 Premium Plus Edition');
@@ -49,6 +52,9 @@ test('the words on a card, under the game page date and in a reminder', () => {
   assert.equal(earlyHeroText(ahead), '數位豪華版 12/7 09:00 起可提前玩（早 3 天）');
   assert.equal(earlyHeroText(open, 'Steam '), 'Steam 數位豪華版 已開放提前玩（12/7 09:00 起，早 3 天）');
   assert.equal(earlyHeroText({ ...ahead, edition: '', lead: '5 小時' }), '豪華版 12/7 09:00 起可提前玩（早 5 小時）');
+  // The calendar's Steam version on the day its edition opens.
+  assert.equal(earlyDayChip(ahead), '提前玩・12/10 上市');
+  assert.equal(earlyDayDetail(ahead), '買 Steam 數位豪華版，12/07 09:00 起可以提前玩，比 12/10 正式上市早 3 天；主機版沒有這項');
 });
 
 test('a catalog card reads its Steam game in store_facts.json, by the catalog day first', () => {

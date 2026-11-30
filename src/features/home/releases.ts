@@ -84,11 +84,13 @@ export function createReleaseStrip(root: HTMLElement, context: {
     // platform gets its full name, a same-day multi-platform release one segment each.
     const releasing = game.releasePlatforms?.length ? game.releasePlatforms : [game.source === 'nintendo' ? game.platformShort : 'Steam'];
     const chips = D.cardPlatformChips(game, releasing).chips.filter((chip: any) => chip.released);
+    // The Steam version on the day its edition opens (early-play.ts) says 提前玩.
+    const early = !!(game as { early?: unknown }).early;
     const platform = node('span', 'release-card-platform');
-    platform.setAttribute('aria-label', `發售平台：${chips.map((chip: any) => chip.label).join('、')}`);
+    platform.setAttribute('aria-label', `${early ? '提前玩' : '發售'}平台：${chips.map((chip: any) => chip.label).join('、')}`);
     for (const chip of chips) {
       const name = chips.length === 1 ? D.platformFullNames?.[chip.code] || chip.label : chip.label;
-      platform.append(node('span', `is-${chip.family}`, chip.exclusive ? `${name} 獨佔` : name));
+      platform.append(node('span', `is-${chip.family}`, chip.exclusive ? `${name} 獨佔` : early ? `${name}・提前玩` : name));
     }
     link.append(art, platform, node('span', 'release-card-title', display.name),
       ...(display.edition ? [node('span', 'release-card-edition', display.edition)] : []));
