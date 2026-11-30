@@ -23,6 +23,8 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
   });
   const trackedRows = !legacy && Array.isArray(payload.tracked_games) ? payload.tracked_games : [];
   const active = value => value?.status !== "excluded" && (value?.tracking_sources ? Object.keys(activeSources(value,asOf)).length > 0 : sourceActive(value,asOf));
+  // A Steam game the backend follows before its release: tracked from the release only.
+  const upcoming = value => value?.status !== "excluded" && Object.entries(value?.tracking_sources || {}).some(([key, source]) => key.startsWith("steam:") && source.status === "active" && source.release_at && Date.parse(source.release_at) > asOf && (!source.expires_at || Date.parse(source.expires_at) > asOf));
   const mappedGames = new Map();
   if (steamMapping) Object.entries(steamMapping.games).forEach(([appid, entry]) => {
     const metadata = steam(entry?.steam,appid);
@@ -31,7 +33,7 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
     if (!mappedGames.has(id)) mappedGames.set(id,[]);
     mappedGames.get(id).push(metadata);
   });
-  const seen = new Map(), excluded = legacy ? [] : (Array.isArray(payload.excluded_games) ? payload.excluded_games : []).map(g => game(g, false, report)).filter(Boolean);
+  const seen = new Map(), waiting = new Map(), excluded = legacy ? [] : (Array.isArray(payload.excluded_games) ? payload.excluded_games : []).map(g => game(g, false, report)).filter(Boolean);
   const nonGames = new Set(excluded.filter(g => g.reason === "non_game_category").map(g => g.game_id));
   let invalidRows = 0;
   const record = (value, fromTracked = false, retained = false) => {
@@ -39,7 +41,8 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
     if (!g) { invalidRows++; return; }
     const stored = trackingRegistry?.games[g.game_id];
     g.tracking = tracking(stored) || tracking(value.tracking);
-    if (nonGames.has(g.game_id) || (g.tracking && !active(g.tracking))) return;
+    const beforeRelease = !retained && Boolean(g.tracking) && !active(g.tracking) && upcoming(g.tracking);
+    if (nonGames.has(g.game_id) || (g.tracking && !active(g.tracking) && !beforeRelease)) return;
     g.is_tracked = active(g.tracking) || (fromTracked && !g.tracking);
     g.active_tracking_sources = activeSources(g.tracking,asOf);
     const steamRows = [...(Array.isArray(g.tracking?.steam_matches) ? g.tracking.steam_matches : []), ...(Array.isArray(value.steam_matches) ? value.steam_matches : []), ...(mappedGames.get(g.game_id) || [])];
@@ -73,6 +76,8 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
     g.is_steam_recent = Object.keys(g.active_tracking_sources).some(key => key.startsWith("steam:"));
     g.observation_status = retained || value.observation_status === "retained" || value.observation_status === "stale" || value.observation_freshness === "stale" ? "retained" : "current";
     g.observation_at = timestamp(value.observation_at) || g.measurement_finished_at || (g.observation_status === "current" ? payload.generated_at : null);
+    // Kept apart from the list (開台選題 shows them while they are streamed before the release).
+    if (beforeRelease) { if (g.viewer_count !== null) waiting.set(g.game_id, { ...g, is_upcoming:true }); return; }
     if ((!g.is_tracked && (g.viewer_count === null || g.viewer_count < threshold)) || (g.viewer_count === null && !fromTracked && !g.is_tracked)) {
       if (g.viewer_count === null) invalidRows++;
       return;
@@ -101,7 +106,7 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
     if (!windows.length) windows.push(windowDays(report[source]?.window_days));
     return [source, windows.sort((a, b) => a - b)];
   }));
-  return { legacy, generated_at: payload.generated_at, threshold, games: legacy ? [] : games, legacy_sample_count: legacy ? games.length : 0, excluded:visibleExcluded, invalidRows,
+  return { legacy, generated_at: payload.generated_at, threshold, games: legacy ? [] : games, upcoming_games: legacy ? [] : [...waiting.values()], legacy_sample_count: legacy ? games.length : 0, excluded:visibleExcluded, invalidRows,
     tracking_registry: trackingRegistry, tracking_registry_invalid: supplementalRegistry != null && !supplied,
     steam_mapping:steamMapping, steam_mapping_invalid:supplementalMapping != null && !suppliedMapping, pending_steam:pendingSteam,
     public_catalog:steamCatalog, public_catalog_invalid:supplementalCatalog != null && !steamCatalog, public_catalog_revision:steamCatalog ? JSON.stringify(steamCatalog) : null,

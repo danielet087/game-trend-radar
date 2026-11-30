@@ -34,7 +34,7 @@ export function initTwitchDetail() {
   let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh'));
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
-  const slots = createStreamSlots({ $, params, onChange: syncURL, onRank: value => verdict.setRank(value) });
+  const slots = createStreamSlots({ $, params, onChange: syncURL, onRank: value => verdict.setRank(value), signal: events.signal });
   let metaLine = '';
   const launchCurves = createLaunchCurves({ $, params, onChange: syncURL, region: () => region,
     onShow(shown, genre) {

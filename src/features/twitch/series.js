@@ -73,14 +73,15 @@ export function fullSeriesRows(index, chunks, id) {
   if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) throw new Error('這款遊戲的完整觀測期間尚無法確認。');
   return seriesRows(index, chunks, id, start, end);
 }
-export const PLANNING_SORTS = Object.freeze(['advice', 'viewers', 'change', 'now', 'streamers', 'median']);
+export const PLANNING_SORTS = Object.freeze(['advice', 'mine', 'viewers', 'change', 'now', 'streamers', 'median']);
 export function overviewQuery(search) {
   const input = new URLSearchParams(search), output = new URLSearchParams();
   const q = input.get('q')?.slice(0, 160);
   if (q) output.set('q', q);
   if (['signals', 'twitch_new', 'steam_recent', 'igdb', 'all'].includes(input.get('state'))) output.set('state', input.get('state'));
-  // The planning list sorts by advice, daily viewers, the recent change or
-  // the current hour (now, streamers, median); the old observation list by
+  // The planning list sorts by advice, the channel's place (mine), daily
+  // viewers, the recent change or the current hour (now, streamers, median);
+  // the old observation list by
   // the current hour's median, viewers or channels.
   const sorts = input.get('view') === 'streamer' ? PLANNING_SORTS : ['median', 'viewers', 'streamers'];
   if (sorts.includes(input.get('sort'))) output.set('sort', input.get('sort'));
@@ -91,7 +92,7 @@ export function overviewQuery(search) {
   if (view === 'streamer') {
     const query = input.get('stream_q')?.slice(0, 160), date = input.get('stream_date'), group = input.get('group');
     if (Number.isFinite(dateStart(date))) output.set('stream_date', date);
-    if (['hot', 'trial', 'horse', 'cooled', 'skip'].includes(group)) output.set('group', group);
+    if (['pre', 'hot', 'trial', 'horse', 'cooled', 'skip'].includes(group)) output.set('group', group);
     if (!output.has('region') && ['global', 'zh'].includes(input.get('stream_region'))) output.set('region', input.get('stream_region'));
     if (query && !output.has('q')) output.set('q', query);
   }

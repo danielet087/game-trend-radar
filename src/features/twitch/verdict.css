@@ -6,12 +6,15 @@
   --plan-horse-ink:var(--orange-39); --plan-horse-bg:var(--yellow-95); --plan-horse-edge:var(--yellow-85);
   --plan-cooled-ink:var(--red-32); --plan-cooled-bg:var(--orange-90); --plan-cooled-edge:var(--red-82);
   --plan-skip-ink:var(--blue-34); --plan-skip-bg:var(--gray-90); --plan-skip-edge:var(--slate-88);
+  /* 上市前就有人在播 (開台選題), apart from the verdicts. */
+  --plan-pre-ink:var(--teal-36); --plan-pre-bg:var(--teal-90); --plan-pre-edge:var(--teal-83);
 }
 :is(.tw-plan,.tw-game) :is(a,button,summary,select,input):focus-visible { outline:2px solid var(--violet-42); outline-offset:3px; }
 [data-group="hot"] { --chip-ink:var(--plan-hot-ink); --chip-bg:var(--plan-hot-bg); --chip-edge:var(--plan-hot-edge); }
 [data-group="trial"] { --chip-ink:var(--plan-trial-ink); --chip-bg:var(--plan-trial-bg); --chip-edge:var(--plan-trial-edge); }
 [data-group="horse"] { --chip-ink:var(--plan-horse-ink); --chip-bg:var(--plan-horse-bg); --chip-edge:var(--plan-horse-edge); }
 [data-group="cooled"] { --chip-ink:var(--plan-cooled-ink); --chip-bg:var(--plan-cooled-bg); --chip-edge:var(--plan-cooled-edge); }
+[data-group="pre"] { --chip-ink:var(--plan-pre-ink); --chip-bg:var(--plan-pre-bg); --chip-edge:var(--plan-pre-edge); }
 :is([data-group="skip"],[data-group="unknown"],[data-group="none"]) { --chip-ink:var(--plan-skip-ink); --chip-bg:var(--plan-skip-bg); --chip-edge:var(--plan-skip-edge); }
 .tw-verdict-chip { flex:none; display:inline-flex; align-items:center; width:fit-content; padding:3px 10px; border-radius:var(--radius-pill);
   background:var(--chip-bg); color:var(--chip-ink); font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
