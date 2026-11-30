@@ -10,6 +10,7 @@ import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
 import { GameCard } from '../src/features/catalog/GameCard.ts';
 import { normalizeCatalog, catalogEntity, catalogCardDate } from '../src/features/catalog/boundary.ts';
 import { artShape } from '../src/shared/artwork.js';
+import { earlyEvents } from '../src/features/catalog/early-play.ts';
 
 const TODAY = '2026-10-08';
 function filters(mode = 'all', search = '') {
@@ -122,8 +123,9 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   const data=D.datasets({games:[raw()]},null,native());
   const html=await renderCard(D.cardGames(data.games)[0]);
   assert.match(html,/class="game-card"[^>]*data-appid="42"/);
-  assert.match(html,/<span class="platform-chip is-steam">Steam<\/span><span class="platform-chip is-playstation">PS5<\/span>/);
-  assert.match(html,/class="card-platforms" title="已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*" aria-label="平台：Steam、PS5"/);
+  // The card's day is Steam's: Steam filled, PS5 kept but faded with its day (2026-11-30).
+  assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
+  assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*" aria-label="平台：Steam、PS5；本次發售：Steam"/);
   assert.match(html,/class="card-title" title="遊戲範例"/);
   assert.match(html,/class="card-english" title="Example"/);
   assert.match(html,/6,000<small>人關注<\/small>/); assert.match(html,/40<small>IGDB hypes<\/small>/);
@@ -150,11 +152,44 @@ test('Vue event card honors the selected platform date and multiplayer language 
   assert.match(ps5,/class="card-release-platform"[^>]*>Steam 10\/10 發售<\/span>/);
   assert.match(steam,/>Steam 版 2 天後登場<\/span>/); assert.doesNotMatch(steam,/class="card-release-basis"/);
   assert.match(steam,/class="card-release-platform"[^>]*>PS5 10\/18 發售（全球日期）<\/span>/);
-  assert.match(ps5,/<span class="platform-chip is-steam">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
+  assert.match(ps5,/<span class="platform-chip is-steam is-elsewhere" title="還沒上市：Steam 10\/10 發售">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
   assert.match(ps5,/aria-label="平台：Steam、PS5；本次發售：PS5"/);
-  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation">PS5<\/span>/);
+  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
   assert.match(ps5,/aria-label="PS5 版本遊戲支援語言"/);
   assert.doesNotMatch(ps5,/支援繁中/);
+});
+
+// 2026-11-30 evening, the owner's ask: the Steam version of a game whose
+// edition plays early sits on that day in 月曆, its list and 每日發售; the
+// consoles keep their own day. 豪華版 opens 10/09 09:00, Steam launches 10/10 09:00.
+const EARLY_FACTS = {schema_version:1,games:{42:{checked_at:'2026-10-08T00:00:00Z',
+  advance_access:{starts_at:'2026-10-09T01:00:00Z',editions:['遊戲範例 豪華版']}}}};
+test('the calendar puts a Steam version on the day its edition opens, and the consoles keep their day', async () => {
+  const data=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,native());
+  const shift=games=>earlyEvents(games,EARLY_FACTS,D), shifted=shift(data.games);
+  // The link still opens the game page on the listed day.
+  assert.deepEqual(shifted.map(g=>[g.date,g.releasePlatforms,g.early?.from??null,D.detailURL(g)]),
+    [['2026-10-09',['Steam'],'2026-10-10','./game.html?appid=42&date=2026-10-10'],['2026-10-18',['PS5'],null,'./game.html?appid=42&date=2026-10-18']]);
+  // A day the Steam version shared with PS5 splits; PS5 stays.
+  const together=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,
+    native({releases:[{...native().games[0].releases[0],date:'2026-10-10',source_date:'2026-10-10'}]}));
+  assert.deepEqual(together.games.map(g=>[g.date,g.releasePlatforms]),[['2026-10-10',['Steam','PS5']]]);
+  assert.deepEqual(shift(together.games).map(g=>[g.date,g.releasePlatforms,!!g.early]),[['2026-10-09',['Steam'],true],['2026-10-10',['PS5'],false]]);
+  // Nothing moves without the store file or for an edition opening on the launch day.
+  assert.equal(earlyEvents(data.games,null,D),data.games);
+  const sameDay={schema_version:1,games:{42:{...EARLY_FACTS.games[42],advance_access:{starts_at:'2026-10-10T00:00:00Z',editions:[]}}}};
+  assert.deepEqual(earlyEvents(data.games,sameDay,D).map(g=>g.date),['2026-10-10','2026-10-18']);
+  // 每日發售 picks by the moved day; 月曆 has it there once.
+  const day=date=>filters('date',`date=${date}`);
+  assert.deepEqual(selectCatalog(data,day('2026-10-09'),D,R,new Set(),shift).items.map(g=>[g.date,g.releasePlatforms]),[['2026-10-09',['Steam']]]);
+  assert.deepEqual(selectCatalog(data,day('2026-10-10'),D,R,new Set(),shift).items,[]);
+  assert.deepEqual(selectCatalog(data,filters('home','month=2026-10'),D,R,new Set(),shift).events.map(g=>g.date),['2026-10-09','2026-10-18']);
+  // The card: the hour it opens, 提前玩 with the launch day, and PS5 kept but faded.
+  const card=await renderCard(shifted[0],{event:true},'date');
+  assert.match(card,/<time datetime="2026-10-09T01:00:00.000Z" title="Steam 提前玩開始（台灣時間 09:00）">2026\/10\/09 09:00<\/time>/);
+  assert.match(card,/<span class="countdown">Steam 版 1 天後提前玩<\/span>/);
+  assert.match(card,/<span class="card-early" title="買 Steam 豪華版，10\/09 09:00 起可以提前玩，比 10\/10 正式上市早 1 天；主機版沒有這項">提前玩・10\/10 上市<\/span>/);
+  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
 });
 
 test('Vue card shows the IGDB PopScore rank instead of a low hypes count for NS/NS2 games admitted by it', async () => {

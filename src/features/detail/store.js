@@ -116,14 +116,23 @@ export const earlyEditions = (access, names = []) =>
 export const EARLY_SOON = 7 * DAY;
 
 /**
+ * Steam Advance Access that opens before the launch, whenever it is:
+ * { startsAt, releaseAt, lead, edition } or null. The calendar keeps the
+ * Steam version on that day after the launch too.
+ */
+export function earlyWindow(access, releaseAt, names) {
+  if (!access || !Number.isFinite(access.startsAt) || !Number.isFinite(releaseAt) || !(access.startsAt < releaseAt)) return null;
+  return { startsAt: access.startsAt, releaseAt, lead: leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR), edition: earlyEditions(access, names) };
+}
+
+/**
  * Steam Advance Access a visitor can still use: it opens before the launch,
  * and the launch is still ahead. { startsAt, releaseAt, open, lead, edition }
  * or null.
  */
 export function earlyPlay(access, releaseAt, names, now) {
-  if (!access || !Number.isFinite(access.startsAt) || !Number.isFinite(releaseAt) || !(access.startsAt < releaseAt) || !(now < releaseAt)) return null;
-  return { startsAt: access.startsAt, releaseAt, open: now >= access.startsAt,
-    lead: leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR), edition: earlyEditions(access, names) };
+  const span = earlyWindow(access, releaseAt, names);
+  return span && now < releaseAt ? { ...span, open: now >= span.startsAt } : null;
 }
 
 /** Whether a page-top reminder lists it. */
@@ -138,6 +147,13 @@ export function earlyChipDetail(play) {
   return play.open ? `Steam ${edition} 已開放提前玩（${taipeiClock(play.startsAt)} 起），比正式上市早 ${play.lead}；主機版沒有這項`
     : `買 Steam ${edition}，${taipeiClock(play.startsAt)} 起可以提前玩，比正式上市早 ${play.lead}；主機版沒有這項`;
 }
+
+/** The calendar's Steam version on the day its edition opens (early-play.ts): 「提前玩・12/10 上市」. */
+export const earlyDayChip = span => `提前玩・${taipeiDay(span.releaseAt)} 上市`;
+
+/** Its detail: 「買 Steam 數位豪華版，12/07 09:00 起可以提前玩，比 12/10 正式上市早 3 天；主機版沒有這項」. */
+export const earlyDayDetail = span =>
+  `買 Steam ${span.edition || '高級版'}，${taipeiClock(span.startsAt)} 起可以提前玩，比 ${taipeiDay(span.releaseAt)} 正式上市早 ${span.lead}；主機版沒有這項`;
 
 /** A reminder's words after the game's name: 「 數位豪華版 12/07 09:00 起（12/10 上市）」, or 「 … 已開放（12/01 00:00 起，12/04 上市）」. */
 export function earlyAfterName(play, launch = '上市') {

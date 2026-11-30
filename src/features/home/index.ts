@@ -23,8 +23,9 @@ export function createHomeFeatures({ D, storage, artwork, favorites, signal }: {
   const strip = stripRoot?.querySelector('.releases-scroller') ? createReleaseStrip(stripRoot, { D, artwork }, signal) : null;
   return {
     hero, strip,
-    render(data: CatalogDataset, today: string) {
-      strip?.render(data.games, today);
+    /** `days` are the release days of 近期新作, with any Steam version moved to its early day (early-play.ts). */
+    render(data: CatalogDataset, today: string, days: CatalogGame[] = data.games) {
+      strip?.render(days, today);
       hero?.load(data.games, today).catch(() => hero.render([]));
     },
     unavailable() {

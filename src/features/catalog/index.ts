@@ -9,7 +9,7 @@ import { createDateNavigation } from '../calendar/date-navigation';
 import { createTagExplorer } from '../tags/tag-explorer';
 import { createCatalogFavorites } from '../favorites/catalog-favorites';
 import { createCardFactory } from './GameCard';
-import { REMINDER_TITLES, createEarlyPlayReminder, gameEarlyPlay } from './early-play';
+import { REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
 import { selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
@@ -155,9 +155,12 @@ export function initCatalogPage(context: CatalogContext = {}) {
       else tab.removeAttribute('aria-current');
     }
   }
+  // 月曆, its list, 每日發售 and 近期新作 put a Steam version whose edition
+  // plays early on the day it opens (early-play.ts).
+  const shift = () => storeDocument.value ? (games: CatalogGame[]) => earlyEvents(games, storeDocument.value, D) : null;
   function renderHome() {
     if (mode !== 'home' || !state.viewModel) return;
-    home?.render(state.viewModel, today);
+    home?.render(state.viewModel, today, shift()?.(state.viewModel.games));
   }
   function renderReminder() {
     if (!reminder || !state.viewModel || !storeDocument.value) return;
@@ -166,11 +169,11 @@ export function initCatalogPage(context: CatalogContext = {}) {
     reminder.render(games, storeDocument.value);
   }
   function loadStoreFacts() {
-    if (mode === 'released' || !storage.loadStoreFacts) return;
-    Promise.resolve(storage.loadStoreFacts()).then(value => {
+    if (mode === 'released' || !storage.loadStoreFacts) return null;
+    return Promise.resolve(storage.loadStoreFacts()).then(value => {
       if (disposed || !value) return;
       storeDocument.value = value; renderReminder();
-    }).catch(() => { /* The chips and the reminder are optional. */ });
+    }).catch(() => { /* The chips, the reminder and the early days are optional. */ });
   }
   function renderEmpty(filtered: boolean) {
     let title = '這裡還有位置，留給下一款好遊戲', text = '目前沒有符合日期與關注人數條件的遊戲，資料會持續更新。';
@@ -205,7 +208,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
       $('monthLabel').setAttribute('aria-label', `${f.month.slice(0, 4)} 年 ${Number(f.month.slice(5))} 月`);
       renderMonthTabs();
     }
-    const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved());
+    const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), shift());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
     if (state.loading) { if (mode === 'home') calendar.render([]); return; }
     const unit = mode === 'home' ? '筆發售' : '款';
@@ -286,11 +289,14 @@ export function initCatalogPage(context: CatalogContext = {}) {
   async function load() {
     if (running || disposed) return;
     running = true; state.loading = true; $('notice').hidden = true;
-    if (!storeDocument.value) loadStoreFacts();
+    const facts = storeDocument.value ? null : loadStoreFacts();
     $('updateText').textContent = $('resultCount').textContent = '正在讀取遊戲資料…'; $('gamesGrid').setAttribute('aria-busy', 'true');
     try {
+      // The calendar and the day page wait for the small store file, so a
+      // Steam version does not jump to its early day after the first paint.
       const [sources, nativeResult] = await Promise.all([storage.loadSources(), storage.loadNintendoResult
-        ? storage.loadNintendoResult() : storage.loadNintendo().then(data => ({ data, status: data ? 'fresh' : 'unavailable' }))]);
+        ? storage.loadNintendoResult() : storage.loadNintendo().then(data => ({ data, status: data ? 'fresh' : 'unavailable' })),
+        mode === 'home' || mode === 'date' ? facts : null]);
       if (disposed) return;
       const { catalog: official, preview } = sources, nintendo = nativeResult.data;
       const references = (sources as { references?: typeof official }).references ?? null;

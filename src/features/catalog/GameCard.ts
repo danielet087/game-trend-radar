@@ -4,8 +4,8 @@ import { catalogCardDate, catalogEntity } from './boundary';
 import type { GameEntity } from '../../domain/contracts';
 import type { CatalogAPI, CatalogDomainModel, CatalogGame, CatalogMode, TagFilters } from './types';
 import { artShape } from '../../shared/artwork.js';
-import { earlyChip, earlyChipDetail } from '../detail/store.js';
-import type { EarlyPlayInfo } from './early-play';
+import { earlyChip, earlyChipDetail, earlyDayChip, earlyDayDetail, taipeiClock } from '../detail/store.js';
+import type { EarlyEvent, EarlyPlayInfo } from './early-play';
 
 export interface CardOptions { eager?: boolean; priority?: boolean; event?: boolean }
 export interface CardEnvironment {
@@ -60,12 +60,18 @@ export const GameCard = defineComponent({
         .filter((row: any) => row?.date === displayedDate && shownPlatforms.includes(row.platform));
       // Whose day it is when a version has no Taiwan date yet; a clock time only for a single version.
       const unconfirmed = D.dayEvidence?.(dayRows) || null;
-      const clock = days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
+      // A Steam version the calendar moved to the day its edition opens (early-play.ts):
+      // that hour, and the launch it comes before.
+      const moved = (game as { early?: EarlyEvent }).early || null;
+      const clock = moved ? { time: taipeiClock(moved.startsAt).slice(6), utc: new Date(moved.startsAt).toISOString(), source: 'early' }
+        : days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
+      const dateTitle = moved ? `Steam 提前玩開始（${dateBasis}）`
+        : `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）`;
       // Steam's edition that plays early, on a card that shows the Steam day.
       const steamDay = shownPlatforms.length ? shownPlatforms.includes('Steam') : game.source !== 'nintendo';
-      const early = steamDay ? env.earlyPlay?.(game) ?? null : null;
+      const early = !moved && steamDay ? env.earlyPlay?.(game) ?? null : null;
       const nativePlatforms = (game.releasePlatforms || []).filter(platform => NATIVE_PLATFORMS.includes(platform));
       const nativeEvent = event && nativePlatforms.length > 0 && !game.releasePlatforms?.includes('Steam');
       const nativeLanguages = nativeEvent || game.source === 'nintendo';
@@ -94,10 +100,22 @@ export const GameCard = defineComponent({
       const merchantURL = merchant && D.platformURL?.(merchant.url, nativePlatforms[0]);
       const storeGame = merchantURL ? { ...game, source: 'nintendo', link: merchantURL, linkLabel: merchant.label } : game;
       const storeName = game.source === 'nintendo' && display.edition ? `${display.name}（${display.edition}）` : game.name;
-      const platforms = D.cardPlatformChips(game, event ? game.releasePlatforms : null), active = env.isSaved(game, entity);
+      // The platforms of the card's day are filled; the others stay, faded, and
+      // say when they launch (2026-11-30, the owner's ask).
+      const platforms = D.cardPlatformChips(game, shownPlatforms.length ? shownPlatforms : null), active = env.isSaved(game, entity);
       const releasedChips = platforms.chips.filter((chip: any) => chip.released).map((chip: any) => chip.label);
-      const word = days === 0 ? '今日登場' : days > 0 ? `${days} 天後登場` : '已上市';
-      const shortWord = days === 0 ? '今天' : days > 0 ? `${days} 天後` : '已上市';
+      const elsewhere = (chip: any) => {
+        if (!releasedChips.length || chip.released || chip.exclusive) return null;
+        const entry = others.find((other: any) => other.platform === chip.code);
+        const phrase = entry && entry.state !== 'unlisted' ? D.otherPlatformPhrases?.([entry], displayedDate)?.[0] : '';
+        if (!phrase) return `${chip.label}：這個平台的上市日沒有收錄`;
+        return ['upcoming', 'undated'].includes(entry.state) ? `還沒上市：${phrase}` : phrase;
+      };
+      const live = !!moved && days < 0 && Date.now() < moved.releaseAt;
+      const word = moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後提前玩` : live ? '提前玩中' : '已上市'
+        : days === 0 ? '今日登場' : days > 0 ? `${days} 天後登場` : '已上市';
+      const shortWord = moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後` : live ? '提前玩中' : '已上市'
+        : days === 0 ? '今天' : days > 0 ? `${days} 天後` : '已上市';
       const countdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${word}` : word;
       const shortCountdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${shortWord}` : shortWord;
       return h('article', { class: 'game-card', 'data-appid': game.appid, 'data-game-key': D.gameKey(game), 'data-source': game.source || 'steam' }, [
@@ -121,8 +139,7 @@ export const GameCard = defineComponent({
             title: !nativeLanguages && (game.hasNativePlatforms || game.hasNintendo) ? '此處標籤為 Steam 版本語言支援；主機各版本請進入遊戲頁查看' : undefined }, languages) : null,
           h('div', { class: 'card-meta' }, [
             h('div', { class: 'card-release-dates' }, [
-              h('div', { class: 'card-release-date' }, [h('time', { datetime: clock?.utc || displayedDate,
-                title: `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）` },
+              h('div', { class: 'card-release-date' }, [h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
                 displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
                 unconfirmed ? h('span', { class: 'card-release-basis', title: unconfirmed.detail }, unconfirmed.chip) : null,
                 // Phones show the countdown here instead of over the small art.
@@ -130,6 +147,7 @@ export const GameCard = defineComponent({
               otherPhrases.length ? h('span', { class: 'card-release-platform', title: `其他平台：${otherPhrases.join('；')}` },
                 otherPhrases.join('・')) : null,
               early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early) }, earlyChip(early)) : null,
+              moved ? h('span', { class: ['card-early', live && 'is-open'], title: earlyDayDetail(moved) }, earlyDayChip(moved)) : null,
             ]),
             h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
               metric.value, h('small', null, metric.unit),
@@ -141,8 +159,11 @@ export const GameCard = defineComponent({
           ]),
           h('div', { class: 'card-footer' }, [
             h('div', { class: 'card-platforms', title: platforms.title, 'aria-label': `平台：${platforms.chips.map((chip: any) => chip.label).join('、')}${
-              releasedChips.length ? `；本次發售：${releasedChips.join('、')}` : ''}` }, platforms.chips.map((chip: any) =>
-              h('span', { class: ['platform-chip', 'is-' + chip.family, chip.released && 'is-released', chip.exclusive && 'is-exclusive'] }, chip.label))),
+              releasedChips.length ? `；本次發售：${releasedChips.join('、')}` : ''}` }, platforms.chips.map((chip: any) => {
+              const note = elsewhere(chip);
+              return h('span', { class: ['platform-chip', 'is-' + chip.family, chip.released && 'is-released', chip.exclusive && 'is-exclusive',
+                note && 'is-elsewhere'], title: note || undefined }, chip.label);
+            })),
             h('div', { class: 'card-footer-right' }, [h('a', { class: 'steam-store-link', href: storeGame.link, target: '_blank', rel: 'noopener noreferrer',
               'aria-label': `在 ${storeGame.source === 'nintendo' ? storeGame.linkLabel : 'Steam'} 開啟 ${storeName}（另開分頁）` }, [
               storeGame.source === 'nintendo' ? storeGame.linkLabel : 'Steam 商店', h('span', { 'aria-hidden': 'true' }, '↗'),

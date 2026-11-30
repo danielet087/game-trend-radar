@@ -235,6 +235,9 @@ test('platforms are named in the calendar, on the strip band and under the art i
   const card = page.locator('#gamesGrid .game-card').filter({ hasText: 'Grand Theft Auto VI' });
   await expect(card.locator('.platform-chip')).toHaveText(['PS5', 'Xbox']);
   await expect(card.locator('.platform-chip.is-released')).toHaveText(['PS5']);
+  // The other platform stays, faded, and says the radar has no day for it.
+  await expect(card.locator('.platform-chip.is-elsewhere')).toHaveText(['Xbox']);
+  await expect(card.locator('.platform-chip.is-elsewhere')).toHaveAttribute('title', 'Xbox：這個平台的上市日沒有收錄');
   await expect(card.locator('.card-platforms')).toHaveAttribute('aria-label', '平台：PS5、Xbox；本次發售：PS5');
   const art = await card.locator('.cover-link').boundingBox(), chips = await card.locator('.card-platforms').boundingBox();
   expect(chips!.y).toBeGreaterThan(art!.y + art!.height);
