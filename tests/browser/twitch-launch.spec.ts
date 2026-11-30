@@ -110,7 +110,10 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
     forecast: { trained_through: '2026-11-10T16:00:00Z', launches: 40, checkpoints: { 24: ratios, 48: ratios },
       backtest: { 48: { launches: 30, median_miss: 2.8, within_range: 0.66, thresholds: {
         100: { reached: 15, likely: 16, likely_reached: 12 }, 1000: { reached: 6, likely: 7, likely_reached: 6 },
-        3000: { reached: 3, likely: 2, likely_reached: 2 } } } } },
+        3000: { reached: 3, likely: 2, likely_reached: 2 } } } },
+      // Days 13-15: half of days 7-9's ratios.
+      later: { from: 288, to: 360, launches: 40, checkpoints: { 24: ratios.map(ratio => ratio / 2), 48: ratios.map(ratio => ratio / 2) },
+        backtest: { 48: { launches: 25, median_miss: 3.14, within_range: 0.7, thresholds: {} } } } },
   } }));
   const curveReads: string[] = [];
   page.on('request', request => { if (request.url().includes('twitch-launch-curves')) curveReads.push(request.url()); });
@@ -121,10 +124,15 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(page.locator('#planInfoDetail')).toContainText('第 7～9 天預估這些細節在「詳細分析」');
   expect(curveReads).toEqual([]);
   await page.goto('twitch-game.html?game=2');
-  const forecast = page.locator('#nextPanel .tw-forecast');
+  const forecast = page.locator('#nextPanel .tw-forecast:not(.tw-forecast-later)');
   await expect(forecast.locator('p')).toHaveText(/^第 7～9 天（11\/17 01:00 結束）預估約 1,000 人，八成落在 250～1,800 人；目前實際每天約 .+ 人。$/);
   await expect(forecast.locator('.tw-forecast-label')).toHaveText(['100 人', '1,000 人', '3,000 人']);
   await expect(forecast.locator('.tw-forecast-chance')).toHaveText(['超過 95%', '55%', '不到 5%']);
+  // Two weeks on, from the launches whose days 13-15 had ended, with how far its backtest missed.
+  const later = page.locator('#nextPanel .tw-forecast-later');
+  await expect(later.locator('p')).toHaveText(['兩週後', '第 13～15 天（11/23 01:00 結束）預估約 510 人，八成落在 120～900 人。',
+    '回測時，一半的遊戲實際跟預估差在 3.1 倍以內（第 7～9 天是 2.8 倍）；要排兩週的系列，先看「100 人」那條。']);
+  await expect(later.locator('.tw-forecast-label')).toHaveText(['100 人', '1,000 人', '3,000 人']);
   await page.locator('#nextPanel .tw-info').click();
   await page.locator('#nextInfo .tw-info-more summary').click();
   await expect(page.locator('#nextInfo .tw-info-more')).toContainText('落在中間八成範圍內的 66%');

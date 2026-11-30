@@ -7,6 +7,9 @@ import { launchPeaks } from './launches.js';
 import { chineseVerdict, extraTags, globalVerdict, recentHours, regionTile } from './trend-verdict.js';
 import { prereleaseActivity } from './plan-prerelease.js';
 import { chineseConcentration, chineseGap } from './plan-tags.js';
+import { bigLaunchAmong, daysThrough } from './big-launches.js';
+
+const BIG_LAUNCH_SETTLED = 4;
 
 // One 開台選題 card's analysis from a game's hourly rows: both regions'
 // verdicts, the tiles, the tags, its 上市前 activity and, for 比昨天, the
@@ -35,9 +38,11 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
 /**
  * The card's analysis. With `compare` (today's list), `before` holds the
  * verdicts and 上市前 activity as of the last moment of yesterday, when the
- * list's trends reached the day before yesterday.
+ * list's trends reached the day before yesterday. With `bigLaunches`
+ * (big-launches.js), `event` is one among the last three closed days, when the
+ * worldwide tile shows a fall (mostly that launch).
  */
-export function planGame(record, rows, { date, now, releaseTime, compare = false }) {
+export function planGame(record, rows, { date, now, releaseTime, compare = false, bigLaunches = [], gameId = null }) {
   const zhRows = projectRows(rows, 'zh');
   const current = planVerdicts(record, rows, zhRows, { date, now, releaseTime });
   const { days, launch, verdicts, asOf } = current;
@@ -54,7 +59,12 @@ export function planGame(record, rows, { date, now, releaseTime, compare = false
     const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime });
     before = { global: yesterday.verdicts.global, zh: yesterday.verdicts.zh, pre: Boolean(yesterday.pre) };
   }
-  return { days, launch, verdicts, pre: current.pre, asOf, before, flags,
-    tiles: { global: regionTile(days.global, 'global', sofar.global), zh: regionTile(days.zh, 'zh', sofar.zh) },
-    tags: extraTags(launch, verdicts.global) };
+  const tiles = { global: regionTile(days.global, 'global', sofar.global), zh: regionTile(days.zh, 'zh', sofar.zh) };
+  const big = bigLaunches.length && days.global?.through ? bigLaunchAmong(bigLaunches, daysThrough(days.global.through), gameId) : null;
+  // As in the backtest, only games out for four days or more by then: a newer one falls anyway.
+  const launched = launch.anchor?.startAt ?? dateStart(record?.release_reference?.date);
+  const settled = big && !(launched > dateStart(big.date) - BIG_LAUNCH_SETTLED * DAY);
+  const event = settled && tiles.global.direction === 'down' ? big : null;
+  if (event) tiles.global = { ...tiles.global, trend: `${tiles.global.trend}・多半是被 ${event.name} 拉走` };
+  return { days, launch, verdicts, pre: current.pre, asOf, before, flags, event, tiles, tags: extraTags(launch, verdicts.global) };
 }

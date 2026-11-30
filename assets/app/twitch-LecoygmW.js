@@ -1,1 +1,0 @@
-import"./modulepreload-polyfill-x2j8sQu_.js";import{d as e}from"./series-D0-Ijie-.js";location.replace(e(location.search)+location.hash);

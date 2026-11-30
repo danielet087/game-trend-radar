@@ -178,7 +178,10 @@ export function launchAnchor(record, rows, now, releaseTimeUtc) {
 // one's drop to zero. The ratios and sizes come from twitch-launch-curves.json,
 // refitted every day from the launches whose days 7-9 had ended; the builder
 // (scripts/build_twitch_launch_curves.py) picks them the same way, both checked
-// against tests/fixtures/launch-forecast-cases.json.
+// against tests/fixtures/launch-forecast-cases.json. The model's `later` part
+// does the same for days 13-15 (hours 288-360), about two weeks on, from the
+// launches whose days 13-15 had ended (2026-11-30: 82 launches; its backtest
+// missed by a median 2.8 times against 2.7 for days 7-9).
 export const FORECAST_RULES = Object.freeze({
   floor: 50, minLaunches: 20, from: 144, to: 216, thresholds: [100, 1000, 3000], share: 0.5, neighbours: 40,
 });
@@ -189,11 +192,19 @@ export function forecastModel(value) {
   const ratios = list => Array.isArray(list) && list.every(ratio => Number.isFinite(ratio) && ratio >= 0) ? list : null;
   const sized = list => Array.isArray(list) && list.length > 0 && list.every(pair => Array.isArray(pair) && pair.length === 2
     && Number.isFinite(pair[0]) && pair[0] > 0 && Number.isFinite(pair[1]) && pair[1] >= 0) ? list : null;
+  const target = part => {
+    const checkpoints = { 24: ratios(part?.checkpoints?.['24']), 48: ratios(part?.checkpoints?.['48']) };
+    if (!checkpoints[24] || !checkpoints[48]) return null;
+    const samples = { 24: sized(part.samples?.['24']), 48: sized(part.samples?.['48']) };
+    return { checkpoints, samples: samples[24] && samples[48] ? samples : null };
+  };
   if (!value || typeof value !== 'object' || !Number.isFinite(Date.parse(value.trained_through))) return null;
-  const checkpoints = { 24: ratios(value.checkpoints?.['24']), 48: ratios(value.checkpoints?.['48']) };
-  if (!checkpoints[24] || !checkpoints[48]) return null;
-  const samples = { 24: sized(value.samples?.['24']), 48: sized(value.samples?.['48']) };
-  return { ...value, checkpoints, samples: samples[24] && samples[48] ? samples : null };
+  const week = target(value);
+  if (!week) return null;
+  // Days 13-15; files from before it have none.
+  const { from, to } = value.later ?? {};
+  const later = Number.isSafeInteger(from) && Number.isSafeInteger(to) && from >= FORECAST_RULES.to && to > from ? target(value.later) : null;
+  return { ...value, ...week, later: later ? { ...value.later, ...later } : null };
 }
 
 /** The past launches ([size, ratio]) closest in size to `base`: the closer half,
@@ -228,23 +239,27 @@ function windowMedian(rows, startAt, hours, now) {
   return values.length >= hours / 2 ? quantile(values, .5) : null;
 }
 
-/** The forecast for days 7-9 from the hours since the start, or null when it does not apply. */
-export function launchForecast(rows, startAt, now, model) {
-  const rule = FORECAST_RULES;
-  if (!model || !Number.isFinite(startAt) || !(now >= startAt + DAY) || now >= startAt + rule.to * HOUR) return null;
+/**
+ * The forecast for days 7-9 (or, with `later`, days 13-15) from the hours
+ * since the start, or null when it does not apply.
+ */
+export function launchForecast(rows, startAt, now, model, { later = false } = {}) {
+  const rule = FORECAST_RULES, part = later ? model?.later : model;
+  const from = later ? part?.from : rule.from, to = later ? part?.to : rule.to;
+  if (!part || !Number.isFinite(startAt) || !(now >= startAt + DAY) || now >= startAt + to * HOUR) return null;
   const first = windowMedian(rows, startAt, 24, now);
   if (first === null || first < rule.floor) return null;
   const second = now >= startAt + 2 * DAY ? windowMedian(rows, startAt, 48, now) : null;
   const checkpoint = second === null ? 24 : 48, base = second ?? first;
   if (!(base > 0)) return null;
   // Older files have only the ratios: every past launch is then used.
-  const sized = model.samples?.[checkpoint] ?? null;
-  const samples = sized ?? model.checkpoints[checkpoint].map(ratio => [null, ratio]);
+  const sized = part.samples?.[checkpoint] ?? null;
+  const samples = sized ?? part.checkpoints[checkpoint].map(ratio => [null, ratio]);
   if (samples.length < rule.minLaunches) return null;
   return {
-    checkpoint, base, first, trainedThrough: model.trained_through,
+    checkpoint, base, first, trainedThrough: model.trained_through, from, to,
     ...forecastFrom(samples, base, { bySize: sized !== null }),
-    backtest: model.backtest?.[checkpoint] ?? null,
+    backtest: part.backtest?.[checkpoint] ?? null,
   };
 }
 

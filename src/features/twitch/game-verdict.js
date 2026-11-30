@@ -10,11 +10,13 @@ import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { chineseVerdict, compactCount, dailyValue, globalVerdict, recentHours, shortDate } from './trend-verdict.js';
+import { BIG_LAUNCH, bigLaunchAmong, fellDuring, launchDaysText } from './big-launches.js';
 
 // The Twitch game page's top: 現在還值得播嗎 (both regions' verdicts, the
 // latest day and the viewer's rank), 上市後每天有多少人在看 (a daily chart
-// with the hot line and the cooldown) and 接下來會怎樣 (same-age comparison
-// and the days 7-9 forecast, both on worldwide viewers).
+// with the hot line, the cooldown and a big launch elsewhere) and 接下來會怎樣
+// (same-age comparison and the days 7-9 and 13-15 forecasts, all on worldwide
+// viewers).
 
 const NS = 'http://www.w3.org/2000/svg';
 const DAY = 24 * HOUR;
@@ -79,10 +81,20 @@ const axisLabel = value => value >= 10000 ? `${fmt(value / 10000)} 萬` : fmt(va
 
 const hotLineShown = (values, threshold) => Math.max(0, ...values) >= threshold / 3;
 
-/** The daily chart: values per closed day, the hot line and the cooldown date. */
-export function dailyChart(points, { threshold, cooledOn, launchOn = null, region, title, compact = false }) {
+// About how wide a 12px bold label is: CJK and full-width characters 12,
+// capitals and digits 8, spaces 3.5, other letters 7.
+const labelWidth = text => [...text].reduce((sum, char) => sum + (char.codePointAt(0) >= 0x2e80 ? 12
+  : /[A-Z0-9]/.test(char) ? 8 : char === ' ' ? 3.5 : 7), 0);
+
+/** The daily chart: values per closed day, the hot line, the cooldown date and a big launch elsewhere. */
+export function dailyChart(points, { threshold, cooledOn, launchOn = null, event = null, region, title, compact = false }) {
+  // A big launch elsewhere (big-launches.js) gets a strip above the plot for its
+  // name, so the name never crosses the line or the peak's label.
+  const marked = event ? points.flatMap((item, i) => event.dates.includes(item.date) ? [i] : []) : [];
+  const strip = marked.length ? 20 : 0;
   // A phone gets a narrower drawing so its text keeps the page's size.
-  const [width, height, left, right, top, bottom] = compact ? [330, 170, 40, 322, 16, 144] : [560, 210, 48, 548, 16, 184];
+  const [width, height, left, right, top, bottom] = (compact ? [330, 170, 40, 322, 16, 144] : [560, 210, 48, 548, 16, 184])
+    .map((value, i) => i === 1 || i >= 4 ? value + strip : value);
   const values = points.map(item => item.value).filter(value => value !== null);
   // A game far under the hot line is drawn on its own scale, without the line.
   const showLine = hotLineShown(values, threshold);
@@ -96,6 +108,16 @@ export function dailyChart(points, { threshold, cooledOn, launchOn = null, regio
   for (const value of [0, top10 / 2, top10]) {
     chart.append(svg('line', { x1: left, y1: y(value), x2: right, y2: y(value), class: value ? 'tw-daily-grid' : 'tw-daily-axis' }),
       svg('text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end', class: 'tw-daily-tick' }, axisLabel(value)));
+  }
+  // Its days shaded behind the line, its name over them (centred on them, kept
+  // inside the plot's width).
+  if (marked.length) {
+    const half = points.length > 1 ? (right - left) / (points.length - 1) / 2 : 0;
+    const from = Math.max(left, x(marked[0]) - half), to = Math.min(right, x(marked.at(-1)) + half);
+    const name = `${event.name} 上市`, wide = labelWidth(name);
+    const start = Math.max(left, Math.min(right - wide, (from + to) / 2 - wide / 2));
+    chart.append(svg('rect', { x: from, y: top, width: Math.max(0, to - from), height: bottom - top, class: 'tw-daily-event' }),
+      svg('text', { x: start.toFixed(1), y: top - 7, 'text-anchor': 'start', class: 'tw-daily-event-label' }, name));
   }
   // Days without a value (not followed then, or nothing collected) join the
   // line with a light dotted stretch, under the hot line and its label.
@@ -240,11 +262,14 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const known = shown.flatMap((item, i) => item.value === null ? [] : [i]);
     const gap = known.some((i, n) => n > 0 && i > known[n - 1] + 1)
       ? `中間沒有資料的${hourly ? '小時' : '日子'}（那段時間沒在追蹤，或沒收到資料）用淡色點線接起來。` : null;
+    // A big launch elsewhere within the chart's days (the daily chart only).
+    const event = hourly ? null : bigLaunchAmong(state.events ?? [], shown.map(item => item.date));
+    const eventLine = event ? `淡紅色是超大作（上市後最高一小時 ${fmt(BIG_LAUNCH.peak)} 人以上）上市那 ${event.dates.length} 天：以 GTA VI 來說，已上市 4 天以上的遊戲這 3 天一般比自己的走勢少約 25%、45% 和 20%。` : null;
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: hourly ? [
       '還沒有兩個完整的一天，先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。',
       `虛線是熱門線：全球每天 ${globalLine} 人；中文區一天要有 ${hours} 個小時過 ${zhLine} 人。`, gap] : [
       '每天約多少人在看：一天裡每小時同時觀看人數的中間值。', `虛線是熱門線：全球每天 ${globalLine} 人。`,
-      `切到中文區時只算中文直播，取一天裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`, gap] });
+      `切到中文區時只算中文直播，取一天裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`, gap, eventLine] });
     dailyPanel.replaceChildren(wrap);
     dailyPanel.hidden = false;
     if (shown.length < 2) { dailyPanel.append(node('p', 'tw-game-empty', '還沒有兩個完整的一天，畫不出走勢。')); return; }
@@ -252,13 +277,17 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     // On the hourly chart the launch is marked at its hour when Steam gives one.
     const launchAt = state.launch?.anchor?.launchAt;
     const launchOn = hourly && Number.isFinite(launchAt) && launchAt !== dateStart(dayOf(launchAt)) ? hourName(launchAt) : launch;
-    dailyPanel.append(dailyChart(shown, { threshold, cooledOn, launchOn, region, title, compact: narrow.matches }));
+    dailyPanel.append(dailyChart(shown, { threshold, cooledOn, launchOn, event, region, title, compact: narrow.matches }));
     const last = shown.findLast(item => item.value !== null);
     if (hourly) { dailyPanel.append(node('p', 'tw-game-caption', `${shortDate(last.date)} 約 ${people(last.value)}。`)); return; }
     const where = last.value >= threshold ? '在熱門線上'
       : hotLineShown(shown.map(item => item.value).filter(value => value !== null), threshold) ? '還在熱門線下'
         : `離熱門線 ${region === 'zh' ? `${hours} 小時 ${zhLine} 人` : `${globalLine} 人`}還很遠`;
-    dailyPanel.append(node('p', 'tw-game-caption', `${shortDate(last.date)} 約 ${people(last.value)}，${where}。`));
+    // GTA VI's three days: the median game already out four days or more fell 24%, 45% and 21% below its own trend.
+    // Said only where the line falls there, on a game not confirmed cooled before.
+    const during = event && fellDuring(shown, event) && !(cooledOn && cooledOn <= event.dates[0])
+      ? `${launchDaysText(event)} 是 ${event.name} 上市那幾天，其他遊戲一般少兩到五成，這段的下滑不一定是退燒。` : '';
+    dailyPanel.append(node('p', 'tw-game-caption', `${shortDate(last.date)} 約 ${people(last.value)}，${where}。${during}`));
   }
 
   function renderNext() {
@@ -266,6 +295,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const lines = [
       `跟同齡比：上市後同一天，同齡遊戲一般還剩首日的幾成。`,
       `預估：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們第 7～9 天有多少人；八成範圍是十款裡有八款落在這個區間。`,
+      '兩週後：同樣的做法看第 13～15 天，只跟已經看得到第 13～15 天的新作比。',
       region === 'zh' ? '這一段都用全球觀眾算。' : null,
     ];
     const rules = node('details', 'tw-info-more');
@@ -280,15 +310,17 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       nextPanel.append(sentence);
     }
     for (const text of [launchFlagText(launch?.darkHorse), launchPeakText(launch?.peaks)?.text]) if (text) nextPanel.append(node('p', 'tw-next-line', text));
-    const forecast = launch?.forecast;
-    if (forecast && Number.isFinite(launch.anchor?.startAt)) {
+    const forecast = launch?.forecast, later = launch?.laterForecast, startAt = launch?.anchor?.startAt;
+    const current = days.global?.outlook?.comparison?.recent ?? days.global?.outlook?.latest?.median;
+    const now = Number.isFinite(current) ? `；目前實際每天約 ${people(current)}` : '';
+    // One forecast: the median, its 80% range and a bar for each threshold.
+    const forecastBox = (item, text) => {
       const box = node('div', 'tw-forecast');
-      const end = clock.format(new Date(launch.anchor.startAt + FORECAST_RULES.to * HOUR)).replace(/\s+/, ' ');
-      const current = days.global?.outlook?.comparison?.recent ?? days.global?.outlook?.latest?.median;
-      box.append(node('p', '', `第 7～9 天（${end} 結束）預估約 ${people(forecast.median)}，八成落在 ${compactCount(forecast.low)}～${people(forecast.high)}`
-        + `${Number.isFinite(current) ? `；目前實際每天約 ${people(current)}` : ''}。`));
+      const end = clock.format(new Date(startAt + item.to * HOUR)).replace(/\s+/, ' ');
+      const span = `第 ${item.from / 24 + 1}～${item.to / 24} 天（${end} 結束）`;
+      box.append(node('p', '', `${span}預估約 ${people(item.median)}，八成落在 ${compactCount(item.low)}～${people(item.high)}${text}。`));
       for (const threshold of FORECAST_RULES.thresholds) {
-        const probability = forecast.probabilities[threshold], row = node('div', 'tw-forecast-bar');
+        const probability = item.probabilities[threshold], row = node('div', 'tw-forecast-bar');
         row.dataset.threshold = String(threshold);
         const bar = node('span', 'tw-forecast-track'), fill = node('span', 'tw-forecast-fill');
         fill.style.width = `${Math.round(Math.max(0, Math.min(1, probability)) * 100)}%`;
@@ -296,15 +328,26 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
         row.append(node('span', 'tw-forecast-label', `${fmt(threshold)} 人`), bar, node('span', 'tw-forecast-chance', chance(probability)));
         box.append(row);
       }
+      return box;
+    };
+    if (forecast && Number.isFinite(startAt)) nextPanel.append(forecastBox(forecast, now));
+    // About two weeks on (days 13-15), with how far its backtest missed beside days 7-9's.
+    if (later && Number.isFinite(startAt)) {
+      const box = forecastBox(later, forecast ? '' : now);
+      box.classList.add('tw-forecast-later');
+      box.prepend(node('p', 'tw-forecast-title', '兩週後'));
+      const miss = later.backtest?.median_miss, week = forecast?.backtest?.median_miss ?? null;
+      if (Number.isFinite(miss)) box.append(node('p', 'tw-forecast-note', `回測時，一半的遊戲實際跟預估差在 ${miss.toFixed(1)} 倍以內`
+        + `${Number.isFinite(week) ? `（第 7～9 天是 ${week.toFixed(1)} 倍）` : ''}；要排兩週的系列，先看「100 人」那條。`));
       nextPanel.append(box);
     }
     if (nextPanel.children.length === 1) {
       const age = launch?.latest?.index ?? null;
       nextPanel.append(node('p', 'tw-game-empty', age !== null && age > 20 ? '上市超過 3 週，不再跟同齡遊戲比，也不再預估。'
         : launch?.basis === 'no_first_day' ? '首日沒有完整資料，沒辦法跟同齡遊戲比，也不做預估。'
-          : ['first', 'prelaunch'].includes(launch?.stage) ? '上市滿 24 小時後才預估第 7～9 天，第 3 天起跟同齡遊戲比。'
+          : ['first', 'prelaunch'].includes(launch?.stage) ? '上市滿 24 小時後才預估第 7～9 天和兩週後，第 3 天起跟同齡遊戲比。'
             : launch?.first !== undefined && launch.first < LAUNCH_RULES.firstDay ? `首日不到 ${fmt(LAUNCH_RULES.firstDay)} 人，不跟同齡遊戲比。`
-              : '上市第 3～21 天才跟同齡遊戲比，上市滿 24 小時才預估第 7～9 天；這款現在還不適用。'));
+              : '上市第 3～21 天才跟同齡遊戲比，上市滿 24 小時才預估第 7～9 天和兩週後；這款現在還不適用。'));
     }
   }
 
