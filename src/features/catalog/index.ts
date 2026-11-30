@@ -334,5 +334,5 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const slots = mountPhoneSlots(document, { signal: signal.signal });
   const ready = load();
   return { filters, state, ready, reload: load, render, sheet,
-    dispose() { disposed = true; cancelSearch(); unsubscribeReminder(); sheet?.dispose(); slots.dispose(); home?.dispose(); signal.abort(); dateNavigation?.dispose(); tags?.dispose(); favorites.dispose(); cards.disposeAll(); motion.dispose(); } };
+    dispose() { disposed = true; cancelSearch(); unsubscribeReminder(); reminder?.dispose(); sheet?.dispose(); slots.dispose(); home?.dispose(); signal.abort(); dateNavigation?.dispose(); tags?.dispose(); favorites.dispose(); cards.disposeAll(); motion.dispose(); } };
 }
