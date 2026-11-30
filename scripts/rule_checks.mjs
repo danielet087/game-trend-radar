@@ -7,6 +7,8 @@ import { dateStart } from '../src/features/twitch/series.js';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
 import { LAUNCH_RULES, PEER_CURVE, earlyCall, peerComparison } from '../src/features/twitch/launch-model.js';
 import { quantile } from '../src/features/twitch/statistics-model.js';
+import { projectRows } from '../src/features/twitch/region-views.js';
+import { prereleaseActivity, prereleaseCall } from '../src/features/twitch/plan-prerelease.js';
 
 const DAY = 24 * HOUR;
 const median = values => quantile(values, .5);
@@ -134,4 +136,33 @@ export function sameAgeCurve(launches) {
     curve[k] = row.map(value => Number(value.toFixed(3)));
   }
   return { sample: sample.length, curve };
+}
+
+/**
+ * 快上市's conclusion (plan-prerelease.js) for the launches followed through
+ * the three days before them (not a full release after Early Access): the
+ * games with an hour of 450 viewers on 15 channels then (plan: 上市當天可以排)
+ * and the others streamed (wait), each with how many had a first day of 3,000
+ * viewers or more (the median hour of the 24 after the launch, from 12 hours)
+ * and how many still had 1,000 on days 7-9 (hours 144-216, from 36 hours).
+ */
+export function prelaunchOutcome(launches) {
+  const calls = { plan: { said: 0, hot: 0, lasting: 0 }, wait: { said: 0, hot: 0, lasting: 0 } };
+  let followed = 0;
+  for (const l of launches) {
+    if (l.kind === 'full_release' || !Number.isFinite(l.launchAt)) continue;
+    const hourOf = row => Date.parse(row.hour), observed = row => row.status === 'observed' && Number.isFinite(row.viewer_count);
+    if (!l.rows.some(row => observed(row) && hourOf(row) >= l.launchAt - 3 * DAY && hourOf(row) < l.launchAt)) continue;
+    const first = l.rows.filter(row => observed(row) && hourOf(row) >= l.launchAt && hourOf(row) < l.launchAt + DAY).map(row => row.viewer_count);
+    if (first.length < 12) continue;
+    followed++;
+    const activity = prereleaseActivity(l.rows, projectRows(l.rows, 'zh'), l.launchAt - 1);
+    if (!activity) continue;
+    const side = calls[prereleaseCall(activity)];
+    side.said++;
+    if (median(first) >= LAUNCH_RULES.popular) side.hot++;
+    const week = l.rows.filter(row => observed(row) && hourOf(row) >= l.launchAt + 6 * DAY && hourOf(row) < l.launchAt + 9 * DAY).map(row => row.viewer_count);
+    if (week.length >= 36 && median(week) >= 1000) side.lasting++;
+  }
+  return { followed, ...calls };
 }

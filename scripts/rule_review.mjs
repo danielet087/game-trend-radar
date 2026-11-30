@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EARLY_RULES, LAUNCH_RULES, PEER_CURVE } from '../src/features/twitch/launch-model.js';
 import { readLaunches } from './launch_sample.mjs';
-import { cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, ruleOutcome, sameAgeCurve, sameAgeOutcome,
+import { cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, prelaunchOutcome, ruleOutcome, sameAgeCurve, sameAgeOutcome,
   smallLaunches, trialRule } from './rule_checks.mjs';
 
 // When a rule needs another look, and how many cases it takes to say so.
@@ -25,6 +25,7 @@ export const REVIEW_RULES = Object.freeze({
   curve: { min: 30, drift: 0.3, days: [2, 6, 13] },
   forecast: { min: 30, within: 0.55, likely: 5, hit: 0.7 },
   early: { min: 10, pass: 0.9, sure: 0.95 },
+  prelaunch: { min: 8, hot: 0.8 },
 });
 
 // What each rule was validated on (11-25, with each launch's start as #122 counts it).
@@ -37,13 +38,14 @@ export const BASELINES = Object.freeze({
   curve: '網站的同齡曲線是 11-25 用 88 款算的：第 3 天一般剩 34%、第 7 天 16%、第 14 天 8%。',
   forecast: '11-25：回測 47 款，差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。',
   early: '11-26：重播 102 次上市，說首日會過 300 人的 46 次對 43 次，說熱門的 15 次全對，說不到 300 人的 34 次全對；7 次到 24 小時還看不出來。',
+  prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「上市當天可以排」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
 });
 
 const pct = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '—';
 const status = (enough, drifted) => !enough ? 'few' : drifted ? 'watch' : 'ok';
 
 /** The checks, each with its status and a one-line Chinese summary, from the computed outcomes. */
-export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early }) {
+export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch }) {
   const R = REVIEW_RULES, checks = [];
   checks.push({ id: 'trial', title: '小遊戲試播標準',
     rule: `首 24 小時 ${LAUNCH_RULES.firstDay} 人以上、最近一天還有 ${LAUNCH_RULES.trialDay} 人以上 → 值得試播（回測看上市第 3 天）`,
@@ -100,6 +102,14 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
       + `說不到 300 人 ${early.fail.said} 次、對 ${early.fail.right} 次；${early.open} 次到 24 小時還看不出來。` : '還沒有提早判斷的重播。',
     baseline: BASELINES.early,
     advice: '說會過關的對不到九成，或說熱門、說不到 300 人的對不到九成五時，提早判斷的門檻要重算。' });
+  const plan = prelaunch?.plan, wait = prelaunch?.wait;
+  checks.push({ id: 'prelaunch', title: '快上市：上市當天可以排',
+    rule: `上市前 3 天有一小時 ${E.pass.viewers} 人以上、${E.pass.channels} 台以上（很多台在播）→ 上市當天可以排；其他有人播的 → 上市當天再看`,
+    status: prelaunch ? status(plan.said >= R.prelaunch.min, plan.hot / plan.said < R.prelaunch.hot) : 'few',
+    summary: prelaunch ? `上市前 3 天有追蹤的 ${prelaunch.followed} 次上市：說「上市當天可以排」的 ${plan.said} 款，${plan.hot} 款首日到每天 3,000 人`
+      + `（${plan.lasting} 款一週後還有 1,000 人）；其他有人播的 ${wait.said} 款，${wait.hot} 款到。` : '還沒有上市前有追蹤的上市。',
+    baseline: BASELINES.prelaunch,
+    advice: '說「上市當天可以排」的首日到每天 3,000 人不到八成時，快上市的門檻要重看。' });
   return checks;
 }
 
@@ -118,6 +128,7 @@ export function ruleReview(dir, generatedAt) {
     curve: sameAgeCurve(all),
     forecast,
     early: earlyOutcome(all),
+    prelaunch: prelaunchOutcome(all),
   });
   return { schema_version: 1, generated_at: generatedAt, data_through: index.generated_at ?? null,
     launches: launches.length, attention: checks.filter(check => check.status === 'watch').length, checks };

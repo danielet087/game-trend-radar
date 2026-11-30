@@ -1,8 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 // 開台選題's decision aids on 2026-11-30 13:30 (Taiwan): 我的台 and each
-// card's place, 比昨天, 上市前就有人在播 with Steam Advance Access, and the
-// Chinese tags. Hourly records run from 11-20.
+// card's place, the marks since yesterday's list, 快上市 with Steam Advance
+// Access, the Chinese tags and the list the hourly deploy publishes. Hourly
+// records run from 11-20.
 const HOUR = 3600000;
 const stamp = (at: number) => new Date(at).toISOString().replace('.000Z', 'Z');
 const taipei = (text: string) => Date.parse(`${text}+08:00`);
@@ -38,9 +43,9 @@ const games: Record<string, { name: string, appid: number, release: string, from
 };
 const upcoming = { '10': '2026-12-03T10:00:00Z', '11': '2026-12-10T01:00:00Z' } as Record<string, string>;
 
-async function mockPlanning(page: Page) {
-  await page.clock.setFixedTime(new Date('2026-11-30T13:30:00+08:00'));
-  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+// The data files of the list (paths under data/), for the routes and for the
+// hourly deploy's published list (scripts/build_twitch_plan.mjs).
+function planningFiles(): Record<string, unknown> {
   const index: Record<string, string> = {}, chunks: Record<string, Record<string, object>> = {};
   for (let at = START; at <= END; at += HOUR) {
     index[stamp(at)] = stamp(at + 600000);
@@ -52,35 +57,10 @@ async function mockPlanning(page: Page) {
   const candidate = (id: string, viewer_count: number, extra = {}) => ({ game_id: id, game_name: games[id]?.name ?? '新進遊戲', viewer_count,
     streamer_count: 30, verification: { status: 'new', observed_at: generated },
     ...(games[id] ? { steam_matches: [{ steam_appid: games[id].appid, display_name: games[id].name }] } : {}), ...extra });
-  await page.route('**/data/twitch_live.json', route => route.fulfill({ json: {
-    schema_version: 2, generated_at: generated, min_viewers: 7000, coverage: { collection_complete: true },
-    candidate_games: [candidate('1', 8000), candidate('2', 7500), candidate('3', 9000, { largest_stream_viewer_count: 7200 }), candidate('4', 7200)],
-    tracked_games: [
-      { game_id: '10', game_name: 'Big Before Launch', viewer_count: 1081, streamer_count: 59, largest_stream_viewer_count: 233 },
-      { game_id: '11', game_name: 'Deluxe Early', viewer_count: 0, streamer_count: 0 },
-    ],
-  } }));
   const source = (release_at: string) => ({ status: 'active', first_seen_at: '2026-11-19T10:00:00Z', release_at,
     expires_at: new Date(Date.parse(release_at) + 30 * 24 * HOUR).toISOString().replace('.000Z', 'Z') });
-  await page.route('**/data/twitch_tracking.json', route => route.fulfill({ json: { schema_version: 1, updated_at: generated,
-    games: Object.fromEntries(Object.entries(upcoming).map(([id, release]) => [id, { status: 'active',
-      tracking_sources: { [`steam:${games[id].appid}`]: source(release) },
-      steam_matches: [{ steam_appid: String(games[id].appid), display_name: games[id].name }] }])) } }));
-  await page.route('**/data/twitch_steam_mapping.json', route => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/data/catalog.json', route => route.fulfill({ json: { version: 3, generated_at: generated,
-    count: Object.keys(games).length, games: Object.entries(games).map(([id, game]) => ({ appid: game.appid, name: game.name, followers: 1000,
-      release_start: game.release, ...(upcoming[id] ? { release_time_utc: upcoming[id] } : {}) })) } }));
-  await page.route('**/data/store_facts.json', route => route.fulfill({ json: { schema_version: 1, checked_at: generated, currency: 'TWD', country: 'TW',
-    games: {
-      '88010': { checked_at: generated, advance_access: { starts_at: '2026-11-30T16:00:00Z', editions: ['上市前大作 豪華版'] } },
-      '88011': { checked_at: generated, advance_access: { starts_at: '2026-12-07T01:00:00Z', editions: ['高級版先玩 數位豪華版 with Pre-purchase Bonus'] } },
-    } } }));
   // Yesterday's list as it closed: two games still here and one whose tracking ended.
   const closing = '2026-11-29T15:18:00Z';
-  await page.route('**/data/twitch_history_close/2026-11-29.json', route => route.fulfill({ json: {
-    schema_version: 1, date: '2026-11-29', timezone: 'Asia/Taipei', hours: { '2026-11-29T15:00:00Z': { generated_at: closing, min_viewers: 7000,
-      games: [candidate('1', 8000), candidate('2', 7500), candidate('3', 9000), { ...candidate('5', 7100), game_name: '退場遊戲' }]
-        .map(game => ({ ...game, verification: { status: 'new', observed_at: closing } })) } } } }));
   const record = (id: string) => {
     const game = games[id], first = game.from ?? START;
     return { name: game.name, display_name: game.name, archive_eligible: true, tracking_status: 'active', months: ['2026-11'],
@@ -88,21 +68,69 @@ async function mockPlanning(page: Page) {
       release_reference: { date: game.release, precision: 'day', source: 'Steam 台灣商店', steam_appid: String(game.appid) },
       ...(id === '10' ? { first_live_hour: '2026-11-29T16:00:00Z' } : {}) };
   };
-  await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: {
-    schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: { '2026-11': index },
-    games: { ...Object.fromEntries(Object.keys(games).map(id => [id, record(id)])),
-      '5': { name: '退場遊戲', archive_eligible: true, tracking_status: 'ended', months: ['2026-11'], first_hour: stamp(START),
-        last_hour: '2026-11-29T10:00:00Z', sample_count: 200 },
-      // A launch with a three-million-viewer hour on 11-28, not in today's list.
-      '20': { name: '超大作', display_name: '超大作', archive_eligible: true, tracking_status: 'ended', months: [], peak_viewer_count: 3000000,
-        release_reference: { date: '2026-11-28', precision: 'day', source: 'Steam 台灣商店' } } },
-  } }));
+  const files: Record<string, unknown> = {
+    'twitch_live.json': {
+      schema_version: 2, generated_at: generated, min_viewers: 7000, coverage: { collection_complete: true },
+      candidate_games: [candidate('1', 8000), candidate('2', 7500), candidate('3', 9000, { largest_stream_viewer_count: 7200 }), candidate('4', 7200)],
+      tracked_games: [
+        { game_id: '10', game_name: 'Big Before Launch', viewer_count: 1081, streamer_count: 59, largest_stream_viewer_count: 233 },
+        { game_id: '11', game_name: 'Deluxe Early', viewer_count: 0, streamer_count: 0 },
+      ],
+    },
+    'twitch_tracking.json': { schema_version: 1, updated_at: generated,
+      games: Object.fromEntries(Object.entries(upcoming).map(([id, release]) => [id, { status: 'active',
+        tracking_sources: { [`steam:${games[id].appid}`]: source(release) },
+        steam_matches: [{ steam_appid: String(games[id].appid), display_name: games[id].name }] }])) },
+    'catalog.json': { version: 3, generated_at: generated,
+      count: Object.keys(games).length, games: Object.entries(games).map(([id, game]) => ({ appid: game.appid, name: game.name, followers: 1000,
+        release_start: game.release, ...(upcoming[id] ? { release_time_utc: upcoming[id] } : {}) })) },
+    'store_facts.json': { schema_version: 1, checked_at: generated, currency: 'TWD', country: 'TW',
+      games: {
+        '88010': { checked_at: generated, advance_access: { starts_at: '2026-11-30T16:00:00Z', editions: ['上市前大作 豪華版'] } },
+        '88011': { checked_at: generated, advance_access: { starts_at: '2026-12-07T01:00:00Z', editions: ['高級版先玩 數位豪華版 with Pre-purchase Bonus'] } },
+      } },
+    'twitch_history_close/2026-11-29.json': {
+      schema_version: 1, date: '2026-11-29', timezone: 'Asia/Taipei', hours: { '2026-11-29T15:00:00Z': { generated_at: closing, min_viewers: 7000,
+        games: [candidate('1', 8000), candidate('2', 7500), candidate('3', 9000), { ...candidate('5', 7100), game_name: '退場遊戲' }]
+          .map(game => ({ ...game, verification: { status: 'new', observed_at: closing } })) } } },
+    'twitch_series/index.json': {
+      schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: { '2026-11': index },
+      games: { ...Object.fromEntries(Object.keys(games).map(id => [id, record(id)])),
+        '5': { name: '退場遊戲', archive_eligible: true, tracking_status: 'ended', months: ['2026-11'], first_hour: stamp(START),
+          last_hour: '2026-11-29T10:00:00Z', sample_count: 200 },
+        // A launch with a three-million-viewer hour on 11-28, not in today's list.
+        '20': { name: '超大作', display_name: '超大作', archive_eligible: true, tracking_status: 'ended', months: [], peak_viewer_count: 3000000,
+          release_reference: { date: '2026-11-28', precision: 'day', source: 'Steam 台灣商店' } } },
+    },
+  };
   for (const id of Object.keys(games)) {
-    await page.route(`**/data/twitch_series/${id}/2026-11-heat.json`, route => route.fulfill({ json: {
-      schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-11', projection: 'stream_heat_v2', hours: chunks[id] } }));
-    await page.route(`**/data/twitch_series/${id}/2026-11.json`, route => route.fulfill({ json: {
-      schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-11', hours: chunks[id] } }));
+    files[`twitch_series/${id}/2026-11-heat.json`] = { schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-11',
+      projection: 'stream_heat_v2', hours: chunks[id] };
+    files[`twitch_series/${id}/2026-11.json`] = { schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-11', hours: chunks[id] };
   }
+  return files;
+}
+
+// The list as the hourly deploy publishes it at the page's 13:30 (the deploy's own script on these files).
+function publishedPlan() {
+  const dir = mkdtempSync(join(tmpdir(), 'radar-plan-'));
+  try {
+    for (const [name, json] of Object.entries(planningFiles())) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), JSON.stringify(json));
+    }
+    execFileSync(process.execPath, ['scripts/build_twitch_plan.mjs', dir, '--now', '2026-11-30T13:30:00+08:00'], { stdio: 'pipe' });
+    return JSON.parse(readFileSync(join(dir, 'twitch_plan.json'), 'utf8'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+// Without a published list (plan), the page works today's list out itself.
+async function mockPlanning(page: Page, { plan = null }: { plan?: unknown } = {}) {
+  await page.clock.setFixedTime(new Date('2026-11-30T13:30:00+08:00'));
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route('**/data/twitch_steam_mapping.json', route => route.fulfill({ status: 404, body: '{}' }));
+  await page.route('**/data/twitch_plan.json', route => plan ? route.fulfill({ json: plan }) : route.fulfill({ status: 404, body: '{}' }));
+  for (const [name, json] of Object.entries(planningFiles())) await page.route(`**/data/${name}`, route => route.fulfill({ json }));
 }
 
 test('each card ranks 我的台 in its slot, the list can put the best places first, and the game page shares the setting', async ({ page }) => {
@@ -162,66 +190,108 @@ test('each card ranks 我的台 in its slot, the list can put the best places fi
   expect(errors).toEqual([]);
 });
 
-test('比昨天 lists what moved since yesterday, opens the cards and folds for the day', async ({ page }) => {
+test('cards mark what changed since the list at the end of yesterday, and those cards go first', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
-  const box = page.locator('#planChanges');
-  await expect(box).toBeVisible();
-  await expect(page.locator('#planChangesRange')).toHaveText('趨勢算到 11/29，跟昨天看到的（算到 11/28）比');
-  const lines = box.locator('.tw-plan-change');
-  await expect(lines.locator('.tw-plan-change-badge')).toHaveText(['值得試播 +1', '上市前有人播 +1', '新加入 1 款', '不再列出 1 款']);
-  await expect(lines.locator('.tw-plan-change-text')).toHaveText(['試播小遊戲：先不用排 → 值得試播（全球）', '上市前大作：還沒上市，最近 3 天開始有人實況',
-    '新進遊戲', '退場遊戲：追蹤滿 30 天，歷史資料庫還查得到']);
-  // A name opens its card, wherever its group folds.
-  await lines.nth(0).getByRole('button', { name: '看卡片 ↓' }).click();
-  await expect(page.locator('.tw-plan-card[data-game="2"]')).toBeFocused();
-  await lines.nth(2).getByRole('button', { name: '新進遊戲' }).click();
-  await expect(page.locator('.tw-plan-card[data-game="4"]')).toBeFocused();
-  // Folded, it stays folded today.
-  await page.locator('#planChangesFold').click();
-  await expect(page.locator('#planChangesBody')).toBeHidden();
-  await expect(page.locator('#planChangesRange')).toHaveText('4 項變化');
-  await page.reload();
-  await expect(page.locator('#planChangesFold')).toHaveText('展開');
-  await expect(page.locator('#planChangesBody')).toBeHidden();
-  await page.locator('#planChangesFold').click();
-  await expect(lines).toHaveCount(4);
-  // On a phone three lines show until 看全部.
+  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+  // No 比昨天 box: the list is the page.
+  await expect(page.locator('#planChanges')).toHaveCount(0);
+  // The small game was 先不用排 at the end of yesterday and is 值得試播 today.
+  const small = page.locator('.tw-plan-card[data-game="2"]');
+  await expect(small).toHaveAttribute('data-mark', 'new');
+  await expect(small.locator('.tw-plan-mark')).toHaveText('今天新進');
+  await expect(small.locator('.tw-plan-mark')).toHaveAttribute('data-kind', 'new');
+  await expect(page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card').first()).toHaveAttribute('data-game', '2');
+  // The games worth streaming yesterday and today carry nothing.
+  await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-mark')).toHaveCount(0);
+  await expect(page.locator('.tw-plan-card[data-game="3"] .tw-plan-mark')).toHaveCount(0);
+  await expect(page.locator('.tw-plan-mark')).toHaveCount(1);
+  // On a phone the mark stays beside the name.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(lines.nth(3)).toBeHidden();
-  await page.locator('#planChangesMore').click();
-  await expect(lines.nth(3)).toBeVisible();
-  await lines.nth(3).getByRole('button', { name: '去歷史資料庫' }).click();
-  await expect(page.locator('#archiveTab')).toHaveAttribute('aria-selected', 'true');
-  await expect(box).toBeHidden();
-  // A past date has no 比昨天.
+  const [name, mark] = await Promise.all([small.locator('h3').boundingBox(), small.locator('.tw-plan-mark').boundingBox()]);
+  expect(mark!.x + mark!.width).toBeLessThanOrEqual(390);
+  expect(Math.abs((mark!.y + mark!.height / 2) - (name!.y + name!.height / 2))).toBeLessThan(name!.height);
+  // A past date is not compared with the day before.
   await page.goto('stream-planning.html?stream_date=2026-11-29');
   await expect(page.locator('#streamPlanStatus')).toContainText('的觀測');
-  await expect(box).toBeHidden();
+  await expect(page.locator('.tw-plan-mark')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('上市前就有人在播 lists the games streamed before their release, with the editions that play early', async ({ page }) => {
+test('today\'s list comes from the deploy: no hourly files, the same cards, and the places of another 我的台 later', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // Worked out on the page first, for the cards to compare.
+  await mockPlanning(page);
+  await page.goto('stream-planning.html');
+  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  const own = await page.locator('#streamTrendResults').innerHTML();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const plan = publishedPlan();
+  expect(plan.previous.source).toBe('recomputed');
+  await mockPlanning(page, { plan });
+  const hourly: string[] = [];
+  page.on('request', request => { if (/twitch_series\/\d+\/2026-11/.test(request.url())) hourly.push(request.url()); });
+  // Nothing read a minute ago is reused (storage.ts keeps files for 60 seconds).
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  expect(await page.locator('#streamTrendResults').innerHTML()).toBe(own);
+  expect(hourly).toEqual([]);
+  // Another 我的台 reads the hourly files in the background and fills the places in.
+  await page.locator('#planChannelViewers').selectOption('100');
+  await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-rank-chip').first()).toHaveText('全球 第 5 名・這段約 6,000 人在看');
+  expect(hourly.length).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('a card that left the groups worth streaming says so, first in its group', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // The deploy's list where the busy game cooled since yesterday.
+  const plan = publishedPlan();
+  const cooled = { group: 'cooled', label: '已退燒', headline: '已退燒', reason: '連續 3 天低於每天 3,000 人。' };
+  plan.games['3'].plan.verdicts = { global: cooled, zh: plan.games['3'].plan.verdicts.zh };
+  plan.groups['3'] = { global: 'cooled', zh: plan.groups['3'].zh };
+  await mockPlanning(page, { plan });
+  await page.goto('stream-planning.html');
+  const card = page.locator('.tw-plan-group[data-group="cooled"] .tw-plan-card').first();
+  await expect(card).toHaveAttribute('data-game', '3');
+  await expect(card).toHaveAttribute('data-mark', 'left');
+  await expect(card.locator('.tw-plan-mark')).toHaveText('昨天還值得開');
+  // Another sort keeps its own order and the marks.
+  await page.locator('#gameSort').selectOption('now');
+  await expect(card.locator('.tw-plan-mark')).toHaveText('昨天還值得開');
+  expect(errors).toEqual([]);
+});
+
+test('快上市 lists the games streamed before their release with one conclusion each, after the groups worth streaming', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
   const group = page.locator('.tw-plan-group[data-group="pre"]');
-  await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'pre');
-  await expect(group.locator('.tw-plan-group-rule')).toHaveText('還沒上市，最近 3 天已經有人實況：試玩版、搶先體驗、高級版提前玩或媒體試玩');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'pre', 'none']);
+  await expect(group.locator('.tw-plan-group-head h2')).toHaveText('快上市');
+  await expect(group.locator('.tw-plan-group-rule')).toHaveText('還沒上市、最近 3 天已經有人播：上市當天要不要排，看上市前有多少台在播');
+  await expect(page.locator('#verdictFilters [data-group]')).toHaveText([/^全部/, /^值得開/, /^值得試播/, /^黑馬候選/, /^快上市/, /^已退燒/, /^先不用排/]);
   const card = group.locator('.tw-plan-card');
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute('data-game', '10');
+  await expect(card).toHaveAttribute('data-call', 'plan');
   await expect(card.locator('h3')).toHaveText('上市前大作');
+  // 10,589 viewers on 259 channels: plan the launch day; no heat verdict beside it.
+  await expect(card.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['上市當天可以排']);
   await expect(card.locator('.tw-plan-meta')).toHaveText('12/03 上市・還有 3 天・11/30 起有人播');
-  await expect(card.locator('.tw-plan-early')).toHaveText('買豪華版：12/01 00:00 起可以先玩');
+  await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
   await expect(card.locator('.tw-plan-now')).toHaveText('現在 1,081 人看・59 台在播・每台中位數 —（待新條件收集）');
   await expect(card.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(card.locator('.tw-plan-tile[data-region="global"]')).toContainText('全球・最近 3 天最高1.1 萬那小時 259 台在播');
   await expect(card.locator('.tw-plan-tile[data-region="zh"]')).toContainText('中文區・最近 3 天最高26最多 5 台');
   // Nobody streams the other game yet; its edition that plays early is in the group's note.
   await expect(page.locator('.tw-plan-card[data-game="11"]')).toHaveCount(0);
-  await expect(group.locator('.tw-plan-group-note')).toHaveText('還沒人播、但買高級版能先玩：高級版先玩 數位豪華版 12/07 09:00 起（12/10 上市）。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。');
+  await expect(group.locator('.tw-plan-group-note')).toHaveText('還沒人播、想搶先可以買高級版：高級版先玩 數位豪華版 12/07 09:00 起（12/10 上市）。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。');
   // 全部追蹤 and the chip count it; Steam 近期上市 does not hold it before the release.
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
   await expect(page.locator('#planSources [data-source="signals"] .tw-plan-source-count')).toHaveText('5');

@@ -12,8 +12,9 @@ import { bigLaunchAmong, daysThrough } from './big-launches.js';
 const BIG_LAUNCH_SETTLED = 4;
 
 // One 開台選題 card's analysis from a game's hourly rows: both regions'
-// verdicts, the tiles, the tags, its 上市前 activity and, for 比昨天, the
-// same verdicts as the list showed them at the end of yesterday.
+// verdicts, the tiles, the tags, its 快上市 activity and, for the cards'
+// 今天新進 and 昨天還… (plan-list.js), the same verdicts as the list showed
+// them at the end of yesterday.
 
 const DAY = 24 * HOUR;
 const REGIONS = ['global', 'zh'];

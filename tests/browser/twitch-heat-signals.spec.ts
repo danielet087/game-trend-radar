@@ -85,13 +85,16 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   // Twenty Chinese viewers an hour: worth streaming worldwide, the Chinese region still open.
   await expect(lasting.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '中文區還沒什麼人播']);
   await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('回到高檔');
-  // Streamed before its release date: listed under 上市前就有人在播 with the
-  // busiest hour of the last three days, and its heat beside the group's chip.
+  // Streamed before its release date: listed under 快上市, after the groups
+  // worth streaming, with the busiest hour of the last three days and one
+  // conclusion (many channels: plan the launch day).
   const beta = page.locator('.tw-plan-card[data-game="6"]');
   await expect(beta).toHaveAttribute('data-group', 'pre');
-  await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'pre');
+  await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'hot');
+  await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('快上市');
   await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 上市・還有 70 天');
-  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['上市前有人播', '有熱度']);
+  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['上市當天可以排']);
+  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-call', 'plan');
   await expect(beta.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・最近 3 天最高');
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('那小時 20 台在播');
