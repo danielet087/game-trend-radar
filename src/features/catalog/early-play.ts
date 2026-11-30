@@ -1,5 +1,6 @@
-import { node } from './dom';
-import { earlyAfterName, earlyPlay, earlySoon, earlyWindow, steamReleaseAt, storeFacts } from '../detail/store.js';
+import { earlyPlay, earlySoon, earlyWindow, steamReleaseAt, storeFacts } from '../detail/store.js';
+import { earlyTickerItem } from '../detail/early-ticker.js';
+import { createFlipTicker } from '../../shared/flip-ticker.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
 // Steam Advance Access on the catalog pages (2026-11-30, the owner's ask): a
@@ -60,9 +61,11 @@ export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogA
 export const REMINDER_TITLES: Partial<Record<string, string>> = {
   home: '7 天內可以提前玩', saved: '你收藏的遊戲 7 天內可以提前玩',
 };
+export const REMINDER_NOTE = '買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。';
 
-/** The reminder at the top of a page: soonest first, each game linking to its page. */
+/** The ticker at the top of a page: soonest first, one at a time, each game linking to its page. */
 export function createEarlyPlayReminder(root: HTMLElement, { D, title }: { D: CatalogAPI; title: string }) {
+  const ticker = createFlipTicker(root, { label: '提前玩', title, note: REMINDER_NOTE });
   return {
     render(games: CatalogGame[], document: unknown, now = Date.now()) {
       const seen = new Set<number>();
@@ -72,21 +75,10 @@ export function createEarlyPlayReminder(root: HTMLElement, { D, title }: { D: Ca
         seen.add(Number(game.appid));
         return [{ game, play }];
       }).sort((a, b) => a.play.startsAt - b.play.startsAt);
-      root.hidden = !items.length;
-      if (!items.length) { root.replaceChildren(); return; }
-      const heading = node('h2', 'early-play-title', title);
-      heading.id = 'earlyPlayTitle';
-      const list = node('ul', 'early-play-list');
-      list.append(...items.map(({ game, play }) => {
-        const item = node('li', `early-play-item${play.open ? ' is-open' : ''}`);
-        const name = (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name;
-        const link = node('a', 'early-play-name', name);
-        link.href = D.detailURL(game);
-        item.append(link, earlyAfterName(play));
-        return item;
-      }));
-      root.replaceChildren(heading, list,
-        node('p', 'early-play-note', '買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。'));
+      ticker.render(items.map(({ game, play }) => earlyTickerItem({
+        name: (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name, play, href: D.detailURL(game) })),
+      items.map(({ game, play }) => `${game.appid}:${play.startsAt}:${play.open}`).join('|'));
     },
+    dispose: () => ticker.dispose(),
   };
 }

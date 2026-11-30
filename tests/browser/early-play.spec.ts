@@ -24,19 +24,40 @@ async function open(page: Page, path: string, saved: number[] = []) {
   await page.goto(path);
 }
 
-test('the home page lists the editions opening within a week, above the carousel', async ({ page }) => {
+test('the home page runs the editions opening within a week one at a time, above the carousel', async ({ page }) => {
   await open(page, 'index.html');
-  const reminder = page.locator('#earlyPlay');
-  await expect(reminder).toBeVisible();
-  await expect(reminder.locator('h2')).toHaveText('7 天內可以提前玩');
-  await expect(reminder.locator('li')).toHaveText([
-    '我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）',
-    'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）',
-  ]);
-  expect(await reminder.locator('li a').evaluateAll(links => links.map(link => link.getAttribute('href'))))
-    .toEqual(['./game.html?appid=2315050', './game.html?appid=2223980']);
-  await expect(reminder.locator('.early-play-note')).toHaveText('買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。');
+  const ticker = page.locator('#earlyPlay');
+  await expect(ticker).toBeVisible();
   await expect(page.locator('#earlyPlay + #homeHero')).toHaveCount(1);
+  await expect(ticker.locator('.flip-ticker-label')).toHaveText('提前玩');
+  const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
+  await expect(shown).toHaveAttribute('aria-label', '我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('已開放');
+  await expect(shown).toHaveAttribute('href', './game.html?appid=2315050');
+  await expect(ticker.locator('.flip-ticker-pause')).toHaveAttribute('aria-label', '暫停提前玩');
+  // It flips to the next one by itself.
+  await page.clock.runFor(5_000);
+  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17 23:00 起');
+  await expect(shown.locator('.flip-ticker-edition')).toHaveText('Deluxe Edition');
+  await expect(shown.locator('.flip-ticker-meta')).toHaveText('10/20 上市');
+  // Paused, it stays.
+  await ticker.locator('.flip-ticker-pause').click();
+  await expect(ticker.locator('.flip-ticker-pause')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(10_000);
+  await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
+  // 全部 2 款 lists them all, with the note.
+  await ticker.locator('.flip-ticker-more').click();
+  const dialog = ticker.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('h2')).toHaveText('7 天內可以提前玩');
+  expect(await dialog.locator('li .flip-ticker-item').evaluateAll(items => items.map(item => [item.getAttribute('aria-label'), item.getAttribute('href')])))
+    .toEqual([['我們曾到此：明日 豪華版 已開放（10/15 20:55 起，10/20 上市）', './game.html?appid=2315050'],
+      ['Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）', './game.html?appid=2223980']]);
+  await expect(dialog.locator('.flip-ticker-note')).toHaveText('買指定的 Steam 版本，正式上市前就能先玩（Steam 商店的「提前玩」）；主機版沒有這項。');
+  await dialog.getByRole('button', { name: '關閉提前玩清單' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('game cards carry the edition that plays early, and its hours in the title', async ({ page }) => {
@@ -86,8 +107,12 @@ test('月曆, 每日發售 and 近期新作 put the Steam version on the day its
 test('我的收藏 lists only the saved games, and follows the hearts', async ({ page }) => {
   await open(page, 'saved.html', [2223980, 3669620]);
   const reminder = page.locator('#earlyPlay');
-  await expect(reminder.locator('h2')).toHaveText('你收藏的遊戲 7 天內可以提前玩');
-  await expect(reminder.locator('li')).toHaveText(['Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）']);
+  await expect(reminder.locator('.flip-ticker-label')).toHaveText('提前玩');
+  await expect(reminder.locator('dialog h2')).toHaveText('你收藏的遊戲 7 天內可以提前玩');
+  await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', 'Nomad Drive Deluxe Edition 10/17 23:00 起（10/20 上市）');
+  // One entry: nothing to flip or pause.
+  await expect(reminder.locator('.flip-ticker-pause')).toBeHidden();
+  await expect(reminder.locator('.flip-ticker-more')).toHaveText('全部 1 款 ↗');
   await page.locator('#gamesGrid .game-card[data-appid="2223980"] .save-button').click();
   await expect(reminder).toBeHidden();
 });

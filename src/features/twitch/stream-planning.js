@@ -1,6 +1,8 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
 import { earlyPlay, storeFacts } from '../detail/store.js';
+import { earlyTickerItem } from '../detail/early-ticker.js';
+import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { archiveGames, selectArchive } from './archive-model.js';
 import { createTwitchArchive } from './archive.js';
 import { forRegion, regionOf } from './audience-region.js';
@@ -201,6 +203,10 @@ export function initStreamPlanningPage() {
   const sourceButtons = [...document.querySelectorAll('#planSources [data-source]')];
   const refresh = $('streamRefresh'), filters = $('planFilters'), filterToggle = $('planFilterToggle');
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
+  // Steam editions that play early, one at a time above the list (renderEarly).
+  const earlyRoot = $('planEarlyPlay');
+  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', title: '想搶先開播：可以買高級版提前玩',
+    note: '資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。' }) : null;
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   let entries = [], loaded = null, data = null, group = 'all', done = 0, sourceKey = 'signals', sourceCounts = null;
   // previous: yesterday's groups by game ({ global, zh }), for the cards' marks.
@@ -490,19 +496,18 @@ export function initStreamPlanningPage() {
     return row;
   }
 
-  // Above the list (11-30 evening, the owner's ask): every game before its
-  // launch whose Steam edition plays early, streamed yet (快上市) or not.
-  function earlyNote() {
-    if (!facts?.document || search.value.trim()) return null;
-    const items = entries.filter(entry => entry.plan?.launch?.stage === 'prelaunch').flatMap(entry => {
+  // Above the list (11-30 evening, the owner's asks): every game before its
+  // launch whose Steam edition plays early, streamed yet (快上市) or not, in
+  // a ticker of its own that shows one at a time (shared/flip-ticker.js).
+  function renderEarly() {
+    const items = !facts?.document || search.value.trim() ? [] : entries.filter(entry => entry.plan?.launch?.stage === 'prelaunch').flatMap(entry => {
       const launch = upcomingLaunch(entry.record);
       const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
-      return play ? [{ at: play.startsAt, text: earlyPlayNote(entry.game.game_name, play, launch, !!entry.plan.pre) }] : [];
-    }).sort((a, b) => a.at - b.at);
-    if (!items.length) return null;
-    const note = node('p', 'tw-plan-early-note');
-    note.append(node('strong', '', '想搶先開播，可以買高級版提前玩：'), `${items.map(item => item.text).join('；')}。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。`);
-    return note;
+      return play ? [{ entry, play, launch }] : [];
+    }).sort((a, b) => a.play.startsAt - b.play.startsAt);
+    earlyTicker?.render(items.map(({ entry, play, launch }) => earlyTickerItem({ name: entry.game.game_name, play, launch: launch.label,
+      extra: entry.plan.pre ? '' : '還沒人播', sentence: earlyPlayNote(entry.game.game_name, play, launch, !!entry.plan.pre) })),
+    items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`).join('|'));
   }
 
   function groupSection(key, list, region, sort) {
@@ -598,8 +603,8 @@ export function initStreamPlanningPage() {
       // 今天新進 and 昨天還… first in their group.
       if (sort === 'advice' && previous) buckets[key] = [...buckets[key]].sort((a, b) => Number(!markOf(a, region)) - Number(!markOf(b, region)));
     }
-    const parts = [], earlyReminder = earlyNote();
-    if (earlyReminder) parts.push(earlyReminder);
+    const parts = [];
+    renderEarly();
     if (group === 'all') {
       for (const key of LIST_ORDER) if (buckets[key].length) parts.push(groupSection(key, buckets[key], region, sort));
     } else if (buckets[group].length) parts.push(groupSection(group, buckets[group], region, sort));
@@ -933,5 +938,5 @@ export function initStreamPlanningPage() {
   const now = Date.now(), date = streamHeatDate(params.get('stream_date'), now);
   selectedDate = date === dayOf(now) ? null : date;
   showView();
-  return { destroy() { events.abort(); archive.destroy(); clearTimeout(searchTimer); if (frame) cancelAnimationFrame(frame); } };
+  return { destroy() { events.abort(); archive.destroy(); earlyTicker?.dispose(); clearTimeout(searchTimer); if (frame) cancelAnimationFrame(frame); } };
 }
