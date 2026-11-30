@@ -28,6 +28,7 @@ import { planGame } from './plan-game.js';
 import { PRE_RULES, PRE_TAGS, earlyPlayNote, earlyPlayText, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { PLAN_TAGS, largestShare } from './plan-tags.js';
 import { dailyChanges } from './plan-changes.js';
+import { bigLaunches } from './big-launches.js';
 
 const REGIONS = ['global', 'zh'];
 const REGION_NAMES = { global: '全球', zh: '中文區' };
@@ -391,7 +392,8 @@ export function initStreamPlanningPage() {
         advice.append(row);
       }
     } else advice.append(chip(main, main.label, 'tw-chip-advice'));
-    const tags = [...entry.tags.map(label => tag(label)), ...entry.flags.map(key => tag(PLAN_TAGS[key], key === 'gap' ? 'open' : 'warn'))];
+    const tags = [...entry.tags.map(label => tag(label)), ...entry.flags.map(key => tag(PLAN_TAGS[key], key === 'gap' ? 'open' : 'warn')),
+      ...(entry.plan?.event ? [tag(`${entry.plan.event.name} 上市那幾天`, 'event')] : [])];
     if (tags.length) {
       const box = node('div', 'tw-plan-tags');
       box.append(...tags);
@@ -735,7 +737,7 @@ export function initStreamPlanningPage() {
     renderChanges();
   }
 
-  async function observeGame(entry, archive, date, now, releaseTimes, compare) {
+  async function observeGame(entry, archive, date, now, releaseTimes, compare, big) {
     const { game, record } = entry, id = game.game_id;
     if (!archive) return { message: '逐時資料暫時無法讀取' };
     if (!Array.isArray(record?.months) || !record.months.length) return { message: '尚無逐時紀錄' };
@@ -754,7 +756,7 @@ export function initStreamPlanningPage() {
         return [month, await archive.chunks.get(key)];
       })));
       const rows = fullSeriesRows(archive.index, chunks, id);
-      const plan = planGame(record, rows, { date, now, releaseTime: releaseTimes.get(steamAppOf(record) ?? ''), compare });
+      const plan = planGame(record, rows, { date, now, releaseTime: releaseTimes.get(steamAppOf(record) ?? ''), compare, bigLaunches: big, gameId: id });
       return { plan, chunks };
     } catch { return { message: '逐時資料暫時無法讀取' }; }
   }
@@ -857,6 +859,8 @@ export function initStreamPlanningPage() {
       // 比昨天 compares today's list with yesterday's as it closed.
       const compare = date === today;
       const yesterday = compare ? readYesterdayList(dayOf(dateStart(date) - 1)) : null;
+      // A launch with a million-viewer hour explains a fall around it (big-launches.js).
+      const big = archive ? bigLaunches(archive.index) : [];
       // The visible games first, a few at a time.
       const first = visibleIds();
       const order = [...entries].sort((a, b) => Number(first.has(b.game.game_id)) - Number(first.has(a.game.game_id)));
@@ -864,7 +868,7 @@ export function initStreamPlanningPage() {
       const worker = async () => {
         while (next < order.length && active()) {
           const entry = order[next++];
-          const result = await observeGame(entry, archive, date, now, releaseTimes, compare);
+          const result = await observeGame(entry, archive, date, now, releaseTimes, compare, big);
           if (!active()) return;
           done++;
           if (result.plan) {

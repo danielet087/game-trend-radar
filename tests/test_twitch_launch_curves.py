@@ -190,6 +190,34 @@ class LaunchCurvesTests(unittest.TestCase):
             index_path.write_text(json.dumps(index))
             self.assertEqual(build(data), projected)
 
+    def test_days_13_to_15_are_fitted_from_the_launches_that_reached_them(self):
+        with TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            series = Series(data, "2026-11-30T04:30:00Z")
+            series.hours("2026-10-20T00:00:00Z", "2026-11-30T04:00:00Z")
+            # Thirty launches watched for sixteen days: 1,000 for two days, 200 for days 7-9, 50 from day 13.
+            for n in range(30):
+                start = at("2026-10-22T04:00:00Z") + n * 12 * HOUR
+                values = {start + offset * HOUR: 1000 if offset < 48 else 200 if offset < 288 else 50 for offset in range(384)}
+                day = datetime.fromtimestamp(start, TAIPEI).date().isoformat()
+                series.game(str(100 + n), {"release_reference": {"date": day, "precision": "day",
+                                                                  "source_type": "igdb_first_release_date"}}, values)
+            # One launch stopped being followed on day 11: in days 7-9, not in days 13-15.
+            start = at("2026-10-22T04:00:00Z")
+            series.game("200", {"release_reference": {"date": "2026-10-22", "precision": "day",
+                                                       "source_type": "igdb_first_release_date"}},
+                        {start + offset * HOUR: 1000 if offset < 48 else 200 for offset in range(260)})
+            series.write([])
+            forecast = build(data)["forecast"]
+            self.assertEqual(forecast["launches"], 31)
+            later = forecast["later"]
+            self.assertEqual((later["from"], later["to"], later["launches"]), (288, 360, 30))
+            self.assertEqual(sorted(set(later["checkpoints"]["48"])), [0.05])
+            self.assertEqual(later["samples"]["24"].count([1000, 0.05]), 30)
+            self.assertEqual(list(forecast)[:5], ["trained_through", "launches", "checkpoints", "samples", "backtest"])
+            # A backtest needs 20 launches whose days 13-15 had ended before each one's 48th hour.
+            self.assertEqual(later["backtest"], {})
+
     def test_an_empty_index_projects_no_launches(self):
         with TemporaryDirectory() as temporary:
             data = Path(temporary)

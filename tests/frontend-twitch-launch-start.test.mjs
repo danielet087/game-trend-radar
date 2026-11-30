@@ -83,6 +83,26 @@ test('the forecast uses 24 hours first, then 48, and stops when days 7-9 end', (
   assert.equal(launchForecast(rows, launchAt, launchAt + FORECAST_RULES.to * HOUR, model), null);
 });
 
+test('two weeks on: days 13-15 from their own past launches, until those days end', () => {
+  const ratios = Array.from({ length: 40 }, (_, i) => (i + 1) / 200), sizes = ratios.map(ratio => [800, ratio]);
+  const later = { from: 288, to: 360, launches: 40, checkpoints: { 24: ratios, 48: ratios }, samples: { 24: sizes, 48: sizes },
+    backtest: { 48: { launches: 25, median_miss: 3.1, within_range: 0.7, thresholds: {} } } };
+  const both = forecastModel({ trained_through: '2026-11-24T16:00:00Z', checkpoints: model.checkpoints, later });
+  assert.deepEqual([both.later.from, both.later.to, both.later.launches], [288, 360, 40]);
+  // Files from before have no days 13-15; a part that does not reach past days 7-9 is ignored.
+  assert.equal(model.later, null);
+  assert.equal(forecastModel({ trained_through: '2026-11-24T16:00:00Z', checkpoints: model.checkpoints, later: { ...later, from: 100 } }).later, null);
+  const rows = rowsFrom([[0, 24, 'observed', 1000], [24, 48, 'observed', 500], [48, 400, 'observed', 100]]);
+  const twoWeeks = launchForecast(rows, launchAt, launchAt + 220 * HOUR, both, { later: true });
+  assert.deepEqual([twoWeeks.checkpoint, twoWeeks.base, twoWeeks.from, twoWeeks.to, twoWeeks.launches], [48, 750, 288, 360, 40]);
+  assert.ok(Math.abs(twoWeeks.median - 750 * 0.1025) < 1e-9);
+  assert.equal(twoWeeks.backtest.median_miss, 3.1);
+  // Days 7-9 have ended, days 13-15 have not.
+  assert.equal(launchForecast(rows, launchAt, launchAt + 220 * HOUR, both), null);
+  assert.equal(launchForecast(rows, launchAt, launchAt + 360 * HOUR, both, { later: true }), null);
+  assert.equal(launchForecast(rows, launchAt, launchAt + 30 * HOUR, model, { later: true }), null);
+});
+
 const close = (actual, expected) => Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected));
 const bySize = (a, b) => a[0] - b[0] || a[1] - b[1];
 

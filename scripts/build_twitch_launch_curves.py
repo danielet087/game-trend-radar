@@ -11,7 +11,10 @@ against tests/fixtures/launch-start-cases.json.
 The forecast keeps, for every launch whose days 7-9 (hours 144-216 after the
 start) ended before today (00:00 Taiwan time), the ratio of those days' median
 to the median of its first 24 and 48 hours, so it is refitted once a day as
-launches complete their first week. Each launch is compared with the past
+launches complete their first week. ``later`` does the same for days 13-15
+(hours 288-360), about two weeks on: in the 2026-11-30 backtest it ranked the
+launches about as well as days 7-9 but missed by more, so the site shows its
+chances first. Each launch is compared with the past
 launches closest to it in size (the median of those same first hours): the
 closer half, at least 40. Small launches can lose every viewer by days 7-9,
 big ones never did, so a big launch no longer inherits a small one's drop to
@@ -55,6 +58,7 @@ START_SHARE, START_FLOOR, START_GAP, START_DENSITY, START_DAYS = 0.25, 300, 12, 
 FORECAST_FLOOR = 50            # first 24 hours below this are not forecast
 FORECAST_CHECKPOINTS = (24, 48)
 FORECAST_TARGET = (144, 216)   # days 7-9 (1-based) after the start
+FORECAST_LATER = (288, 360)    # days 13-15: about two weeks on
 FORECAST_TARGET_HOURS = 36     # observed hours needed in the target days
 FORECAST_MIN_LAUNCHES = 20
 FORECAST_SHARE = 0.5           # compared with the closer half of past launches by size,
@@ -262,12 +266,17 @@ def predict(samples, base):
                         for threshold in THRESHOLDS}}
 
 
-def forecast(observations, trained_through):
-    """Ratios of days 7-9 to the first 24 and 48 hours with each launch's size, and how
-    a rolling refit would have done."""
+def forecast(observations, later, trained_through):
+    """Days 7-9 and (``later``) days 13-15 against the first 24 and 48 hours."""
+    return {"trained_through": iso(trained_through), **fit(observations, trained_through),
+            "later": {"from": FORECAST_LATER[0], "to": FORECAST_LATER[1], **fit(later, trained_through)}}
+
+
+def fit(observations, trained_through):
+    """Ratios of the target days to the first 24 and 48 hours with each launch's size, and
+    how a rolling refit would have done."""
     known = [item for item in observations if item["target_end"] <= trained_through]
-    model = {"trained_through": iso(trained_through), "launches": len(known), "checkpoints": {},
-             "samples": {}, "backtest": {}}
+    model = {"launches": len(known), "checkpoints": {}, "samples": {}, "backtest": {}}
     for checkpoint in FORECAST_CHECKPOINTS:
         usable = sorted((item for item in known if item[checkpoint]), key=lambda item: item["start"])
         model["checkpoints"][str(checkpoint)] = sorted(round(item["target"] / item[checkpoint], 4) for item in usable)
@@ -327,7 +336,7 @@ def build(data_dir):
     cutoff += HOUR
     now = int(generated.timestamp())
     data_start = min(slots)
-    output, observations = {}, []
+    output, observations, later = {}, [], []
     for game_id, game in sorted(index["games"].items()):
         if (game.get("archive_eligible") is not True or not game_id.isascii()
                 or not game_id.isdecimal() or game_id.startswith("0") or len(game_id) > 16):
@@ -363,11 +372,19 @@ def build(data_dir):
             if target is not None:
                 observations.append({"start": start, "target_end": target_end, "target": target,
                                      24: first, 48: second if second else None})
+            later_end = start + FORECAST_LATER[1] * HOUR
+            if later_end > cutoff or later_end > int(last.timestamp()) + HOUR:
+                continue
+            target = window_median(hours, start + FORECAST_LATER[0] * HOUR, FORECAST_LATER[1] - FORECAST_LATER[0],
+                                   now, FORECAST_TARGET_HOURS)
+            if target is not None:
+                later.append({"start": start, "target_end": later_end, "target": target,
+                              24: first, 48: second if second else None})
         if entries:
             output[game_id] = {"genres": genres, "launches": entries}
     today = datetime.fromtimestamp(cutoff - HOUR, TAIPEI).replace(hour=0, minute=0, second=0, microsecond=0)
     return {"schema_version": 2, "generated_at": iso(cutoff), "genres": GENRES, "games": output,
-            "forecast": forecast(observations, int(today.timestamp()))}
+            "forecast": forecast(observations, later, int(today.timestamp()))}
 
 
 def main():

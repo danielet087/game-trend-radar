@@ -12,8 +12,9 @@ const zhRow = (viewer_count: number, streamer_count: number, extra = {}) => ({ v
 
 // Each game's hour, or null before its records start.
 const games: Record<string, { name: string, appid: number, release: string, from?: number, row: (at: number) => object }> = {
-  // Popular: 6,000 viewers on 300 channels; 60 viewers places eighth worldwide and fifth in Chinese.
-  '1': { name: '主力遊戲', appid: 77001, release: '2026-11-20', row: () => ({ viewer_count: 6000, streamer_count: 300,
+  // Popular: 6,000 viewers on 300 channels, 3,500 from 11-27 when a big launch came; 60 viewers
+  // places eighth worldwide and fifth in Chinese.
+  '1': { name: '主力遊戲', appid: 77001, release: '2026-11-20', row: at => ({ viewer_count: at < taipei('2026-11-27T00:00:00') ? 6000 : 3500, streamer_count: 300,
     streamer_counts_above_viewers: [20, 12, 7, 4], audience_regions: { zh: zhRow(4200, 30, { streamer_counts_above_viewers: [9, 6, 4, 2] }) } }) },
   // A small launch: 400 on its first day, 150 on 11-28 and 300 again on 11-29, nobody in Chinese.
   '2': { name: '試播小遊戲', appid: 77002, release: '2026-11-24', from: taipei('2026-11-24T00:00:00'), row: at => ({
@@ -91,7 +92,10 @@ async function mockPlanning(page: Page) {
     schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: { '2026-11': index },
     games: { ...Object.fromEntries(Object.keys(games).map(id => [id, record(id)])),
       '5': { name: '退場遊戲', archive_eligible: true, tracking_status: 'ended', months: ['2026-11'], first_hour: stamp(START),
-        last_hour: '2026-11-29T10:00:00Z', sample_count: 200 } },
+        last_hour: '2026-11-29T10:00:00Z', sample_count: 200 },
+      // A launch with a three-million-viewer hour on 11-28, not in today's list.
+      '20': { name: '超大作', display_name: '超大作', archive_eligible: true, tracking_status: 'ended', months: [], peak_viewer_count: 3000000,
+        release_reference: { date: '2026-11-28', precision: 'day', source: 'Steam 台灣商店' } } },
   } }));
   for (const id of Object.keys(games)) {
     await page.route(`**/data/twitch_series/${id}/2026-11-heat.json`, route => route.fulfill({ json: {
@@ -132,6 +136,16 @@ test('each card ranks 我的台 in its slot, the list can put the best places fi
   // The game page's 什麼時候開 uses it, and its change comes back.
   await main.getByRole('link', { name: '詳細分析（主力遊戲）', exact: true }).click();
   await expect(page.locator('#slotViewers')).toHaveValue('100');
+  // The big launch's days are shaded on the daily chart, and its caption says why it fell.
+  await expect(page.locator('#dailyPanel .tw-daily-event')).toHaveCount(1);
+  await expect(page.locator('#dailyPanel .tw-daily-event-label')).toHaveText('超大作 上市');
+  await expect(page.locator('#dailyPanel .tw-game-caption')).toContainText('11/28～11/30 是 超大作 上市那幾天，其他遊戲一般少兩到五成，這段的下滑不一定是退燒。');
+  // The name sits over the plot, inside the chart.
+  const [band, label, axis] = await Promise.all(['.tw-daily-event', '.tw-daily-event-label', '.tw-daily-axis']
+    .map(selector => page.locator(`#dailyPanel ${selector}`).first().boundingBox()));
+  expect(label!.y + label!.height).toBeLessThanOrEqual(band!.y + 1);
+  expect(label!.x).toBeGreaterThanOrEqual(axis!.x - 1);
+  expect(label!.x + label!.width).toBeLessThanOrEqual(axis!.x + axis!.width + 1);
   await page.locator('#slotViewers').selectOption('30');
   await page.locator('#historyBack').click();
   await expect(page.locator('#planChannelViewers')).toHaveValue('30');
@@ -226,7 +240,8 @@ test('the Chinese tags and the share of the biggest channel', async ({ page }) =
   await page.goto('stream-planning.html');
   // Worth a trial worldwide, nobody in Chinese for three days.
   const small = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tag');
-  await expect(small).toHaveText(['比同齡撐得久', '中文區還沒什麼人播']);
+  // Out for four days when the big launch came, and falling: that launch is named too.
+  await expect(small).toHaveText(['比同齡撐得久', '中文區還沒什麼人播', '超大作 上市那幾天']);
   await expect(small.nth(1)).toHaveAttribute('data-tone', 'open');
   // Chinese heat on 11-29, nine in ten of its viewers on one channel.
   const big = page.locator('.tw-plan-card[data-game="3"]');
@@ -234,6 +249,11 @@ test('the Chinese tags and the share of the biggest channel', async ({ page }) =
   await expect(big.locator('.tw-plan-tag')).toHaveAttribute('data-tone', 'warn');
   await expect(big.locator('.tw-plan-now')).toHaveText(/・最大一台占 80%$/);
   await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-now')).not.toContainText('最大一台');
+  // A fall over the last three days, which include a big launch's.
+  const main = page.locator('.tw-plan-card[data-game="1"]');
+  await expect(main.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '超大作 上市那幾天']);
+  await expect(main.locator('.tw-plan-tag').last()).toHaveAttribute('data-tone', 'event');
+  await expect(main.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 42%・多半是被 超大作 拉走');
   await page.locator('#planInfoButton').click();
   await expect(page.locator('#planInfoTags')).toContainText('最近 3 天中文台沒有一個小時到 50 人');
   await expect(page.locator('#planInfoChannel')).toContainText('遊戲頁「什麼時候開」也用同一組');

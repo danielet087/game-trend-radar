@@ -11,6 +11,7 @@ import { dailyChanges, namesText, statusOf, verdictChange } from '../src/feature
 import { planGame } from '../src/features/twitch/plan-game.js';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
+import { bigLaunchAmong, bigLaunches, daysThrough, fellDuring, launchDaysText } from '../src/features/twitch/big-launches.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
@@ -247,4 +248,44 @@ test('the snapshot keeps Steam games followed before their release apart from th
   const snapshot = normalize(payload, registry);
   assert.deepEqual(snapshot.games.map(game => game.game_id), ['11']);
   assert.deepEqual(snapshot.upcoming_games.map(game => [game.game_id, game.is_tracked, game.is_upcoming, game.largest_stream_viewer_count]), [['10', false, true, 233]]);
+});
+
+test('a launch with a million-viewer hour marks its three days, and a fall around it on other cards', () => {
+  const index = { games: {
+    '1867279146': { display_name: 'Grand Theft Auto VI', peak_viewer_count: 3202820, release_reference: { date: '2026-11-19', precision: 'day' } },
+    '5': { name: 'CoD', peak_viewer_count: 200000, release_reference: { date: '2026-11-10', precision: 'day' } },
+    '6': { name: 'Early', peak_viewer_count: 1500000, launches: { early_access: { date: '2026-10-01' }, full_release: { date: '2026-12-01' } } },
+  } };
+  const launches = bigLaunches(index);
+  assert.deepEqual(launches.map(item => [item.id, item.date, item.dates.join(',')]), [
+    ['1867279146', '2026-11-19', '2026-11-19,2026-11-20,2026-11-21'], ['6', '2026-12-01', '2026-12-01,2026-12-02,2026-12-03']]);
+  assert.equal(launchDaysText(launches[0]), '11/19～11/21');
+  assert.deepEqual(daysThrough('2026-11-22'), ['2026-11-20', '2026-11-21', '2026-11-22']);
+  assert.equal(bigLaunchAmong(launches, daysThrough('2026-11-22'))?.name, 'Grand Theft Auto VI');
+  assert.equal(bigLaunchAmong(launches, daysThrough('2026-11-25')), null);
+  // The launch itself is not explained by its own launch.
+  assert.equal(bigLaunchAmong(launches, daysThrough('2026-11-20'), '1867279146'), null);
+  // The game page says a fall there may not be a cooldown only where the line falls on those days.
+  const daily = values => values.map((value, i) => ({ date:`2026-11-${String(16 + i).padStart(2, '0')}`, value }));
+  assert.equal(fellDuring(daily([84000, 86000, 84000, 27000, 19000, 25000]), launches[0]), true);
+  assert.equal(fellDuring(daily([6000, 6000, 3500, 3500, 3500, 3500]), launches[0]), true);
+  assert.equal(fellDuring(daily([20, 22, 20, 21, 20, 22]), launches[0]), false);
+  assert.equal(fellDuring(daily([null, null, null, 300, 200, 100]), launches[0]), false);
+  // A popular game: 6,000 viewers until 11-19, 3,500 from then on, against a big launch on 11-19.
+  const start = dateStart('2026-11-10'), end = dateStart('2026-11-23');
+  const rows = Array.from({ length:(end - start) / HOUR }, (_, i) => {
+    const at = start + i * HOUR;
+    return { hour:iso(at), generated_at:iso(at + 60000), status:'observed', viewer_count:at < dateStart('2026-11-19') ? 6000 : 3500, streamer_count:100,
+      filtered_audience:{}, audience_regions:{ zh:{ viewer_count:200, streamer_count:5, measurement_source:'helix_language_filter' } } };
+  });
+  const record = { tracking_status:'active', release_reference:{ date:'2026-11-10', precision:'day' } };
+  const options = { date:'2026-11-22', now:Date.parse('2026-11-22T13:00:00+08:00'), releaseTime:null, bigLaunches:launches, gameId:'1' };
+  const plan = planGame(record, rows, options);
+  assert.equal(plan.event.name, 'Grand Theft Auto VI');
+  assert.equal(plan.tiles.global.trend, '↓ 比前 3 天少 42%・多半是被 Grand Theft Auto VI 拉走');
+  assert.equal(planGame(record, rows, { ...options, gameId:'1867279146' }).event, null);
+  assert.equal(planGame(record, rows, { ...options, bigLaunches:[] }).tiles.global.trend, '↓ 比前 3 天少 42%');
+  // A game out for less than four days by the big launch falls anyway.
+  const young = { ...record, release_reference:{ date:'2026-11-16', precision:'day' } };
+  assert.equal(planGame(young, rows.filter(row => Date.parse(row.hour) >= dateStart('2026-11-16')), options).event, null);
 });

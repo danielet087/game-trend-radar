@@ -151,6 +151,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-tag[data-tone] { border-style:dashed; }
 .tw-plan-tag[data-tone="warn"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }
 .tw-plan-tag[data-tone="open"] { border-color:var(--teal-69); background:var(--green-96); color:var(--teal-36); }
+.tw-plan-tag[data-tone="event"] { border-color:var(--red-82); background:var(--sand-96); color:var(--red-32); }
 /* 你開的話: the channel's place in each region, dark when it is seen. */
 .tw-plan-rank { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:4px; }
 .tw-plan-rank[hidden] { display:none; }

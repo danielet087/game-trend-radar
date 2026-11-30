@@ -10,6 +10,7 @@ import { dailyRows } from './daily-series.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
 import { createLaunchCurves, validCurves } from './launch-curves.js';
 import { forecastModel, launchAdvice, launchAnchor, launchDays, launchForecast, steamAppOf } from './launch-model.js';
+import { bigLaunches } from './big-launches.js';
 import { currentLaunch, launchPeaks, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
@@ -185,9 +186,10 @@ export function initTwitchDetail() {
       const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc), startAt = anchor?.startAt ?? null;
       const launch = { ...launchAdvice({ days: launchDays(globalRows, startAt, now), releaseAt: startAt, now, rows: globalRows,
         fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global.popularAt,
-        peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model) };
+        peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model),
+        laterForecast: launchForecast(globalRows, startAt, now, model, { later: true }) };
       heat = { full, days, launch };
-      verdict.update({ days, launch, record: game, now, rows: full });
+      verdict.update({ days, launch, record: game, now, rows: full, events: bigLaunches(index).filter(item => item.id !== id) });
       renderRemaining();
       pageStatus('');
     } catch {
