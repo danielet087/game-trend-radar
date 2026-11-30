@@ -357,6 +357,18 @@ body[data-game-hero]::after {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+/* A Steam edition that plays before the launch, under the day. */
+.game-hero-early {
+  width: fit-content;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--game-edge);
+  border-radius: var(--radius-sm);
+  background: var(--game-light);
+  color: var(--game-accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 /* Other platforms' days under the big date: never read as the same day. */
 .game-hero-others {
   display: grid;

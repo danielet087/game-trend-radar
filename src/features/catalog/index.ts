@@ -1,4 +1,4 @@
-import { shallowReactive } from 'vue';
+import { shallowReactive, shallowRef } from 'vue';
 import { RadarData } from '../../domain/index.mjs';
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarDiscovery } from '../discovery/index.js';
@@ -9,6 +9,7 @@ import { createDateNavigation } from '../calendar/date-navigation';
 import { createTagExplorer } from '../tags/tag-explorer';
 import { createCatalogFavorites } from '../favorites/catalog-favorites';
 import { createCardFactory } from './GameCard';
+import { REMINDER_TITLES, createEarlyPlayReminder, gameEarlyPlay } from './early-play';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
 import { selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
@@ -25,7 +26,7 @@ import type { BoundaryInput } from '../../domain/contracts';
 export interface CatalogContext {
   data?: CatalogAPI;
   discovery?: CatalogAPI;
-  storage?: Pick<typeof RadarStorage, 'loadSources' | 'loadNintendo'> & Partial<Pick<typeof RadarStorage, 'loadNintendoResult' | 'loadMedia'>>;
+  storage?: Pick<typeof RadarStorage, 'loadSources' | 'loadNintendo'> & Partial<Pick<typeof RadarStorage, 'loadNintendoResult' | 'loadMedia' | 'loadStoreFacts'>>;
   favorites?: typeof sharedFavorites;
   artwork?: { load: (image: HTMLImageElement, game: CatalogGame, options: any) => void };
 }
@@ -49,10 +50,17 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const notify = createNotifier(), motion = createCatalogMotion(), signal = new AbortController();
   let searchTimer: ReturnType<typeof setTimeout> | undefined, running = false, disposed = false;
   const cancelSearch = () => clearTimeout(searchTimer);
+  // Steam Advance Access (store_facts.json): a chip on the cards, and the
+  // reminder at the top of the home page and 我的收藏. 近期上市 has no
+  // launch ahead to play early.
+  const storeDocument = shallowRef<unknown>(null);
+  const reminderRoot = REMINDER_TITLES[mode] ? document.getElementById('earlyPlay') : null;
+  const reminder = reminderRoot ? createEarlyPlayReminder(reminderRoot, { D, title: REMINDER_TITLES[mode]! }) : null;
   const cards = createCardFactory({ domain: D, discovery: R, mode, today, model: () => state.model, tags: () => filters.state.tags,
     isSaved: (game, entity) => collection.isSaved({ appid: game.appid, savedAliases: entity?.identity.savedAliases || game.savedAliases }),
     subscribeSaved: listener => collection.subscribeSaved(listener),
-    artwork: context.artwork || RadarArtwork });
+    artwork: context.artwork || RadarArtwork,
+    earlyPlay: game => gameEarlyPlay(storeDocument.value, game, D, Date.now()) });
   const calendar = createCalendarFeature(D, filters, state, motion);
   const tags = mode === 'explore' ? createTagExplorer(R, filters, changeFilters, notify) : null;
   const dateNavigation = mode === 'date' ? createDateNavigation(D, filters, state, writeURL, render, cancelSearch) : null;
@@ -150,6 +158,19 @@ export function initCatalogPage(context: CatalogContext = {}) {
   function renderHome() {
     if (mode !== 'home' || !state.viewModel) return;
     home?.render(state.viewModel, today);
+  }
+  function renderReminder() {
+    if (!reminder || !state.viewModel || !storeDocument.value) return;
+    const games = mode === 'saved' ? state.viewModel.games.filter(game => collection.isSaved({ appid: game.appid, savedAliases: game.savedAliases }))
+      : state.viewModel.games;
+    reminder.render(games, storeDocument.value);
+  }
+  function loadStoreFacts() {
+    if (mode === 'released' || !storage.loadStoreFacts) return;
+    Promise.resolve(storage.loadStoreFacts()).then(value => {
+      if (disposed || !value) return;
+      storeDocument.value = value; renderReminder();
+    }).catch(() => { /* The chips and the reminder are optional. */ });
   }
   function renderEmpty(filtered: boolean) {
     let title = '這裡還有位置，留給下一款好遊戲', text = '目前沒有符合日期與關注人數條件的遊戲，資料會持續更新。';
@@ -265,6 +286,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   async function load() {
     if (running || disposed) return;
     running = true; state.loading = true; $('notice').hidden = true;
+    if (!storeDocument.value) loadStoreFacts();
     $('updateText').textContent = $('resultCount').textContent = '正在讀取遊戲資料…'; $('gamesGrid').setAttribute('aria-busy', 'true');
     try {
       const [sources, nativeResult] = await Promise.all([storage.loadSources(), storage.loadNintendoResult
@@ -283,7 +305,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
           home?.unavailable();
         }
       } else {
-        collection.registerSavedGames([...state.viewModel.games, ...state.viewModel.recent]); status.render(); renderHome();
+        collection.registerSavedGames([...state.viewModel.games, ...state.viewModel.recent]); status.render(); renderHome(); renderReminder();
         const stale = [];
         if (sources.catalogResult?.status === 'stale' || sources.previewResult?.status === 'stale') stale.push('Steam');
         if (nativeResult.status === 'stale') stale.push('IGDB 主機');
@@ -299,11 +321,12 @@ export function initCatalogPage(context: CatalogContext = {}) {
     } finally { state.loading = false; running = false; if (!disposed) render(); }
   }
   const favorites = createCatalogFavorites(filters, render, cards.gameFor, notify, motion.celebrate, collection);
+  const unsubscribeReminder = mode === 'saved' ? collection.subscribeSaved(renderReminder) : () => {};
   bindFilters(); bindPage(); render();
   const panel = document.querySelector<HTMLElement>('.explorer-panel');
   const sheet = panel ? createFilterSheet(panel, { signal: signal.signal }) : null;
   const slots = mountPhoneSlots(document, { signal: signal.signal });
   const ready = load();
   return { filters, state, ready, reload: load, render, sheet,
-    dispose() { disposed = true; cancelSearch(); sheet?.dispose(); slots.dispose(); home?.dispose(); signal.abort(); dateNavigation?.dispose(); tags?.dispose(); favorites.dispose(); cards.disposeAll(); motion.dispose(); } };
+    dispose() { disposed = true; cancelSearch(); unsubscribeReminder(); sheet?.dispose(); slots.dispose(); home?.dispose(); signal.abort(); dateNavigation?.dispose(); tags?.dispose(); favorites.dispose(); cards.disposeAll(); motion.dispose(); } };
 }

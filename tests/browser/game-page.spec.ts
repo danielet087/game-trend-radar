@@ -314,6 +314,8 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
   await expect(steam.locator('.game-version-early')).toHaveText('豪華版曾提前 3 天開放（11/7 17:51 起）');
   await expect(steam.locator('.game-version-dates .game-version-meta')).toHaveText('適用：Warhammer Survivors - Deluxe Edition');
   await expect(page.locator('#gameVersionSourceList')).toContainText('Steam 版提前玩：來源 Steam 台灣商店的 Advance Access');
+  // Released already: nothing left to play early, so no line under the date.
+  await expect(page.locator('#gameHeroEarly')).toBeHidden();
   await page.locator('#gameHeat').scrollIntoViewIfNeeded();
   await expect(page.locator('#gameTwitchText')).toHaveText(
     '雷達記錄到的最高觀看是 4,321 人（2026/10/27～2026/11/18，528 個小時）。上市前 3 天就有人實況（11/6 21:00 起）。');

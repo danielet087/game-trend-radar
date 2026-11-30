@@ -201,6 +201,25 @@
 .card-release-dates { min-width: 0; }
 .card-release-platform { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
 .card-release-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+/* A Steam edition that plays before the launch (early-play.ts): 「提前玩 12/07」,
+   filled once it opens. The title says which edition and from when. */
+.card-early {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--teal-90);
+  color: var(--teal-36);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.card-early.is-open {
+  background: var(--teal-36);
+  color: var(--white);
+}
 /* A day that is not a Taiwan day says whose it is ("全球日期"). */
 .card-release-basis {
   padding: 0 5px;

@@ -289,9 +289,12 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(card.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(card.locator('.tw-plan-tile[data-region="global"]')).toContainText('全球・最近 3 天最高1.1 萬那小時 259 台在播');
   await expect(card.locator('.tw-plan-tile[data-region="zh"]')).toContainText('中文區・最近 3 天最高26最多 5 台');
-  // Nobody streams the other game yet; its edition that plays early is in the group's note.
+  // Above the list, soonest first: both editions that play early, the one nobody streams yet marked so.
   await expect(page.locator('.tw-plan-card[data-game="11"]')).toHaveCount(0);
-  await expect(group.locator('.tw-plan-group-note')).toHaveText('還沒人播、想搶先可以買高級版：高級版先玩 數位豪華版 12/07 09:00 起（12/10 上市）。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。');
+  await expect(group.locator('.tw-plan-early-note')).toHaveCount(0);
+  await expect(page.locator('#streamTrendResults > :first-child')).toHaveClass('tw-plan-early-note');
+  await expect(page.locator('.tw-plan-early-note')).toHaveText('想搶先開播，可以買高級版提前玩：上市前大作 豪華版 12/01 00:00 起（12/03 上市）；'
+    + '高級版先玩 數位豪華版 12/07 09:00 起（12/10 上市・還沒人播）。資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項。');
   // 全部追蹤 and the chip count it; Steam 近期上市 does not hold it before the release.
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
   await expect(page.locator('#planSources [data-source="signals"] .tw-plan-source-count')).toHaveText('5');

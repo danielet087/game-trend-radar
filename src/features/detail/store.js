@@ -86,6 +86,73 @@ export function leadText(lead) {
   return lead >= DAY ? `${Math.floor(lead / DAY)} 天` : `${Math.max(1, Math.floor(lead / HOUR))} 小時`;
 }
 
+// Steam Advance Access where a visitor can still use it (2026-11-30): a chip on
+// the game cards, a line under the game page's release day, and the
+// reminders at the top of the home page, 我的收藏 and 開台選題.
+
+const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: TAIPEI, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** "12/01 00:00" in Taiwan time. */
+export const taipeiClock = at => clock.format(new Date(at)).replace(/\s+/, ' ');
+/** "12/04" in Taiwan time. */
+export const taipeiDay = at => taipeiClock(at).slice(0, 5);
+
+/** An edition's name without the game's name in front or Steam's pre-purchase note behind. */
+export function editionName(edition, names = []) {
+  let text = String(edition).replace(/\s+with\s+pre-?purchase\s+bonus$/i, '').trim();
+  for (const name of [...new Set(names.filter(Boolean).map(String))].sort((a, b) => b.length - a.length)) {
+    if (text.length > name.length && text.toLocaleLowerCase().startsWith(name.toLocaleLowerCase())) {
+      const rest = text.slice(name.length).replace(/^[\s:：\-–—]+/, '');
+      if (rest) { text = rest; break; }
+    }
+  }
+  return text;
+}
+
+/** The editions that play early without the game's name: 「數位豪華版」, 「A 或 B」; '' when Steam names none. */
+export const earlyEditions = (access, names = []) =>
+  [...new Set(access.editions.map(edition => editionName(edition, names)).filter(Boolean))].join(' 或 ');
+
+/** The page-top reminders list the windows open now or opening within a week. */
+export const EARLY_SOON = 7 * DAY;
+
+/**
+ * Steam Advance Access a visitor can still use: it opens before the launch,
+ * and the launch is still ahead. { startsAt, releaseAt, open, lead, edition }
+ * or null.
+ */
+export function earlyPlay(access, releaseAt, names, now) {
+  if (!access || !Number.isFinite(access.startsAt) || !Number.isFinite(releaseAt) || !(access.startsAt < releaseAt) || !(now < releaseAt)) return null;
+  return { startsAt: access.startsAt, releaseAt, open: now >= access.startsAt,
+    lead: leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR), edition: earlyEditions(access, names) };
+}
+
+/** Whether a page-top reminder lists it. */
+export const earlySoon = (play, now) => !!play && (play.open || play.startsAt - now <= EARLY_SOON);
+
+/** A game card's chip: 「提前玩 12/07」, then 「提前玩已開放」. */
+export const earlyChip = play => play.open ? '提前玩已開放' : `提前玩 ${taipeiDay(play.startsAt)}`;
+
+/** The chip's detail: which edition, from when, how early. */
+export function earlyChipDetail(play) {
+  const edition = play.edition || '高級版';
+  return play.open ? `Steam ${edition} 已開放提前玩（${taipeiClock(play.startsAt)} 起），比正式上市早 ${play.lead}；主機版沒有這項`
+    : `買 Steam ${edition}，${taipeiClock(play.startsAt)} 起可以提前玩，比正式上市早 ${play.lead}；主機版沒有這項`;
+}
+
+/** A reminder's words after the game's name: 「 數位豪華版 12/07 09:00 起（12/10 上市）」, or 「 … 已開放（12/01 00:00 起，12/04 上市）」. */
+export function earlyAfterName(play, launch = '上市') {
+  const edition = play.edition ? ` ${play.edition}` : '';
+  return play.open ? `${edition} 已開放（${taipeiClock(play.startsAt)} 起，${taipeiDay(play.releaseAt)} ${launch}）`
+    : `${edition} ${taipeiClock(play.startsAt)} 起（${taipeiDay(play.releaseAt)} ${launch}）`;
+}
+
+/** The line under the game page's release day: 「數位豪華版 12/7 09:00 起可提前玩（早 3 天）」. */
+export function earlyHeroText(play, prefix = '') {
+  const edition = `${prefix}${play.edition || '豪華版'}`;
+  return play.open ? `${edition} 已開放提前玩（${taipeiTime(play.startsAt)} 起，早 ${play.lead}）`
+    : `${edition} ${taipeiTime(play.startsAt)} 起可提前玩（早 ${play.lead}）`;
+}
+
 // 「豪華版可提前 3 天玩（12/2 01:00 起）」 before the release, a past tense after it.
 export function advanceAccessText(access, releaseAt, now = Date.now()) {
   if (!access || !Number.isFinite(releaseAt) || access.startsAt >= releaseAt) return '';
