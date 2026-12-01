@@ -4,10 +4,11 @@ import { createFlipTicker } from '../../shared/flip-ticker.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
 // Steam Advance Access on the catalog pages (2026-11-30, the owner's ask): a
-// chip on every card of a Steam game whose edition plays before the launch,
-// and at the top of the home page and 我的收藏 every one a visitor can still
-// use. Read from data/store_facts.json (about 10 KB compressed), the file the
-// game page and 開台選題 already read.
+// chip on every card of a game whose Steam edition plays before the launch
+// (one date a card, 12-01: how early on the Steam day, 「Steam 可提前玩」 on a
+// console day), and at the top of the home page and 我的收藏 every one a
+// visitor can still use. Read from data/store_facts.json (about 10 KB
+// compressed), the file the game page and 開台選題 already read.
 
 export interface EarlyWindow { startsAt: number; releaseAt: number; lead: string; edition: string }
 export interface EarlyPlayInfo extends EarlyWindow { open: boolean }
@@ -30,9 +31,12 @@ function steamAccess(document: unknown, game: CatalogGame, D: CatalogAPI, consol
   return { access: store.advanceAccess, releaseAt, names: [game.name, game.nameEn, display.name, display.nameEn] };
 }
 
-/** A Steam game's Advance Access while a visitor can still use it, else null. */
+/**
+ * A card's game's Steam Advance Access while a visitor can still use it, else
+ * null: a Steam game's, or a console game's Steam version's, as the reminder.
+ */
 export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAPI, now: number): EarlyPlayInfo | null {
-  const found = steamAccess(document, game, D);
+  const found = steamAccess(document, game, D, true);
   return found ? earlyPlay(found.access, found.releaseAt, found.names, now) : null;
 }
 

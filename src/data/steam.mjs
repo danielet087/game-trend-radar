@@ -162,6 +162,18 @@ export function normalizeDelayed(raw, today = todayInTaipei()) {
 
 export const REFERENCE_METHOD = "igdb_console_steam_link_v1";
 
+/**
+ * A Steam release row: the developer's release time, kept only when it falls
+ * on the Taiwan day shown, and the Store page's own day when it is another
+ * time zone's day.
+ */
+function steamDayRow(raw, date) {
+  const instant = awareTime(raw.release_time_utc);
+  return { platform: "Steam", date, precision: "day", source: "Steam",
+    ...(instant !== null && date && todayInTaipei(new Date(instant)) === date ? { time_utc: raw.release_time_utc } : {}),
+    ...storeDay(raw, date) };
+}
+
 /** The Store page's day when it differs from the Taiwan day by a time zone (one day). */
 function storeDay(raw, date) {
   const day = raw?.release_store_date;
@@ -185,9 +197,9 @@ export function normalizeReference(raw) {
     raw.followers !== null || raw.sexual_content_screened !== true || raw.steam_type !== "game") return null;
   const date = raw.release_precision === "day" && validDate(raw.release_start) ? raw.release_start : null;
   const row = steamRow(raw, { appid, date, followers: null, recent: false, translated: null, twitchQualified: false });
-  // The Steam version's own day, shown on the game page but never a radar event.
-  const releases = date ? [{ platform: "Steam", date, precision: "day", source: "Steam", reference: true,
-    ...storeDay(raw, date) }] : [];
+  // The Steam version's own day, shown on the game page but never a radar event,
+  // with its time as a radar Steam game's (Advance Access counts from it).
+  const releases = date ? [{ ...steamDayRow(raw, date), reference: true }] : [];
   return { ...row, steamReference: true, referenceIgdbIds: igdbIds, releaseComingSoon: raw.release_coming_soon === true,
     referenceTitleMatch: typeof reference.title_match === "string" ? reference.title_match : "",
     releases, dateReleases: releases, releasePlatforms: date ? ["Steam"] : [] };
@@ -305,13 +317,7 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
       if (base && high) artVariants[base] = high;
     }
   }
-  // The developer's release time, kept only when it falls on the Taiwan day shown,
-  // and the Store page's own day when it is another time zone's day.
-  const releaseInstant = awareTime(raw.release_time_utc);
-  const steamRelease = { platform: "Steam", date, precision: "day", source: "Steam",
-    ...(releaseInstant !== null && date && todayInTaipei(new Date(releaseInstant)) === date
-      ? { time_utc: raw.release_time_utc } : {}),
-    ...storeDay(raw, date) };
+  const steamRelease = steamDayRow(raw, date);
   return {
     ...descriptionRecord(Object.hasOwn(raw, 'short_description') ? raw : translated || raw),
     appid,
