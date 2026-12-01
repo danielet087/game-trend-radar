@@ -28,17 +28,12 @@ import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, p
 import { PRE_CALLS, PRE_RULES, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { PLAN_TAGS, largestShare } from './plan-tags.js';
 import { PLAN_PATH, analyzeGame, changeMark, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
-import { bigLaunches } from './big-launches.js';
 
 const REGIONS = ['global', 'zh'];
 const REGION_NAMES = { global: '全球', zh: '中文區' };
 const SORTS = PLANNING_SORTS;
 // The current hour's sorts order games as the old observation list did.
 const NOW_SORTS = { now: 'viewers', streamers: 'streamers', median: 'median' };
-// 全部追蹤 (the tracked games) and 所有觀測 (also the snapshot's big
-// categories that are not new games). Both hold the games followed before
-// their Steam release (in 快上市 only).
-const SOURCES = ['signals', 'all'];
 // Every group is listed, in this order; none of them folds away. 快上市
 // follows the groups worth streaming: most of its games cannot be streamed today.
 const LIST_ORDER = ['hot', 'trial', 'horse', 'pre', 'cooled', 'skip', 'unknown', 'none'];
@@ -200,7 +195,6 @@ export function initStreamPlanningPage() {
   const events = new AbortController(), { signal } = events;
   const status = $('streamPlanStatus'), results = $('streamTrendResults'), dateInput = $('streamDate');
   const search = $('gameSearch'), sortSelect = $('gameSort'), regionSelect = $('audienceRegion');
-  const sourceButtons = [...document.querySelectorAll('#planSources [data-source]')];
   const refresh = $('streamRefresh'), filters = $('planFilters'), filterToggle = $('planFilterToggle');
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
   // Steam editions that play early, one at a time above the list (renderEarly).
@@ -208,7 +202,7 @@ export function initStreamPlanningPage() {
   const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：可以買高級版提前玩',
     lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項`, note: '時間都是台灣時間。' }) : null;
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
-  let entries = [], loaded = null, data = null, group = 'all', done = 0, sourceKey = 'signals', sourceCounts = null;
+  let entries = [], loaded = null, data = null, group = 'all', done = 0;
   // previous: yesterday's groups by game ({ global, zh }), for the cards' marks.
   let view = 'current', started = false, channel = readMyChannel(), previous = null, facts = null, chunkLoad = null;
   const expanded = new Set();
@@ -285,11 +279,12 @@ export function initStreamPlanningPage() {
 
   function saveURL() {
     const url = new URL(location.href);
-    for (const [key, value, fallback] of [['q', search.value.trim(), ''], ['state', sourceKey, 'signals'],
+    for (const [key, value, fallback] of [['q', search.value.trim(), ''],
       ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, 'global'], ['group', group, 'all']]) {
       if (value === fallback) url.searchParams.delete(key); else url.searchParams.set(key, value);
     }
-    for (const key of ['stream_q', 'stream_limit', 'stream_hour', 'stream_region']) url.searchParams.delete(key);
+    // state: the source buttons' choice until 2026-12-01; the list holds the tracked games only.
+    for (const key of ['stream_q', 'stream_limit', 'stream_hour', 'stream_region', 'state']) url.searchParams.delete(key);
     if (selectedDate) url.searchParams.set('stream_date', selectedDate); else url.searchParams.delete('stream_date');
     history.replaceState(null, '', url);
   }
@@ -414,8 +409,7 @@ export function initStreamPlanningPage() {
         advice.append(row);
       }
     } else advice.append(chip(main, main.label, 'tw-chip-advice'));
-    const tags = [...entry.tags.map(label => tag(label)), ...entry.flags.map(key => tag(PLAN_TAGS[key], key === 'gap' ? 'open' : 'warn')),
-      ...(entry.plan?.event ? [tag(`${entry.plan.event.name} 上市那幾天`, 'event')] : [])];
+    const tags = [...entry.tags.map(label => tag(label)), ...entry.flags.map(key => tag(PLAN_TAGS[key], key === 'gap' ? 'open' : 'warn'))];
     if (tags.length) {
       const box = node('div', 'tw-plan-tags');
       box.append(...tags);
@@ -538,7 +532,7 @@ export function initStreamPlanningPage() {
 
   function visibleIds() {
     if (!data) return new Set();
-    const ids = select(data.games, { query: search.value, filter: sourceKey, sort: 'viewers' }).map(game => game.game_id);
+    const ids = select(data.games, { query: search.value, filter: 'signals', sort: 'viewers' }).map(game => game.game_id);
     ids.push(...select(data.upcoming, { query: search.value, filter: 'all', sort: 'viewers' }).map(game => game.game_id));
     return new Set(ids);
   }
@@ -628,13 +622,6 @@ export function initStreamPlanningPage() {
       const count = button.querySelector('.tw-plan-chip-count');
       if (count) count.textContent = data ? fmt(counts[button.dataset.group] ?? 0) : '';
     }
-    // Both sources hold the games before their release and count the ones listed.
-    const early = entries.filter(entry => entry.upcoming && entry.state === 'ready').length;
-    for (const button of sourceButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.source === sourceKey));
-      const key = button.dataset.source, count = sourceCounts ? (sourceCounts[key] ?? 0) + early : null;
-      button.querySelector('.tw-plan-source-count').textContent = count === null ? '' : fmt(count);
-    }
     $('planCurrentCount').textContent = data ? fmt(shown.length) : '';
     writeStatus(shown.length);
   }
@@ -668,13 +655,13 @@ export function initStreamPlanningPage() {
   }
 
   // A game worked out here: another date, or one today's published list lacks.
-  async function observeGame(entry, archive, date, now, times, compare, big) {
+  async function observeGame(entry, archive, date, now, times, compare) {
     const { record } = entry;
     if (!archive) return { message: '逐時資料暫時無法讀取' };
     if (!Array.isArray(record?.months) || !record.months.length) return { message: '尚無逐時紀錄' };
     try {
       const chunks = await chunksFor(entry, archive);
-      return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, compare, big }), chunks };
+      return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, compare }), chunks };
     } catch { return { message: '逐時資料暫時無法讀取' }; }
   }
 
@@ -703,7 +690,7 @@ export function initStreamPlanningPage() {
     const token = ++request;
     const active = () => token === request && !signal.aborted;
     status.textContent = '正在讀取選題清單…';
-    entries = []; data = null; done = 0; sourceCounts = null; previous = null; facts = null; chunkLoad = null;
+    entries = []; data = null; done = 0; previous = null; facts = null; chunkLoad = null;
     results.replaceChildren();
     results.setAttribute('aria-busy', 'true'); refresh.disabled = true;
     if (!source || force) {
@@ -726,8 +713,6 @@ export function initStreamPlanningPage() {
       }
       const upcoming = snapshotData.legacy ? [] : snapshotData.upcoming_games ?? [];
       data = { games: snapshotData.games, upcoming, generated_at: snapshotData.generated_at, date, through: streamHeatThrough(date, now) };
-      // Each source button says how many games of the snapshot it holds.
-      sourceCounts = Object.fromEntries(SOURCES.map(key => [key, snapshotData.legacy ? 0 : select(snapshotData.games, { filter: key }).length]));
       const steamPages = new Map((snapshotData.public_catalog?.games || []).flatMap(raw => {
         const profile = RadarData.normalize(raw, true);
         return profile ? [[String(profile.appid), RadarData.detailURL(profile)]] : [];
@@ -796,8 +781,7 @@ export function initStreamPlanningPage() {
       // Worked out here, today's cards also hold yesterday's verdicts for their marks.
       const compare = date === today && !usable;
       const yesterday = compare ? readYesterdayList(dayOf(dateStart(date) - 1)) : null;
-      // A launch with a million-viewer hour explains a fall around it (big-launches.js).
-      const big = archive ? bigLaunches(archive.index) : [], times = releaseTimes(snapshotData);
+      const times = releaseTimes(snapshotData);
       // The visible games first, a few at a time.
       const first = visibleIds();
       const order = entries.filter(entry => entry.state === 'loading')
@@ -806,7 +790,7 @@ export function initStreamPlanningPage() {
       const worker = async () => {
         while (next < order.length && active()) {
           const entry = order[next++];
-          const result = await observeGame(entry, archive, date, now, times, compare, big);
+          const result = await observeGame(entry, archive, date, now, times, compare);
           if (!active()) return;
           done++;
           settle(entry, result);
@@ -839,7 +823,6 @@ export function initStreamPlanningPage() {
     load();
   }, { signal });
   refresh.addEventListener('click', () => load(true), { signal });
-  for (const button of sourceButtons) button.addEventListener('click', () => { sourceKey = button.dataset.source; rerender(); }, { signal });
   regionSelect.addEventListener('change', rerender, { signal });
   sortSelect.addEventListener('change', rerender, { signal });
   search.addEventListener('input', event => {
@@ -873,11 +856,10 @@ export function initStreamPlanningPage() {
     signal.addEventListener('abort', () => { observer.disconnect(); document.body.style.removeProperty('--plan-wash'); });
   }
 
-  // The list's state lives in the address: search, source, sort, region and chip.
+  // The list's state lives in the address: search, sort, region and chip.
   function readURL() {
     const params = new URLSearchParams(location.search);
     search.value = (params.get('q') || params.get('stream_q') || '').slice(0, 160);
-    sourceKey = SOURCES.includes(params.get('state')) ? params.get('state') : 'signals';
     sortSelect.value = SORTS.includes(params.get('sort')) ? params.get('sort') : 'advice';
     regionSelect.value = regionOf(params.get('region') ?? params.get('stream_region'));
     group = ['all', ...CHIP_GROUPS].includes(params.get('group')) ? params.get('group') : 'all';

@@ -116,8 +116,8 @@ test('the planning page explains the tiered median sort, and the old address onl
   const planning = fs.readFileSync(path.join(__dirname,'../stream-planning.html'),'utf8');
   const redirect = fs.readFileSync(path.join(__dirname,'../twitch.html'),'utf8');
   assert.match(planning,/<option value="median">每台中位數最高<\/option>/);
-  // Two source buttons: 全部追蹤 and 所有觀測 (the per-source buttons were removed on 2026-12-01).
-  assert.deepEqual([...planning.matchAll(/data-source="([^"]+)"/g)].map(match=>match[1]),['signals','all']);
+  // No source buttons: the list holds the tracked games only (since 2026-12-01).
+  assert.doesNotMatch(planning,/data-source=/);
   assert.match(planning,/先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前/);
   assert.match(redirect,/<script type="module"[^>]*src="\/game-trend-radar\/assets\/app\/twitch-/);
   assert.match(redirect,/<link rel="canonical" href="[^"]*stream-planning\.html">/);

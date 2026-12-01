@@ -151,14 +151,11 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   const tabs = await page.getByRole('tab').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
   expect(new Set(tabs.map(Math.round)).size).toBe(1);
   await expect(page.locator('#gameSearch')).toBeVisible();
-  // Region, sort, date and the sources wait behind 篩選.
-  await expect(page.locator('#planSources')).toBeHidden();
+  // Region, sort and date wait behind 篩選; there are no source buttons (the tracked games only).
+  await expect(page.locator('#gameSort')).toBeHidden();
   await page.locator('#planFilterToggle').click();
-  await expect(page.locator('#planSources [data-source="signals"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#planSources [data-source="signals"] .tw-plan-source-count')).toHaveText('3');
-  await page.locator('#planSources [data-source="all"]').click();
-  await expect(page).toHaveURL(/state=all/);
-  await expect(page.locator('#planSources [data-source="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#gameSort')).toBeVisible();
+  await expect(page.locator('#planSources')).toHaveCount(0);
   expect(await overflow()).toBe(false);
   await page.locator('#archiveTab').click();
   await expect(page.locator('#archiveSearch')).toBeVisible();
@@ -168,10 +165,9 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   await page.locator('#planCurrentTab').click();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('#planFilterToggle')).toBeHidden();
-  await expect(page.locator('#planSources')).toBeVisible();
-  // A link to a removed source button (until 2026-12-01) opens 全部追蹤.
-  await page.goto('stream-planning.html?state=twitch_new');
-  await expect(page.locator('#planSources [data-source="signals"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#planSources [data-source]')).toHaveCount(2);
+  // A link to a source button (until 2026-12-01) opens the list and drops it from the address.
+  await page.goto('stream-planning.html?state=all');
+  await expect(page.locator('.tw-plan-card').first()).toBeVisible();
+  await expect(page).not.toHaveURL(/state=/);
   await expect(page.locator('#gameSort')).toBeVisible();
 });

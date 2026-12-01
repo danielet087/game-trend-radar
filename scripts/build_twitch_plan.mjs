@@ -19,7 +19,6 @@ import { normalize } from '../src/features/twitch/snapshot.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
-import { bigLaunches } from '../src/features/twitch/big-launches.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { PLAN_SCHEMA, analyzeGame, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
@@ -88,7 +87,7 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
   const snapshot = currentSnapshot(read), index = read('twitch_series/index.json');
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   const date = dayOf(now), yesterday = dayOf(dateStart(date) - 1);
-  const times = releaseTimes(snapshot), big = bigLaunches(index), channel = { ...SLOT_DEFAULTS };
+  const times = releaseTimes(snapshot), channel = { ...SLOT_DEFAULTS };
   const games = {}, groups = {}, befores = [];
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
@@ -97,7 +96,7 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
     } else {
       try {
         const chunks = chunksOf(read, index, id, record);
-        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, compare: true, big });
+        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, compare: true });
         let ranks = null;
         try { ranks = channelRanks(index, chunks, id, plan.asOf, channel); } catch { /* The card shows no place. */ }
         games[id] = { state, plan: storedPlan(plan), ranks };

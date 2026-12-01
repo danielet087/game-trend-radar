@@ -63,8 +63,6 @@
 .tw-daily-launch { stroke:var(--violet-42); stroke-width:1; stroke-dasharray:4 4; }
 .tw-daily-launch-label { fill:var(--violet-29); font-size:var(--text-xs); }
 /* A big launch elsewhere: its days shaded, its launch day a dashed line. */
-.tw-daily-event { fill:var(--orange-90); opacity:.6; }
-.tw-daily-event-label { fill:var(--red-32); font-size:var(--text-xs); font-weight:700; }
 .tw-daily-line { fill:none; stroke:var(--violet-39b); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
 .tw-daily-gap { fill:none; stroke:var(--violet-39b); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:0.5 7; opacity:.45; }
 .tw-daily-dot { fill:var(--violet-39b); }
