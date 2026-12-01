@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dateStart } from '../src/features/twitch/series.js';
 import { EARLY_RULES, LAUNCH_RULES, earlyCall, launchAdvice, launchDays, launchInstant, steamAppOf } from '../src/features/twitch/launch-model.js';
-import { launchAdviceShort, launchAdviceText, launchFlagShort, launchFlagText } from '../src/features/twitch/launch-advice.js';
+import { launchFlagShort, launchFlagText } from '../src/features/twitch/launch-advice.js';
 import { globalVerdict } from '../src/features/twitch/trend-verdict.js';
 import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 
@@ -112,16 +112,7 @@ test('dark horses: the third day at least the first, then twice the first a week
   assert.equal(LAUNCH_RULES.firstDay, 300);
 });
 
-test('advice and labels read in Traditional Chinese with 1-based launch days', () => {
-  assert.deepEqual(launchAdviceText(advise([400, 300, 250])),
-    ['值得試播一場', '上市第 3 天中位數 250 人；第 3 天還有首日的 63%，觀眾還在。']);
-  assert.equal(launchAdviceText(advise([1000, 600, 300]))[0], '值得試播一場，要播趁早');
-  assert.match(launchAdviceText(advise([299, 900, 900]))[1], /首 24 小時中位數 299 人，不到 300 人/);
-  assert.equal(launchAdviceText({ stage: 'skip', basis: 'taiwan_day', latest: { date: '2026-11-10', median: 150 } })[1],
-    '沒有上市時間，只看最近一天（11/10）：中位數 150 人，不到 200 人。');
-  assert.deepEqual(launchAdviceShort(advise([400, 300, 250])), { label: '值得試播', text: '第 3 天 250 人 · 觀眾還在' });
-  assert.deepEqual(launchAdviceShort(advise([299, 900, 900])), { label: '先不用排', text: '首日 299 人' });
-  assert.equal(launchAdviceShort({ stage: 'prelaunch' }), null);
+test('dark-horse lines read in Traditional Chinese with 1-based launch days', () => {
   const flag = advise([600, 700, 900, 800], 4, { channels: day => [44, 50, 60][day] ?? 60 }).darkHorse;
   assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）是首日的 1.5 倍，一般遊戲這時只剩約 34%。開台數 44→60。');
   assert.match(launchFlagText(flag, 'zh'), /^黑馬候選（全球觀眾）：/);
@@ -153,7 +144,7 @@ test('a first rise above the trend floor is an ordinary rise, not a separate lab
 
 test('the latest whole day is compared with same-age launches from the third to the 21st day', async () => {
   const { peerComparison, PEER_CURVE, launchAdvice } = await import('../src/features/twitch/launch-model.js');
-  const { launchPeerShort, launchPeerText } = await import('../src/features/twitch/launch-advice.js');
+  const { launchPeerShort } = await import('../src/features/twitch/launch-advice.js');
   const days = medians => medians.map((median, index) => ({ index, median }));
   assert.deepEqual(peerComparison(days([1000, 700, 500, 400, 350, 330, 330, 330])),
     { verdict: 'outlasting', day: 7, ratio: 0.33, typical: 0.129 });
@@ -169,13 +160,9 @@ test('the latest whole day is compared with same-age launches from the third to 
   }
   const now = Date.parse('2026-11-20T00:00:00Z'), releaseAt = now - 9 * 24 * 3600000;
   assert.equal(launchAdvice({ days: days([1000, 900, 800, 700, 600, 500, 400, 350, 340]), releaseAt, now }).peer.verdict, 'outlasting');
-  assert.equal(launchPeerText({ verdict: 'outlasting', day: 7, ratio: 0.4, typical: 0.141 }),
-    '比同齡撐得久：上市第 8 天還有首日的 40%，同齡遊戲一般剩 14%。');
-  assert.equal(launchPeerText({ verdict: 'fading', day: 7, ratio: 0.003, typical: 0.141 }, 'zh'),
-    '掉得比同齡快（全球觀眾）：上市第 8 天剩首日的不到 1%，同齡遊戲一般還有 14%。');
-  assert.equal(launchPeerText({ verdict: 'outlasting', day: 3, ratio: 1.3, typical: 0.29 }),
-    '比同齡撐得久：上市第 4 天還有首日的 1.3 倍，同齡遊戲一般剩 29%。');
-  assert.equal(launchPeerText({ verdict: 'typical', day: 3, ratio: 0.3, typical: 0.29 }), null);
+  assert.deepEqual(launchPeerShort({ verdict: 'outlasting', day: 3, ratio: 1.3, typical: 0.29 }),
+    { label: '比同齡撐得久', text: '第 4 天是首日的 1.3 倍 · 同齡一般 29%' });
+  assert.equal(launchPeerShort({ verdict: 'typical', day: 3, ratio: 0.3, typical: 0.29 }), null);
   assert.deepEqual(launchPeerShort({ verdict: 'fading', day: 9, ratio: 0.03, typical: 0.125 }),
     { label: '掉得比同齡快', text: '第 10 天是首日的 3% · 同齡一般 13%' });
 });

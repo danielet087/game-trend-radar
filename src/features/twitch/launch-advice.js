@@ -1,10 +1,6 @@
 import { fmt } from './presentation.js';
-import { EARLY_RULES as E, FORECAST_RULES as F, LAUNCH_RULES as R, START_RULES as S, leadText, startLead, taipeiHour } from './launch-model.js';
+import { EARLY_RULES as E, FORECAST_RULES as F, LAUNCH_RULES as R, START_RULES as S } from './launch-model.js';
 
-// Days are counted every 24 hours from release, 1-based like the launch curves:
-// 上市第 1 天 is the first 24 hours, 上市第 3 天 is hours 48-72.
-const dayName = latest => Number.isInteger(latest?.index) ? `上市第 ${latest.index + 1} 天` : '';
-const dateName = date => typeof date === 'string' ? date.slice(5).replace('-', '/') : '';
 const percent = value => `${Math.round(value * 100)}%`;
 const times = value => `${fmt(Math.round(value * 10) / 10)} 倍`;
 
@@ -29,46 +25,6 @@ export const PEER_RULE_TEXT = `上市第 3～21 天、首 24 小時有 ${fmt(R.f
   + '剩下的觀眾比例比四分之三的同齡遊戲多，標「比同齡撐得久」；比四分之三的同齡遊戲少，標「掉得比同齡快」。'
   + '2026 年 10～11 月 60 款回測：標「撐得久」的，5 天後 96% 仍高於同齡遊戲的中位數；標「掉得快」的只有 2%。';
 
-/** Title and sentence for the game page's streaming advice; null when the launch rules do not apply. */
-export function launchAdviceText(advice) {
-  const { stage, basis, first, third, latest, trend } = advice ?? {};
-  const median = fmt(latest?.median);
-  switch (stage) {
-    case 'prelaunch': return ['等上市後的數據', `還沒上市。上市滿 24 小時後，先看首日觀眾有沒有 ${fmt(R.firstDay)} 人。`];
-    case 'first': return ['等首日數據', `上市未滿 24 小時。首 24 小時中位數有 ${fmt(R.firstDay)} 人以上，才看下一關。`];
-    case 'wait': return ['第 3 天後再確認', `首 24 小時中位數 ${fmt(first)} 人，過了第一關。上市滿 72 小時後，第 3 天（48～72 小時）還有 ${fmt(R.trialDay)} 人以上就值得試播。`];
-    case 'insufficient': return ['先等有效資料', '最近幾天缺資料，等下一個完整的一天再判斷。'];
-    case 'skip':
-      if (basis === 'first_day') return ['先不用排', `首 24 小時中位數 ${fmt(first)} 人，不到 ${fmt(R.firstDay)} 人。這類遊戲過了第一週，大多不到 100 人在看。`];
-      if (basis === 'taiwan_day') return ['先不用排', `沒有上市時間，只看最近一天（${dateName(latest.date)}）：中位數 ${median} 人，不到 ${fmt(R.trialDay)} 人。`];
-      if (basis === 'no_first_day') return ['先不用排', `首 24 小時沒有完整資料；${dayName(latest)}中位數 ${median} 人，不到 ${fmt(R.trialDay)} 人。`];
-      return ['先不用排', `${dayName(latest)}中位數 ${median} 人，不到 ${fmt(R.trialDay)} 人。這類遊戲接下來一週，大多不到 100 人在看。`];
-    case 'trial':
-      if (basis === 'taiwan_day') return ['值得試播一場', `沒有上市時間，只看最近一天（${dateName(latest.date)}）：中位數 ${median} 人。`];
-      if (basis === 'no_first_day') return ['值得試播一場', `首 24 小時沒有完整資料，只看${dayName(latest)}：中位數 ${median} 人。`];
-      if (trend === 'holding') return ['值得試播一場', `${dayName(latest)}中位數 ${median} 人；第 3 天還有首日的 ${percent(third / first)}，觀眾還在。`];
-      if (trend === 'fading') return ['值得試播一場，要播趁早', `${dayName(latest)}中位數 ${median} 人；第 3 天只剩首日的 ${percent(third / first)}，觀眾在退。`];
-      return ['值得試播一場', `${dayName(latest)}中位數 ${median} 人。`];
-    default: return null;
-  }
-}
-
-/** Label and short reason for the planning list; null when nothing should show. */
-export function launchAdviceShort(advice) {
-  const { stage, basis, first, latest, trend } = advice ?? {};
-  const where = Number.isInteger(latest?.index) ? `第 ${latest.index + 1} 天` : dateName(latest?.date);
-  switch (stage) {
-    case 'first': return { label: '等首日數據', text: '上市未滿 24 小時' };
-    case 'wait': return { label: '第 3 天後再確認', text: `首日 ${fmt(first)} 人` };
-    case 'skip': return { label: '先不用排', text: basis === 'first_day' ? `首日 ${fmt(first)} 人` : `${where} ${fmt(latest.median)} 人` };
-    case 'trial': return {
-      label: trend === 'fading' ? '值得試播，趁早' : '值得試播',
-      text: `${where} ${fmt(latest.median)} 人${trend === 'holding' ? ' · 觀眾還在' : trend === 'fading' ? ' · 觀眾在退' : ''}`,
-    };
-    default: return null;
-  }
-}
-
 /** Dark-horse line for the game page; `region` other than global marks the numbers as global. */
 export function launchFlagText(flag, region = 'global') {
   if (!flag) return null;
@@ -81,16 +37,6 @@ export function launchFlagText(flag, region = 'global') {
 
 // The share of the first day as a percentage, or as times when it grew.
 const shareOf = ratio => ratio >= 1 ? `的 ${times(ratio)}` : ratio > 0 && ratio < 0.005 ? '的不到 1%' : `的 ${percent(ratio)}`;
-
-/** Same-age line for the game page; none in the middle half or while a dark-horse label shows. */
-export function launchPeerText(peer, region = 'global') {
-  if (!peer || peer.verdict === 'typical') return null;
-  const scope = region === 'global' ? '' : '（全球觀眾）';
-  const day = `上市第 ${peer.day + 1} 天`;
-  return peer.verdict === 'outlasting'
-    ? `比同齡撐得久${scope}：${day}還有首日${shareOf(peer.ratio)}，同齡遊戲一般剩 ${percent(peer.typical)}。`
-    : `掉得比同齡快${scope}：${day}剩首日${shareOf(peer.ratio)}，同齡遊戲一般還有 ${percent(peer.typical)}。`;
-}
 
 /** Same-age label and reason for the planning list. */
 export function launchPeerShort(peer) {
@@ -108,44 +54,12 @@ export function launchFlagShort(flag) {
   return { label: '黑馬候選', text: `第 3 天是首日 ${times(flag.ratio)}${channels}` };
 }
 
-// "約 1,200 人": two significant figures, whole viewers below 100.
-export function about(value) {
-  if (!Number.isFinite(value) || value < 0) return '—';
-  if (value < 100) return fmt(Math.round(value));
-  const step = 10 ** (Math.floor(Math.log10(value)) - 1);
-  return fmt(Math.round(value / step) * step);
-}
-
 /** A chance in steps of 5%, with the ends written out. */
 export function chance(probability) {
   if (!Number.isFinite(probability) || probability < 0) return '—';
   if (probability < 0.05) return '不到 5%';
   if (probability > 0.95) return '超過 95%';
   return `${Math.round(probability * 20) * 5}%`;
-}
-
-/** Why the days start before the launch, or null when they start at the launch
- * or only a couple of hours before it. */
-export function launchStartText(anchor) {
-  const hours = anchor?.basis === 'pre_launch' ? startLead(anchor.launchAt, anchor.startAt) : null;
-  if (hours === null) return null;
-  return `上市前 ${leadText(hours)}就已經有上市水準的實況，天數從 ${taipeiHour(anchor.startAt)} 起算。`;
-}
-
-/** Title, explanation and the three chances for the game page's forecast. */
-export function launchForecastText(forecast, region = 'global') {
-  if (!forecast) return null;
-  const scope = region === 'global' ? '' : '（全球觀眾）';
-  const hours = forecast.checkpoint;
-  const later = hours === 24 ? `；滿 48 小時後改用前 48 小時再算一次` : '';
-  const peers = forecast.launches < forecast.pool ? `首 ${hours} 小時人數最接近的 ${fmt(forecast.launches)} 款新作`
-    : `過去 ${fmt(forecast.launches)} 款新作`;
-  return {
-    title: `上市第 7～9 天約 ${about(forecast.median)} 人`,
-    text: `首 ${hours} 小時中位數 ${fmt(Math.round(forecast.base))} 人${scope}。照${peers}，`
-      + `第 7～9 天大約是首 ${hours} 小時的 ${Math.round(forecast.ratio * 100)}%；換成這款，中間八成落在 ${about(forecast.low)}～${about(forecast.high)} 人${later}。`,
-    chances: F.thresholds.map(threshold => [threshold, chance(forecast.probabilities[threshold])]),
-  };
 }
 
 /** The method behind the forecast, with how the published backtest did. */
@@ -163,11 +77,4 @@ export function forecastRuleText(forecast) {
       + `實際跟預估差距的中位數 ${test.median_miss.toFixed(1)} 倍，落在中間八成範圍內的 ${Math.round(test.within_range * 100)}%${hit}。`);
   }
   return parts.join('');
-}
-
-/** Label and short reason for the planning list. */
-export function launchForecastShort(forecast) {
-  if (!forecast) return null;
-  const chances = F.thresholds.map(threshold => `${fmt(threshold)} 人 ${chance(forecast.probabilities[threshold])}`).join(' · ');
-  return { label: '第 7～9 天預估', text: `約 ${about(forecast.median)} 人（${chances}）` };
 }

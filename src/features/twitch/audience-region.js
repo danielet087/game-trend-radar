@@ -18,12 +18,6 @@ export function tierLayout(counts) {
   return [VIEWER_TIERS, LEGACY_VIEWER_TIERS].find(tiers => tiers.length === counts.length) ?? null;
 }
 
-/** Channels with more than `viewers` viewers, or null when that tier was not counted. */
-export function channelsAbove(counts, viewers) {
-  const layout = tierLayout(counts), i = layout ? layout.indexOf(viewers) : -1;
-  return i < 0 ? null : counts[i];
-}
-
 function viewerTiers(sample) {
   const counts = sample?.streamer_counts_above_viewers, layout = tierLayout(counts);
   if (!layout || !validCount(sample.viewer_count) || !validCount(sample.streamer_count) ||

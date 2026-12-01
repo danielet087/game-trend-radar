@@ -147,26 +147,7 @@ test('no forecast below 50 viewers in the first 24 hours, without enough hours o
   assert.equal(launchForecast(rowsFrom([[0, 30, 'observed', 900]]), launchAt, launchAt + 30 * HOUR, null), null);
 });
 
-test('forecast wording rounds to two figures, writes out the ends of the chances and says why the start moved', async () => {
-  const { about, chance, launchForecastShort, launchForecastText, launchStartText } = await import('../src/features/twitch/launch-advice.js');
-  assert.deepEqual([about(56.4), about(234), about(1234), about(12345), about(null)], ['56', '230', '1,200', '12,000', '—']);
+test('chances are written in steps of 5% with the ends spelled out', async () => {
+  const { chance } = await import('../src/features/twitch/launch-advice.js');
   assert.deepEqual([chance(0.02), chance(0.5), chance(0.333), chance(0.97), chance(undefined)], ['不到 5%', '50%', '35%', '超過 95%', '—']);
-  assert.equal(launchStartText({ basis:'launch', launchAt, startAt:launchAt }), null);
-  assert.equal(launchStartText({ basis:'pre_launch', launchAt, startAt:launchAt - 121 * HOUR }),
-    '上市前 5 天就已經有上市水準的實況，天數從 10/31 07:00 起算。');
-  assert.equal(launchStartText({ basis:'pre_launch', launchAt, startAt:launchAt - 5 * HOUR }),
-    '上市前 5 小時就已經有上市水準的實況，天數從 11/05 03:00 起算。');
-  // Streams that go live just before the unlock keep the start but are not called out.
-  assert.equal(launchStartText({ basis:'pre_launch', launchAt, startAt:launchAt - 2 * HOUR }), null);
-  assert.equal(launchStartText({ basis:'pre_launch', launchAt, startAt:launchAt - 3 * HOUR }),
-    '上市前 3 小時就已經有上市水準的實況，天數從 11/05 05:00 起算。');
-  const rows = rowsFrom([[0, 30, 'observed', 1000]]);
-  const early = launchForecast(rows, launchAt, launchAt + 30 * HOUR, model);
-  const text = launchForecastText(early, 'zh');
-  assert.equal(text.title, '上市第 7～9 天約 210 人');
-  assert.equal(text.text, '首 24 小時中位數 1,000 人（全球觀眾）。照過去 40 款新作，第 7～9 天大約是首 24 小時的 21%；'
-    + '換成這款，中間八成落在 49～360 人；滿 48 小時後改用前 48 小時再算一次。');
-  assert.deepEqual(text.chances, [[100, '80%'], [1000, '不到 5%'], [3000, '不到 5%']]);
-  assert.deepEqual(launchForecastShort(early), { label:'第 7～9 天預估', text:'約 210 人（100 人 80% · 1,000 人 不到 5% · 3,000 人 不到 5%）' });
-  assert.equal(launchForecastText(null), null);
 });
