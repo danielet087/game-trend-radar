@@ -14,11 +14,7 @@ onBeforeUnmount(unsubscribe);
 
 <template>
   <footer class="site-footer">
-    <div v-if="page === 'twitch'">
-      <strong>GAME TREND RADAR<span>・發現遊戲的下一站</span></strong>
-      <p>Twitch 新作觀測實驗 · 資料來源與時間見各款明細 · 本站與 Twitch 無隸屬關係</p>
-    </div>
-    <div v-else>
+    <div>
       <a class="footer-brand" href="./index.html">GAME TREND RADAR<span>◎</span></a>
       <p v-if="page === 'game'">
         資料來源：Steam 商店、Steam Community 與 IGDB。<br />遊戲名稱與封面屬各自權利人所有；本站與

@@ -275,6 +275,5 @@ function mount(container, options) {
   cleanup.select = (index, notify = true) => { if (!disposed) choose(index, notify, notify); };
   return cleanup;
 }
-export const RadarTwitchChart = { mount };
 export { mount, valueOf, statusOf };
 

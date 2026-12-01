@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { forRegion, DEFAULT_REGION, regionOf } from '../src/features/twitch/audience-region.js';
 import { select } from '../src/features/twitch/selection.js';
 import { seriesRows, csvRows, detailHref, overviewQuery } from '../src/features/twitch/series.js';
-import { historyRows } from '../src/features/twitch/history.js';
 import { archiveGames } from '../src/features/twitch/archive-model.js';
 import { valueOf, statusOf } from '../src/features/twitch/chart.js';
 
@@ -65,14 +64,12 @@ test('language-filtered Chinese data uses its own counts in live and historical 
   const [historical] = seriesRows(index, chunks, '1', Date.parse(hour), Date.parse(hour), 'zh');
   assert.equal(historical.viewer_count, 100);
 });
-test('daily and monthly charts project the same region; CSV identifies missing Chinese data', () => {
+test('monthly charts project the region; CSV identifies missing Chinese data', () => {
   const hour = '2026-10-31T00:00:00Z', at = Date.parse(hour), generated = '2026-10-31T00:10:00Z';
   const index = { months: { '2026-10': { [hour]: generated } } };
   const chunks = { '2026-10': { hours: { [hour]: { ...raw(), generated_at: generated } } } };
   const [monthly] = seriesRows(index, chunks, '1', at, at, 'zh');
-  const [daily] = historyRows([{ schema_version: 1, timezone: 'Asia/Taipei', date: '2026-10-31',
-    hours: { [hour]: { generated_at: generated, games: [raw()] } } }], '1', '2026-10-31T00:10:00Z', 'zh').slice(-1);
-  assert.equal(valueOf(monthly, 'viewers'), 100); assert.equal(valueOf(daily, 'viewers'), 100);
+  assert.equal(valueOf(monthly, 'viewers'), 100);
   assert.match(csvRows([monthly]), /語言區域/); assert.match(csvRows([monthly]), /中文區/);
   const missing = forRegion({ ...raw(), audience_regions: undefined }, 'zh');
   missing.hour = hour;

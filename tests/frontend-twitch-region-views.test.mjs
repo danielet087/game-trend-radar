@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { regionsFor, projectRows } from '../src/features/twitch/region-views.js';
+import { projectRows } from '../src/features/twitch/region-views.js';
 import { detailHref } from '../src/features/twitch/series.js';
 
 test('comparison never projects the Chinese subset as global and never fills missing Chinese history', () => {
@@ -8,7 +8,6 @@ test('comparison never projects the Chinese subset as global and never fills mis
     { hour: '2026-10-31T01:00:00Z', status: 'observed', viewer_count: 10000, streamer_count: 4,
       audience_regions: { zh: { viewer_count: 0, streamer_count: 0 } } }];
   const original = structuredClone(rows);
-  assert.deepEqual(regionsFor('compare'), ['global', 'zh']);
   assert.deepEqual(projectRows(rows, 'global').map(row => row.viewer_count), [20000, 10000]);
   assert.deepEqual(projectRows(rows, 'zh').map(row => row.viewer_count), [null, 0]);
   assert.deepEqual(rows, original);

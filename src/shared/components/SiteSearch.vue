@@ -10,7 +10,7 @@ import { clearRecent, forgetSearch, readRecent, rememberSearch } from '../search
 const props = defineProps<{ page: string }>();
 // These pages' own search already takes 「/」 (全部遊戲, TAG 探索, Twitch and the
 // other list pages); everywhere else 「/」 opens this one.
-const OWN_SLASH = new Set(['home', 'all', 'games', 'upcoming', 'released', 'explore', 'saved', 'date', 'twitch', 'stream-planning']);
+const OWN_SLASH = new Set(['home', 'all', 'games', 'upcoming', 'released', 'explore', 'saved', 'date', 'stream-planning']);
 const WIDE = '(min-width: 1081px)';
 const LISTBOX = 'site-search-listbox';
 

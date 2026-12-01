@@ -1,8 +1,6 @@
 import { RadarTwitch as D } from "./data.js";
 import { formatCount } from "./number-format.js";
 const dateTime = new Intl.DateTimeFormat("zh-TW", { timeZone:"Asia/Taipei", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
-const filterNames = { signals:"全部追蹤", twitch_new:"Twitch 熱門新作", steam_recent:"Steam 近期上市", all:"所有觀測", igdb:"IGDB 推算命中" };
-const IGDB_SOURCE = "igdb_first_release_date";
 function node(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -20,5 +18,4 @@ function audienceNote(a) {
   return a.eligible_streamer_count ? `${fmt(a.eligible_streamer_count)} 台符合條件` : "無符合條件頻道";
 }
 function time(value) { return D.timestamp(value) ? dateTime.format(new Date(value)) : "尚無紀錄"; }
-export { node, fmt, time, filterNames, IGDB_SOURCE, audienceNote, legacyRecovery, pendingLegacyMeasurement };
-export function sourceWindow(state, source) { return state.data.source_windows[source].map(fmt).join("／") + " 天"; }
+export { node, fmt, time, audienceNote, legacyRecovery, pendingLegacyMeasurement };

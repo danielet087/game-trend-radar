@@ -12,7 +12,7 @@ const count = ref(savedCount());
 const menuOpen = ref(false);
 const motion = ref(readMotion());
 const exploreActive = computed(() => ['all', 'games', 'upcoming', 'released', 'explore'].includes(props.page));
-const analysisActive = computed(() => ['growth', 'analysis', 'twitch', 'twitch-game', 'stream-planning'].includes(props.page));
+const analysisActive = computed(() => ['growth', 'analysis', 'twitch-game', 'stream-planning'].includes(props.page));
 // Twitch 新作觀測 is part of 開台選題 (2026-11-29), and so is every Twitch game page.
 const planningActive = computed(() => ['stream-planning', 'twitch-game'].includes(props.page));
 const motionLabel = computed(() => motion.value.reduced

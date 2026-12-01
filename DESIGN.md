@@ -101,7 +101,7 @@ The two pages showed the same games, so there is one: 開台選題 (`stream-plan
 - Each card and row has a 現在 line from the snapshot for the list's region: viewers, channels and the per-channel median with its qualifying channels (Followers > 1,000, viewers ≥ 10); 當時 for a past date, 未收集中文區 where the region has no measurement, 上次觀測 for a retained game.
 - 現在觀眾最多, 現在開台最多 and 每台中位數最高 order each group by that hour; the median sort keeps its viewer tiers (≥ 10,000, 1,000～9,999, ＜ 1,000) and the 40-channel priority, as the ⓘ note says.
 - A search lists the archive's games that the list does not show, and 在歷史資料庫看全部 N 款 opens the archive tab with the same search. 詳細分析 opens the game page on the list's region at the time of the click.
-- Left out on purpose: the old card expansion (24-hour chart, IGDB date inference, source tags) and the excluded and Steam-pending lists; the game page has the history.
+- Left out on purpose: the old card expansion (24-hour chart, IGDB date inference, source tags) and the excluded and Steam-pending lists; the game page has the history. The old page's code (its cards, list, state, the 24-hour chart and its reader of `twitch_history_compact`, three style sheets and the bootstrap branch) was removed on 2026-12-01 (the owner: 「沒有用到的程式碼 詳細確認沒有引用後 就刪除」); `twitch.html` keeps only its redirect entry.
 
 ### 開台選題 decision aids (2026-11-30)
 
