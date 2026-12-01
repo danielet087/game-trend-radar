@@ -54,27 +54,17 @@ export function launchFlagShort(flag) {
   return { label: '黑馬候選', text: `第 3 天是首日 ${times(flag.ratio)}${channels}` };
 }
 
-/** A chance in steps of 5%, with the ends written out. */
-export function chance(probability) {
-  if (!Number.isFinite(probability) || probability < 0) return '—';
-  if (probability < 0.05) return '不到 5%';
-  if (probability > 0.95) return '超過 95%';
-  return `${Math.round(probability * 20) * 5}%`;
-}
-
 /** The method behind the forecast, with how the published backtest did. */
 export function forecastRuleText(forecast) {
   const parts = [`上市後預估：${START_RULE_TEXT}首 24 小時中位數不到 ${fmt(F.floor)} 人的不預估。`
     + `上市滿 24 小時用首 24 小時、滿 48 小時改用首 48 小時，乘上過去新作「第 7～9 天」跟同一段時間的比例。`
     + `只拿同一段時間人數跟這款最接近的一半新作（至少 ${fmt(F.neighbours)} 款）來比，小遊戲跟小遊戲比、大遊戲跟大遊戲比`
-    + `（小遊戲到第 7～9 天可能一個人都沒有，大遊戲不會）。`
-    + `「還有 N 人的機率」是這些新作裡，照它的比例這款會到 N 人的比例。比例每天用已經看得到第 7～9 天的新作重算。`];
+    + `（小遊戲到第 7～9 天可能一個人都沒有，大遊戲不會）。第 13～15 天的做法一樣，只跟已經看得到第 13～15 天的新作比。`
+    + `寫的是這些新作照各自比例算出來的中間值，比例每天用已經看得到結果的新作重算。`];
   const test = forecast?.backtest;
   if (test?.launches) {
-    const likely = test.thresholds?.['1000'];
-    const hit = likely?.likely ? `；說「還有 1,000 人」機率過半的 ${fmt(likely.likely)} 款，${fmt(likely.likely_reached)} 款真的有` : '';
     parts.push(`回測（每款只用比它早、已經知道結果的新作）：首 ${forecast.checkpoint} 小時版 ${fmt(test.launches)} 款，`
-      + `實際跟預估差距的中位數 ${test.median_miss.toFixed(1)} 倍，落在中間八成範圍內的 ${Math.round(test.within_range * 100)}%${hit}。`);
+      + `實際跟預估差距的中位數 ${test.median_miss.toFixed(1)} 倍，落在中間八成範圍內的 ${Math.round(test.within_range * 100)}%。`);
   }
   return parts.join('');
 }

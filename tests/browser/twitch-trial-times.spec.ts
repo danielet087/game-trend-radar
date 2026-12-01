@@ -214,14 +214,14 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#slotViewers')).toHaveValue('60');
   await expect(page.locator('#slotStart')).toHaveValue('11');
   await expect(page.locator('#slotEnd')).toHaveValue('15');
-  await expect(page.locator('#slotRank')).toHaveText('最近 7 天這段時間的名次紀錄不到 3 天，還不能算。');
+  await expect(page.locator('#slotTiles .tw-slot-tile').first()).not.toContainText('你約排');
   await expect(page.locator('#verdictPanel .tw-verdict-tile').nth(1)).toContainText('還不能算');
   // The tiers were counted at 22:00 only, before the 60-viewer tier: a range from 50 and 100.
   await page.locator('#slotStart').selectOption('22');
   await page.locator('#slotEnd').selectOption('23');
-  await expect(page.locator('#slotRank')).toHaveText('平常 60 人的台，22:00～23:00 開大約排第 3～4 名（這一級的名次還在累積，先用前後兩級推估）。');
+  await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 3～4 名');
   await page.locator('#slotViewers').selectOption('50');
-  await expect(page.locator('#slotRank')).toHaveText('平常 50 人的台，22:00～23:00 開常見排第 4 名，通常有 3 台比你多。');
+  await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 4 名');
   await expect(page.locator('#verdictPanel .tw-verdict-tile').nth(1)).toContainText('常見第 4 名');
   await page.locator('#slotCompare').selectOption('20');
   const tiles = page.locator('#slotTiles .tw-slot-tile');
@@ -230,7 +230,9 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(tiles.nth(1).locator('.tw-slot-label')).toHaveText('20:00～21:00・看的人較多');
   await expect(tiles.nth(1).locator('strong')).toHaveText('約 2,800 人');
   await expect(tiles.nth(1).locator('.tw-slot-sub').first()).toHaveText('4 台在開・每台約 700 人');
-  await expect(page.locator('#slotStatus')).toHaveText('11/04～11/10 有 6／7 天紀錄・全球');
+  // No record count under the tiles (the owner, 2026-12-01 16:24); the status line only says loading or failing.
+  await expect(page.locator('#slotStatus')).toBeEmpty();
+  await expect(page.locator('#slotStatus')).toBeHidden();
   // The launch curves, folded under 詳細數據.
   await page.locator('#moreCurves > summary').click();
   const curves = page.locator('#launchCurves');

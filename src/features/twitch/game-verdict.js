@@ -3,7 +3,7 @@ import { formatCount as fmt } from './number-format.js';
 import { infoHeading } from './info-notes.js';
 import { CHINESE_DAILY_HEAT_HITS, PEAK_COOLDOWN, cooldownThreshold } from './cooldown-model.js';
 import { FORECAST_RULES, LAUNCH_RULES } from './launch-model.js';
-import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT, chance, forecastRuleText, launchFlagText } from './launch-advice.js';
+import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT, forecastRuleText, launchFlagText } from './launch-advice.js';
 import { currentLaunch, launchPeakText } from './launches.js';
 import { dateStart, dayOf } from './series.js';
 import { count, HOUR } from './metrics.js';
@@ -26,7 +26,6 @@ const share = Math.round(PEAK_COOLDOWN.share * 100);
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
 const percent = value => `${Math.round(value * 100)}%`;
 const shareOf = ratio => ratio >= 1 ? `的 ${fmt(Math.round(ratio * 10) / 10)} 倍` : ratio > 0 && ratio < 0.005 ? '的不到 1%' : `的 ${percent(ratio)}`;
-const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function svg(tag, attributes = {}, text) {
   const element = document.createElementNS(NS, tag);
@@ -405,6 +404,41 @@ function gameLine(days, verdicts, launch) {
   return `這款每天沒到過 ${globalLine} 人，全球看小遊戲的規則：首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
 }
 
+// 第 7～9 天 starts today, tomorrow or in N days (Taipei dates).
+function startsIn(at, now) {
+  const days = Math.round((dateStart(dayOf(at)) - dateStart(dayOf(now))) / DAY);
+  return at <= now ? '進行中' : days <= 0 ? '今天起' : days === 1 ? '明天起' : `${days} 天後起`;
+}
+
+/**
+ * 接下來幾天大概剩多少人: now, then days 7-9 and 13-15 still ahead, each with
+ * its median, how far it is from now and its 80% range (global viewers).
+ */
+export function forecastList(items, { startAt, now, current }) {
+  const box = node('div', 'tw-forecast'), list = node('dl', 'tw-forecast-rows');
+  const row = (term, when, value, ...more) => {
+    const item = node('div', 'tw-forecast-row'), dt = node('dt', '', term), dd = node('dd');
+    dt.append(node('span', '', when));
+    dd.append(node('strong', '', value), ...more.filter(Boolean));
+    item.append(dt, dd);
+    return item;
+  };
+  if (Number.isFinite(current)) list.append(row('現在', '全球・最近幾天', `每天約 ${people(current)}`));
+  for (const item of items) {
+    const change = Number.isFinite(current) && current > 0 ? item.median / current - 1 : null;
+    const direction = change === null ? null : Math.abs(change) < 0.05 ? 'flat' : change < 0 ? 'down' : 'up';
+    const delta = direction && node('span', 'tw-forecast-change', direction === 'flat' ? '跟現在差不多'
+      : `${direction === 'down' ? '↓ 比現在少' : '↑ 比現在多'} ${Math.round(Math.abs(change) * 100)}%`);
+    if (delta) delta.dataset.direction = direction;
+    list.append(row(`第 ${item.from / 24 + 1}～${item.to / 24} 天`, startsIn(startAt + item.from * HOUR, now), `約 ${people(item.median)}`, delta,
+      node('span', 'tw-forecast-range', `八成在 ${compactCount(item.low)}～${people(item.high)}`)));
+  }
+  box.append(node('p', 'tw-forecast-title', '接下來幾天大概剩多少人'), list);
+  const misses = items.map(item => item.backtest?.median_miss).filter(Number.isFinite);
+  if (misses.length) box.append(node('p', 'tw-forecast-note', `回測時，一半的遊戲實際跟預估差在 ${misses.map(miss => miss.toFixed(1)).join('～')} 倍以內，參考就好。`));
+  return box;
+}
+
 function peerSentence(peer) {
   if (!peer) return null;
   const day = `上市第 ${peer.day + 1} 天`;
@@ -592,8 +626,8 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const { launch, days } = state;
     const lines = [
       `跟同齡比：上市後同一天，同齡遊戲一般還剩首日的幾成。`,
-      `預估：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們第 7～9 天有多少人；八成範圍是十款裡有八款落在這個區間。`,
-      '兩週後：同樣的做法看第 13～15 天，只跟已經看得到第 13～15 天的新作比。',
+      `接下來幾天大概剩多少人：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們第 7～9 天、第 13～15 天每天剩多少人；寫的是中間值，八成範圍是十款裡有八款落在這個區間。`,
+      '比現在：跟最近幾天每天的人數比，少多少或多多少。',
       region === 'zh' ? '這一段都用全球觀眾算。' : null,
     ];
     const rules = node('details', 'tw-info-more');
@@ -608,37 +642,9 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       nextPanel.append(sentence);
     }
     for (const text of [launchFlagText(launch?.darkHorse), launchPeakText(launch?.peaks)?.text]) if (text) nextPanel.append(node('p', 'tw-next-line', text));
-    const forecast = launch?.forecast, later = launch?.laterForecast, startAt = launch?.anchor?.startAt;
+    const startAt = launch?.anchor?.startAt, ahead = [launch?.forecast, launch?.laterForecast].filter(Boolean);
     const current = days.global?.outlook?.comparison?.recent ?? days.global?.outlook?.latest?.median;
-    const now = Number.isFinite(current) ? `；目前實際每天約 ${people(current)}` : '';
-    // One forecast: the median, its 80% range and a bar for each threshold.
-    const forecastBox = (item, text) => {
-      const box = node('div', 'tw-forecast');
-      const end = clock.format(new Date(startAt + item.to * HOUR)).replace(/\s+/, ' ');
-      const span = `第 ${item.from / 24 + 1}～${item.to / 24} 天（${end} 結束）`;
-      box.append(node('p', '', `${span}預估約 ${people(item.median)}，八成落在 ${compactCount(item.low)}～${people(item.high)}${text}。`));
-      for (const threshold of FORECAST_RULES.thresholds) {
-        const probability = item.probabilities[threshold], row = node('div', 'tw-forecast-bar');
-        row.dataset.threshold = String(threshold);
-        const bar = node('span', 'tw-forecast-track'), fill = node('span', 'tw-forecast-fill');
-        fill.style.width = `${Math.round(Math.max(0, Math.min(1, probability)) * 100)}%`;
-        bar.append(fill);
-        row.append(node('span', 'tw-forecast-label', `${fmt(threshold)} 人`), bar, node('span', 'tw-forecast-chance', chance(probability)));
-        box.append(row);
-      }
-      return box;
-    };
-    if (forecast && Number.isFinite(startAt)) nextPanel.append(forecastBox(forecast, now));
-    // About two weeks on (days 13-15), with how far its backtest missed beside days 7-9's.
-    if (later && Number.isFinite(startAt)) {
-      const box = forecastBox(later, forecast ? '' : now);
-      box.classList.add('tw-forecast-later');
-      box.prepend(node('p', 'tw-forecast-title', '兩週後'));
-      const miss = later.backtest?.median_miss, week = forecast?.backtest?.median_miss ?? null;
-      if (Number.isFinite(miss)) box.append(node('p', 'tw-forecast-note', `回測時，一半的遊戲實際跟預估差在 ${miss.toFixed(1)} 倍以內`
-        + `${Number.isFinite(week) ? `（第 7～9 天是 ${week.toFixed(1)} 倍）` : ''}；要排兩週的系列，先看「100 人」那條。`));
-      nextPanel.append(box);
-    }
+    if (ahead.length && Number.isFinite(startAt)) nextPanel.append(forecastList(ahead, { startAt, now: state.now, current }));
     if (nextPanel.children.length === 1) {
       const age = launch?.latest?.index ?? null;
       nextPanel.append(node('p', 'tw-game-empty', age !== null && age > 20 ? '上市超過 3 週，不再跟同齡遊戲比，也不再預估。'

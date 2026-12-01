@@ -40,7 +40,7 @@ function options(select, values, label) {
 }
 
 export function createStreamSlots({ $, params, onChange, onRank, signal }) {
-  const panel = $('slotPanel'), tiles = $('slotTiles'), rankLine = $('slotRank'), status = $('slotStatus'), info = $('slotInfo');
+  const panel = $('slotPanel'), tiles = $('slotTiles'), status = $('slotStatus'), info = $('slotInfo');
   const viewersSelect = $('slotViewers'), startSelect = $('slotStart'), endSelect = $('slotEnd'), compareSelect = $('slotCompare');
   options(viewersSelect, VIEWER_CHOICES, value => `${value} 人`);
   options(startSelect, Array.from({ length: 24 }, (_, i) => i), hh);
@@ -94,7 +94,7 @@ export function createStreamSlots({ $, params, onChange, onRank, signal }) {
   function render() {
     if (!current) return;
     const { index, gameId, period, chunks, error } = current;
-    if (error) { status.textContent = '暫時無法取得逐時紀錄。請按頁首的重新載入。'; tiles.replaceChildren(); rankLine.textContent = ''; onRank(null); return; }
+    if (error) { status.textContent = '暫時無法取得逐時紀錄。請按頁首的重新載入。'; tiles.replaceChildren(); onRank(null); return; }
     if (!chunks) { status.textContent = '正在讀取最近的逐時紀錄…'; return; }
     const viewers = Number(viewersSelect.value), mine = slot(), label = slotLabel(mine);
     const own = slotStats(index, chunks, gameId, period, mine, region, viewers);
@@ -109,14 +109,10 @@ export function createStreamSlots({ $, params, onChange, onRank, signal }) {
       parts.push(tile(other, `${slotLabel(other.slot)}${otherMore ? '・看的人較多' : ''}`, otherMore));
     }
     tiles.replaceChildren(...parts);
-    const place = rankText(own.rank);
+    // The place is in the tiles, and without one the verdict card has the latest hour's (現在開的話); no sentence
+    // or record count under them (the owner, 2026-12-01 16:24). The status line only says loading or failing.
     const latest = own.rank ? null : latestRanks(index, chunks, gameId, period.now, viewers);
-    const now = latest ? `${hourText(latest.at)} 那小時開的話：全球${placeText(latest.global)}${latest.zh ? `、中文區${placeText(latest.zh)}` : ''}。` : '';
-    rankLine.textContent = own.rank ? own.rank.ahead !== undefined
-      ? `平常 ${fmt(viewers)} 人的台，${label} 開常見排${place}，通常有 ${fmt(own.rank.ahead)} 台比你多。`
-      : `平常 ${fmt(viewers)} 人的台，${label} 開大約排${place}（這一級的名次還在累積，先用前後兩級推估）。`
-      : `最近 7 天這段時間的名次紀錄不到 ${TRIAL_MIN_DAYS} 天，還不能算。${now}`;
-    status.textContent = `${shortDate(dayOf(period.start))}～${shortDate(dayOf(period.end))} 有 ${own.days}／${own.totalDays} 天紀錄・${region === 'zh' ? '中文區' : '全球'}`;
+    status.textContent = '';
     onRank({ rank: own.rank, viewers, label, latest, slot: mine });
   }
 
