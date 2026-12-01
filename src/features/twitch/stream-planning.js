@@ -35,10 +35,10 @@ const REGION_NAMES = { global: '全球', zh: '中文區' };
 const SORTS = PLANNING_SORTS;
 // The current hour's sorts order games as the old observation list did.
 const NOW_SORTS = { now: 'viewers', streamers: 'streamers', median: 'median' };
-const SOURCES = ['signals', 'twitch_new', 'steam_recent', 'igdb', 'all'];
-// Games followed before their Steam release are tracked, so these sources
-// hold them (in 快上市 only).
-const UPCOMING_SOURCES = new Set(['signals', 'all']);
+// 全部追蹤 (the tracked games) and 所有觀測 (also the snapshot's big
+// categories that are not new games). Both hold the games followed before
+// their Steam release (in 快上市 only).
+const SOURCES = ['signals', 'all'];
 // Every group is listed, in this order; none of them folds away. 快上市
 // follows the groups worth streaming: most of its games cannot be streamed today.
 const LIST_ORDER = ['hot', 'trial', 'horse', 'pre', 'cooled', 'skip', 'unknown', 'none'];
@@ -539,7 +539,7 @@ export function initStreamPlanningPage() {
   function visibleIds() {
     if (!data) return new Set();
     const ids = select(data.games, { query: search.value, filter: sourceKey, sort: 'viewers' }).map(game => game.game_id);
-    if (UPCOMING_SOURCES.has(sourceKey)) ids.push(...select(data.upcoming, { query: search.value, filter: 'all', sort: 'viewers' }).map(game => game.game_id));
+    ids.push(...select(data.upcoming, { query: search.value, filter: 'all', sort: 'viewers' }).map(game => game.game_id));
     return new Set(ids);
   }
 
@@ -628,11 +628,11 @@ export function initStreamPlanningPage() {
       const count = button.querySelector('.tw-plan-chip-count');
       if (count) count.textContent = data ? fmt(counts[button.dataset.group] ?? 0) : '';
     }
-    // The sources holding the games before their release count the ones listed.
+    // Both sources hold the games before their release and count the ones listed.
     const early = entries.filter(entry => entry.upcoming && entry.state === 'ready').length;
     for (const button of sourceButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.source === sourceKey));
-      const key = button.dataset.source, count = sourceCounts ? (sourceCounts[key] ?? 0) + (UPCOMING_SOURCES.has(key) ? early : 0) : null;
+      const key = button.dataset.source, count = sourceCounts ? (sourceCounts[key] ?? 0) + early : null;
       button.querySelector('.tw-plan-source-count').textContent = count === null ? '' : fmt(count);
     }
     $('planCurrentCount').textContent = data ? fmt(shown.length) : '';

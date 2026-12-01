@@ -310,11 +310,12 @@ test('快上市 lists the games streamed before their release with one conclusio
     ['高級版先玩', '要買 數位豪華版', '7 天後開放|還沒人播', '提前玩 12/07（一）09:00早 3 天正式上市 12/10（四）']]);
   await expect(early.locator('.flip-ticker-note')).toHaveText('時間都是台灣時間。');
   await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
-  // 全部追蹤 and the chip count it; Steam 近期上市 does not hold it before the release.
+  // Both sources hold it before the release, and their counts include it.
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
   await expect(page.locator('#planSources [data-source="signals"] .tw-plan-source-count')).toHaveText('5');
-  await page.locator('#planSources [data-source="steam_recent"]').click();
-  await expect(group).toHaveCount(0);
+  await expect(page.locator('#planSources [data-source]')).toHaveCount(2);
+  await page.locator('#planSources [data-source="all"]').click();
+  await expect(group).toHaveCount(1);
   await page.locator('#planSources [data-source="signals"]').click();
   await page.locator('#verdictFilters [data-group="pre"]').click();
   await expect(page).toHaveURL(/group=pre/);

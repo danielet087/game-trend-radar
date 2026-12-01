@@ -68,7 +68,7 @@ async function mockLaunchDay(page: Page) {
 test('the planning list calls both launches from their first hours', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunchDay(page);
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   const big = page.locator('.tw-plan-card[data-game="1"]');
   await expect(big).toHaveAttribute('data-group', 'hot');
   // Both regions agree (five Chinese hours over 100): one advice for the card.

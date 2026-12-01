@@ -169,5 +169,9 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('#planFilterToggle')).toBeHidden();
   await expect(page.locator('#planSources')).toBeVisible();
+  // A link to a removed source button (until 2026-12-01) opens 全部追蹤.
+  await page.goto('stream-planning.html?state=twitch_new');
+  await expect(page.locator('#planSources [data-source="signals"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#planSources [data-source]')).toHaveCount(2);
   await expect(page.locator('#gameSort')).toBeVisible();
 });

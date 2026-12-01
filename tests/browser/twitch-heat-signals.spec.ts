@@ -70,7 +70,7 @@ async function mockSignals(page: Page) {
 test('the planning list groups an own-peak cooldown, a game holding up and a rise back to a high level', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   // Twenty Chinese viewers everywhere: no Chinese heat, so every card shows both regions.
   const cooled = page.locator('.tw-plan-card[data-game="3"]');
   await expect(cooled).toHaveAttribute('data-group', 'cooled');
@@ -154,7 +154,7 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
 test('an Early Access game counts from its full release and compares the two peaks', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   const card = page.locator('.tw-plan-card[data-game="7"]');
   await expect(card.locator('.tw-plan-meta')).toHaveText('正式上市第 7 天・11/05 上市');
   // Same-age comparison from the full release: its sixth day against its first.
@@ -170,7 +170,7 @@ test('an Early Access game counts from its full release and compares the two pea
 test('the verdict chips and the search narrow the planning list, and the choice stays in the address', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-card')).toHaveCount(3);
   // Each chip and group says how many; a group adds its rule in one line.
   await expect(page.locator('#verdictFilters [data-group="hot"] .tw-plan-chip-count')).toHaveText('3');

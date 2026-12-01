@@ -97,7 +97,7 @@ The two pages showed the same games, so there is one: 開台選題 (`stream-plan
 
 - Two tabs, 選題 and 歷史資料庫, each with its count; arrow keys, Home and End move between them, `view=archive` keeps the tab in the address and history, and the list reads the current snapshot only when its tab first shows.
 - Every group lists its games, six at first and 再看 N 款 for the rest; the games with no hourly records are their own last group (沒有每小時紀錄) with only the current hour, and nothing folds into a box of leftovers.
-- The sources are buttons with their counts under 篩選: 全部追蹤, Twitch 熱門新作, Steam 近期上市, IGDB 推算命中, 所有觀測.
+- The sources are buttons with their counts under 篩選: 全部追蹤 (the tracked games: Twitch 熱門新作 and Steam 近期上市) and 所有觀測 (also the snapshot's categories over 7,000 viewers that are not new games). Twitch 熱門新作, Steam 近期上市 and IGDB 推算命中 were their own buttons until 2026-12-01 (the owner asked to remove them); an old `state=twitch_new`, `steam_recent` or `igdb` link opens 全部追蹤.
 - Each card and row has a 現在 line from the snapshot for the list's region: viewers, channels and the per-channel median with its qualifying channels (Followers > 1,000, viewers ≥ 10); 當時 for a past date, 未收集中文區 where the region has no measurement, 上次觀測 for a retained game.
 - 現在觀眾最多, 現在開台最多 and 每台中位數最高 order each group by that hour; the median sort keeps its viewer tiers (≥ 10,000, 1,000～9,999, ＜ 1,000) and the 40-channel priority, as the ⓘ note says.
 - A search lists the archive's games that the list does not show, and 在歷史資料庫看全部 N 款 opens the archive tab with the same search. 詳細分析 opens the game page on the list's region at the time of the click.
