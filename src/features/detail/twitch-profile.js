@@ -15,7 +15,6 @@ import { weekday } from './radar.js';
 import { platformTone, releaseDayText } from './versions.js';
 
 const CLAMP_CHARS = 180;
-const ID = /^[1-9][0-9]{0,15}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PRECISIONS = new Set(['day', 'month', 'quarter', 'year']);
 const STORE_LABELS = { steam: 'Steam 商店', epic: 'Epic Games Store', gog: 'GOG', playstation: 'PlayStation Store',
@@ -335,5 +334,3 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
 
   return { load, render };
 }
-
-export const validTwitchId = value => ID.test(String(value || ''));
