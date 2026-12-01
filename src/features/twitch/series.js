@@ -78,7 +78,7 @@ export function overviewQuery(search) {
   const input = new URLSearchParams(search), output = new URLSearchParams();
   const q = input.get('q')?.slice(0, 160);
   if (q) output.set('q', q);
-  if (['signals', 'twitch_new', 'steam_recent', 'igdb', 'all'].includes(input.get('state'))) output.set('state', input.get('state'));
+  if (['signals', 'all'].includes(input.get('state'))) output.set('state', input.get('state'));
   // The planning list sorts by advice, the channel's place (mine), daily
   // viewers, the recent change or the current hour (now, streamers, median);
   // the old observation list by

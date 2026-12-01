@@ -65,8 +65,10 @@ test('date controls use Taiwan calendar boundaries and bound work to 31 days', (
 });
 
 test('detail links preserve only supported overview filters without an external return destination', () => {
-  const link = new URL(detailHref('42', '?q=Test&state=steam_recent&sort=viewers&next=https://evil.test'), 'https://example.test/');
+  const link = new URL(detailHref('42', '?q=Test&state=all&sort=viewers&next=https://evil.test'), 'https://example.test/');
   assert.equal(link.searchParams.get('game'), '42');
-  assert.equal(overviewQuery(link.searchParams.get('back')), 'q=Test&state=steam_recent&sort=viewers');
+  assert.equal(overviewQuery(link.searchParams.get('back')), 'q=Test&state=all&sort=viewers');
+  // The removed per-source buttons' states are dropped (the list opens 全部追蹤).
+  assert.equal(overviewQuery('?q=Test&state=steam_recent'), 'q=Test');
   assert.equal(overviewQuery('https://evil.test/'), '');
 });

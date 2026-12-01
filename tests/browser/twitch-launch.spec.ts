@@ -57,7 +57,7 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunches(page);
   // Only the two Twitch launches; the fixture's Steam games have no hourly records.
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   const small = page.locator('.tw-plan-card[data-game="1"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
   // Twenty Chinese viewers: the two regions differ.
@@ -117,7 +117,7 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   } }));
   const curveReads: string[] = [];
   page.on('request', request => { if (request.url().includes('twitch-launch-curves')) curveReads.push(request.url()); });
-  await page.goto('stream-planning.html?state=twitch_new');
+  await page.goto('stream-planning.html');
   await expect(page.locator('.tw-plan-card[data-game="2"]')).toHaveAttribute('data-group', 'hot');
   // The card gives the conclusion; the forecast is in 詳細分析, so the list does not read the model.
   await expect(page.locator('.tw-plan-card').filter({ hasText: '預估' })).toHaveCount(0);
