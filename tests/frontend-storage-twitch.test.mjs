@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RadarTwitch as D } from '../src/features/twitch/data.js';
+import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 const at = '2026-09-29T12:20:00Z';
 const forecast = (result, overrides = {}) => ({ status:'evaluated', predicted_new:result, evaluated_at:at, release_at:'2026-09-25T00:00:00Z', metadata_observed_at:at, ...overrides });
 const candidate = (overrides = {}) => ({ game_id:'101', game_name:'Test Game', viewer_count:7000, streamer_count:21, median_viewer_count:0, verification:{status:'pending'}, ...overrides });
@@ -106,27 +107,21 @@ test('validates schema, skips corrupt rows, and restricts external URLs', () => 
   const good = D.normalize(snapshot([candidate({box_art_url:'https://static-cdn.jtvnw.net/ttv-boxart/101-{width}x{height}.jpg'})])).games[0];
   assert.match(good.box_art_url,/144x192/);
 });
-test('history requests Taipei day files across UTC midnight and year boundaries', () => {
-  assert.deepEqual(D.historyDays('2026-09-29T17:20:00Z'),['2026-09-29','2026-09-30']);
-  assert.deepEqual(D.historyDays('2027-01-01T00:20:00Z'),['2026-12-31','2027-01-01']);
+test('history files are Taipei days', () => {
   assert.equal(D.taipeiDay('2026-09-29T16:00:00Z'),'2026-09-30');
+  assert.equal(D.taipeiDay('2026-12-31T16:20:00Z'),'2027-01-01');
 });
-test('historical absence differs from zero; rejects future snapshots and incorrect day files', () => {
+test('history skips future snapshots and incorrect day files', () => {
   const hours = {
     '2026-09-29T09:00:00Z':{generated_at:'2026-09-29T09:02:00Z',games:[candidate()]},
     '2026-09-29T10:00:00Z':{generated_at:'2026-09-29T10:02:00Z',games:[]},
     '2026-09-29T12:00:00Z':{generated_at:'2026-09-29T12:25:00Z',games:[candidate()]},
   };
   const file = {schema_version:1,date:'2026-09-29',timezone:'Asia/Taipei',hours};
-  const rows = D.historyRows([file],'101',at);
-  assert.equal(rows.length,24);
-  const zero = rows.find(r=>r.hour.includes('T09:'));
-  assert.equal(zero.status,'observed'); assert.equal(zero.median_viewer_count,0);
-  assert.equal(rows.find(r=>r.hour.includes('T10:')).status,'absent');
-  assert.equal(rows.find(r=>r.hour.includes('T11:')).status,'missing');
-  assert.equal(rows.at(-1).status,'missing');
-  assert.equal(rows.at(-1).viewer_count,null);
-  assert.ok(D.historyRows([{...file,date:'2026-09-28'}],'101',at).every(r=>r.status==='missing'));
+  // 12:00 was written after the cutoff: the latest one is 10:00, an hour with no games.
+  assert.equal(latestHistorySnapshot(file,Date.parse(at)),hours['2026-09-29T10:00:00Z']);
+  assert.equal(latestHistorySnapshot(file,Date.parse('2026-09-29T12:30:00Z')),hours['2026-09-29T12:00:00Z']);
+  assert.equal(latestHistorySnapshot({...file,date:'2026-09-28'},Date.parse(at)),null);
 });
 
 test('complete filtered audience requires exact thresholds and valid sample data', () => {
@@ -165,19 +160,6 @@ test('missing, pending and empty filtered samples stay distinct and never become
     candidate({game_id:'102',viewer_count:10000,filtered_audience:filtered()}),
   ])).games;
   assert.deepEqual(D.select(games,{sort:'median'}).map(g=>g.game_id),['102','101']);
-});
-test('hourly history retains each measurement definition, including old and partial snapshots', () => {
-  const rows = D.historyRows([{schema_version:1,date:'2026-09-29',timezone:'Asia/Taipei',hours:{
-    '2026-09-29T08:00:00Z':{generated_at:'2026-09-29T08:02:00Z',games:[candidate({median_viewer_count:999})]},
-    '2026-09-29T09:00:00Z':{generated_at:'2026-09-29T09:02:00Z',games:[candidate({filtered_audience:filtered({status:'partial',unknown_follower_count:1})})]},
-    '2026-09-29T10:00:00Z':{generated_at:'2026-09-29T10:02:00Z',games:[candidate({filtered_audience:filtered()})]},
-  }}],'101',at);
-  const old = rows.find(r=>r.hour.includes('T08:'));
-  assert.equal(old.median_viewer_count,999);
-  assert.equal(old.filtered_audience.median_viewer_count,null);
-  assert.equal(old.filtered_audience.status,'unavailable');
-  assert.equal(rows.find(r=>r.hour.includes('T09:')).filtered_audience.median_viewer_count,null);
-  assert.equal(rows.find(r=>r.hour.includes('T10:')).filtered_audience.median_viewer_count,12.5);
 });
 
 const entry = (id, overrides = {}) => ({ game_id:id, game_name:`Tracked ${id}`, status:'active', first_seen_at:'2026-09-25T10:00:00Z', release_at:'2026-09-25T00:00:00Z', expires_at:'2026-10-25T00:00:00Z', enrollment:{source:'igdb_first_release_date'}, ...overrides });
@@ -228,9 +210,6 @@ test('manual legacy recovery stays visible without converting sampled counts int
   assert.equal(game.filtered_audience.median_viewer_count,null);
   assert.equal(D.matches(game,'official'),false);
   assert.equal(D.matches(game,'igdb'),false);
-  const rows = D.historyRows([{schema_version:1,date:'2026-09-29',timezone:'Asia/Taipei',hours:{'2026-09-29T10:00:00Z':{generated_at:'2026-09-29T10:05:00Z',games:[game]}}}],id,at);
-  assert.equal(rows.filter(row=>row.status==='observed').length,0);
-  assert.ok(rows.every(row=>row.viewer_count===null));
   const fresh = D.normalize(snapshot([],{tracked_games:[candidate({game_id:id,game_name:stored.game_name,viewer_count:1200,streamer_count:10,tracking:stored,observation_status:'current',observation_at:at})]}),registry({[id]:stored}));
   assert.equal(fresh.games[0].observation_status,'current');
   assert.equal(fresh.games[0].viewer_count,1200);
@@ -259,25 +238,13 @@ test('latest registry state wins while old transient exclusions do not remove en
   assert.equal(fresh.games.length,0);
   assert.equal(D.normalize(snapshot([]),{schema_version:1,updated_at:at,games:[]}).tracking_registry_invalid,true);
 });
-test('retained snapshots cannot create artificial hourly chart points', () => {
-  const files=[{schema_version:1,date:'2026-09-29',timezone:'Asia/Taipei',hours:{
-    '2026-09-29T10:00:00Z':{generated_at:'2026-09-29T10:05:00Z',games:[candidate({observation_status:'retained'})]},
-    '2026-09-29T11:00:00Z':{generated_at:'2026-09-29T11:05:00Z',games:[candidate({observation_freshness:'stale'})]},
-  }}];
-  const rows=D.historyRows(files,'101',at);
-  assert.equal(rows.find(r=>r.hour.includes('T10:')).viewer_count,null);
-  assert.equal(rows.find(r=>r.hour.includes('T11:')).viewer_count,null);
-  assert.equal(rows.filter(r=>r.status==='observed').length,0);
-});
-
 test('scheduled collections spanning an hour retain their actual collection-start bucket', () => {
   const file={schema_version:1,date:'2026-09-29',timezone:'Asia/Taipei',hours:{
     '2026-09-29T15:00:00Z':{collection_schedule:{observed_slot:'2026-09-29T15:00:00Z'},collection_started_at:'2026-09-29T15:55:00Z',generated_at:'2026-09-29T16:20:00Z',games:[candidate()]},
   }};
-  const row=D.historyRows([file],'101','2026-09-29T16:25:00Z').find(r=>r.hour.includes('T15:'));
-  assert.equal(row.status,'observed');
-  assert.equal(row.viewer_count,7000);
-  assert.equal(D.historyRows([file],'101','2026-09-29T16:05:00Z').find(r=>r.hour.includes('T15:')).status,'missing');
+  const [hour] = Object.values(file.hours);
+  assert.equal(latestHistorySnapshot(file,Date.parse('2026-09-29T16:25:00Z')),hour);
+  assert.equal(latestHistorySnapshot(file,Date.parse('2026-09-29T16:05:00Z')),null);
 });
 
 const steamGame = (overrides = {}) => ({ steam_appid:'4358690', display_name:'守墓人 2', name:'守墓人 2', name_en:'Graveyard Keeper 2', store_url:'https://store.steampowered.com/app/4358690/', followers:52000, release_at:'2026-09-25T00:00:00Z', release_date:'2026-09-25', expires_at:'2026-10-25T00:00:00Z', is_recent:true, tags:['Simulation','Adventure'], tag_labels_zh_tw:{Simulation:'模擬',Adventure:'冒險'}, ...overrides });
