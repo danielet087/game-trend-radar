@@ -40,9 +40,9 @@ test('history ranges, metrics, selected hour, export and return filters work tog
   await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'daily');
   await expect(page.locator('.tw-hourly')).not.toHaveAttribute('open', '');
   await expect(page.locator('.tw-chart-threshold-label')).toHaveText('3,000 人門檻');
-  await page.getByRole('button', { name: '每小時', exact: true }).click();
+  await page.locator('#historyResolution').getByRole('button', { name: '每小時', exact: true }).click();
   await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'hourly');
-  await page.getByRole('button', { name: '每天', exact: true }).click();
+  await page.locator('#historyResolution').getByRole('button', { name: '每天', exact: true }).click();
   await page.getByRole('button', { name: '30 天', exact: true }).click();
   await expect(page.locator('#historyStatus')).toContainText('720 個小時');
   await page.getByRole('button', { name: '24 小時', exact: true }).click();

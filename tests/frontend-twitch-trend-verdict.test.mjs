@@ -283,3 +283,28 @@ test('before two whole days the daily chart draws the last 48 hours, from the fi
   assert.deepEqual(hourlyPoints(rows, 'zh', start + 5 * HOUR).map(point => point.value), [120, null, 0, 300]);
   assert.deepEqual(hourlyPoints([], 'global', start), []);
 });
+
+test('每小時 keeps every raw hour of whole Taipei days, and 30 days become each day\'s quietest and busiest hour', async () => {
+  const { hourValues, spanWindow, dayRanges, dayLabel, hourCaption, monthCaption } = await import('../src/features/twitch/game-verdict.js');
+  assert.equal(dayLabel('2026-11-30'), '11/30（一）');
+  const week = spanWindow('2026-11-30', 'week');
+  assert.deepEqual([iso(week.start), iso(week.end)], ['2026-11-23T16:00:00Z', '2026-11-30T15:00:00Z']);
+  assert.equal((week.end - week.start) / HOUR + 1, 168);
+  const { start, end } = spanWindow('2026-11-30', 'day');
+  const row = (hour, status, viewers) => ({ hour: iso(start + hour * HOUR), generated_at: iso(start + hour * HOUR + 600000), status,
+    viewer_count: viewers, streamer_count: viewers === null ? null : 7, audience_regions: { zh: { viewer_count: 0, streamer_count: 0 } } });
+  const rows = [row(0, 'observed', 177), row(2, 'absent', null), row(3, 'observed', 223), row(13, 'observed', 178), row(15, 'observed', 59)];
+  // At 14:05 the 15:00 hour is still to come: it stays empty like the hours never collected.
+  const points = hourValues(rows, 'global', start, end, start + 14 * HOUR + 300000);
+  assert.equal(points.length, 24);
+  assert.deepEqual(points.slice(0, 4).map(({ value, channels }) => [value, channels]), [[177, 7], [null, null], [0, 0], [223, 7]]);
+  assert.equal(points[15].value, null);
+  assert.equal(hourCaption(points, 'day', { start: 11, end: 15 }), '11/30（一）每小時 0～223 人，最多在 03:00；你開台的 11:00～15:00 約 178 人。');
+  assert.equal(hourCaption(points, 'day'), '11/30（一）每小時 0～223 人，最多在 03:00。');
+  const all = hourValues(rows, 'global', start, end, end + HOUR);
+  const ranges = dayRanges([...hourValues([], 'global', start - 24 * HOUR, start - HOUR, end), ...all]);
+  assert.deepEqual(ranges, [{ date: '2026-11-29', low: null, high: null, highAt: null },
+    { date: '2026-11-30', low: 0, high: 223, highAt: start + 3 * HOUR }]);
+  assert.equal(monthCaption(ranges), '11/29～11/30 最熱的一小時是 11/30（一）03:00，223 人；11/30（一）每小時 0～223 人。');
+  assert.equal(monthCaption(ranges.slice(0, 1)), '11/29～11/29 沒有收到資料。');
+});

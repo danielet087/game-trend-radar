@@ -117,7 +117,7 @@ export function createStreamSlots({ $, params, onChange, onRank, signal }) {
       : `平常 ${fmt(viewers)} 人的台，${label} 開大約排${place}（這一級的名次還在累積，先用前後兩級推估）。`
       : `最近 7 天這段時間的名次紀錄不到 ${TRIAL_MIN_DAYS} 天，還不能算。${now}`;
     status.textContent = `${shortDate(dayOf(period.start))}～${shortDate(dayOf(period.end))} 有 ${own.days}／${own.totalDays} 天紀錄・${region === 'zh' ? '中文區' : '全球'}`;
-    onRank({ rank: own.rank, viewers, label, latest });
+    onRank({ rank: own.rank, viewers, label, latest, slot: mine });
   }
 
   function change(key, value, fallback) {

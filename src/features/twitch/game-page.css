@@ -62,11 +62,32 @@
 .tw-daily-cooled-label { fill:var(--red-32); font-size:var(--text-xs); }
 .tw-daily-launch { stroke:var(--violet-42); stroke-width:1; stroke-dasharray:4 4; }
 .tw-daily-launch-label { fill:var(--violet-29); font-size:var(--text-xs); }
-/* A big launch elsewhere: its days shaded, its launch day a dashed line. */
 .tw-daily-line { fill:none; stroke:var(--violet-39b); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
 .tw-daily-gap { fill:none; stroke:var(--violet-39b); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:0.5 7; opacity:.45; }
 .tw-daily-dot { fill:var(--violet-39b); }
 .tw-daily-peak { fill:var(--violet-21); font-size:var(--text-xs); }
+/* 每天／每小時, the span and which days; 每小時 draws every raw hour. */
+.tw-daily-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.tw-game .tw-daily-toggle button { padding:0 14px; }
+.tw-daily-nav { display:inline-flex; align-items:center; gap:8px; }
+.tw-game .tw-daily-step { width:40px; min-height:40px; padding:0; border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--white); color:var(--ink); font-size:var(--text-lg); line-height:1; }
+.tw-game .tw-daily-step:disabled { opacity:.4; cursor:default; }
+.tw-daily-range { font-size:var(--text-sm); font-weight:700; white-space:nowrap; }
+.tw-daily-slot { fill:var(--violet-95); }
+.tw-daily-band { fill:var(--violet-85); }
+.tw-hourly-line { fill:none; stroke:var(--violet-39b); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.tw-hourly-chart[data-span="day"] .tw-hourly-line { stroke-width:3; }
+.tw-hourly-dot { fill:var(--violet-39b); stroke:var(--white); stroke-width:2; }
+.tw-daily-plot { position:relative; }
+/* Labels stay readable where they cross a bar or the line. */
+.tw-hourly-chart text { paint-order:stroke; stroke:var(--white); stroke-width:3px; stroke-linejoin:round; }
+.tw-daily-zone { fill:transparent; pointer-events:all; cursor:crosshair; touch-action:pan-y; outline:none; }
+.tw-daily-zone:focus-visible { stroke:var(--violet-39b); stroke-width:2; }
+.tw-daily-guide { stroke:var(--violet-75); stroke-width:1; stroke-dasharray:3 4; pointer-events:none; }
+.tw-daily-ring { fill:var(--white); stroke:var(--violet-39b); stroke-width:2.5; pointer-events:none; }
+.tw-daily-tip { position:absolute; z-index:2; display:flex; flex-direction:column; gap:2px; padding:6px 10px; border-radius:var(--radius-md); background:var(--ink); color:var(--white);
+  font-size:var(--text-xs); line-height:1.5; white-space:nowrap; pointer-events:none; }
+.tw-daily-tip[hidden] { display:none; }
 .tw-game-caption,.tw-next-line { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }
 .tw-game-empty { margin:0; color:var(--muted); font-size:var(--text-sm); line-height:1.6; }
 

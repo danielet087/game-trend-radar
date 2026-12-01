@@ -121,6 +121,16 @@ Two more aids from the same backtests (ideas 6 and 7), on the game page and the 
 - **超大作上市** (removed on 2026-12-01, the owner: 「這個GTA6影響 可以刪掉」). From 2026-11-30 a launch whose busiest hour reached 1,000,000 viewers (only GTA VI) shaded its three days on the game page's daily chart, and a falling 開台選題 card got 「… 上市那幾天」 and 「・多半是被 … 拉走」. The chart, the cards and the published list no longer mark it.
 - **兩週後.** Under the days 7–9 forecast, 接下來會怎樣 adds days 13–15 (hours 288–360 after the start) the same way: the first 48 hours set against the closer half of the launches whose days 13–15 have ended (`forecast.later` in `twitch-launch-curves.json`), with its median, 80% range and the 100, 1,000 and 3,000 bars. Its note gives how far half the backtest's launches missed beside days 7–9's (when built, 2.75 times on 40 launches against 2.73 on 54; 75% and 65% inside the range) and points to the 100-viewer bar for a series planned over two weeks. Predicting how many more days a game stays above a line was dropped: it missed by a median 3–7 days, no better than every game's median. Days 20–22 wait for more launches.
 
+### Raw hours on the daily chart (2026-12-01)
+
+The owner asked to see the game page's chart as the raw hourly records, a day, a week or a month at a time, and to think about how a long span should look; he picked design A on 2026-12-01 14:46 (design canvas 「開台選題頁 美化設計稿」, page 遊戲頁：每小時折線圖).
+
+- Under the card's title, 每天 (the chart as before) and 每小時. 每小時 adds 1 天, 1 週 (the default) and 1 個月, and ‹ › that move a whole span, through whole Taipei days ending with the chosen day; the newest is the day of the last collected hour, and hours still to come stay empty.
+- 1 天 and 1 週 draw every hour (1 天 with a dot each). 我的台's stream hours are shaded (from 什麼時候開, `onRank`'s `slot`), midnights are thin lines, missing hours a light dotted joiner, the busiest hour labelled 最多 N, a launch hour marked. The worldwide hot line is a day's median, so it stays off raw hours; the Chinese line (100 viewers an hour) is drawn as on the daily chart.
+- 1 個月 would be 720 points, so each day is a bar from its quietest to its busiest hour under the same daily line as 每天 (the median, or the fourth busiest hour in 中文區), with the hot line, launch and cooldown marks and 高峰 N. Option B, a day-by-hour grid, was not chosen.
+- Pointing, tapping or the arrow keys show a point's numbers (「11/29（日）13:00・162 人在看・19 台在播」; a day's range and line value on 1 個月). The caption gives the span's range, its busiest hour and 我的台's hours.
+- Before two whole days the card still draws the last 48 hours without the buttons. The folded 每天與每小時的走勢 section below keeps its own chart, table and CSV.
+
 ### Delayed games (2026-11-27)
 
 When Steam moves a listed game to a later day, month, quarter or year (its time falls more than one day after the listed day; one day is a Taiwan-day move), the game leaves the calendar, the lists and the growth cohort, but keeps its page: the title card shows Steam's new window at Steam's own precision (from `store_facts.json`, e.g. 2027 年第一季) and the day it replaced. The insights record one 延期 event per move for the ticker and the page's news, kept while the game is off the calendar. When a later day is listed it returns as an ordinary date change.
