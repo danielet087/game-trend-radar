@@ -199,7 +199,6 @@
   font-variant-numeric: tabular-nums;
 }
 .card-release-dates { min-width: 0; }
-.card-release-platform { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
 .card-release-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 /* A Steam edition that plays before the launch (early-play.ts), one date a card:
    「可提前 3 天玩」 on the Steam day, 「Steam 可提前玩」 on a console day, filled
