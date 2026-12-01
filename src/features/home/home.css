@@ -665,7 +665,7 @@ body[data-page="home"] .schedule-list .cover-placeholder::before {
   font-size: 28px;
 }
 body[data-page="home"] .schedule-list .countdown,
-body[data-page="home"] .schedule-list .card-release-date {
+body[data-page="home"] .schedule-list .card-release-date > :not(.card-early-tag) {
   display: none;
 }
 body[data-page="home"] .schedule-list .card-body {

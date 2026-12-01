@@ -138,22 +138,35 @@ export function earlyPlay(access, releaseAt, names, now) {
 /** Open now or opening within a week. */
 export const earlySoon = (play, now) => !!play && (play.open || play.startsAt - now <= EARLY_SOON);
 
-/** A game card's chip: 「提前玩 12/07」, then 「提前玩已開放」. */
-export const earlyChip = play => play.open ? '提前玩已開放' : `提前玩 ${taipeiDay(play.startsAt)}`;
+// A game card holds one date, its own (2026-12-01, the owner: a second date on
+// a card reads as the card's). A card on the Steam launch day says how early
+// the edition plays, one on a console day only that Steam has it, and the
+// Steam version moved to the day its edition opens says 提前玩 before that day
+// and how early under it. The exact time is in the titles.
 
-/** The chip's detail: which edition, from when, how early. */
-export function earlyChipDetail(play) {
-  const edition = play.edition || '高級版';
-  return play.open ? `Steam ${edition} 已開放提前玩（${taipeiClock(play.startsAt)} 起），比正式上市早 ${play.lead}；主機版沒有這項`
-    : `買 Steam ${edition}，${taipeiClock(play.startsAt)} 起可以提前玩，比正式上市早 ${play.lead}；主機版沒有這項`;
+/** A card's chip: 「可提前 3 天玩」, then 「提前玩中」; on a console day 「Steam 可提前玩」, then 「Steam 提前玩中」. */
+export const earlyChip = (play, consoles = false) =>
+  `${consoles ? 'Steam ' : ''}${play.open ? '提前玩中' : consoles ? '可提前玩' : `可提前 ${play.lead}玩`}`;
+
+/**
+ * Its title: 「買 Steam 數位豪華版，12/07（一）09:00 起就能玩」, on a console day
+ * 「Steam 版買怪物大師版，…」; a day in another year than `year` carries its year.
+ * @param {{ startsAt: number, open: boolean, edition?: string }} play
+ * @param {boolean} [consoles]
+ * @param {string} [year]
+ */
+export function earlyChipDetail(play, consoles = false, year) {
+  const who = consoles ? `Steam 版${buyText(play.edition)}` : `買 Steam ${play.edition || '高級版'}`;
+  const from = `${taipeiDayWeek(play.startsAt, year)}${taipeiHour(play.startsAt)}`;
+  return play.open ? `${who}，現在就能玩（${from} 起）` : `${who}，${from} 起就能玩`;
 }
 
-/** The calendar's Steam version on the day its edition opens (early-play.ts): 「提前玩・12/10 上市」. */
-export const earlyDayChip = span => `提前玩・${taipeiDay(span.releaseAt)} 上市`;
+/** Under the moved card's 提前玩 and day: 「比正式上市早 3 天」. */
+export const earlyDayLead = span => `比正式上市早 ${span.lead}`;
 
-/** Its detail: 「買 Steam 數位豪華版，12/07 09:00 起可以提前玩，比 12/10 正式上市早 3 天；主機版沒有這項」. */
+/** Its title, and the calendar's: 「買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天」. */
 export const earlyDayDetail = span =>
-  `買 Steam ${span.edition || '高級版'}，${taipeiClock(span.startsAt)} 起可以提前玩，比 ${taipeiDay(span.releaseAt)} 正式上市早 ${span.lead}；主機版沒有這項`;
+  `買 Steam ${span.edition || '高級版'}，這天 ${taipeiHour(span.startsAt)} 起就能玩，比正式上市早 ${span.lead}`;
 
 // The tickers and their lists (2026-11-30, the owner: two dates in one line
 // left readers guessing which one they can play on). Every date says what it

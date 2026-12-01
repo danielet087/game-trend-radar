@@ -94,17 +94,20 @@ test('on a phone the ticker keeps the day and the name, and the list stands its 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
 
-test('game cards carry the edition that plays early, and its hours in the title', async ({ page }) => {
+test('game cards hold one date, their own: how early, and the hours in the title', async ({ page }) => {
+  // The owner, 12-01: a second date on a card is read as the card's.
   await open(page, 'upcoming.html');
   const chip = (appid: number) => page.locator(`#gamesGrid .game-card[data-appid="${appid}"] .card-early`);
-  await expect(chip(2223980)).toHaveText('提前玩 10/17');
-  await expect(chip(2223980)).toHaveAttribute('title', '買 Steam Deluxe Edition，10/17 23:00 起可以提前玩，比正式上市早 3 天；主機版沒有這項');
-  await expect(chip(2315050)).toHaveText('提前玩已開放');
+  await expect(chip(2223980)).toHaveText('可提前 3 天玩');
+  await expect(chip(2223980)).toHaveAttribute('title', '買 Steam Deluxe Edition，10/17（六）23:00 起就能玩');
+  await expect(chip(2315050)).toHaveText('提前玩中');
   await expect(chip(2315050)).toHaveClass(/is-open/);
+  await expect(chip(2315050)).toHaveAttribute('title', '買 Steam 豪華版，現在就能玩（10/15（四）20:55 起）');
   // Beyond the week the card still says it.
-  await expect(chip(3669620)).toHaveText('提前玩 11/07');
+  await expect(chip(3669620)).toHaveText('可提前 3 天玩');
   await expect(chip(3469910)).toHaveCount(0);
   await expect(page.locator('#gamesGrid .card-early')).toHaveCount(3);
+  await expect(page.locator('#gamesGrid .game-card[data-appid="2223980"] .card-meta')).not.toContainText('10/17');
   // A Steam-only game: its one platform is the card's day, so it is filled.
   await expect(page.locator('#gamesGrid .game-card[data-appid="2223980"] .platform-chip.is-released')).toHaveText(['Steam']);
   // Only the home page and 我的收藏 have the reminder.
@@ -119,23 +122,59 @@ test('月曆, 每日發售 and 近期新作 put the Steam version on the day its
   await expect(entry.locator('.day-platform')).toHaveClass(/is-early/);
   await expect(entry.locator('.day-flag')).toHaveCount(0);
   await expect(entry.locator('.day-platform')).toHaveAttribute('title',
-    /^本日開放提前玩：Steam（買 Steam Deluxe Edition，10\/17 23:00 起可以提前玩，比 10\/20 正式上市早 3 天；主機版沒有這項）。/);
+    /^本日開放提前玩：Steam（買 Steam Deluxe Edition，這天 23:00 起就能玩，比正式上市早 3 天）。/);
   await expect(cell('2026-10-20').locator('.day-game').filter({ hasText: 'Nomad Drive' })).toHaveCount(0);
   const band = page.locator('#homeReleases .release-day[data-date="2026-10-17"] .release-card').filter({ hasText: 'Nomad Drive' });
   await expect(band.locator('.release-card-platform')).toHaveText('Steam・提前玩');
   await expect(page.locator('#homeReleases .release-day[data-date="2026-10-20"] .release-card').filter({ hasText: 'Nomad Drive' })).toHaveCount(0);
 
+  // The home list has the day above: the card keeps only 提前玩 and how early.
+  await page.goto('index.html?view=list&month=2026-10');
+  const row = page.locator('#gamesGrid.schedule-list .game-card[data-appid="2223980"]');
+  await expect(row.locator('.card-early-tag')).toBeVisible();
+  await expect(row.locator('time')).toBeHidden();
+  await expect(row.locator('.card-early-lead')).toHaveText('比正式上市早 3 天');
+
   await page.goto('date.html?date=2026-10-17');
   const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
+  // One date, the card's: 提前玩 before it, how early under it, the launch day nowhere.
+  await expect(card.locator('.card-release-date .card-early-tag')).toHaveText('提前玩');
   await expect(card.locator('time')).toHaveText('2026/10/17 23:00');
   await expect(card.locator('.countdown')).toHaveText('1 天後提前玩');
-  await expect(card.locator('.card-early')).toHaveText('提前玩・10/20 上市');
+  await expect(card.locator('.card-early-lead')).toHaveText('比正式上市早 3 天');
+  await expect(card.locator('.card-early-lead')).toHaveAttribute('title', '買 Steam Deluxe Edition，這天 23:00 起就能玩，比正式上市早 3 天');
+  await expect(card.locator('.card-early')).toHaveCount(0);
+  await expect(card.locator('.card-meta')).not.toContainText('10/20');
   await expect(card.locator('.card-names')).toHaveAttribute('href', './game.html?appid=2223980');
   // Both Steam games of 10/20 open early, so their launch day is empty now.
   await page.goto('date.html?date=2026-10-20');
   await expect(page.locator('#gamesGrid')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#gamesGrid .game-card')).toHaveCount(0);
   await expect(page.locator('#gamesGrid .empty-state')).toBeVisible();
+});
+
+test('a card on a console day says only that the Steam version plays early', async ({ page }) => {
+  // 阿瑪塔斯's console day is 2027/01/07; its Steam version opens 01/06 00:00, a year
+  // after today, so the title carries the year.
+  await open(page, 'date.html?date=2027-01-07');
+  const card = page.locator('#gamesGrid .game-card').filter({ hasText: '阿瑪塔斯' });
+  await expect(card.locator('time')).toHaveText('2027/01/07');
+  await expect(card.locator('.card-early')).toHaveText('Steam 可提前玩');
+  await expect(card.locator('.card-early')).toHaveAttribute('title', 'Steam 版買數位豪華版，2027/01/06（三）00:00 起就能玩');
+  await expect(card.locator('.card-early')).not.toHaveClass(/is-open/);
+});
+
+test('on a phone the moved card reads 提前玩 1 天後, then its day, then how early', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'date.html?date=2026-10-17');
+  const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
+  const parts = card.locator('.card-release-date > .card-early-tag, .card-release-date > .card-countdown, .card-release-date > time, .card-early-lead');
+  await expect(parts).toHaveText(['提前玩', '2026/10/17 23:00', '1 天後', '比正式上市早 3 天']);
+  const [tag, time, countdown, lead] = await parts.evaluateAll(list => list.map(item => Math.round(item.getBoundingClientRect().top)));
+  expect(Math.abs(tag - countdown)).toBeLessThanOrEqual(4);
+  expect(time).toBeGreaterThan(tag + 4);
+  expect(lead).toBeGreaterThan(time + 4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
 
 test('我的收藏 lists only the saved games, and follows the hearts', async ({ page }) => {
