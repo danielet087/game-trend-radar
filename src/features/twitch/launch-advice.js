@@ -21,9 +21,10 @@ export const LAUNCH_RULE_TEXT = `小遊戲（全球每日觀眾中位數沒到�
   + '2026 年 10～11 月 54 款小遊戲回測：兩關都過的 24 款，19 款接下來一週還有 100 人在看；其他 30 款只有 2 款。'
   + EARLY_RULE_TEXT;
 
-export const PEER_RULE_TEXT = `上市第 3～21 天、首 24 小時有 ${fmt(R.firstDay)} 人以上的遊戲，最近一天跟同齡遊戲比（全球觀眾，每 24 小時算一天，起算方式同上）：`
-  + '剩下的觀眾比例比四分之三的同齡遊戲多，標「比同齡撐得久」；比四分之三的同齡遊戲少，標「掉得比同齡快」。'
-  + '2026 年 10～11 月 60 款回測：標「撐得久」的，5 天後 96% 仍高於同齡遊戲的中位數；標「掉得快」的只有 2%。';
+// 同期 (the owner, 2026-12-01 17:40; it was 同齡): launches compared on the same day after their start.
+export const PEER_RULE_TEXT = `上市第 3～21 天、首 24 小時有 ${fmt(R.firstDay)} 人以上的遊戲，最近一天跟同期遊戲比（全球觀眾，每 24 小時算一天，起算方式同上）：`
+  + '剩下的觀眾比例比四分之三的同期遊戲多，標「比同期撐得久」；比四分之三的同期遊戲少，標「掉得比同期快」。'
+  + '2026 年 10～11 月 60 款回測：標「撐得久」的，5 天後 96% 仍高於同期遊戲的中位數；標「掉得快」的只有 2%。';
 
 /** Dark-horse line for the game page; `region` other than global marks the numbers as global. */
 export function launchFlagText(flag, region = 'global') {
@@ -38,11 +39,11 @@ export function launchFlagText(flag, region = 'global') {
 // The share of the first day as a percentage, or as times when it grew.
 const shareOf = ratio => ratio >= 1 ? `的 ${times(ratio)}` : ratio > 0 && ratio < 0.005 ? '的不到 1%' : `的 ${percent(ratio)}`;
 
-/** Same-age label and reason for the planning list. */
+/** Same-age (同期) label and reason for the planning list. */
 export function launchPeerShort(peer) {
   if (!peer || peer.verdict === 'typical') return null;
-  return { label: peer.verdict === 'outlasting' ? '比同齡撐得久' : '掉得比同齡快',
-    text: `第 ${peer.day + 1} 天是首日${shareOf(peer.ratio)} · 同齡一般 ${percent(peer.typical)}` };
+  return { label: peer.verdict === 'outlasting' ? '比同期撐得久' : '掉得比同期快',
+    text: `第 ${peer.day + 1} 天是首日${shareOf(peer.ratio)} · 同期一般 ${percent(peer.typical)}` };
 }
 
 /** Dark-horse label and reason for the planning list. */

@@ -34,8 +34,8 @@ export const BASELINES = Object.freeze({
   darkHorse: '11-25：看滿兩週的 78 款裡 7 款黑馬，首日 300 人以上的 4 款全部標出（共標出 9 款）。',
   peakCooldown: '11-25：涵蓋 102 款、判定 98 次，19 次（19%）一週內又回到高峰的 25% 以上。',
   thresholdCooldown: '11-25：涵蓋 52 款、判定 48 次，7 次（15%）一週內又回到 3,000 人。',
-  sameAge: '11-25：標「撐得久」的 214 個遊戲日 96% 仍高於同齡；標「掉得快」的 147 個只有 2%。',
-  curve: '網站的同齡曲線是 11-25 用 88 款算的：第 3 天一般剩 34%、第 7 天 16%、第 14 天 8%。',
+  sameAge: '11-25：標「撐得久」的 214 個遊戲日 96% 仍高於同期；標「掉得快」的 147 個只有 2%。',
+  curve: '網站的同期曲線是 11-25 用 88 款算的：第 3 天一般剩 34%、第 7 天 16%、第 14 天 8%。',
   forecast: '11-25：回測 47 款，差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。',
   early: '11-26：重播 102 次上市，說首日會過 300 人的 46 次對 43 次，說熱門的 15 次全對，說不到 300 人的 34 次全對；7 次到 24 小時還看不出來。',
   prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「上市當天可以排」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
@@ -71,15 +71,15 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
       advice: '判定退燒後一週內又回來的超過 30% 時，退燒條件要放寬。' });
   }
   const holding = sameAge.outcome.outlasting ?? { labels: 0, above: 0 }, fading = sameAge.outcome.fading ?? { labels: 0, above: 0 };
-  checks.push({ id: 'same_age', title: '跟同齡比', rule: '最近一天剩首日的比例，比四分之三的同齡遊戲多 → 比同齡撐得久；比四分之三少 → 掉得比同齡快',
+  checks.push({ id: 'same_age', title: '跟同期比', rule: '最近一天剩首日的比例，比四分之三的同期遊戲多 → 比同期撐得久；比四分之三少 → 掉得比同期快',
     status: status(holding.labels >= R.sameAge.min && fading.labels >= R.sameAge.min,
       holding.above / holding.labels < R.sameAge.outlasting || fading.above / fading.labels > R.sameAge.fading),
-    summary: `標「撐得久」的 ${holding.labels} 個遊戲日，5 天後 ${pct(holding.above, holding.labels)} 仍高於同齡中位數；標「掉得快」的 ${fading.labels} 個只有 ${pct(fading.above, fading.labels)}。`,
+    summary: `標「撐得久」的 ${holding.labels} 個遊戲日，5 天後 ${pct(holding.above, holding.labels)} 仍高於同期中位數；標「掉得快」的 ${fading.labels} 個只有 ${pct(fading.above, fading.labels)}。`,
     baseline: BASELINES.sameAge,
-    advice: '「撐得久」5 天後還高於同齡的不到八成，或「掉得快」超過 15% 時，同齡比較要重看。' });
+    advice: '「撐得久」5 天後還高於同期的不到八成，或「掉得快」超過 15% 時，同期比較要重看。' });
   const days = R.curve.days.filter(k => curve.curve[k] && PEER_CURVE[k]);
   const moved = days.filter(k => Math.abs(curve.curve[k][1] - PEER_CURVE[k][1]) / PEER_CURVE[k][1] > R.curve.drift);
-  checks.push({ id: 'same_age_curve', title: '同齡曲線', rule: '網站用的「上市第 N 天一般剩首日幾成」',
+  checks.push({ id: 'same_age_curve', title: '同期曲線', rule: '網站用的「上市第 N 天一般剩首日幾成」',
     status: status(curve.sample >= R.curve.min && days.length > 0, moved.length > 0),
     summary: `用 ${curve.sample} 款重算：` + days.map(k => `第 ${k + 1} 天一般剩 ${pct(curve.curve[k][1], 1)}（網站用 ${pct(PEER_CURVE[k][1], 1)}）`).join('、') + '。',
     baseline: BASELINES.curve,

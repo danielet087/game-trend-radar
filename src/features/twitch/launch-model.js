@@ -52,6 +52,8 @@ export const PEER_CURVE = Object.freeze({
   14: [0.019, 0.068, 0.165], 15: [0.018, 0.062, 0.165], 16: [0.017, 0.062, 0.153], 17: [0.012, 0.049, 0.116],
   18: [0.012, 0.049, 0.116], 19: [0.012, 0.049, 0.111], 20: [0.012, 0.049, 0.111],
 });
+// The launches behind PEER_CURVE, for the game page's 同期 note: change both together.
+export const PEER_CURVE_BASIS = Object.freeze({ period: '2026 年 10～11 月', launches: 88, firstDay: 50 });
 
 /** How the latest whole day compares with same-age launches (third to 21st day). */
 export function peerComparison(days, first = days?.[0]?.median) {
