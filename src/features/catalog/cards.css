@@ -201,8 +201,9 @@
 .card-release-dates { min-width: 0; }
 .card-release-platform { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
 .card-release-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
-/* A Steam edition that plays before the launch (early-play.ts): 「提前玩 12/07」,
-   filled once it opens. The title says which edition and from when. */
+/* A Steam edition that plays before the launch (early-play.ts), one date a card:
+   「可提前 3 天玩」 on the Steam day, 「Steam 可提前玩」 on a console day, filled
+   once it opens. The title says which edition and from when. */
 .card-early {
   display: block;
   width: fit-content;
@@ -219,6 +220,28 @@
 .card-early.is-open {
   background: var(--teal-36);
   color: var(--white);
+}
+/* The Steam version moved to the day its edition opens: 提前玩 before that
+   day, how early under it. */
+.card-early-tag {
+  align-self: center;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--teal-36);
+  color: var(--white);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.card-early-lead {
+  display: block;
+  margin-top: 4px;
+  color: var(--teal-36);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
 }
 /* A day that is not a Taiwan day says whose it is ("全球日期"). */
 .card-release-basis {
@@ -436,6 +459,16 @@
   }
   .games-grid:not(.schedule-list) .card-countdown.released {
     color: var(--teal-41);
+  }
+  /* The moved card: 提前玩 and its countdown, then its day on a line of its own. */
+  .games-grid:not(.schedule-list) .card-early-tag {
+    order: -2;
+  }
+  .games-grid:not(.schedule-list) .card-early-tag ~ .card-countdown {
+    order: -1;
+  }
+  .games-grid:not(.schedule-list) .card-early-tag ~ time {
+    flex-basis: 100%;
   }
   .games-grid:not(.schedule-list) .card-interest {
     flex-direction: row;

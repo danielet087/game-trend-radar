@@ -6,6 +6,8 @@ import { FilterState } from '../src/features/catalog/filter-state.ts';
 import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
 import { normalizeCatalog, catalogCardDate } from '../src/features/catalog/boundary.ts';
 import { newsItems } from '../src/features/detail/radar.js';
+import { steamReleaseAt } from '../src/features/detail/store.js';
+import { releaseClock } from '../src/domain/release-display.mjs';
 
 const TODAY = '2026-10-08';
 const reference = {
@@ -57,6 +59,23 @@ test('a reference keeps the Store page day beside its Taiwan day', () => {
   const game = normalized.viewModel.games.find(row => row.appid === 2552450);
   const steam = game.releases.find(row => row.platform === 'Steam');
   assert.deepEqual([steam.date, steam.store_date, steam.reference], ['2024-06-14', '2024-06-13', true]);
+});
+
+test('a reference keeps Steam\'s time on its Taiwan day, as a radar Steam game does', () => {
+  // 12-01: without it, Advance Access counted from midnight and came out a day short
+  // (Arizona Sunshine® 01/20 02:00 to 01/22 02:00 read 「早 1 天」).
+  const timed = { ...reference, release_start: '2027-01-22', release_time_utc: '2027-01-21T18:00:00Z' };
+  const native2027 = { ...native, games: [{ ...native.games[0], releases: [{ ...native.games[0].releases[0], date: '2027-01-22' }] }] };
+  const game = normalizeCatalog({ ...input, native: native2027, references: { ...references, games: [timed] } }, 'all', R)
+    .viewModel.games.find(row => row.appid === 2552450);
+  const steam = game.releases.find(row => row.platform === 'Steam');
+  assert.deepEqual([steam.date, steam.time_utc, steam.reference], ['2027-01-22', '2027-01-21T18:00:00Z', true]);
+  assert.equal(steamReleaseAt(game), Date.parse('2027-01-21T18:00:00Z'));
+  assert.equal(releaseClock(steam).time, '02:00');
+  // A time on another Taiwan day is not the day's: dropped, as for a radar Steam game.
+  const other = normalizeCatalog({ ...input, native: native2027, references: { ...references,
+    games: [{ ...timed, release_time_utc: '2027-01-22T18:00:00Z' }] } }, 'all', R).viewModel.games.find(row => row.appid === 2552450);
+  assert.equal(other.releases.find(row => row.platform === 'Steam').time_utc, undefined);
 });
 
 test('the reference supplies tags and its description to the merged game', () => {

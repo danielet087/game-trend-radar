@@ -115,9 +115,9 @@ test('the latest official count replaces an older catalog count on cards, sortin
     assert.equal(D.datasets({games:rows},null,null,null,other).games.find(g=>g.appid===42).followers,6000);
 });
 
-async function renderCard(game, options = {}, mode = 'all', model = null) {
+async function renderCard(game, options = {}, mode = 'all', model = null, earlyPlay = undefined) {
   return renderToString(createSSRApp(GameCard,{game,options,environment:{domain:D,discovery:R,mode,today:TODAY,
-    model:()=>model,tags:()=>({include:[],exclude:[],match:'all'}),isSaved:()=>false,subscribeSaved:()=>()=>{},artwork:{load(){}}}}));
+    model:()=>model,tags:()=>({include:[],exclude:[],match:'all'}),isSaved:()=>false,subscribeSaved:()=>()=>{},artwork:{load(){}},earlyPlay}}));
 }
 test('Vue card names every known platform, and keeps accessibility, title metadata, and separate measured metrics', async () => {
   const data=D.datasets({games:[raw()]},null,native());
@@ -184,12 +184,31 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   assert.deepEqual(selectCatalog(data,day('2026-10-09'),D,R,new Set(),shift).items.map(g=>[g.date,g.releasePlatforms]),[['2026-10-09',['Steam']]]);
   assert.deepEqual(selectCatalog(data,day('2026-10-10'),D,R,new Set(),shift).items,[]);
   assert.deepEqual(selectCatalog(data,filters('home','month=2026-10'),D,R,new Set(),shift).events.map(g=>g.date),['2026-10-09','2026-10-18']);
-  // The card: the hour it opens, 提前玩 with the launch day, and PS5 kept but faded.
+  // The card holds its one date (the owner, 12-01): 提前玩 before the hour it
+  // opens, how early under it, and PS5 kept but faded. No launch day.
   const card=await renderCard(shifted[0],{event:true},'date');
-  assert.match(card,/<time datetime="2026-10-09T01:00:00.000Z" title="Steam 提前玩開始（台灣時間 09:00）">2026\/10\/09 09:00<\/time>/);
+  const detail='買 Steam 豪華版，這天 09:00 起就能玩，比正式上市早 1 天';
+  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-09T01:00:00.000Z" title="Steam 提前玩開始（台灣時間 09:00）">2026/10/09 09:00</time>`));
   assert.match(card,/<span class="countdown">Steam 版 1 天後提前玩<\/span>/);
-  assert.match(card,/<span class="card-early" title="買 Steam 豪華版，10\/09 09:00 起可以提前玩，比 10\/10 正式上市早 1 天；主機版沒有這項">提前玩・10\/10 上市<\/span>/);
+  assert.match(card,new RegExp(`<span class="card-early-lead" title="${detail}">比正式上市早 1 天</span>`));
+  assert.doesNotMatch(card,/class="card-early"|10\/10/);
   assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
+});
+
+test('a card on the Steam day says how early, one on a console day only that Steam has it', async () => {
+  // The owner, 12-01: one date a card. 豪華版 opens 10/09 09:00, a day before Steam's 10/10.
+  const data=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,native());
+  const play={startsAt:Date.parse('2026-10-09T01:00:00Z'),releaseAt:Date.parse('2026-10-10T01:00:00Z'),open:false,lead:'1 天',edition:'豪華版'};
+  const [steam,ps5]=data.games;
+  assert.deepEqual([steam.releasePlatforms,ps5.releasePlatforms],[['Steam'],['PS5']]);
+  const steamCard=await renderCard(steam,{event:true},'date',null,()=>play);
+  assert.match(steamCard,/<span class="card-early" title="買 Steam 豪華版，10\/09（五）09:00 起就能玩">可提前 1 天玩<\/span>/);
+  const ps5Card=await renderCard(ps5,{event:true},'date',null,()=>play);
+  assert.match(ps5Card,/<span class="card-early" title="Steam 版買豪華版，10\/09（五）09:00 起就能玩">Steam 可提前玩<\/span>/);
+  // Open: filled, still no second date.
+  const open=await renderCard(steam,{event:true},'date',null,()=>({...play,open:true}));
+  assert.match(open,/<span class="card-early is-open" title="買 Steam 豪華版，現在就能玩（10\/09（五）09:00 起）">提前玩中<\/span>/);
+  for(const html of [steamCard,ps5Card,open]) assert.doesNotMatch(html,/card-early-tag|card-early-lead/);
 });
 
 test('Vue card shows the IGDB PopScore rank instead of a low hypes count for NS/NS2 games admitted by it', async () => {
