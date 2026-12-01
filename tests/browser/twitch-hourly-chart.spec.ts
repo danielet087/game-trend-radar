@@ -32,16 +32,21 @@ test('the daily card switches to raw hours: a week by default, a day with dots, 
 
   await panel.getByRole('button', { name: '每小時', exact: true }).click();
   await expect(panel.locator('h2')).toHaveText('每小時有多少人在看');
+  // The verdict card beside it keeps its tiles right under the verdicts, however tall the chart gets.
+  const regions = await page.locator('#verdictPanel .tw-verdict-regions').boundingBox();
+  const tiles = await page.locator('#verdictPanel .tw-verdict-tiles').boundingBox();
+  expect(tiles!.y - (regions!.y + regions!.height)).toBeLessThanOrEqual(16);
   await expect(panel.locator('.tw-hourly-chart')).toHaveAttribute('data-span', 'week');
   await expect(panel.locator('.tw-daily-range')).toHaveText('10/02（五）～10/08（四）');
   await expect(panel.getByRole('button', { name: '下一週' })).toBeDisabled();
-  await expect(panel.locator('.tw-game-caption')).toHaveText(/^10\/02～10\/08 每小時 2,000～4,300 人，最多是 10\/02（五）23:00/);
+  // No sentence under the raw hours (the owner: too long); the chart and its hover carry the numbers.
+  await expect(panel.locator('.tw-game-caption')).toHaveCount(0);
 
   await panel.getByRole('button', { name: '1 天', exact: true }).click();
   await expect(panel.locator('.tw-daily-range')).toHaveText('10/08（四）');
   await expect(panel.locator('.tw-hourly-dot')).toHaveCount(24);
   await expect(panel.locator('.tw-daily-slot')).toHaveCount(1);
-  await expect(panel.locator('.tw-game-caption')).toHaveText('10/08（四）每小時 2,000～4,300 人，最多在 23:00；你開台的 11:00～15:00 約 3,100～3,400 人。');
+  await expect(panel.locator('.tw-hourly-chart')).toHaveAttribute('aria-label', '每小時有多少人在看：最多是 10/08（四）23:00 4,300 人');
   await panel.getByRole('button', { name: '前一天' }).click();
   await expect(panel.locator('.tw-daily-range')).toHaveText('10/07（三）');
   await expect(panel.getByRole('button', { name: '前一天' })).toBeFocused();

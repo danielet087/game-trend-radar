@@ -43,7 +43,8 @@
 .tw-verdict-region-name { color:var(--muted); font-size:var(--text-xs); }
 .tw-verdict-region strong { font-size:var(--text-lg); line-height:1.3; overflow-wrap:anywhere; }
 .tw-verdict-region p { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; overflow-wrap:anywhere; }
-.tw-verdict-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:auto 0 0; }
+/* The tiles follow the verdicts: the card stretches to the chart beside it, and a taller chart (每小時) leaves its room at the bottom. */
+.tw-verdict-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
 .tw-verdict-tile { min-width:0; padding:12px; border-radius:var(--radius-md); background:var(--gray-95); }
 .tw-verdict-tile dt { color:var(--muted); font-size:var(--text-xs); }
 .tw-verdict-tile dd { display:flex; flex-direction:column; gap:2px; margin:4px 0 0; }

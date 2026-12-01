@@ -285,7 +285,7 @@ test('before two whole days the daily chart draws the last 48 hours, from the fi
 });
 
 test('每小時 keeps every raw hour of whole Taipei days, and 30 days become each day\'s quietest and busiest hour', async () => {
-  const { hourValues, spanWindow, dayRanges, dayLabel, hourCaption, monthCaption } = await import('../src/features/twitch/game-verdict.js');
+  const { hourValues, spanWindow, dayRanges, dayLabel } = await import('../src/features/twitch/game-verdict.js');
   assert.equal(dayLabel('2026-11-30'), '11/30（一）');
   const week = spanWindow('2026-11-30', 'week');
   assert.deepEqual([iso(week.start), iso(week.end)], ['2026-11-23T16:00:00Z', '2026-11-30T15:00:00Z']);
@@ -299,12 +299,8 @@ test('每小時 keeps every raw hour of whole Taipei days, and 30 days become ea
   assert.equal(points.length, 24);
   assert.deepEqual(points.slice(0, 4).map(({ value, channels }) => [value, channels]), [[177, 7], [null, null], [0, 0], [223, 7]]);
   assert.equal(points[15].value, null);
-  assert.equal(hourCaption(points, 'day', { start: 11, end: 15 }), '11/30（一）每小時 0～223 人，最多在 03:00；你開台的 11:00～15:00 約 178 人。');
-  assert.equal(hourCaption(points, 'day'), '11/30（一）每小時 0～223 人，最多在 03:00。');
   const all = hourValues(rows, 'global', start, end, end + HOUR);
   const ranges = dayRanges([...hourValues([], 'global', start - 24 * HOUR, start - HOUR, end), ...all]);
   assert.deepEqual(ranges, [{ date: '2026-11-29', low: null, high: null, highAt: null },
     { date: '2026-11-30', low: 0, high: 223, highAt: start + 3 * HOUR }]);
-  assert.equal(monthCaption(ranges), '11/29～11/30 最熱的一小時是 11/30（一）03:00，223 人；11/30（一）每小時 0～223 人。');
-  assert.equal(monthCaption(ranges.slice(0, 1)), '11/29～11/29 沒有收到資料。');
 });
