@@ -51,12 +51,13 @@
   color: var(--white);
 }
 /* The other platforms of a card (2026-11-30, the owner's ask): kept, faded,
-   and the title says when they launch. Gray text keeps 12px readable. */
+   and the title says when they launch. A lighter gray (12-01, the owner:
+   「灰字要再更淡一點」) so the day's filled chips stand out. */
 .platform-chip.is-elsewhere {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--chip) 30%, var(--white));
   background: transparent;
-  color: var(--muted);
+  color: var(--slate-60);
   font-weight: 700;
 }
 .platform-release-note {
