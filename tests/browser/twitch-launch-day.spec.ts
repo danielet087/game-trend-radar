@@ -112,7 +112,8 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   await expect(place.locator('dt')).toHaveText('現在開的話');
   await expect(place.locator('strong')).toHaveText('第 9 名');
   await expect(place.locator('dd span')).toHaveText('14:00 那小時・平常 60 人');
-  await expect(page.locator('#slotRank')).toHaveText('最近 7 天這段時間的名次紀錄不到 3 天，還不能算。14:00 那小時開的話：全球第 9 名、中文區第 5 名。');
+  // 什麼時候開 has no sentence under its tiles (the owner, 2026-12-01 16:24); the latest hour's place is the tile above.
+  await expect(page.locator('#slotRank')).toHaveCount(0);
   // Every hour so far, until two whole days exist.
   await expect(page.locator('#dailyPanel h2')).toHaveText('上市後每小時有多少人在看');
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveAttribute('aria-label', /11\/26 11:00 高峰 11,871 人/);

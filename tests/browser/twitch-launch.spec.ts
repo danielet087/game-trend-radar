@@ -124,20 +124,21 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(page.locator('#planInfoDetail')).toContainText('第 7～9 天預估這些細節在「詳細分析」');
   expect(curveReads).toEqual([]);
   await page.goto('twitch-game.html?game=2');
-  const forecast = page.locator('#nextPanel .tw-forecast:not(.tw-forecast-later)');
-  await expect(forecast.locator('p')).toHaveText(/^第 7～9 天（11\/17 01:00 結束）預估約 1,000 人，八成落在 250～1,800 人；目前實際每天約 .+ 人。$/);
-  await expect(forecast.locator('.tw-forecast-label')).toHaveText(['100 人', '1,000 人', '3,000 人']);
-  await expect(forecast.locator('.tw-forecast-chance')).toHaveText(['超過 95%', '55%', '不到 5%']);
-  // Two weeks on, from the launches whose days 13-15 had ended, with how far its backtest missed.
-  const later = page.locator('#nextPanel .tw-forecast-later');
-  await expect(later.locator('p')).toHaveText(['兩週後', '第 13～15 天（11/23 01:00 結束）預估約 510 人，八成落在 120～900 人。',
-    '回測時，一半的遊戲實際跟預估差在 3.1 倍以內（第 7～9 天是 2.8 倍）；要排兩週的系列，先看「100 人」那條。']);
-  await expect(later.locator('.tw-forecast-label')).toHaveText(['100 人', '1,000 人', '3,000 人']);
+  // How many viewers a day are likely left: now, then days 7-9 and 13-15 still ahead (no probability bars).
+  const forecast = page.locator('#nextPanel .tw-forecast');
+  await expect(forecast).toHaveCount(1);
+  await expect(forecast.locator('.tw-forecast-title')).toHaveText('接下來幾天大概剩多少人');
+  await expect(forecast.locator('.tw-forecast-row dt')).toHaveText(['現在全球・最近幾天', '第 7～9 天3 天後起', '第 13～15 天9 天後起']);
+  await expect(forecast.locator('.tw-forecast-row strong')).toHaveText([/^每天約 .+ 人$/, '約 1,000 人', '約 510 人']);
+  await expect(forecast.locator('.tw-forecast-change')).toHaveText([/^(↓ 比現在少 \d+%|↑ 比現在多 \d+%|跟現在差不多)$/, /^(↓ 比現在少 \d+%|↑ 比現在多 \d+%|跟現在差不多)$/]);
+  await expect(forecast.locator('.tw-forecast-range')).toHaveText(['八成在 250～1,800 人', '八成在 120～900 人']);
+  await expect(forecast.locator('.tw-forecast-note')).toHaveText('回測時，一半的遊戲實際跟預估差在 2.8～3.1 倍以內，參考就好。');
+  await expect(page.locator('#nextPanel .tw-forecast-bar')).toHaveCount(0);
   await page.locator('#nextPanel .tw-info').click();
   await page.locator('#nextInfo .tw-info-more summary').click();
   await expect(page.locator('#nextInfo .tw-info-more')).toContainText('落在中間八成範圍內的 66%');
   await expect(page.locator('#nextInfo .tw-info-more')).toContainText('首 48 小時版 30 款');
-  await expect(page.locator('#nextInfo .tw-info-more')).toContainText('說「還有 1,000 人」機率過半的 7 款，6 款真的有');
+  await expect(page.locator('#nextInfo .tw-info-more')).not.toContainText('機率');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
 });

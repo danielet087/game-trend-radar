@@ -147,7 +147,3 @@ test('no forecast below 50 viewers in the first 24 hours, without enough hours o
   assert.equal(launchForecast(rowsFrom([[0, 30, 'observed', 900]]), launchAt, launchAt + 30 * HOUR, null), null);
 });
 
-test('chances are written in steps of 5% with the ends spelled out', async () => {
-  const { chance } = await import('../src/features/twitch/launch-advice.js');
-  assert.deepEqual([chance(0.02), chance(0.5), chance(0.333), chance(0.97), chance(undefined)], ['不到 5%', '50%', '35%', '超過 95%', '—']);
-});
