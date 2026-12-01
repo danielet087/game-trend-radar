@@ -66,7 +66,13 @@ const callAfter = (hours, at = hours.length) => earlyCall(opening(hours), releas
 
 test('the launch day calls the first day from three hours of viewers and channels', () => {
   assert.deepEqual(EARLY_RULES, { minHours: 3, failHours: 6, hot: { viewers: 6000, channels: 150 }, pass: { viewers: 450, channels: 15 }, fail: { viewers: 150 } });
-  assert.deepEqual(callAfter([[500, 20], [600, 25], [450, 15]]), { hours: 3, viewers: 500, channels: 20, call: 'pass' });
+  const summary = early => early && { hours: early.hours, viewers: early.viewers, channels: early.channels, call: early.call };
+  assert.deepEqual(summary(callAfter([[500, 20], [600, 25], [450, 15]])), { hours: 3, viewers: 500, channels: 20, call: 'pass' });
+  // Each hour so far, oldest first, and the hour its clock (上市 N 小時) starts: the first with viewers.
+  const climbing = callAfter([[0, 0], [22, 2], [1004, 26]]);
+  assert.deepEqual(climbing.path.map(hour => [hour.viewers, hour.channels]), [[0, 0], [22, 2], [1004, 26]]);
+  assert.equal(climbing.since, climbing.path[1].at);
+  assert.equal(earlyCall(opening([[0, 0], [5, 1]]), release, release + 3 * HOUR, release - HOUR).since, release - HOUR);
   assert.equal(callAfter([[7000, 200], [9000, 190], [6500, 160]]).call, 'hot');
   // Two hours are too few, however busy.
   assert.equal(callAfter([[9000, 300], [9000, 300]]).call, null);
@@ -78,10 +84,10 @@ test('the launch day calls the first day from three hours of viewers and channel
   assert.equal(callAfter(quiet).call, null);
   assert.equal(callAfter([...quiet, [70, 4]]).call, 'fail');
   // Only hours published by `now` count; nothing before the release or after its first day.
-  assert.deepEqual(callAfter([[500, 20], [600, 25], [450, 15]], 2.05), { hours: 2, viewers: 550, channels: 22.5, call: null });
+  assert.deepEqual(summary(callAfter([[500, 20], [600, 25], [450, 15]], 2.05)), { hours: 2, viewers: 550, channels: 22.5, call: null });
   assert.equal(earlyCall(opening([[500, 20]]), release, release - HOUR), null);
   assert.equal(earlyCall(opening([[500, 20]]), release, release + 24 * HOUR), null);
-  assert.deepEqual(earlyCall([], release, release + HOUR), { hours: 0, viewers: null, channels: null, call: null });
+  assert.deepEqual(earlyCall([], release, release + HOUR), { hours: 0, viewers: null, channels: null, call: null, startAt: release, since: release, path: [] });
   // The advice carries the call while the first day runs.
   const advice = launchAdvice({ days: [], releaseAt: release, now: release + 3 * HOUR, rows: opening([[500, 20], [600, 25], [450, 15]]) });
   assert.deepEqual([advice.stage, advice.early.call], ['first', 'pass']);

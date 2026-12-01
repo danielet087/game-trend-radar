@@ -126,20 +126,56 @@ function popularVerdict(day, outlook) {
   }
 }
 
+/** 上市 N 小時: the launch day's hours up to its latest record, from its first hour with viewers. */
+export function launchHours(early) {
+  const last = early?.path?.at(-1);
+  return last ? Math.max(1, Math.floor((last.at - (early.since ?? last.at)) / HOUR) + 1) : 0;
+}
+
+// An hour's viewers as said in a sentence: exact under 10,000, then in 萬.
+const hourCount = value => value >= 10000 ? compactCount(value) : formatCount(value);
+// One or two streamers carrying the region: worldwide a crowd on few channels
+// (EARLY_RULES.pass), in the Chinese region one channel with most of them.
+const carried = (hour, region) => region === 'zh'
+  ? hour.viewers >= cooldownThreshold('zh') && Number.isFinite(hour.largest) && hour.largest >= hour.viewers * 0.8
+  : hour.viewers >= EARLY_RULES.pass.viewers && hour.channels < EARLY_RULES.pass.channels;
+
+/**
+ * The launch day as it goes, before the hours call the first day (the owner,
+ * 2026-12-01 21:29: show where the first day stands, to judge whether to
+ * follow it now, not 等首日數據). `early` is earlyCall's; the label says which
+ * way the latest hour went against the one before (within 20%, or 20
+ * viewers, is 持平) and the reason gives the hours. Nothing here changes the
+ * call: 首日熱門, 首日大概過關 and 先不用排 still come from EARLY_RULES.
+ */
+export function launchPulse(early, region = 'global') {
+  const path = early?.path ?? [], area = region === 'zh' ? '中文區' : '';
+  if (!path.length) return { label: '剛上市', reason: `剛上市，${area}還沒有每小時的紀錄。`, direction: null };
+  const last = path.at(-1), hours = launchHours(early);
+  if (path.every(hour => hour.viewers < 1)) return { label: '還沒人播', reason: `上市 ${hours} 小時，${area}還沒有人在播。`, direction: null };
+  const shown = path.slice(-4).map(hour => hourCount(hour.viewers)).join(' → ');
+  const channels = `${formatCount(last.channels)} 台在播`;
+  if (path.length === 1) return { label: '剛上市', reason: `上市 ${hours} 小時，${area}這一小時 ${shown} 人、${channels}。`, direction: null };
+  const steps = `上市 ${hours} 小時，${area}${path.length > 4 ? '最近 4 小時' : '每小時'} ${shown} 人`;
+  if (carried(last, region)) {
+    return { label: '一兩台在撐', reason: `${steps}，但現在只有 ${channels}，人數大多是一兩台大實況主帶起來的。`, direction: null };
+  }
+  const before = path.at(-2), delta = last.viewers - before.viewers;
+  const direction = Math.abs(delta) < 20 || (before.viewers > 0 && Math.abs(delta) < before.viewers * 0.2) ? 'flat' : delta > 0 ? 'up' : 'down';
+  return { label: { up: '人數上升中', flat: '人數持平', down: '人數下滑中' }[direction], reason: `${steps}，現在 ${channels}。`, direction };
+}
+
 // The launch day, from the hours so far (EARLY_RULES); the first 24 hours
-// decide once they are over. The hours' numbers are in the tiles.
+// decide once they are over. Until the hours call it, where it stands.
 function earlyVerdict(early) {
-  if (!early?.hours) return verdict('trial', '等首日數據', '剛上市，還沒有每小時的紀錄。');
-  if (early.hours < EARLY_RULES.minHours) return verdict('trial', '等首日數據', '剛上市，紀錄還不夠，再等一兩個小時。');
-  switch (early.call) {
+  switch (early?.hours >= EARLY_RULES.minHours ? early.call : null) {
     case 'hot': return verdict('hot', '首日熱門', '剛上市就很熱，而且很多台一起在播，不是靠一兩台撐的。', '值得開');
     case 'pass': return verdict('trial', '首日大概過關', '剛上市就有一定人氣，也有不少台在播，第 3 天再決定要不要長播。', '可以先試播一場');
     case 'fail': return verdict('skip', '先不用排', '上市好幾個小時都沒什麼人看，首日大概過不了關。');
-    default:
-      // A big total on a few channels is one or two big streamers, not heat yet.
-      if (early.viewers >= EARLY_RULES.pass.viewers && early.channels < EARLY_RULES.pass.channels)
-        return verdict('trial', '等首日數據', '人數大多是一兩台大實況主帶起來的，其他台很少，還不能算熱度。');
-      return verdict('trial', '等首日數據', '剛上市，人氣不上不下，還看不出首日會不會過關。');
+    default: {
+      const pulse = launchPulse(early, 'global');
+      return verdict('trial', pulse.label, pulse.reason);
+    }
   }
 }
 
@@ -189,8 +225,20 @@ export function globalVerdict(day, launch) {
 }
 
 
-/** Chinese-region verdict: four hours at 100 viewers in a day is heat. */
-export function chineseVerdict(day) {
+/**
+ * Chinese-region verdict: four hours at 100 viewers in a day is heat. On the
+ * launch day (`launch.stage` first), until that heat, the hours since the
+ * launch say where it stands instead of the days before it (launchPulse);
+ * the group stays the rule's.
+ */
+export function chineseVerdict(day, launch = null) {
+  const base = chineseRule(day), early = launch?.stage === 'first' ? launch.zhEarly : null;
+  if (!early?.path?.some(hour => hour.viewers > 0) || base.group === 'hot' || base.group === 'cooled') return base;
+  const pulse = launchPulse(early, 'zh');
+  return verdict(base.group, pulse.label, pulse.reason);
+}
+
+function chineseRule(day) {
   if (!day?.outlook) return UNKNOWN;
   if (!started(day) && day.signal !== 'hot') return STARTING;
   const outlook = day.outlook, week = day.week;
@@ -250,8 +298,18 @@ export function lastDays(day, region, count = 7) {
   return Array.from({ length: count }, (_, i) => dailyValue(byStart.get(end - (count - 1 - i) * DAY), region));
 }
 
-/** The number, trend and sparkline of one region's tile. */
-export function regionTile(day, region, hours = null) {
+/**
+ * The number, trend and sparkline of one region's tile. On the launch day
+ * (`early`, earlyCall's for the region) the latest hour, its channels and each
+ * hour since the launch, not the days before it.
+ */
+export function regionTile(day, region, hours = null, early = null) {
+  const last = early?.path?.at(-1);
+  if (last) {
+    return { per: `上市 ${launchHours(early)} 小時`, hourly: true, value: compactCount(last.viewers), raw: last.viewers,
+      trend: `${formatCount(last.channels)} 台在播`, direction: null, change: null,
+      spark: sparkPoints(early.path.map(hour => hour.viewers), SPARK_MIN_SPAN[region] ?? 0) };
+  }
   const comparison = day?.outlook?.comparison ?? null;
   const latest = day?.outlook?.latest;
   const value = comparison?.recent ?? dailyValue(latest, region);
@@ -294,7 +352,8 @@ export function extraTags(launch, global) {
 
 // Within a group: stronger labels first, then the busier games.
 const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 回到高檔: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
-  值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 等首日數據: 4, 開始降溫: 4 };
+  值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
+  剛上市: 4, 還沒人播: 4, 開始降溫: 4 };
 
 /** Sort entries ({ verdict, tile }) inside a group by advice, viewers or the recent change. */
 export function sortEntries(entries, sort, region) {

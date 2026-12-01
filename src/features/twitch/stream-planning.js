@@ -162,7 +162,7 @@ function tag(label, tone) {
 function tile(region, value) {
   const box = node('div', 'tw-plan-tile');
   box.dataset.region = region;
-  if (value?.per === '每小時') box.dataset.per = 'hour';
+  if (value?.hourly || value?.per === '每小時') box.dataset.per = 'hour';
   // Each tile names its region and period itself; there are no column heads.
   box.append(node('span', 'tw-plan-tile-label', `${REGION_NAMES[region]}・${value?.per ?? '每天'}`), node('strong', '', value?.value ?? '—'));
   const trend = node('span', 'tw-plan-trend', value?.trend ?? '');

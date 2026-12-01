@@ -2,7 +2,7 @@ import { HOUR } from './metrics.js';
 import { dateStart, dayOf } from './series.js';
 import { projectRows } from './region-views.js';
 import { analyzeStreamHeat } from './stream-heat-model.js';
-import { launchAdvice, launchAnchor, launchDays } from './launch-model.js';
+import { earlyCall, launchAdvice, launchAnchor, launchDays } from './launch-model.js';
 import { launchPeaks } from './launches.js';
 import { chineseVerdict, extraTags, globalVerdict, recentHours, regionTile } from './trend-verdict.js';
 import { prereleaseActivity } from './plan-prerelease.js';
@@ -28,7 +28,9 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
   const launch = { ...launchAdvice({ days: launchDays(rows, startAt, asOf), releaseAt: startAt, now: asOf, rows,
     fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global?.popularAt,
     peaks: launchPeaks(rows, record, asOf), anchor };
-  const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh) };
+  // The launch day's Chinese hours, for its verdict and tile.
+  if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, asOf, launch.early?.since);
+  const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh, launch) };
   const pre = launch.stage === 'prelaunch' ? prereleaseActivity(rows, zhRows, asOf) : null;
   return { days, launch, verdicts, asOf, pre };
 }
@@ -55,6 +57,8 @@ export function planGame(record, rows, { date, now, releaseTime, compare = false
     const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime });
     before = { global: yesterday.verdicts.global, zh: yesterday.verdicts.zh, pre: Boolean(yesterday.pre) };
   }
-  const tiles = { global: regionTile(days.global, 'global', sofar.global), zh: regionTile(days.zh, 'zh', sofar.zh) };
+  const first = launch.stage === 'first';
+  const tiles = { global: regionTile(days.global, 'global', sofar.global, first ? launch.early : null),
+    zh: regionTile(days.zh, 'zh', sofar.zh, first ? launch.zhEarly : null) };
   return { days, launch, verdicts, pre: current.pre, asOf, before, flags, tiles, tags: extraTags(launch, verdicts.global) };
 }

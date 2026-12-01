@@ -9,7 +9,7 @@ import { projectRows } from './region-views.js';
 import { dailyRows } from './daily-series.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
 import { createLaunchCurves, validCurves } from './launch-curves.js';
-import { forecastModel, launchAdvice, launchAnchor, launchDays, launchForecast, steamAppOf } from './launch-model.js';
+import { earlyCall, forecastModel, launchAdvice, launchAnchor, launchDays, launchForecast, steamAppOf } from './launch-model.js';
 import { currentLaunch, launchPeaks, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
@@ -187,6 +187,8 @@ export function initTwitchDetail() {
         fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global.popularAt,
         peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model),
         laterForecast: launchForecast(globalRows, startAt, now, model, { later: true }) };
+      // The launch day's Chinese hours, for its verdict and tile.
+      if (launch.stage === 'first') launch.zhEarly = earlyCall(projectRows(full, 'zh'), startAt, now, launch.early?.since);
       heat = { full, days, launch };
       verdict.update({ days, launch, record: game, now, rows: full });
       renderRemaining();

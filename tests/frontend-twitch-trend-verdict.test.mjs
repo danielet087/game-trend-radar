@@ -4,7 +4,7 @@ import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { launchAdvice, launchDays, launchAnchor } from '../src/features/twitch/launch-model.js';
 import { launchPeaks } from '../src/features/twitch/launches.js';
-import { chineseVerdict, combineVerdicts, compactCount, extraTags, gameMeta, globalVerdict, lastDays, launchMeta,
+import { chineseVerdict, combineVerdicts, compactCount, extraTags, gameMeta, globalVerdict, lastDays, launchHours, launchMeta, launchPulse,
   recentHours, regionTile, sortEntries, sparkPoints, trendOf } from '../src/features/twitch/trend-verdict.js';
 import { busiestSlot, channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
@@ -113,14 +113,46 @@ test('on the launch day the hours so far call the first day', () => {
     reason: '剛上市就很熱，而且很多台一起在播，不是靠一兩台撐的。' });
   assert.deepEqual(launchDay([[40, 3], [80, 5], [120, 6], [90, 4], [60, 3], [70, 4]]), { group: 'skip', label: '先不用排', headline: '先不用排',
     reason: '上市好幾個小時都沒什麼人看，首日大概過不了關。' });
-  assert.deepEqual(launchDay([[11593, 4], [13055, 11], [4433, 10]]), { group: 'trial', label: '等首日數據', headline: '等首日數據',
-    reason: '人數大多是一兩台大實況主帶起來的，其他台很少，還不能算熱度。' });
-  assert.equal(launchDay([[300, 12], [320, 13], [280, 11]]).reason, '剛上市，人氣不上不下，還看不出首日會不會過關。');
-  assert.equal(launchDay([[500, 20]]).reason, '剛上市，紀錄還不夠，再等一兩個小時。');
+  // Until the hours call it, where the launch day stands, not 等首日數據 (the owner, 2026-12-01 21:29).
+  assert.deepEqual(launchDay([[11593, 4], [13055, 11], [4433, 10]]), { group: 'trial', label: '一兩台在撐', headline: '一兩台在撐',
+    reason: '上市 3 小時，每小時 1.2 萬 → 1.3 萬 → 4,433 人，但現在只有 10 台在播，人數大多是一兩台大實況主帶起來的。' });
+  assert.deepEqual(launchDay([[300, 12], [320, 13], [280, 11]]), { group: 'trial', label: '人數持平', headline: '人數持平',
+    reason: '上市 3 小時，每小時 300 → 320 → 280 人，現在 11 台在播。' });
+  assert.deepEqual(launchDay([[500, 20]]), { group: 'trial', label: '剛上市', headline: '剛上市', reason: '上市 1 小時，這一小時 500 人、20 台在播。' });
+  // Hela: 22 → 142 → 1,004 with 26 channels was 等首日數據 at 20:30 (the median, 142, under 450).
+  assert.deepEqual(launchDay([[22, 2], [142, 11], [1004, 26]]), { group: 'trial', label: '人數上升中', headline: '人數上升中',
+    reason: '上市 3 小時，每小時 22 → 142 → 1,004 人，現在 26 台在播。' });
+  assert.equal(launchDay([[90, 6], [140, 8], [120, 7], [60, 4], [40, 3]]).label, '人數下滑中');
+  assert.equal(launchDay([[90, 6], [140, 8], [120, 7], [60, 4], [40, 3]]).reason, '上市 5 小時，最近 4 小時 140 → 120 → 60 → 40 人，現在 3 台在播。');
+  assert.deepEqual(launchDay([[0, 0], [0, 0]]), { group: 'trial', label: '還沒人播', headline: '還沒人播', reason: '上市 2 小時，還沒有人在播。' });
+  // Hours before the first viewers do not count (a date without a time starts at midnight).
+  assert.equal(launchDay([[0, 0], [0, 0], [30, 2], [80, 4]]).reason, '上市 2 小時，每小時 0 → 0 → 30 → 80 人，現在 4 台在播。');
   // The list sorts a launch-day pass after the games that passed the whole first day.
   const entry = (label, viewers) => ({ verdicts: { global: { label } }, tiles: { global: { raw: viewers } } });
-  assert.deepEqual(sortEntries([entry('等首日數據', 900), entry('首日大概過關', 500), entry('第 3 天後再確認', 400)], 'advice', 'global')
-    .map(item => item.verdicts.global.label), ['第 3 天後再確認', '首日大概過關', '等首日數據']);
+  assert.deepEqual(sortEntries([entry('人數上升中', 900), entry('首日大概過關', 500), entry('第 3 天後再確認', 400)], 'advice', 'global')
+    .map(item => item.verdicts.global.label), ['第 3 天後再確認', '首日大概過關', '人數上升中']);
+});
+
+test('the launch day shows its hours: the tiles and the Chinese region', () => {
+  const start = Date.parse('2026-11-11T09:00:00+08:00');
+  const hour = (at, viewers, channels, largest = null) => ({ at: start + at * HOUR, viewers, channels, largest });
+  const early = { startAt: start, since: start, path: [hour(0, 22, 2), hour(1, 142, 11), hour(2, 1004, 26)] };
+  // The latest hour and each hour since the launch, not the days before it (0 when it was tracked before the launch).
+  const tile = regionTile(null, 'global', null, early);
+  assert.equal(tile.per, '上市 3 小時'); assert.equal(tile.value, '1,000'); assert.equal(tile.raw, 1004);
+  assert.equal(tile.trend, '26 台在播'); assert.equal(tile.hourly, true); assert.ok(tile.spark);
+  assert.equal(launchHours({ since: start, path: [hour(4, 10, 1)] }), 5);
+  // The Chinese region on the launch day: its hours, the rule's group.
+  const zhEarly = { startAt: start, since: start, path: [hour(0, 0, 0), hour(1, 17, 1, 17), hour(2, 4233, 6, 2000)] };
+  const zhDay = judge(Array(11).fill(0)).days.zh;
+  const base = chineseVerdict(zhDay);
+  assert.equal(base.label, '熱度偏低');
+  assert.deepEqual(chineseVerdict(zhDay, { stage: 'first', zhEarly }), { group: base.group, label: '人數上升中', headline: '人數上升中',
+    reason: '上市 3 小時，中文區每小時 0 → 17 → 4,233 人，現在 6 台在播。' });
+  assert.equal(launchPulse({ ...zhEarly, path: [...zhEarly.path.slice(0, 2), hour(2, 4233, 2, 4000)] }, 'zh').label, '一兩台在撐');
+  // No Chinese viewers yet, or another stage: the rule's verdict.
+  assert.equal(chineseVerdict(zhDay, { stage: 'first', zhEarly: { ...zhEarly, path: [hour(0, 0, 0)] } }).label, '熱度偏低');
+  assert.equal(chineseVerdict(zhDay, { stage: 'wait', zhEarly }).label, '熱度偏低');
 });
 
 test('the Chinese region needs four hours at 100 viewers in a day', () => {

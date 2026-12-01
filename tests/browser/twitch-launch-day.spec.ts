@@ -23,12 +23,18 @@ const games: Record<string, { name: string, reference: object, hours: Record<str
     '13:00': [640, 25, [6, 4, 3, 2], [50, 3, [1, 0, 0, 0]]],
     '14:00': [600, 23, [5, 3, 2, 1], [42, 3, [1, 0, 0, 0]]],
   } },
+  // Like Hela (2026-12-01): climbing fast, but the median of its hours (142) cannot call the first day yet.
+  '3': { name: '首發新作', reference: { date: '2026-11-26', precision: 'day', source: 'IGDB' }, hours: {
+    '12:00': [22, 2, [0, 0, 0, 0], [0, 0, [0, 0, 0, 0]]],
+    '13:00': [142, 11, [1, 0, 0, 0], [0, 0, [0, 0, 0, 0]]],
+    '14:00': [1004, 26, [4, 3, 3, 2], [17, 1, [0, 0, 0, 0]]],
+  } },
 };
 
 async function mockLaunchDay(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-26T14:40:00+08:00'));
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
-  const indexHours: Record<string, string> = {}, chunks: Record<string, Record<string, object>> = { '1': {}, '2': {} };
+  const indexHours: Record<string, string> = {}, chunks: Record<string, Record<string, object>> = Object.fromEntries(Object.keys(games).map(id => [id, {}]));
   for (let hour = at('08:00'); hour <= at('14:00'); hour += HOUR) indexHours[stamp(hour)] = stamp(hour + 17 * 60000);
   for (const [id, game] of Object.entries(games)) {
     for (const [time, [viewers, channels, tiers, [zhViewers, zhChannels, zhTiers]]] of Object.entries(game.hours)) {
@@ -73,20 +79,23 @@ test('the planning list calls both launches from their first hours', async ({ pa
   await expect(big).toHaveAttribute('data-group', 'hot');
   // Both regions agree (five Chinese hours over 100): one advice for the card.
   await expect(big.locator('.tw-chip-advice')).toHaveText('首日熱門');
-  // No whole day yet: the tiles show the hours so far instead of a blank.
+  // The launch day: the tiles show its latest hour and each hour since its first viewers (10:00).
   const bigTile = big.locator('.tw-plan-tile[data-region="global"]');
-  await expect(bigTile.locator('.tw-plan-tile-label')).toHaveText('全球・每小時');
+  await expect(bigTile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 5 小時');
   // The column heads name the day, so the hour label shows on a wide screen too.
   await expect(bigTile.locator('.tw-plan-tile-label')).toBeVisible();
-  await expect(bigTile.locator('strong')).toHaveText('9,000');
-  await expect(bigTile.locator('.tw-plan-trend')).toHaveText('195 台在播');
-  await expect(big.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每小時');
+  await expect(bigTile.locator('strong')).toHaveText('6,700');
+  await expect(bigTile.locator('.tw-plan-trend')).toHaveText('204 台在播');
+  await expect(bigTile).toHaveAttribute('data-per', 'hour');
+  await expect(bigTile.locator('.tw-spark polyline')).toHaveCount(1);
+  await expect(big.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・上市 5 小時');
   const small = page.locator('.tw-plan-card[data-game="2"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
   // The Chinese region has just started recording: the worldwide call stands alone.
   await expect(small.locator('.tw-chip-advice')).toHaveText('首日大概過關');
-  await expect(small.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('610');
-  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('24 台在播');
+  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・上市 6 小時');
+  await expect(small.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('600');
+  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('23 台在播');
   // A card gives the conclusion only: no sentences.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
   await page.locator('#planInfoButton').click();
@@ -104,9 +113,9 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   await expect(global.locator('.tw-verdict-chip')).toHaveText('首日熱門');
   await expect(global.locator('strong')).toHaveText('值得開');
   const sofar = page.locator('#verdictPanel .tw-verdict-tile').first();
-  await expect(sofar.locator('dt')).toHaveText('全球・每小時');
-  await expect(sofar.locator('strong')).toHaveText('約 9,000 人');
-  await expect(sofar.locator('dd span')).toHaveText('195 台在播');
+  await expect(sofar.locator('dt')).toHaveText('全球・上市 5 小時');
+  await expect(sofar.locator('strong')).toHaveText('6,734 人');
+  await expect(sofar.locator('dd span')).toHaveText('204 台在播');
   // Over 60 viewers: 8 channels worldwide, 4 in the Chinese region, at 14:00.
   const place = page.locator('#verdictPanel .tw-verdict-tile').nth(1);
   await expect(place.locator('dt')).toHaveText('現在開的話');
@@ -128,5 +137,33 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('before the hours call the first day, the launch day says where it stands', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await mockLaunchDay(page);
+  await page.goto('stream-planning.html');
+  const card = page.locator('.tw-plan-card[data-game="3"]');
+  // Not 等首日數據 (the owner, 2026-12-01 21:29): the latest hour against the one before.
+  await expect(card).toHaveAttribute('data-group', 'trial');
+  await expect(card.locator('.tw-chip-advice')).toHaveText('人數上升中');
+  const tile = card.locator('.tw-plan-tile[data-region="global"]');
+  await expect(tile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 3 小時');
+  await expect(tile.locator('strong')).toHaveText('1,000');
+  await expect(tile.locator('.tw-plan-trend')).toHaveText('26 台在播');
+  await expect(page.locator('body')).not.toContainText('等首日數據');
+  await page.goto('twitch-game.html?game=3');
+  const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
+  await expect(global.locator('.tw-verdict-chip')).toHaveText('人數上升中');
+  await expect(global.locator('p')).toHaveText('上市 3 小時，每小時 22 → 142 → 1,004 人，現在 26 台在播。');
+  const hour = page.locator('#verdictPanel .tw-verdict-tile').first();
+  await expect(hour.locator('dt')).toHaveText('全球・上市 3 小時');
+  await expect(hour.locator('strong')).toHaveText('1,004 人');
+  await expect(hour.locator('dd span')).toHaveText('26 台在播');
+  // The Chinese region on its launch day: its own hours, not the days before (17 against 0 is 持平).
+  const chinese = page.locator('#verdictPanel .tw-verdict-region[data-region="zh"]');
+  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('人數持平');
+  await expect(chinese.locator('p')).toHaveText('上市 3 小時，中文區每小時 0 → 0 → 17 人，現在 1 台在播。');
   expect(errors).toEqual([]);
 });
