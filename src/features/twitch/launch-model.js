@@ -271,22 +271,27 @@ export function launchForecast(rows, startAt, now, model, { later = false } = {}
  * 3,000), 'pass' (over 300), 'fail' (under 300) or null while it is unclear.
  * Null outside the first 24 hours.
  */
-export function earlyCall(rows, startAt, now) {
+export function earlyCall(rows, startAt, now, since = null) {
   if (!Number.isFinite(startAt) || !(now >= startAt) || now >= startAt + DAY) return null;
-  const viewers = [], channels = [];
+  // Each hour so far, oldest first, for the launch day's live view (the call reads their medians).
+  const path = [];
   for (const row of rows || []) {
     const at = Date.parse(row?.hour), value = observedViewers(row, now);
     if (value === null || !(at >= startAt && at < startAt + DAY)) continue;
-    viewers.push(value);
-    channels.push(count(row.streamer_count) ?? 0);
+    path.push({ at, viewers: value, channels: count(row.streamer_count) ?? 0, largest: count(row.largest_stream_viewer_count) });
   }
-  if (!viewers.length) return { hours: 0, viewers: null, channels: null, call: null };
-  const rule = EARLY_RULES, hours = viewers.length, median = quantile(viewers, .5), streams = quantile(channels, .5);
+  path.sort((a, b) => a.at - b.at);
+  // The launch day's clock (上市 N 小時) runs from its first hour with viewers: a date without a
+  // time starts at midnight. `since` passes the worldwide one on to the Chinese region.
+  const begin = since ?? (path.find(hour => hour.viewers > 0) ?? path[0])?.at ?? startAt;
+  if (!path.length) return { hours: 0, viewers: null, channels: null, call: null, startAt, since: begin, path };
+  const rule = EARLY_RULES, hours = path.length;
+  const median = quantile(path.map(hour => hour.viewers), .5), streams = quantile(path.map(hour => hour.channels), .5);
   const call = hours < rule.minHours ? null
     : median >= rule.hot.viewers && streams >= rule.hot.channels ? 'hot'
       : median >= rule.pass.viewers && streams >= rule.pass.channels ? 'pass'
         : hours >= rule.failHours && median < rule.fail.viewers ? 'fail' : null;
-  return { hours, viewers: median, channels: streams, call };
+  return { hours, viewers: median, channels: streams, call, startAt, since: begin, path };
 }
 
 /** Whole 24-hour days since release; a day needs 12 observed hours for a median. */

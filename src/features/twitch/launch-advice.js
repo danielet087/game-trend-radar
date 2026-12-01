@@ -13,7 +13,10 @@ export const EARLY_RULE_TEXT = `上市頭 24 小時，先用到目前為止每�
   + `${fmt(E.pass.viewers)} 人以上而且 ${fmt(E.pass.channels)} 台以上在播，標「首日大概過關」；${fmt(E.hot.viewers)} 人以上而且 `
   + `${fmt(E.hot.channels)} 台以上，標「首日熱門」（算值得開）；滿 ${E.failHours} 小時還不到 ${fmt(E.fail.viewers)} 人，標「先不用排」。`
   + '剛上市的人數常常是一兩個大實況主帶起來的，所以也看台數。2026 年 10～11 月 102 次上市逐小時重播：'
-  + `說首日會過 ${fmt(R.firstDay)} 人的 46 次對 43 次，說熱門的 15 次全對，說不到 ${fmt(R.firstDay)} 人的 34 次全對。`;
+  + `說首日會過 ${fmt(R.firstDay)} 人的 46 次對 43 次，說熱門的 15 次全對，說不到 ${fmt(R.firstDay)} 人的 34 次全對。`
+  // Before the call, where the launch day stands (the owner, 2026-12-01 21:39).
+  + '還判斷不出來時，標籤寫上市後的走勢：這一小時跟上一小時比，差兩成以內（或 20 人以內）是「人數持平」，多了是「人數上升中」，少了是「人數下滑中」；'
+  + `人多但不到 ${fmt(E.pass.channels)} 台在播是「一兩台在撐」，只有一小時紀錄是「剛上市」，都沒人看是「還沒人播」。中文區上市第一天還沒有熱度時也這樣寫。`;
 
 export const LAUNCH_RULE_TEXT = `小遊戲（全球每日觀眾中位數沒到過 ${fmt(R.popular)} 人）用全球觀眾判斷，${START_RULE_TEXT}`
   + `首 24 小時有 ${fmt(R.firstDay)} 人、最近一天有 ${fmt(R.trialDay)} 人以上才標「值得試播」，否則「先不用排」。`

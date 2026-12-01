@@ -10,7 +10,7 @@ import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { chineseVerdict, compactCount, dailyValue, globalVerdict, recentHours, shortDate } from './trend-verdict.js';
+import { chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, recentHours, shortDate } from './trend-verdict.js';
 import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 
 // The Twitch game page's top: 現在還值得播嗎 (both regions' verdicts, the
@@ -535,7 +535,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const { wrap } = infoHeading('h2', '現在還值得播嗎', { id: 'verdictInfo', label: '怎麼判斷值不值得播', className: 'tw-game-card-head', lines: [
       `全球：到過每天 ${globalLine} 人後，連續 3 天低於 ${globalLine} 人就算退燒；高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 3 天低於自己高峰的 ${share}% 也算。`,
       `中文區：一天裡至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度，1～${hours - 1} 個小時算零星有熱度。`, line,
-      '還沒有完整的一天時（例如上市當天），格子先放上市以來每小時的中間值和在播台數。',
+      '上市第一天，還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比），格子放最近一小時的人數和在播台數；其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。',
       days.global?.popularAt ? null : rules] });
     if (split) wrap.append(node('span', 'tw-split-chip', '兩區建議不同'));
     const regions = node('div', 'tw-verdict-regions');
@@ -545,12 +545,15 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const yesterday = dayOf(state.now - DAY);
     const when = latest ? (latest.date === yesterday ? `昨天（${shortDate(latest.date)}）` : shortDate(latest.date)) : '最近一天';
     const ratio = latest && peak?.value > 0 ? latest.value / peak.value : null;
-    // Before the first whole day, the hours since the launch (or of the last day): their middle hour and channels.
-    const start = state.launch?.stage === 'first' && Number.isFinite(state.launch.anchor?.startAt) ? state.launch.anchor.startAt : state.now - DAY;
-    const sofar = latest ? null : recentHours(region === 'global' ? state.rows : projectRows(state.rows ?? [], region), state.now, start);
-    tiles.append(sofar ? tileItem(`${REGION_NAMES[region]}・每小時`, `約 ${people(sofar.viewers)}`, `${fmt(Math.round(sofar.channels))} 台在播`)
-      : tileItem(`${when}${REGION_NAMES[region]}`, latest ? `約 ${people(latest.value)}` : '—',
-        ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`));
+    // The launch day: its latest hour and channels, not the days before it (the owner, 2026-12-01 21:39).
+    const launchDay = state.launch?.stage === 'first' ? (region === 'global' ? state.launch.early : state.launch.zhEarly) : null;
+    const hour = launchDay?.path?.at(-1);
+    // Before the first whole day otherwise, the hours of the last day: their middle hour and channels.
+    const sofar = latest || hour ? null : recentHours(region === 'global' ? state.rows : projectRows(state.rows ?? [], region), state.now, state.now - DAY);
+    tiles.append(hour ? tileItem(`${REGION_NAMES[region]}・上市 ${launchHours(launchDay)} 小時`, `${fmt(hour.viewers)} 人`, `${fmt(hour.channels)} 台在播`)
+      : sofar ? tileItem(`${REGION_NAMES[region]}・每小時`, `約 ${people(sofar.viewers)}`, `${fmt(Math.round(sofar.channels))} 台在播`)
+        : tileItem(`${when}${REGION_NAMES[region]}`, latest ? `約 ${people(latest.value)}` : '—',
+          ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`));
     // Without three days of slot records, the latest hour: 現在開的話.
     const hourly = rank && !rank.rank && rank.latest?.[region] ? rank.latest : null;
     const place = !rank ? '還在算' : rank.rank?.ahead !== undefined ? `常見第 ${fmt(rank.rank.ahead + 1)} 名`
@@ -733,7 +736,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
 
   return {
     update(next) {
-      const verdicts = { global: globalVerdict(next.days.global, next.launch), zh: chineseVerdict(next.days.zh) };
+      const verdicts = { global: globalVerdict(next.days.global, next.launch), zh: chineseVerdict(next.days.zh, next.launch) };
       state = { ...next, verdicts };
       render();
       return verdicts;
