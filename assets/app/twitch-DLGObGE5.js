@@ -1,0 +1,1 @@
+import"./modulepreload-polyfill-x2j8sQu_.js";import{d as e}from"./series-BSGd96_V.js";location.replace(e(location.search)+location.hash);

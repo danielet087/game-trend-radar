@@ -42,9 +42,9 @@ export function releaseTimes(snapshot) {
 }
 
 /** One game's analysis from its hourly chunks: hidden when it is before its release and nobody streams it. */
-export function analyzeGame({ id, record, index, chunks, upcoming = false, date, now, times, compare = false, big = [] }) {
+export function analyzeGame({ id, record, index, chunks, upcoming = false, date, now, times, compare = false }) {
   const rows = fullSeriesRows(index, chunks, id);
-  const plan = planGame(record, rows, { date, now, releaseTime: times.get(steamAppOf(record) ?? ''), compare, bigLaunches: big, gameId: id });
+  const plan = planGame(record, rows, { date, now, releaseTime: times.get(steamAppOf(record) ?? ''), compare });
   return { state: upcoming && !plan.pre ? 'hidden' : 'ready', plan };
 }
 
@@ -82,8 +82,8 @@ export function changeMark(today, yesterday) {
  * read. The days and the launch's details stay on the game page.
  */
 export function storedPlan(plan) {
-  const { verdicts, tiles, tags, flags, pre, event, asOf, launch } = plan;
-  return { verdicts, tiles, tags, flags, pre, event, asOf,
+  const { verdicts, tiles, tags, flags, pre, asOf, launch } = plan;
+  return { verdicts, tiles, tags, flags, pre, asOf,
     launch: { stage: launch.stage, anchor: launch.anchor ? { startAt: launch.anchor.startAt } : null } };
 }
 

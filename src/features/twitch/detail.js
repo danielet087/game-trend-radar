@@ -10,7 +10,6 @@ import { dailyRows } from './daily-series.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
 import { createLaunchCurves, validCurves } from './launch-curves.js';
 import { forecastModel, launchAdvice, launchAnchor, launchDays, launchForecast, steamAppOf } from './launch-model.js';
-import { bigLaunches } from './big-launches.js';
 import { currentLaunch, launchPeaks, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
@@ -189,7 +188,7 @@ export function initTwitchDetail() {
         peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model),
         laterForecast: launchForecast(globalRows, startAt, now, model, { later: true }) };
       heat = { full, days, launch };
-      verdict.update({ days, launch, record: game, now, rows: full, events: bigLaunches(index).filter(item => item.id !== id) });
+      verdict.update({ days, launch, record: game, now, rows: full });
       renderRemaining();
       pageStatus('');
     } catch {

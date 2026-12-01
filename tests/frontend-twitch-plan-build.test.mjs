@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
-import { bigLaunches } from '../src/features/twitch/big-launches.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { analyzeGame, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
@@ -42,9 +41,7 @@ function files() {
     'twitch_live.json':{ schema_version:2, generated_at:generated, min_viewers:7000, coverage:{ collection_complete:true },
       candidate_games:[candidate('1', 8000), candidate('2', 7500), candidate('4', 7200)] },
     'twitch_series/index.json':{ schema_version:1, timezone:'Asia/Taipei', generated_at:generated, months:{ '2026-11':months },
-      games:{ '1':record('1'), '2':record('2'),
-        '20':{ name:'超大作', archive_eligible:true, tracking_status:'ended', months:[], peak_viewer_count:3000000,
-          release_reference:{ date:'2026-11-28', precision:'day', source:'Steam 台灣商店' } } } },
+      games:{ '1':record('1'), '2':record('2') } },
     ...Object.fromEntries(Object.keys(games).map(id => [`twitch_series/${id}/2026-11-heat.json`,
       { schema_version:1, timezone:'Asia/Taipei', game_id:id, month:'2026-11', projection:'stream_heat_v2', hours:chunks[id] }])),
     // Yesterday's list held game 1 only.
@@ -74,7 +71,7 @@ test('the deploy works out each game once, as the page would, with the places of
   const index = read('twitch_series/index.json'), snapshot = normalize(read('twitch_live.json'));
   for (const id of ['1', '2']) {
     const chunks = { '2026-11':read(`twitch_series/${id}/2026-11-heat.json`) };
-    const { plan: own } = analyzeGame({ id, record:index.games[id], index, chunks, date:'2026-11-30', now:NOW, times:releaseTimes(snapshot), big:bigLaunches(index) });
+    const { plan: own } = analyzeGame({ id, record:index.games[id], index, chunks, date:'2026-11-30', now:NOW, times:releaseTimes(snapshot) });
     assert.deepEqual(plan.games[id].plan, JSON.parse(JSON.stringify(storedPlan(own))));
     assert.deepEqual(plan.games[id].ranks, JSON.parse(JSON.stringify(channelRanks(index, chunks, id, own.asOf, SLOT_DEFAULTS))));
   }
