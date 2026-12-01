@@ -405,31 +405,6 @@ function gameLine(days, verdicts, launch) {
   return `這款每天沒到過 ${globalLine} 人，全球看小遊戲的規則：首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
 }
 
-/** Under a day or a week of hours: the range, the busiest hour and 我的台's stream hours. */
-export function hourCaption(points, span, slot = null) {
-  const known = points.filter(item => item.value !== null);
-  const from = dayOf(points[0].at), to = dayOf(points.at(-1).at);
-  if (!known.length) return `${span === 'day' ? dayLabel(to) : `${shortDate(from)}～${shortDate(to)} `}沒有收到資料。`;
-  const spread = values => Math.min(...values) === Math.max(...values) ? fmt(values[0]) : `${fmt(Math.min(...values))}～${fmt(Math.max(...values))}`;
-  const values = known.map(item => item.value), peak = known.reduce((best, item) => item.value > best.value ? item : best);
-  const own = slot ? known.filter(item => slotHours(slot).includes(Number(hourText(item.at).slice(0, 2)))).map(item => item.value) : [];
-  if (span === 'day') {
-    const mine = own.length ? `；你開台的 ${slotLabel(slot)} 約 ${spread(own)} 人` : '';
-    return `${dayLabel(to)}每小時 ${spread(values)} 人，最多在 ${hourText(peak.at)}${mine}。`;
-  }
-  const mine = own.length ? `；你開台的 ${slotLabel(slot)} 平均約 ${fmt(Math.round(own.reduce((sum, value) => sum + value, 0) / own.length))} 人` : '';
-  return `${shortDate(from)}～${shortDate(to)} 每小時 ${spread(values)} 人，最多是 ${stamp(peak.at)}${mine}。`;
-}
-
-/** Under 30 days of bars: the busiest hour of the span and the last day's range. */
-export function monthCaption(ranges) {
-  const known = ranges.filter(day => day.high !== null);
-  const span = `${shortDate(ranges[0].date)}～${shortDate(ranges.at(-1).date)}`;
-  if (!known.length) return `${span} 沒有收到資料。`;
-  const top = known.reduce((best, day) => day.high > best.high ? day : best), last = known.at(-1);
-  return `${span} 最熱的一小時是 ${stamp(top.highAt)}，${fmt(top.high)} 人；${dayLabel(last.date)}每小時 ${fmt(last.low)}～${fmt(last.high)} 人。`;
-}
-
 function peerSentence(peer) {
   if (!peer) return null;
   const day = `上市第 ${peer.day + 1} 天`;
@@ -611,12 +586,11 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       const ranges = dayRanges(points), cooledOn = day.outlook?.signal === 'cooled' ? day.outlook.confirmedOn : null;
       dailyPanel.append(bandChart(ranges, new Map(closed.map(item => [item.date, item.value])),
         { threshold, region, launchOn: launch, cooledOn, title, compact }));
-      dailyPanel.append(node('p', 'tw-game-caption', monthCaption(ranges)));
       return;
     }
+    // No sentence under the raw hours (the owner, 2026-12-01 15:52: too long, nobody reads it); hovering gives each hour.
     dailyPanel.append(hourlyChart(points, { span: view.span, threshold, region, slot, launchAt: state.launch?.anchor?.launchAt,
       now: state.now, title, compact }));
-    dailyPanel.append(node('p', 'tw-game-caption', hourCaption(points, view.span, slot)));
   }
 
   function renderNext() {
