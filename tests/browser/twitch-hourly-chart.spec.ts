@@ -29,6 +29,8 @@ test('the daily card switches to raw hours: a week by default, a day with dots, 
   const panel = page.locator('#dailyPanel');
   await expect(panel.locator('.tw-daily-line')).toHaveCount(1);
   await expect(panel.getByRole('button', { name: '每天', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // No sentence under the daily chart either (the owner, 16:08); the latest day is in the tiles.
+  await expect(panel.locator('.tw-game-caption')).toHaveCount(0);
 
   await panel.getByRole('button', { name: '每小時', exact: true }).click();
   await expect(panel.locator('h2')).toHaveText('每小時有多少人在看');
@@ -67,4 +69,5 @@ test('the daily card switches to raw hours: a week by default, a day with dots, 
   await expect(panel.locator('h2')).toHaveText('每小時有多少人在看');
   await panel.getByRole('button', { name: '每天', exact: true }).click();
   await expect(panel.locator('.tw-hourly-chart')).toHaveCount(0);
+  await expect(panel.locator('.tw-game-caption')).toHaveCount(0);
 });

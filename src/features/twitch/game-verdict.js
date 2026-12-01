@@ -554,13 +554,8 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     // On the hourly chart the launch is marked at its hour when Steam gives one.
     const launchAt = state.launch?.anchor?.launchAt;
     const launchOn = hourly && Number.isFinite(launchAt) && launchAt !== dateStart(dayOf(launchAt)) ? hourName(launchAt) : launch;
+    // No sentence under the chart (the owner, 2026-12-01 16:08): the latest day is in the tiles beside it.
     dailyPanel.append(dailyChart(shown, { threshold, cooledOn, launchOn, region, title, compact: narrow.matches }));
-    const last = shown.findLast(item => item.value !== null);
-    if (hourly) { dailyPanel.append(node('p', 'tw-game-caption', `${shortDate(last.date)} 約 ${people(last.value)}。`)); return; }
-    const where = last.value >= threshold ? '在熱門線上'
-      : hotLineShown(shown.map(item => item.value).filter(value => value !== null), threshold) ? '還在熱門線下'
-        : `離熱門線 ${region === 'zh' ? `${hours} 小時 ${zhLine} 人` : `${globalLine} 人`}還很遠`;
-    dailyPanel.append(node('p', 'tw-game-caption', `${shortDate(last.date)} 約 ${people(last.value)}，${where}。`));
   }
 
   /** 每小時: the raw hours of the chosen span; 30 days become a bar per day. */
@@ -588,7 +583,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
         { threshold, region, launchOn: launch, cooledOn, title, compact }));
       return;
     }
-    // No sentence under the raw hours (the owner, 2026-12-01 15:52: too long, nobody reads it); hovering gives each hour.
+    // No sentence under the raw hours either (the owner, 2026-12-01 15:52); hovering gives each hour.
     dailyPanel.append(hourlyChart(points, { span: view.span, threshold, region, slot, launchAt: state.launch?.anchor?.launchAt,
       now: state.now, title, compact }));
   }

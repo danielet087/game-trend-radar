@@ -116,7 +116,7 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   // Every hour so far, until two whole days exist.
   await expect(page.locator('#dailyPanel h2')).toHaveText('上市後每小時有多少人在看');
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveAttribute('aria-label', /11\/26 11:00 高峰 11,871 人/);
-  await expect(page.locator('#dailyPanel .tw-game-caption')).toHaveText('11/26 14:00 約 6,700 人。');
+  await expect(page.locator('#dailyPanel .tw-game-caption')).toHaveCount(0);
   await page.getByRole('button', { name: '中文區', exact: true }).first().click();
   await expect(place.locator('strong')).toHaveText('第 5 名');
   await page.goto('twitch-game.html?game=2');

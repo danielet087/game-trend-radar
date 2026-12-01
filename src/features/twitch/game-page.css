@@ -89,7 +89,7 @@
 .tw-daily-tip { position:absolute; z-index:2; display:flex; flex-direction:column; gap:2px; padding:6px 10px; border-radius:var(--radius-md); background:var(--ink); color:var(--white);
   font-size:var(--text-xs); line-height:1.5; white-space:nowrap; pointer-events:none; }
 .tw-daily-tip[hidden] { display:none; }
-.tw-game-caption,.tw-next-line { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }
+.tw-next-line { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }
 .tw-game-empty { margin:0; color:var(--muted); font-size:var(--text-sm); line-height:1.6; }
 
 .tw-next-peer { margin:0; font-size:var(--text-md); line-height:1.65; }

@@ -163,7 +163,7 @@ test('each card ranks 我的台 in its slot, the list can put the best places fi
   await expect(page.locator('#slotViewers')).toHaveValue('100');
   // No big launch is marked on the daily chart (removed on 2026-12-01).
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveCount(1);
-  await expect(page.locator('#dailyPanel .tw-game-caption')).not.toContainText('上市那幾天');
+  await expect(page.locator('#dailyPanel')).not.toContainText('上市那幾天');
   await page.locator('#slotViewers').selectOption('30');
   await page.locator('#historyBack').click();
   await expect(page.locator('#planChannelViewers')).toHaveValue('30');
