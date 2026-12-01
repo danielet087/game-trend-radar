@@ -148,6 +148,12 @@ The owner (21:29, a card for Hela：鼠鼠奇旅 at 等首日數據 with 1,004 v
 - The Chinese region on the launch day, until its own rule finds heat (four hours at 100 viewers), takes the same labels from its hours (一兩台在撐 when one channel holds 80% of 100 viewers or more) instead of the days before the launch (Hela said 「熱度偏低：中文台最近看的人不多」 with 4,233 Chinese viewers at 21:00). Its group stays the rule's; without a Chinese viewer yet it keeps the rule's verdict.
 - Reading the latest hour in the call itself was backtested the same night (110 launches with a whole first day, 2026-10-01 to 11-27, replayed hour by hour with `earlyCall`): 首日大概過關 or better came about two hours earlier for 65 launches but was right 61 times in 72 (85%) against 61 in 65 (94%) for the median of the hours, 首日熱門 21 in 25 against 18 in 18, and the seven launches it added all stayed under 300 on the first day; both fall under the monthly review's bars. Requiring the last two hours gave 87%. The owner kept the rule (22:04); the live labels already show a surge as it happens.
 
+### Advice chips (2026-12-01)
+The owner (22:05, a card with 全球「首日大概過關」 and 中文區「人數上升中」): 「這個標籤很抽象 到底是推薦要播 還是不推薦」; 22:28 「原因部分改成 hover 顯示 標籤還是要統一」.
+- Every verdict chip, on the list's cards and on the game page, says the advice in the list's own group names (`adviceOf`): 值得開, 值得試播, 黑馬候選, 先不用排, 已退燒, 還不能判斷, and 先觀察 for a launch day the hours have not called yet (`pulse`, both regions; those cards stay last in 值得試播). The rules and groups are unchanged.
+- On a card, the state and why behind the chip show on hover (`verdictState` and the reason: 「首日大概過關：剛上市就有一定人氣…」); a chip standing for both regions lists both (「全球・…」, 「中文區・…」). The hint is the chip's description for screen readers and stays out of the layout until shown.
+- On the game page the state is the bold line under the chip (the label, or the headline when the label is the chip's word: 已退燒 → 建議收尾或換題), then the reason as before.
+
 ### Delayed games (2026-11-27)
 
 When Steam moves a listed game to a later day, month, quarter or year (its time falls more than one day after the listed day; one day is a Taiwan-day move), the game leaves the calendar, the lists and the growth cohort, but keeps its page: the title card shows Steam's new window at Steam's own precision (from `store_facts.json`, e.g. 2027 年第一季) and the day it replaced. The insights record one 延期 event per move for the ticker and the page's news, kept while the game is off the calendar. When a later day is listed it returns as an ordinary date change.

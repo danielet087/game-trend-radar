@@ -64,7 +64,9 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   await expect(small).toHaveAttribute('data-split', 'true');
   const global = small.locator('.tw-plan-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
-  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('熱度偏低');
+  // The advice in the chip, the state and why behind it on hover (the owner, 2026-12-01 22:28).
+  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
+  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText('熱度偏低：中文台最近看的人不多。');
   // Under six days of records: the busiest hour instead of the three-day trend.
   await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText(/^最高 [\d,]+ 人$/);
   await expect(page.locator('.tw-plan-trend', { hasText: '還不能比較' })).toHaveCount(0);
@@ -90,13 +92,15 @@ test('the game page explains the trial advice and the dark-horse label', async (
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
   await expect(global.locator('strong')).toHaveText('值得試播一場');
   await expect(global.locator('p')).toHaveText('首日過關，到第 3 天觀眾還留著。');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('中文台先不用排');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('熱度偏低');
   await page.locator('#verdictPanel .tw-info').click();
   await page.locator('#verdictInfo .tw-info-more summary').click();
   await expect(page.locator('#verdictInfo .tw-info-more')).toContainText('兩關都過的 24 款');
   await page.goto('twitch-game.html?game=2');
   await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['黑馬候選：上市第 3 天（48～72 小時）是首日的 2.3 倍，一般遊戲這時只剩約 34%。開台數 40→60。']);
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以繼續播');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('還很熱');
   expect(errors).toEqual([]);
 });
 
