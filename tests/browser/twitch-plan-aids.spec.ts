@@ -313,7 +313,7 @@ test('the Chinese tags and the share of the biggest channel', async ({ page }) =
   await page.goto('stream-planning.html');
   // Worth a trial worldwide, nobody in Chinese for three days.
   const small = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tag');
-  await expect(small).toHaveText(['比同齡撐得久', '中文區還沒什麼人播']);
+  await expect(small).toHaveText(['比同期撐得久', '中文區還沒什麼人播']);
   await expect(small.nth(1)).toHaveAttribute('data-tone', 'open');
   // Chinese heat on 11-29, nine in ten of its viewers on one channel.
   const big = page.locator('.tw-plan-card[data-game="3"]');
@@ -323,7 +323,7 @@ test('the Chinese tags and the share of the biggest channel', async ({ page }) =
   await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-now')).not.toContainText('最大一台');
   // A fall over the last three days says how much, and nothing about other launches.
   const main = page.locator('.tw-plan-card[data-game="1"]');
-  await expect(main.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久']);
+  await expect(main.locator('.tw-plan-tag')).toHaveText(['比同期撐得久']);
   await expect(main.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 42%');
   await page.locator('#planInfoButton').click();
   await expect(page.locator('#planInfoTags')).toContainText('最近 3 天中文台沒有一個小時到 50 人');

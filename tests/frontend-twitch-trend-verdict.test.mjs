@@ -177,10 +177,10 @@ test('the launch line counts Taiwan calendar days from each launch', () => {
 });
 
 test('cards add the same-age, peak and dark-horse labels as tags, without their numbers', () => {
-  assert.deepEqual(extraTags({ peer: { verdict: 'outlasting', day: 19, ratio: 5.7, typical: 0.05 } }, { group: 'hot' }), ['比同齡撐得久']);
+  assert.deepEqual(extraTags({ peer: { verdict: 'outlasting', day: 19, ratio: 5.7, typical: 0.05 } }, { group: 'hot' }), ['比同期撐得久']);
   assert.deepEqual(extraTags({ peer: { verdict: 'fading', day: 9, ratio: 0.03, typical: 0.125 },
     peaks: { earlyAccess: 2000, fullRelease: 5000, ratio: 2.5, newPeak: true }, darkHorse: { kind: 'horse', ratio: 1.5 } }, { group: 'trial' }),
-  ['掉得比同齡快', '正式上市新高峰', '黑馬候選']);
+  ['掉得比同期快', '正式上市新高峰', '黑馬候選']);
   // The dark horse's own verdict already says so.
   assert.deepEqual(extraTags({ darkHorse: { kind: 'burning', ratio: 11.5, day: 7 } }, { group: 'horse' }), []);
   assert.deepEqual(extraTags(null, { group: 'hot' }), []);

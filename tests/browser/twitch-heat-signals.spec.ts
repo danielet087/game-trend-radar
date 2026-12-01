@@ -78,12 +78,12 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(global.locator('.tw-verdict-chip')).toHaveText('已退燒');
   // A card gives the conclusion only: no sentences.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
-  await expect(cooled.locator('.tw-plan-tag')).toHaveText(['掉得比同齡快']);
+  await expect(cooled.locator('.tw-plan-tag')).toHaveText(['掉得比同期快']);
   const lasting = page.locator('.tw-plan-card[data-game="4"]');
   await expect(lasting).toHaveAttribute('data-group', 'hot');
   await expect(lasting.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('還很熱');
   // Twenty Chinese viewers an hour: worth streaming worldwide, the Chinese region still open.
-  await expect(lasting.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '中文區還沒什麼人播']);
+  await expect(lasting.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '中文區還沒什麼人播']);
   await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('回到高檔');
   // Streamed before its release date: listed under 快上市, after the groups
   // worth streaming, with the busiest hour of the last three days and one
@@ -118,7 +118,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await page.locator('#planInfo .tw-info-more summary').click();
   await expect(page.locator('#streamTrendRule')).toContainText('標示「回到高檔」：熱度回來了，但不代表還會繼續漲');
   await expect(page.locator('#streamGlobalRule')).toContainText('連續 3 個完整日低於自己高峰的 25%，也算已退燒');
-  await expect(page.locator('#streamPeerRule')).toContainText('標「比同齡撐得久」');
+  await expect(page.locator('#streamPeerRule')).toContainText('標「比同期撐得久」');
   await page.keyboard.press('Escape');
   await expect(page.locator('#planInfo')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -136,7 +136,12 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   // How far below the peak is in the first tile.
   await expect(page.locator('#verdictPanel .tw-verdict-tile').first().locator('dd span')).toHaveText(/^高峰的 \d+%$/);
   await expect(page.locator('#verdictPanel .tw-split-chip')).toHaveText('兩區建議不同');
-  await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('掉得比同齡快：上市第 10 天只剩首日的 4%，同齡遊戲一般還有 12%。');
+  // In words only; the shares are in the panel's ⓘ (2026-12-01: one kind of percentage per panel).
+  await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('掉得比同期快：上市第 10 天，觀眾留下來的比例比大部分同期遊戲低。');
+  await page.locator('#nextPanel .tw-info').click();
+  await expect(page.locator('#nextInfo')).toContainText('同期是 2026 年 10～11 月上市、首日至少 50 人的 88 款新遊戲');
+  await expect(page.locator('#nextInfo')).toContainText('這款上市第 10 天是首日的 4%，同期一般剩 12%。');
+  await page.locator('#nextPanel .tw-info').click();
   await expect(page.locator('#dailyPanel .tw-daily-cooled-label')).toHaveText('11/07 確認退燒');
   // 看每天的紀錄 opens the cooldown section.
   await page.locator('#verdictPanel .tw-info').click();
@@ -146,7 +151,7 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await expect(page.locator('#historyCooldown')).toHaveAttribute('data-cooldown-status', 'cooled');
   await expect(page.locator('#cooldownPeakRule')).toContainText('跟自己高峰比');
   await page.goto('twitch-game.html?game=4');
-  await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('比同齡撐得久：上市第 10 天還有首日的 68%，同齡遊戲一般剩 12%。');
+  await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('比同期撐得久：上市第 10 天，觀眾留下來的比例比大部分同期遊戲高。');
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以繼續播');
   expect(errors).toEqual([]);
 });
@@ -158,7 +163,7 @@ test('an Early Access game counts from its full release and compares the two pea
   const card = page.locator('.tw-plan-card[data-game="7"]');
   await expect(card.locator('.tw-plan-meta')).toHaveText('正式上市第 7 天・11/05 上市');
   // Same-age comparison from the full release: its sixth day against its first.
-  await expect(card.locator('.tw-plan-tag')).toHaveText(['比同齡撐得久', '正式上市新高峰', '中文區還沒什麼人播']);
+  await expect(card.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '正式上市新高峰', '中文區還沒什麼人播']);
   await page.goto('twitch-game.html?game=7');
   await expect(page.locator('#gameMeta')).toHaveText('Steam 11/05 正式上市・今天第 7 天');
   await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['正式上市後最高 9,000 人，是搶先體驗時最高 3,000 人的 3.0 倍。']);

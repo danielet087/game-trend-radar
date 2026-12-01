@@ -161,8 +161,8 @@ test('the latest whole day is compared with same-age launches from the third to 
   const now = Date.parse('2026-11-20T00:00:00Z'), releaseAt = now - 9 * 24 * 3600000;
   assert.equal(launchAdvice({ days: days([1000, 900, 800, 700, 600, 500, 400, 350, 340]), releaseAt, now }).peer.verdict, 'outlasting');
   assert.deepEqual(launchPeerShort({ verdict: 'outlasting', day: 3, ratio: 1.3, typical: 0.29 }),
-    { label: '比同齡撐得久', text: '第 4 天是首日的 1.3 倍 · 同齡一般 29%' });
+    { label: '比同期撐得久', text: '第 4 天是首日的 1.3 倍 · 同期一般 29%' });
   assert.equal(launchPeerShort({ verdict: 'typical', day: 3, ratio: 0.3, typical: 0.29 }), null);
   assert.deepEqual(launchPeerShort({ verdict: 'fading', day: 9, ratio: 0.03, typical: 0.125 }),
-    { label: '掉得比同齡快', text: '第 10 天是首日的 3% · 同齡一般 13%' });
+    { label: '掉得比同期快', text: '第 10 天是首日的 3% · 同期一般 13%' });
 });
