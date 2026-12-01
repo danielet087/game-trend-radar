@@ -148,8 +148,6 @@ export const GameCard = defineComponent({
                 unconfirmed ? h('span', { class: 'card-release-basis', title: unconfirmed.detail }, unconfirmed.chip) : null,
                 // Phones show the countdown here instead of over the small art.
                 h('span', { class: ['card-countdown', days < 0 && 'released'] }, shortCountdown)]),
-              otherPhrases.length ? h('span', { class: 'card-release-platform', title: `其他平台：${otherPhrases.join('；')}` },
-                otherPhrases.join('・')) : null,
               early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early, !steamDay, env.today.slice(0, 4)) },
                 earlyChip(early, !steamDay)) : null,
               moved ? h('span', { class: 'card-early-lead', title: earlyDayDetail(moved) }, earlyDayLead(moved)) : null,
@@ -163,8 +161,12 @@ export const GameCard = defineComponent({
             ] : [])),
           ]),
           h('div', { class: 'card-footer' }, [
-            h('div', { class: 'card-platforms', title: platforms.title, 'aria-label': `平台：${platforms.chips.map((chip: any) => chip.label).join('、')}${
-              releasedChips.length ? `；本次發售：${releasedChips.join('、')}` : ''}` }, platforms.chips.map((chip: any) => {
+            // The other platforms' days are only in the titles (2026-12-01, the owner:
+            // one date a card); a faded chip names its own, the row all of them.
+            h('div', { class: 'card-platforms', title: platforms.title + (otherPhrases.length ? `其他平台：${otherPhrases.join('；')}。` : ''),
+              'aria-label': `平台：${platforms.chips.map((chip: any) => chip.label).join('、')}${
+              releasedChips.length ? `；本次發售：${releasedChips.join('、')}` : ''}${otherPhrases.length ? `；其他平台：${otherPhrases.join('；')}` : ''}` },
+              platforms.chips.map((chip: any) => {
               const note = elsewhere(chip);
               return h('span', { class: ['platform-chip', 'is-' + chip.family, chip.released && 'is-released', chip.exclusive && 'is-exclusive',
                 note && 'is-elsewhere'], title: note || undefined }, chip.label);

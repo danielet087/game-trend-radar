@@ -156,7 +156,10 @@ test('a later native-port event shows only the earliest verified date and uses i
   assert.equal(card.querySelector('.card-countdown').textContent, 'Steam 版 28 天後');
   assert.equal(card.querySelector('time').dateTime, '2026-11-01');
   assert.equal(card.querySelector('.countdown').textContent, 'Steam 版 28 天後登場');
-  assert.equal(card.querySelector('.card-release-platform').textContent, 'NS2 12/01 發售（全球日期）');
+  // Only on hover (2026-12-01): the faded chip and the platform row name it.
+  assert.equal(card.querySelector('.card-release-platform'), null);
+  assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：NS2 12/01 發售（全球日期）');
+  assert.match(card.querySelector('.card-platforms').getAttribute('aria-label'), /；其他平台：NS2 12\/01 發售（全球日期）$/);
   assert.equal(card.querySelector('.card-release-basis'), null);
   assert.equal(card.querySelector('.card-detail-link').href, './game.html?appid=3167930&date=2026-12-01');
 });
@@ -352,7 +355,8 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
   assert.equal(card.querySelector('time').textContent, '2026/10/08');
   assert.equal(card.querySelector('.card-release-basis').textContent, '全球日期');
   assert.equal(card.querySelector('.countdown').textContent, 'NS2 版 4 天後登場');
-  assert.equal(card.querySelector('.card-release-platform').textContent, 'Steam 09/20 已上市');
+  assert.equal(card.querySelector('.card-release-platform'), null);
+  assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, 'Steam 09/20 已上市');
   // A day every tracked platform shares needs no flag or other-platform line.
   const together = renderer([], 'home', '?month=2026-10&view=list');
   await together.load({ games: [steam({ release_start: '2026-10-08' })] }, null, nintendo({
@@ -467,7 +471,7 @@ test('PS5 calendar event retains its release date, own shop and unknown language
   assert.equal(summary.querySelector('time').textContent, '2026/12/01');
   assert.equal(summary.querySelector('.countdown').textContent, 'Steam 版 58 天後登場');
   // A verified Taiwan PS5 day carries its official clock time and no caveat.
-  assert.equal(summary.querySelector('.card-release-platform').textContent, 'PS5 2027/01/15 00:00 發售');
+  assert.equal(summary.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：PS5 2027/01/15 00:00 發售');
   assert.match(summary.querySelector('.card-languages').textContent, /支援繁中/);
   assert.equal(summary.querySelector('.steam-store-link').href, 'https://store.steampowered.com/app/3167930/');
   const event = data.games.find(game => game.date === '2027-01-15');
@@ -476,7 +480,7 @@ test('PS5 calendar event retains its release date, own shop and unknown language
   assert.equal(card.querySelector('time').dateTime, '2027-01-14T16:00:00.000Z');
   assert.equal(card.querySelector('.card-release-basis'), null);
   assert.equal(card.querySelector('.countdown').textContent, 'PS5 版 103 天後登場');
-  assert.equal(card.querySelector('.card-release-platform').textContent, 'Steam 2026/12/01 發售');
+  assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：Steam 2026/12/01 發售');
   assert.deepEqual(filled(card), ['PS5']);
   assert.match(card.querySelector('.card-languages').textContent, /語言支援待確認/);
   assert.doesNotMatch(card.querySelector('.card-languages').textContent, /支援繁中|支援簡中/);

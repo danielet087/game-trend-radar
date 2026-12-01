@@ -125,7 +125,7 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   assert.match(html,/class="game-card"[^>]*data-appid="42"/);
   // The card's day is Steam's: Steam filled, PS5 kept but faded with its day (2026-11-30).
   assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
-  assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*" aria-label="平台：Steam、PS5；本次發售：Steam"/);
+  assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*其他平台：PS5 10\/18 發售（全球日期）。" aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 發售（全球日期）"/);
   assert.match(html,/class="card-title" title="遊戲範例"/);
   assert.match(html,/class="card-english" title="Example"/);
   assert.match(html,/6,000<small>人關注<\/small>/); assert.match(html,/40<small>IGDB hypes<\/small>/);
@@ -133,7 +133,9 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   assert.match(html,/datetime="2026-10-10"/);
   // The summary date is the Steam day; the later PS5 day is named apart, as a worldwide IGDB day.
   assert.match(html,/>Steam 版 2 天後登場<\/span>/);
-  assert.match(html,/class="card-release-platform" title="其他平台：PS5 10\/18 發售（全球日期）">PS5 10\/18 發售（全球日期）<\/span>/);
+  // The later PS5 day is named only on hover (2026-12-01): its chip and the platform row.
+  assert.doesNotMatch(html,/card-release-platform/);
+  assert.match(html,/title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
   assert.doesNotMatch(html,/class="card-release-basis"/);
   assert.match(html,/aria-label="收藏 遊戲範例" aria-pressed="false"/);
   assert.match(html,/class="card-detail-link" tabindex="-1" href="\.\/game.html\?appid=42&amp;date=/);
@@ -149,11 +151,10 @@ test('Vue event card honors the selected platform date and multiplayer language 
   assert.match(ps5,/datetime="2026-10-18"/); assert.match(ps5,/>PS5 版 10 天後登場<\/span>/);
   // A worldwide IGDB day says so beside the date, and the Steam day stays separate.
   assert.match(ps5,/class="card-release-basis"[^>]*>全球日期<\/span>/);
-  assert.match(ps5,/class="card-release-platform"[^>]*>Steam 10\/10 發售<\/span>/);
+  assert.match(ps5,/aria-label="平台：Steam、PS5；本次發售：PS5；其他平台：Steam 10\/10 發售"/);
   assert.match(steam,/>Steam 版 2 天後登場<\/span>/); assert.doesNotMatch(steam,/class="card-release-basis"/);
-  assert.match(steam,/class="card-release-platform"[^>]*>PS5 10\/18 發售（全球日期）<\/span>/);
+  assert.match(steam,/aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 發售（全球日期）"/);
   assert.match(ps5,/<span class="platform-chip is-steam is-elsewhere" title="還沒上市：Steam 10\/10 發售">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
-  assert.match(ps5,/aria-label="平台：Steam、PS5；本次發售：PS5"/);
   assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
   assert.match(ps5,/aria-label="PS5 版本遊戲支援語言"/);
   assert.doesNotMatch(ps5,/支援繁中/);
