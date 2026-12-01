@@ -124,16 +124,27 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(page.locator('#planInfoDetail')).toContainText('第 7～9 天預估這些細節在「詳細分析」');
   expect(curveReads).toEqual([]);
   await page.goto('twitch-game.html?game=2');
-  // How many viewers a day are likely left: now, then days 7-9 and 13-15 still ahead (no probability bars).
+  // How many viewers a day are likely left, seen from today (11/11): worldwide now, then days 7-9
+  // (from 11/14) and 13-15 (from 11/20); the Chinese region now, without a forecast.
   const forecast = page.locator('#nextPanel .tw-forecast');
   await expect(forecast).toHaveCount(1);
   await expect(forecast.locator('.tw-forecast-title')).toHaveText('接下來幾天大概剩多少人');
-  await expect(forecast.locator('.tw-forecast-row dt')).toHaveText(['現在全球・最近幾天', '第 7～9 天3 天後起', '第 13～15 天9 天後起']);
-  await expect(forecast.locator('.tw-forecast-row strong')).toHaveText([/^每天約 .+ 人$/, '約 1,000 人', '約 510 人']);
-  await expect(forecast.locator('.tw-forecast-change')).toHaveText([/^(↓ 比現在少 \d+%|↑ 比現在多 \d+%|跟現在差不多)$/, /^(↓ 比現在少 \d+%|↑ 比現在多 \d+%|跟現在差不多)$/]);
-  await expect(forecast.locator('.tw-forecast-range')).toHaveText(['八成在 250～1,800 人', '八成在 120～900 人']);
-  await expect(forecast.locator('.tw-forecast-note')).toHaveText('回測時，一半的遊戲實際跟預估差在 2.8～3.1 倍以內，參考就好。');
+  await expect(forecast.locator('.tw-forecast-region')).toHaveText(['全球', '中文區']);
+  const world = forecast.locator('.tw-forecast-group[data-region="global"]'), chinese = forecast.locator('.tw-forecast-group[data-region="zh"]');
+  await expect(world.locator('.tw-forecast-row dt')).toHaveText(['現在最近幾天', '3 天後11/14～11/16', '9 天後11/20～11/22']);
+  await expect(world.locator('.tw-forecast-row strong')).toHaveText([/^每天約 .+ 人$/, /^會掉 \d+%，大概剩 1,000 人$/, /^會掉 \d+%，大概剩 510 人$/]);
+  await expect(world.locator('.tw-forecast-change')).toHaveText([/^會掉 \d+%$/, /^會掉 \d+%$/]);
+  await expect(world.locator('.tw-forecast-range')).toHaveText(['八成在 250～1,800 人', '八成在 120～900 人']);
+  await expect(chinese.locator('.tw-forecast-row dt')).toHaveText(['現在最近幾天', '之後']);
+  await expect(chinese.locator('.tw-forecast-row strong')).toHaveText(['人多的時段約 20 人', '還不能預估']);
+  await expect(chinese.locator('.tw-forecast-why')).toHaveText('常常一兩台就撐起整個中文區，忽高忽低');
+  // No backtest sentence under the rows (the owner, 2026-12-01 16:46), and no probability bars.
+  await expect(forecast).not.toContainText('回測');
   await expect(page.locator('#nextPanel .tw-forecast-bar')).toHaveCount(0);
+  // The same box whichever region the page shows.
+  await page.locator('#pageRegion [data-region="zh"]').click();
+  await expect(page.locator('#nextPanel .tw-forecast-region')).toHaveText(['全球', '中文區']);
+  await page.locator('#pageRegion [data-region="global"]').click();
   await page.locator('#nextPanel .tw-info').click();
   await page.locator('#nextInfo .tw-info-more summary').click();
   await expect(page.locator('#nextInfo .tw-info-more')).toContainText('落在中間八成範圍內的 66%');
