@@ -404,38 +404,67 @@ function gameLine(days, verdicts, launch) {
   return `這款每天沒到過 ${globalLine} 人，全球看小遊戲的規則：首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
 }
 
-// 第 7～9 天 starts today, tomorrow or in N days (Taipei dates).
-function startsIn(at, now) {
-  const days = Math.round((dateStart(dayOf(at)) - dateStart(dayOf(now))) / DAY);
-  return at <= now ? '進行中' : days <= 0 ? '今天起' : days === 1 ? '明天起' : `${days} 天後起`;
+// A forecast window seen from today (Taipei dates): when it starts (這幾天 once under
+// way) and the three days it mostly covers (it starts at the launch's hour).
+function windowDays(at, now) {
+  const first = dateStart(dayOf(at + 12 * HOUR)), days = Math.round((first - dateStart(dayOf(now))) / DAY);
+  const when = at <= now ? '這幾天' : days <= 0 ? '今天起' : days === 1 ? '明天起' : days === 2 ? '後天起' : `${days} 天後`;
+  return { when, dates: `${shortDate(dayOf(first))}～${shortDate(dayOf(first + 2 * DAY))}` };
 }
 
+/** 「會掉 17%，大概剩 1,200 人」: a window's median against each day lately. */
+function forecastWords(median, current) {
+  const change = Number.isFinite(current) && current > 0 ? median / current - 1 : null;
+  if (change === null) return node('strong', '', `大概 ${people(median)}`);
+  const direction = Math.abs(change) < 0.05 ? 'flat' : change < 0 ? 'down' : 'up';
+  const delta = node('span', 'tw-forecast-change', direction === 'flat' ? '差不多'
+    : `${direction === 'down' ? '會掉' : '會多'} ${Math.round(Math.abs(change) * 100)}%`);
+  delta.dataset.direction = direction;
+  const strong = node('strong');
+  strong.append(delta, `，大概${direction === 'down' ? '剩' : ''} ${people(median)}`);
+  return strong;
+}
+
+// 全球 counts each day's middle hour, 中文區 its fourth busiest (人多的時段), which can be the larger.
+const nowWords = (value, region) => !Number.isFinite(value) ? '還沒有資料' : value < 1 ? '幾乎沒人在看'
+  : `${region === 'zh' ? '人多的時段' : '每天'}約 ${people(value)}`;
+
 /**
- * 接下來幾天大概剩多少人: now, then days 7-9 and 13-15 still ahead, each with
- * its median, how far it is from now and its 80% range (global viewers).
+ * 接下來幾天大概剩多少人, worldwide and in the Chinese region (the owner,
+ * 2026-12-01 16:46: 「以使用者 使用當下角度來看 明天 或是幾天後 會掉幾% 人數大概剩多少」,
+ * 「分 全球 跟 中文」). Worldwide: each day lately, then every window still
+ * ahead counted from today (明天起, 7 天後), how far it falls and what is
+ * left, and its 80% range. The Chinese region gives each day lately and no
+ * forecast: one or two channels carry it, and past launches hold too few
+ * Chinese days to learn from (on 2026-12-01, 2 of 224 launches averaged 10
+ * Chinese viewers over their first two days, and none had days 13-15).
  */
-export function forecastList(items, { startAt, now, current }) {
-  const box = node('div', 'tw-forecast'), list = node('dl', 'tw-forecast-rows');
-  const row = (term, when, value, ...more) => {
+export function forecastList(items, { startAt, now, current, zh }) {
+  const box = node('div', 'tw-forecast');
+  const row = (term, when, value, more) => {
     const item = node('div', 'tw-forecast-row'), dt = node('dt', '', term), dd = node('dd');
-    dt.append(node('span', '', when));
-    dd.append(node('strong', '', value), ...more.filter(Boolean));
+    if (when) dt.append(node('span', '', when));
+    dd.append(typeof value === 'string' ? node('strong', '', value) : value);
+    if (more) dd.append(more);
     item.append(dt, dd);
     return item;
   };
-  if (Number.isFinite(current)) list.append(row('現在', '全球・最近幾天', `每天約 ${people(current)}`));
+  const group = (region, rows) => {
+    const wrap = node('div', 'tw-forecast-group'), list = node('dl', 'tw-forecast-rows');
+    wrap.dataset.region = region;
+    list.append(...rows);
+    wrap.append(node('p', 'tw-forecast-region', REGION_NAMES[region]), list);
+    return wrap;
+  };
+  const global = Number.isFinite(current) ? [row('現在', '最近幾天', nowWords(current, 'global'))] : [];
   for (const item of items) {
-    const change = Number.isFinite(current) && current > 0 ? item.median / current - 1 : null;
-    const direction = change === null ? null : Math.abs(change) < 0.05 ? 'flat' : change < 0 ? 'down' : 'up';
-    const delta = direction && node('span', 'tw-forecast-change', direction === 'flat' ? '跟現在差不多'
-      : `${direction === 'down' ? '↓ 比現在少' : '↑ 比現在多'} ${Math.round(Math.abs(change) * 100)}%`);
-    if (delta) delta.dataset.direction = direction;
-    list.append(row(`第 ${item.from / 24 + 1}～${item.to / 24} 天`, startsIn(startAt + item.from * HOUR, now), `約 ${people(item.median)}`, delta,
+    const { when, dates } = windowDays(startAt + item.from * HOUR, now);
+    global.push(row(when, dates, forecastWords(item.median, current),
       node('span', 'tw-forecast-range', `八成在 ${compactCount(item.low)}～${people(item.high)}`)));
   }
-  box.append(node('p', 'tw-forecast-title', '接下來幾天大概剩多少人'), list);
-  const misses = items.map(item => item.backtest?.median_miss).filter(Number.isFinite);
-  if (misses.length) box.append(node('p', 'tw-forecast-note', `回測時，一半的遊戲實際跟預估差在 ${misses.map(miss => miss.toFixed(1)).join('～')} 倍以內，參考就好。`));
+  const chinese = [row('現在', '最近幾天', nowWords(zh, 'zh')),
+    row('之後', null, '還不能預估', node('span', 'tw-forecast-why', '常常一兩台就撐起整個中文區，忽高忽低'))];
+  box.append(node('p', 'tw-forecast-title', '接下來幾天大概剩多少人'), group('global', global), group('zh', chinese));
   return box;
 }
 
@@ -626,9 +655,9 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const { launch, days } = state;
     const lines = [
       `跟同齡比：上市後同一天，同齡遊戲一般還剩首日的幾成。`,
-      `接下來幾天大概剩多少人：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們第 7～9 天、第 13～15 天每天剩多少人；寫的是中間值，八成範圍是十款裡有八款落在這個區間。`,
-      '比現在：跟最近幾天每天的人數比，少多少或多多少。',
-      region === 'zh' ? '這一段都用全球觀眾算。' : null,
+      `接下來幾天大概剩多少人：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們上市第 7～9 天、第 13～15 天每天剩多少人；「明天起」「7 天後」和旁邊的日期是那三天落在哪幾天。寫的是中間值，八成範圍是十款裡有八款落在這個區間。`,
+      '會掉幾%：跟最近幾天每天的人數比。',
+      `跟同齡比和預估都用全球觀眾算。中文區只列最近幾天人多的時段有多少人（一天裡第 ${hours} 多人的那一小時，所以可能比全球「每天」的數字大），不預估：中文區常常一兩台就撐起整區、忽高忽低，過去的新作也還沒有夠多中文區紀錄可以拿來比。`,
     ];
     const rules = node('details', 'tw-info-more');
     rules.append(node('summary', '', '完整判斷方式'), node('div', '', `${PEER_RULE_TEXT}${forecastRuleText(launch?.forecast)}`));
@@ -643,8 +672,9 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     }
     for (const text of [launchFlagText(launch?.darkHorse), launchPeakText(launch?.peaks)?.text]) if (text) nextPanel.append(node('p', 'tw-next-line', text));
     const startAt = launch?.anchor?.startAt, ahead = [launch?.forecast, launch?.laterForecast].filter(Boolean);
-    const current = days.global?.outlook?.comparison?.recent ?? days.global?.outlook?.latest?.median;
-    if (ahead.length && Number.isFinite(startAt)) nextPanel.append(forecastList(ahead, { startAt, now: state.now, current }));
+    // Each day lately, as on the region's tile.
+    const recent = key => days[key]?.outlook?.comparison?.recent ?? dailyValue(days[key]?.outlook?.latest, key);
+    if (ahead.length && Number.isFinite(startAt)) nextPanel.append(forecastList(ahead, { startAt, now: state.now, current: recent('global'), zh: recent('zh') }));
     if (nextPanel.children.length === 1) {
       const age = launch?.latest?.index ?? null;
       nextPanel.append(node('p', 'tw-game-empty', age !== null && age > 20 ? '上市超過 3 週，不再跟同齡遊戲比，也不再預估。'
