@@ -23,6 +23,23 @@ export const VERDICT_GROUPS = Object.freeze({
   hot: '值得開', trial: '值得試播', horse: '黑馬候選', cooled: '已退燒', skip: '先不用排',
 });
 export const GROUP_ORDER = Object.freeze(['hot', 'trial', 'horse', 'cooled', 'skip']);
+
+/**
+ * The word a verdict's chip shows on both pages (the owner, 2026-12-01 22:05:
+ * 「這個標籤很抽象 到底是推薦要播 還是不推薦」; 22:28 「標籤還是要統一」): its
+ * group's advice, the list's own group names, or 先觀察 for a launch day the
+ * hours have not called yet (launchPulse).
+ */
+export function adviceOf(verdict) {
+  if (verdict?.pulse) return '先觀察';
+  return VERDICT_GROUPS[verdict?.group] ?? (verdict?.group === 'unknown' ? '還不能判斷' : '');
+}
+
+/** What stands behind the chip: the verdict's label, or its headline when the label is the chip's word. */
+export function verdictState(verdict) {
+  const word = adviceOf(verdict);
+  return [verdict?.label, verdict?.headline].find(text => text && text !== word) ?? '';
+}
 export const shortDate = date => typeof date === 'string' ? date.slice(5).replace('-', '/') : '';
 
 /** Two significant figures, in 萬 from 10,000: 57 萬, 3.6 萬, 2,200, 170, 28. */
@@ -174,7 +191,7 @@ function earlyVerdict(early) {
     case 'fail': return verdict('skip', '先不用排', '上市好幾個小時都沒什麼人看，首日大概過不了關。');
     default: {
       const pulse = launchPulse(early, 'global');
-      return verdict('trial', pulse.label, pulse.reason);
+      return { ...verdict('trial', pulse.label, pulse.reason, '先觀察'), pulse: true };
     }
   }
 }
@@ -235,7 +252,7 @@ export function chineseVerdict(day, launch = null) {
   const base = chineseRule(day), early = launch?.stage === 'first' ? launch.zhEarly : null;
   if (!early?.path?.some(hour => hour.viewers > 0) || base.group === 'hot' || base.group === 'cooled') return base;
   const pulse = launchPulse(early, 'zh');
-  return verdict(base.group, pulse.label, pulse.reason);
+  return { ...verdict(base.group, pulse.label, pulse.reason, '先觀察'), pulse: true };
 }
 
 function chineseRule(day) {

@@ -10,7 +10,7 @@ import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, recentHours, shortDate } from './trend-verdict.js';
+import { adviceOf, chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, recentHours, shortDate, verdictState } from './trend-verdict.js';
 import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 
 // The Twitch game page's top: 現在還值得播嗎 (both regions' verdicts, the
@@ -374,13 +374,16 @@ export function bandChart(ranges, daily, { threshold, region, launchOn = null, c
       line[i] === null ? null : `${named} ${fmt(Math.round(line[i]))} 人`].filter(Boolean) });
 }
 
+// The advice in the chip, as on the list's cards; the state behind it in bold, then why.
 function regionBox(region, verdict) {
   const box = node('div', 'tw-verdict-region');
   box.dataset.region = region; box.dataset.group = verdict.group;
-  const chip = node('span', 'tw-verdict-chip', verdict.label);
+  const chip = node('span', 'tw-verdict-chip', adviceOf(verdict)), state = verdictState(verdict);
   chip.dataset.group = verdict.group;
-  box.append(node('span', 'tw-verdict-region-name', REGION_NAMES[region]), chip, node('strong', '', verdict.headline),
-    node('p', '', verdict.reason));
+  if (verdict.pulse) chip.dataset.pulse = 'true';
+  box.append(node('span', 'tw-verdict-region-name', REGION_NAMES[region]), chip);
+  if (state) box.append(node('strong', '', state));
+  box.append(node('p', '', verdict.reason));
   return box;
 }
 

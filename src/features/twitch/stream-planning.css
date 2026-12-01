@@ -250,3 +250,13 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
   body[data-page="stream-planning"]::before { height:var(--plan-wash,220px); }
   body[data-page="stream-planning"]::after { top:57px; height:var(--plan-wash,220px); }
 }
+
+/* An advice chip's hint (2026-12-01): the state and why behind 值得開 / 值得試播 / 先觀察 …, on hover. */
+.tw-chip-hint { position:relative; display:inline-flex; width:fit-content; min-width:0; }
+.tw-chip-hint .tw-verdict-chip[aria-describedby] { cursor:help; }
+.tw-chip-tip { position:absolute; left:0; bottom:calc(100% + 6px); z-index:5; width:max-content; max-width:min(300px, 80vw);
+  padding:8px 10px; border-radius:var(--radius-md); background:var(--ink); color:var(--white); box-shadow:var(--shadow-md);
+  font-size:var(--text-xs); font-weight:400; line-height:1.6; white-space:pre-line; text-align:left; pointer-events:none; display:none; }
+/* Out of the layout until shown, so a hidden hint never widens the page. */
+.tw-chip-hint:hover .tw-chip-tip { display:block; }
+.tw-plan-title-row .tw-chip-tip { left:auto; right:0; }

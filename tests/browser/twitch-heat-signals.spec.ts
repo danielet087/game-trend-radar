@@ -81,10 +81,20 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(cooled.locator('.tw-plan-tag')).toHaveText(['掉得比同期快']);
   const lasting = page.locator('.tw-plan-card[data-game="4"]');
   await expect(lasting).toHaveAttribute('data-group', 'hot');
-  await expect(lasting.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('還很熱');
+  // The chip says the advice; the state and why show on hover (the owner, 2026-12-01 22:28).
+  const lastingChip = lasting.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip');
+  await expect(lastingChip).toHaveText('值得開');
+  const lastingTip = lasting.locator('.tw-plan-region[data-region="global"] .tw-chip-tip');
+  await expect(lastingTip).toBeHidden();
+  await lastingChip.hover();
+  await expect(lastingTip).toBeVisible();
+  await expect(lastingTip).toHaveText(/^還很熱：/);
+  await expect(lastingChip).toHaveAttribute('aria-describedby', await lastingTip.getAttribute('id') ?? '');
+  await expect(lasting.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
   // Twenty Chinese viewers an hour: worth streaming worldwide, the Chinese region still open.
   await expect(lasting.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '中文區還沒什麼人播']);
-  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('回到高檔');
+  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
+  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-chip-tip')).toHaveText(/^回到高檔：/);
   // Streamed before its release date: listed under 快上市, after the groups
   // worth streaming, with the busiest hour of the last three days and one
   // conclusion (many channels: plan the launch day).
@@ -152,7 +162,8 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await expect(page.locator('#cooldownPeakRule')).toContainText('跟自己高峰比');
   await page.goto('twitch-game.html?game=4');
   await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('比同期撐得久：上市第 10 天，觀眾留下來的比例比大部分同期遊戲高。');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以繼續播');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('還很熱');
   expect(errors).toEqual([]);
 });
 

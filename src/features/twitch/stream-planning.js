@@ -21,7 +21,7 @@ import { EARLY_RULES, steamAppOf } from './launch-model.js';
 import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT } from './launch-advice.js';
 import { formatCount as fmt } from './number-format.js';
 import { bindInfoNotes, infoHeading } from './info-notes.js';
-import { GROUP_ORDER, VERDICT_GROUPS, combineVerdicts, compactCount, launchMeta, shortDate, sortEntries, sparkPoints } from './trend-verdict.js';
+import { GROUP_ORDER, VERDICT_GROUPS, adviceOf, combineVerdicts, compactCount, launchMeta, shortDate, sortEntries, sparkPoints, verdictState } from './trend-verdict.js';
 import { VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
 import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from './plan-ranks.js';
@@ -145,6 +145,32 @@ function chip(verdict, label = verdict.label, className = '') {
   element.dataset.group = verdict.group;
   return element;
 }
+
+/**
+ * A card's advice chip (adviceOf: 值得開, 值得試播, 先觀察, …) with the state
+ * and why behind it shown on hover (the owner, 2026-12-01 22:28: 「原因部分改成
+ * hover 顯示 標籤還是要統一」). `lines` are the hint's lines; screen readers get
+ * them as the chip's description.
+ */
+function adviceChip(verdict, lines, id, className = '') {
+  const wrap = node('span', 'tw-chip-hint'), element = chip(verdict, adviceOf(verdict), className);
+  if (verdict.pulse) element.dataset.pulse = 'true';
+  wrap.append(element);
+  const text = lines.filter(Boolean).join('\n');
+  if (text) {
+    const tip = node('span', 'tw-chip-tip', text);
+    tip.id = id; tip.setAttribute('role', 'tooltip');
+    element.setAttribute('aria-describedby', id);
+    wrap.append(tip);
+  }
+  return wrap;
+}
+
+// One region's line in a hint: 首日大概過關：剛上市就有一定人氣…
+const hintLine = (verdict, prefix = '') => {
+  const state = verdictState(verdict);
+  return verdict?.reason ? `${prefix}${state ? `${state}：` : ''}${verdict.reason}` : state && `${prefix}${state}`;
+};
 
 // A 快上市 card's conclusion (plan-prerelease.js): 上市當天可以排 or 上市當天再看.
 function callChip(call, className) {
@@ -392,7 +418,10 @@ export function initStreamPlanningPage() {
       heading.append(badge);
       card.dataset.mark = mark.kind;
     }
-    titleRow.append(heading, combined.split ? node('span', 'tw-split-chip', '兩區不同') : chip(main, main.label, 'tw-chip-inline'));
+    // One chip for both regions when they agree: its hint gives both.
+    const other = REGIONS.find(key => key !== region), both = [hintLine(main, `${REGION_NAMES[region]}・`),
+      entry.verdicts[other] ? hintLine(entry.verdicts[other], `${REGION_NAMES[other]}・`) : ''];
+    titleRow.append(heading, combined.split ? node('span', 'tw-split-chip', '兩區不同') : adviceChip(main, both, `tip-${game.game_id}-inline`, 'tw-chip-inline'));
     name.append(titleRow);
     if (entry.meta) name.append(node('span', 'tw-plan-meta', entry.meta));
     name.append(nowLine(game, region), rankLine(entry));
@@ -405,10 +434,10 @@ export function initStreamPlanningPage() {
       for (const key of [region, REGIONS.find(other => other !== region)]) {
         const verdict = entry.verdicts[key], row = node('div', 'tw-plan-region');
         row.dataset.region = key;
-        row.append(node('span', 'tw-plan-region-name', REGION_NAMES[key]), chip(verdict));
+        row.append(node('span', 'tw-plan-region-name', REGION_NAMES[key]), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-${key}`));
         advice.append(row);
       }
-    } else advice.append(chip(main, main.label, 'tw-chip-advice'));
+    } else advice.append(adviceChip(main, both, `tip-${game.game_id}-advice`, 'tw-chip-advice'));
     const tags = [...entry.tags.map(label => tag(label)), ...entry.flags.map(key => tag(PLAN_TAGS[key], key === 'gap' ? 'open' : 'warn'))];
     if (tags.length) {
       const box = node('div', 'tw-plan-tags');

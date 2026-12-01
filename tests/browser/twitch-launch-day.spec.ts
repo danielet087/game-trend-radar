@@ -78,7 +78,9 @@ test('the planning list calls both launches from their first hours', async ({ pa
   const big = page.locator('.tw-plan-card[data-game="1"]');
   await expect(big).toHaveAttribute('data-group', 'hot');
   // Both regions agree (five Chinese hours over 100): one advice for the card.
-  await expect(big.locator('.tw-chip-advice')).toHaveText('首日熱門');
+  await expect(big.locator('.tw-chip-advice')).toHaveText('值得開');
+  // One chip for both regions: its hint gives both (the owner, 2026-12-01 22:28: the reasons on hover).
+  await expect(big.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(/^全球・首日熱門：剛上市就很熱.*\n中文區・有熱度：/s);
   // The launch day: the tiles show its latest hour and each hour since its first viewers (10:00).
   const bigTile = big.locator('.tw-plan-tile[data-region="global"]');
   await expect(bigTile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 5 小時');
@@ -92,7 +94,7 @@ test('the planning list calls both launches from their first hours', async ({ pa
   const small = page.locator('.tw-plan-card[data-game="2"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
   // The Chinese region has just started recording: the worldwide call stands alone.
-  await expect(small.locator('.tw-chip-advice')).toHaveText('首日大概過關');
+  await expect(small.locator('.tw-chip-advice')).toHaveText('值得試播');
   await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・上市 6 小時');
   await expect(small.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('600');
   await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('23 台在播');
@@ -110,8 +112,8 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   await mockLaunchDay(page);
   await page.goto('twitch-game.html?game=1');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
-  await expect(global.locator('.tw-verdict-chip')).toHaveText('首日熱門');
-  await expect(global.locator('strong')).toHaveText('值得開');
+  await expect(global.locator('.tw-verdict-chip')).toHaveText('值得開');
+  await expect(global.locator('strong')).toHaveText('首日熱門');
   const sofar = page.locator('#verdictPanel .tw-verdict-tile').first();
   await expect(sofar.locator('dt')).toHaveText('全球・上市 5 小時');
   await expect(sofar.locator('strong')).toHaveText('6,734 人');
@@ -130,8 +132,8 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
   await page.getByRole('button', { name: '中文區', exact: true }).first().click();
   await expect(place.locator('strong')).toHaveText('第 5 名');
   await page.goto('twitch-game.html?game=2');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('首日大概過關');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以先試播一場');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('首日大概過關');
   // Steam gives the launch hour: the hourly chart starts there.
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveAttribute('aria-label', /11\/26 11:00 高峰 690 人/);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -147,7 +149,12 @@ test('before the hours call the first day, the launch day says where it stands',
   const card = page.locator('.tw-plan-card[data-game="3"]');
   // Not 等首日數據 (the owner, 2026-12-01 21:29): the latest hour against the one before.
   await expect(card).toHaveAttribute('data-group', 'trial');
-  await expect(card.locator('.tw-chip-advice')).toHaveText('人數上升中');
+  // The advice: 先觀察 until the hours call the first day; what the hours do is on hover.
+  await expect(card.locator('.tw-chip-advice')).toHaveText('先觀察');
+  await expect(card.locator('.tw-chip-advice')).toHaveAttribute('data-pulse', 'true');
+  await card.locator('.tw-chip-advice').hover();
+  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toBeVisible();
+  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toContainText('全球・人數上升中：上市 3 小時，每小時 22 → 142 → 1,004 人，現在 26 台在播。');
   const tile = card.locator('.tw-plan-tile[data-region="global"]');
   await expect(tile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 3 小時');
   await expect(tile.locator('strong')).toHaveText('1,000');
@@ -155,7 +162,8 @@ test('before the hours call the first day, the launch day says where it stands',
   await expect(page.locator('body')).not.toContainText('等首日數據');
   await page.goto('twitch-game.html?game=3');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
-  await expect(global.locator('.tw-verdict-chip')).toHaveText('人數上升中');
+  await expect(global.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(global.locator('strong')).toHaveText('人數上升中');
   await expect(global.locator('p')).toHaveText('上市 3 小時，每小時 22 → 142 → 1,004 人，現在 26 台在播。');
   const hour = page.locator('#verdictPanel .tw-verdict-tile').first();
   await expect(hour.locator('dt')).toHaveText('全球・上市 3 小時');
@@ -163,7 +171,8 @@ test('before the hours call the first day, the launch day says where it stands',
   await expect(hour.locator('dd span')).toHaveText('26 台在播');
   // The Chinese region on its launch day: its own hours, not the days before (17 against 0 is 持平).
   const chinese = page.locator('#verdictPanel .tw-verdict-region[data-region="zh"]');
-  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('人數持平');
+  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(chinese.locator('strong')).toHaveText('人數持平');
   await expect(chinese.locator('p')).toHaveText('上市 3 小時，中文區每小時 0 → 0 → 17 人，現在 1 台在播。');
   expect(errors).toEqual([]);
 });

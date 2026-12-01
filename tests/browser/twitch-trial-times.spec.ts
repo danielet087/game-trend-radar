@@ -133,7 +133,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(card).toHaveAttribute('data-split', 'true');
   const globalRow = card.locator('.tw-plan-region[data-region="global"]'), chineseRow = card.locator('.tw-plan-region[data-region="zh"]');
   await expect(globalRow.locator('.tw-verdict-chip')).toHaveText('已退燒');
-  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('有熱度');
+  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('值得開');
   const globalTile = card.locator('.tw-plan-tile[data-region="global"]'), chineseTile = card.locator('.tw-plan-tile[data-region="zh"]');
   await expect(globalTile.locator('strong')).toHaveText('1,400');
   await expect(globalTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 63%');
@@ -177,7 +177,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await rest.click();
   await expect(page.locator('.tw-plan-card')).toHaveCount(25);
   await expect(page.locator('.tw-plan-card[data-game="25"]')).toHaveCount(0);
-  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('有熱度');
+  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('值得開');
   await date.fill('2026-11-04');
   await expect(page.locator('#streamPlanStatus')).toContainText('沒有已發布的觀測快照');
   await expect(page.locator('.tw-plan-card')).toHaveCount(0);
@@ -208,7 +208,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#gameMeta')).toHaveText('Steam 11/05 上市・今天第 7 天・動作');
   // The verdicts as of now: cooled worldwide, today already has Chinese heat.
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('建議收尾或換題');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('有熱度');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('值得開');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('有熱度');
   await expect(page.locator('#dailyPanel .tw-daily-hot-label')).toHaveText('熱門線 3,000 人');
   // 什麼時候開: 60 viewers and 11:00～15:00 by default.
   await expect(page.locator('#slotViewers')).toHaveValue('60');
