@@ -143,6 +143,15 @@ function popularVerdict(day, outlook) {
   }
 }
 
+/**
+ * A region's hours since the launch while they stand in for its days: the
+ * launch day's (earlyCall), then until its first whole day (launchTransition).
+ */
+export function launchPath(launch, region) {
+  if (launch?.stage === 'first') return (region === 'zh' ? launch.zhEarly : launch.early) ?? null;
+  return launch?.transition?.[region] ?? null;
+}
+
 /** 上市 N 小時: the launch day's hours up to its latest record, from its first hour with viewers. */
 export function launchHours(early) {
   const last = early?.path?.at(-1);
@@ -236,23 +245,39 @@ const started = day => day.days?.some(item => item.complete);
 
 export function globalVerdict(day, launch) {
   if (!day?.outlook) return UNKNOWN;
-  if (!started(day) && !day.popularAt && !launch?.stage?.match?.(/^(first|prelaunch)$/)) return STARTING;
-  if (day.popularAt) return popularVerdict(day, day.outlook);
-  return smallVerdict(day.outlook, launch);
+  // Until the first whole day since the launch (launchTransition), the launch rules decide and the reason
+  // ends with which way the hours since the launch go.
+  const transition = launch?.transition?.global;
+  if (!started(day) && !day.popularAt && !transition && !launch?.stage?.match?.(/^(first|prelaunch)$/)) return STARTING;
+  const result = day.popularAt ? popularVerdict(day, day.outlook) : smallVerdict(day.outlook, launch);
+  if (!transition?.path.length) return result;
+  const pulse = launchPulse(transition, 'global');
+  return { ...result, reason: `${result.reason}${pulse.label}：${pulse.reason}` };
 }
 
 
 /**
- * Chinese-region verdict: four hours at 100 viewers in a day is heat. On the
- * launch day (`launch.stage` first), until that heat, the hours since the
- * launch say where it stands instead of the days before it (launchPulse);
- * the group stays the rule's.
+ * Chinese-region verdict: four hours at 100 viewers in a day is heat. From the
+ * launch until its first whole day (launchPath), until that heat, the hours
+ * since the launch say where it stands instead of the days before it
+ * (launchPulse); the group stays the rule's.
  */
 export function chineseVerdict(day, launch = null) {
-  const base = chineseRule(day), early = launch?.stage === 'first' ? launch.zhEarly : null;
+  const base = chineseRule(day), early = launchPath(launch, 'zh');
   if (!early?.path?.some(hour => hour.viewers > 0) || base.group === 'hot' || base.group === 'cooled') return base;
   const pulse = launchPulse(early, 'zh');
   return { ...verdict(base.group, pulse.label, pulse.reason, '先觀察'), pulse: true };
+}
+
+// A Chinese day hot on its own, before any hot day of the week: when its hours
+// passed the line and where the latest hour stands (the owner, 2026-12-02:
+// 「今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。」).
+const clock = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16);
+function todayHeat(hours) {
+  const hot = hours?.hot;
+  if (!hot) return '中文台今天已經熱起來了。';
+  const last = hours.last ? `；最近一小時 ${hourCount(hours.last.viewers)} 人` : '';
+  return `今天 ${clock(hot.from)}～${clock(hot.to)} 有 ${hot.count} 小時過 ${cooldownThreshold('zh')} 人，最高 ${hourCount(hot.peak)} 人${last}。`;
 }
 
 function chineseRule(day) {
@@ -263,7 +288,7 @@ function chineseRule(day) {
     case 'hot': {
       // Heat is a day with four busy hours (100 viewers or more).
       const known = week && week.unknown !== week.total;
-      const reason = day.signal === 'hot' && !week?.hot ? '中文台今天已經熱起來了。'
+      const reason = day.signal === 'hot' && !week?.hot ? todayHeat(day.hours)
         : known && week.hot === week.total ? '最近每天中文台都有熱度。' : known && week.hot * 2 > week.total ? '最近大部分的日子中文台都有熱度。'
           : known && week.hot ? '最近有幾天中文台有熱度。' : '最近一天中文台有熱度。';
       return verdict('hot', '有熱度', reason, '中文台可以繼續播');
@@ -339,6 +364,28 @@ export function regionTile(day, region, hours = null, early = null) {
     : { text: Number.isFinite(latest?.highestViewers) ? `最高 ${people(latest.highestViewers)}` : '', direction: null };
   return { per: '每天', value: compactCount(value), raw: Number.isFinite(value) ? value : null, trend: trend.text, direction: trend.direction,
     change: comparison?.change ?? null, spark: sparkPoints(lastDays(day, region), SPARK_MIN_SPAN[region] ?? 0) };
+}
+
+// Before the launch, an hour worth streaming: the launch-day pass level
+// worldwide (EARLY_RULES.pass), the heat line in 中文區.
+export const BUSY_HOUR = Object.freeze({ global: EARLY_RULES.pass.viewers, zh: cooldownThreshold('zh') });
+
+/**
+ * The latest hour ({ at, viewers, channels }) when one of the last 24 reached
+ * BUSY_HOUR, else null: the game page's tile for a game streamed before its
+ * launch while its days had nobody (Rayman Legends Retold, 2026-12-02: 0 a
+ * day, then 3,930 and 4,472 at 19:00 and 20:00).
+ */
+export function busyHour(rows, now, region) {
+  let latest = null, busy = false;
+  for (const row of rows || []) {
+    const at = Date.parse(row?.hour);
+    const viewers = row?.status === 'observed' && !(Date.parse(row.generated_at) > now) ? count(row.viewer_count) : null;
+    if (viewers === null || !(at > now - DAY && at <= now)) continue;
+    busy ||= viewers >= BUSY_HOUR[region];
+    if (!latest || at > latest.at) latest = { at, viewers, channels: count(row.streamer_count) ?? 0 };
+  }
+  return busy ? latest : null;
 }
 
 /**

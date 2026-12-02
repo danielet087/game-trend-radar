@@ -33,8 +33,10 @@ function dailySignal(day, open, minimumHits) {
   return minimumHits && day.thresholdHits > 0 ? 'sporadic' : 'low';
 }
 
-function compareHeat(days, recentStart, region, rows) {
+function compareHeat(days, recentStart, region, rows, launchDay) {
   const previousStart = recentStart - STREAM_HEAT_DAYS * DAY;
+  // Never across the launch: the days before it say nothing about the game played.
+  if (previousStart < launchDay) return null;
   const observed = days.flatMap(day => {
     const value = region === 'zh' ? day.fourthHighestViewers : day.median;
     return Number.isFinite(value) ? [{ start:Date.parse(day.startAt), value }] : [];
@@ -116,6 +118,17 @@ function todayChange(rows, start, now, region) {
   return { change, hours:differences.length };
 }
 
+// The day's hours at the heat line, and its latest hour: for a Chinese day that
+// turned hot on its own, when and how much (the owner, 2026-12-02: a burst
+// after midnight read 中文台今天已經熱起來了 at 35 viewers that evening).
+function dayHours(rows, start, end, now, threshold) {
+  const hours = [...observedHours(rows, start, end, now).entries()].sort(([a], [b]) => a - b)
+    .flatMap(([at, row]) => count(row.viewer_count) === null ? [] : [{ at, viewers: count(row.viewer_count) }]);
+  const hot = hours.filter(hour => hour.viewers >= threshold);
+  return { hot: hot.length ? { from: hot[0].at, to: hot.at(-1).at, count: hot.length, peak: Math.max(...hot.map(hour => hour.viewers)) } : null,
+    last: hours.at(-1) ?? null };
+}
+
 function remainingViewers(row) {
   const viewers = count(row?.viewer_count), largest = count(row?.largest_stream_viewer_count);
   return viewers !== null && largest !== null && largest <= viewers ? viewers - largest : null;
@@ -167,9 +180,17 @@ function concentration(rows, start, end, now) {
   } : null;
 }
 
-export function analyzeStreamHeat(rows, { game, region = 'global', date, now = Date.now() }) {
+/**
+ * One region's heat for `date` as known at `now`. `launchAt` (where the
+ * launch's days start, launch-model.js heatStart) keeps the hours before the
+ * launch out of its own day and the three days against three from reaching
+ * back before it; `afterLaunch` counts the whole days since.
+ */
+export function analyzeStreamHeat(rows, { game, region = 'global', date, now = Date.now(), launchAt = null }) {
   date = streamHeatDate(date, now);
   const start = dateStart(date), end = start + DAY, open = now < end;
+  const launched = Number.isFinite(launchAt) && launchAt <= Math.min(now, end) ? launchAt : null;
+  const launchDay = launched === null ? -Infinity : dateStart(dayOf(launched));
   const reference = game.release_reference;
   // Before the first launch: an Early Access game launched when it began.
   const releaseDate = gameLaunches(game)?.earlyAccess.date ?? (reference?.precision === 'day' ? reference.date : null);
@@ -178,14 +199,14 @@ export function analyzeStreamHeat(rows, { game, region = 'global', date, now = D
   // rules count from the release.
   const prelaunch = start < dateStart(releaseDate);
   const available = rows.filter(row => !(Date.parse(row.generated_at) > now));
-  const data = analyzeCooldown(available, { region, now: Math.min(now, end) });
+  const data = analyzeCooldown(available, { region, now: Math.min(now, end), launchAt: launched });
   const day = data.days.find(item => Date.parse(item.startAt) === start);
   const { threshold, minimumHits } = data.settings;
   const hits = day?.thresholdHits ?? 0, validHours = day?.validHours ?? 0;
   const signal = dailySignal(day, open, minimumHits);
   const through = dateStart(streamHeatThrough(date, now));
   const recentStart = through - (STREAM_HEAT_DAYS - 1) * DAY;
-  const comparison = compareHeat(data.days, recentStart, region, available);
+  const comparison = compareHeat(data.days, recentStart, region, available, launchDay);
   const latest = data.days.findLast(item => item.complete && Date.parse(item.startAt) >= recentStart);
   const recentSignal = dailySignal(latest, false, minimumHits);
   let outlookSignal = comparison?.signal ?? recentSignal;
@@ -201,6 +222,8 @@ export function analyzeStreamHeat(rows, { game, region = 'global', date, now = D
     date, prelaunch, signal, threshold, hits, validHours, median: day?.median ?? null, popularAt: data.popularAt,
     // Every Taipei day of the history and the last closed day the trend reaches.
     days: data.days, through: dayOf(through),
+    afterLaunch: launched === null ? null : data.days.filter(item => item.complete && Date.parse(item.startAt) >= launchDay).length,
+    hours: minimumHits ? dayHours(available, start, end, now, threshold) : null,
     week:heatWeek(data.days, through), todayChange:open ? todayChange(available, start, now, region) : null,
     confirmedOn: signal === 'cooled' ? confirmationDate(data) : null,
     concentration: minimumHits && validHours >= MIN_CONCENTRATION_HOURS ? concentration(available, start, end, now) : null,

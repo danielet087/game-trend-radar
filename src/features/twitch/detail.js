@@ -7,7 +7,7 @@ import { regionNames, regionOf } from './audience-region.js';
 import { projectRows } from './region-views.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
 import { createLaunchCurves, validCurves } from './launch-curves.js';
-import { earlyCall, forecastModel, launchAdvice, launchAnchor, launchDays, launchForecast, steamAppOf } from './launch-model.js';
+import { earlyCall, forecastModel, heatStart, launchAdvice, launchAnchor, launchDays, launchForecast, launchTransition, steamAppOf } from './launch-model.js';
 import { currentLaunch, launchPeaks, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
@@ -153,17 +153,18 @@ export function initTwitchDetail() {
       // viewers. A game no longer tracked replays its last tracked day.
       const last = Date.parse(game.last_hour);
       const now = game.tracking_status === 'ended' && Number.isFinite(last) ? Math.min(Date.now(), last + HOUR) : Date.now();
-      const date = dayOf(now), globalRows = projectRows(full, 'global');
-      const days = { global: analyzeStreamHeat(globalRows, { game, region: 'global', date, now }),
-        zh: analyzeStreamHeat(projectRows(full, 'zh'), { game, region: 'zh', date, now }) };
-      const latest = days.global.outlook.latest;
+      const date = dayOf(now), globalRows = projectRows(full, 'global'), zhRows = projectRows(full, 'zh');
       const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc), startAt = anchor?.startAt ?? null;
+      const days = { global: analyzeStreamHeat(globalRows, { game, region: 'global', date, now, launchAt: heatStart(anchor) }),
+        zh: analyzeStreamHeat(zhRows, { game, region: 'zh', date, now, launchAt: heatStart(anchor) }) };
+      const latest = days.global.outlook.latest;
       const launch = { ...launchAdvice({ days: launchDays(globalRows, startAt, now), releaseAt: startAt, now, rows: globalRows,
         fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global.popularAt,
         peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model),
         laterForecast: launchForecast(globalRows, startAt, now, model, { later: true }) };
       // The launch day's Chinese hours, for its verdict and tile.
-      if (launch.stage === 'first') launch.zhEarly = earlyCall(projectRows(full, 'zh'), startAt, now, launch.early?.since);
+      if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, now, launch.early?.since);
+      launch.transition = launchTransition(launch, { global: globalRows, zh: zhRows }, days, now);
       heat = { full, days, launch };
       verdict.update({ days, launch, record: game, now, rows: full });
       renderRemaining();

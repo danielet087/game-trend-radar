@@ -18,12 +18,16 @@ const median = sorted => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 
-function normalize(rows, now, released) {
+function normalize(rows, now, released, launchAt) {
+  // The launch's own day counts from the launch hour: before it nobody could
+  // play, and those hours would make it a day of zeros (Hela：鼠鼠奇旅,
+  // 2026-12-01 18:00: 0 for the day with 6,064 at 21:00).
+  const launchDay = Number.isFinite(launchAt) ? dayStart(launchAt) : NaN;
   const unique = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!timestamp(row?.hour)) continue;
     const at = Date.parse(row.hour);
-    if (at % HOUR || at > now || at < released) continue;
+    if (at % HOUR || at > now || at < released || (at >= launchDay && at < launchAt)) continue;
     unique.set(at, { at, hour: iso(at), raw: row.status === 'observed' ? count(row.viewer_count) : null });
   }
   return [...unique.values()].sort((a, b) => a.at - b.at);
@@ -106,15 +110,18 @@ export function cooldownVerdict(data) {
   return { status: 'cooled', basis: 'peak' };
 }
 
-/** Only closed Taipei days confirm cooldown episodes. Missing slots remain unknown. */
-export function analyzeCooldown(rows, { now = Date.now(), region, releaseDate } = {}) {
+/**
+ * Only closed Taipei days confirm cooldown episodes. Missing slots remain
+ * unknown. `launchAt` drops the hours before the launch on its own day.
+ */
+export function analyzeCooldown(rows, { now = Date.now(), region, releaseDate, launchAt = null } = {}) {
   now = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
   const threshold = cooldownThreshold(region);
   const minimumHits = region === 'zh' ? CHINESE_DAILY_HEAT_HITS : null;
   const settings = { threshold, confirmDays: CONFIRM_DAYS, timeZone: 'Asia/Taipei',
     maxMissingHours: 24 - MIN_VALID_HOURS, minValidHours: MIN_VALID_HOURS,
     ...(minimumHits ? { minimumHits } : {}) };
-  const slots = normalize(rows, now, dateStart(releaseDate)), points = slots.map(({ hour, raw }) => ({ hour, raw }));
+  const slots = normalize(rows, now, dateStart(releaseDate), launchAt), points = slots.map(({ hour, raw }) => ({ hour, raw }));
   const byHour = new Map(slots.map(slot => [slot.at, slot.raw]));
   const peakRule = minimumHits ? null : peakTracker();
   const days = [], episodes = [];

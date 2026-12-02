@@ -2,9 +2,9 @@ import { HOUR } from './metrics.js';
 import { dateStart, dayOf } from './series.js';
 import { projectRows } from './region-views.js';
 import { analyzeStreamHeat } from './stream-heat-model.js';
-import { earlyCall, launchAdvice, launchAnchor, launchDays } from './launch-model.js';
+import { earlyCall, heatStart, launchAdvice, launchAnchor, launchDays, launchTransition } from './launch-model.js';
 import { launchPeaks } from './launches.js';
-import { chineseVerdict, extraTags, globalVerdict, recentHours, regionTile } from './trend-verdict.js';
+import { chineseVerdict, extraTags, globalVerdict, launchPath, recentHours, regionTile } from './trend-verdict.js';
 import { prereleaseActivity } from './plan-prerelease.js';
 import { chineseConcentration, chineseGap } from './plan-tags.js';
 
@@ -18,18 +18,20 @@ const REGIONS = ['global', 'zh'];
 
 /** Both regions' heat, the launch advice and the verdicts for `date` as known at `now`. */
 export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
-  const days = Object.fromEntries(REGIONS.map(region => [region,
-    analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now })]));
   // As of the end of the chosen day, so a past date replays what was known then.
-  const asOf = Math.min(now, dateStart(date) + DAY), latest = days.global?.outlook.latest;
+  const asOf = Math.min(now, dateStart(date) + DAY);
   // An Early Access game's full release is a launch of its own; streams at
   // launch level just before a launch move where its days start.
   const anchor = launchAnchor(record, rows, asOf, releaseTime), startAt = anchor?.startAt ?? null;
+  const days = Object.fromEntries(REGIONS.map(region => [region,
+    analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now, launchAt: heatStart(anchor) })]));
+  const latest = days.global?.outlook.latest;
   const launch = { ...launchAdvice({ days: launchDays(rows, startAt, asOf), releaseAt: startAt, now: asOf, rows,
     fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global?.popularAt,
     peaks: launchPeaks(rows, record, asOf), anchor };
   // The launch day's Chinese hours, for its verdict and tile.
   if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, asOf, launch.early?.since);
+  launch.transition = launchTransition(launch, { global: rows, zh: zhRows }, days, asOf);
   const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh, launch) };
   const pre = launch.stage === 'prelaunch' ? prereleaseActivity(rows, zhRows, asOf) : null;
   return { days, launch, verdicts, asOf, pre };
@@ -57,8 +59,7 @@ export function planGame(record, rows, { date, now, releaseTime, compare = false
     const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime });
     before = { global: yesterday.verdicts.global, zh: yesterday.verdicts.zh, pre: Boolean(yesterday.pre) };
   }
-  const first = launch.stage === 'first';
-  const tiles = { global: regionTile(days.global, 'global', sofar.global, first ? launch.early : null),
-    zh: regionTile(days.zh, 'zh', sofar.zh, first ? launch.zhEarly : null) };
+  const tiles = { global: regionTile(days.global, 'global', sofar.global, launchPath(launch, 'global')),
+    zh: regionTile(days.zh, 'zh', sofar.zh, launchPath(launch, 'zh')) };
   return { days, launch, verdicts, pre: current.pre, asOf, before, flags, tiles, tags: extraTags(launch, verdicts.global) };
 }
