@@ -56,13 +56,15 @@ const GROUP_INFO = {
     `${PRE_CALLS.wait}：人多但不到 ${pass.channels} 台（多半是一兩台在播），或人還不多。其他上市前有人播的 12 款，第一天到每天 ${hot} 人的只有 3 款；上市或提前玩開放後第一個小時，網站就會先判斷首日。`,
     `中文區也有人播：中文台最近 3 天有一個小時到 ${PRE_RULES.zhViewers} 人。`,
     '想搶先：Steam 商店的「提前玩」（Advance Access），買指定版本能在上市前先播；主機版沒有這項。'],
-  hot: [`全球：每天 ${hot} 人以上，還沒退燒。`, `中文區：一天裡至少 ${hours} 個小時有 ${zhLine} 人以上在看。`],
+  hot: [`全球：每天 ${hot} 人以上，還沒退燒。`,
+    `中文區（早上 8 點到隔天早上 8 點算一晚）：一晚至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷。`],
   trial: [`小遊戲（每天沒到過 ${hot} 人）看全球觀眾：首 24 小時 300 人以上、最近一天還有 200 人以上。`,
-    '還沒滿 3 天的新遊戲先放這裡，等第 3 天再確認。'],
+    '還沒滿 3 天的新遊戲先放這裡，等第 3 天再確認。',
+    '中文區：第一晚熱起來、幾台在播的值得試播；只熱一晚、一兩台在撐、或昨晚剛沒熱度的標「先觀察」，排在這組最後。'],
   horse: ['小遊戲上市第 3 天（48～72 小時）不比首日少、最近一天也不比首日少；一週後還是首日的 2 倍以上叫「延燒中」。'],
   cooled: [`到過每天 ${hot} 人後，連續 3 天低於 ${hot} 人；或高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人後，連續 3 天低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%。`,
-    `中文區的熱門線是「一天裡有 ${hours} 個小時 ${zhLine} 人以上」。`],
-  skip: ['小遊戲首 24 小時不到 300 人，或最近一天不到 200 人。', `中文區：最近一天不到 ${hours} 個小時過 ${zhLine} 人。`],
+    `中文區：確認有熱度之後，連續 3 晚沒有 ${hours} 個小時 ${zhLine} 人以上。`],
+  skip: ['小遊戲首 24 小時不到 300 人，或最近一天不到 200 人。', `中文區：最近一晚不到 ${hours} 個小時過 ${zhLine} 人，或只熱過一晚就沒了。`],
   unknown: ['剛開始記錄，或最近缺資料，還沒有一個完整的日子可以判斷。', '滿一天後就會分到上面的組。'],
   none: ['這次快照裡有觀眾、但沒有每小時紀錄的類別：只看得到現在的人數，不列入建議。'],
 };
@@ -70,12 +72,12 @@ const GROUP_INFO = {
 // grouped by (the Chinese verdicts have no 值得試播 or 黑馬候選).
 const GROUP_SUMMARY = {
   pre: { global: '還沒上市、最近 3 天已經有人播：上市當天要不要排，看上市前有多少台在播' },
-  hot: { global: `到過全球每天 ${hot} 人，還沒退燒`, zh: `中文區有過一天 ${hours} 個小時 ${zhLine} 人以上，還沒退燒` },
-  trial: { global: '小遊戲首日 300 人、最近一天 200 人以上；未滿 3 天的新遊戲也在這' },
+  hot: { global: `到過全球每天 ${hot} 人，還沒退燒`, zh: `中文區連兩晚有熱度，或一晚很多台一起播` },
+  trial: { global: '小遊戲首日 300 人、最近一天 200 人以上；未滿 3 天的新遊戲也在這', zh: '中文區今晚剛熱起來、幾台在播；只熱一晚的先觀察' },
   horse: { global: '小遊戲第 3 天和最近一天都不比首日少' },
   cooled: { global: `連續 3 天低於每天 ${hot} 人，或低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%`,
-    zh: `熱過之後，連續 3 天沒有 ${hours} 個小時 ${zhLine} 人以上` },
-  skip: { global: '小遊戲首日不到 300 人，或最近一天不到 200 人', zh: `中文區最近一天不到 ${hours} 個小時過 ${zhLine} 人` },
+    zh: `確認有熱度之後，連續 3 晚沒有 ${hours} 個小時 ${zhLine} 人以上` },
+  skip: { global: '小遊戲首日不到 300 人，或最近一天不到 200 人', zh: `中文區最近一晚不到 ${hours} 個小時過 ${zhLine} 人` },
   unknown: { global: '剛開始記錄或最近缺資料，滿一天後再看' },
   none: { global: '只有現在的觀眾，不列入建議' },
 };
@@ -242,10 +244,10 @@ export function initStreamPlanningPage() {
   $('streamTrendRule').textContent = `比較前後各 ${STREAM_HEAT_DAYS} 個已結束日。最近一天和近 ${STREAM_HEAT_DAYS} 日裡至少 2 天，`
     + `比前 ${STREAM_HEAT_DAYS} 日高 1.5 倍以上（且有全球 ${fmt(STREAM_HEAT_FLOORS.global)} 人或中文區 ${fmt(STREAM_HEAT_FLOORS.zh)} 人），標示「回到高檔」：熱度回來了，但不代表還會繼續漲。`
     + `近 ${STREAM_HEAT_DAYS} 日的跌幅只列數字、不標示：新遊戲本來就會一直掉，跌了也不代表之後掉得更多。`;
-  $('streamDailyRule').textContent = `中文區一天裡有 ${hours} 個小時達 ${zhLine} 人為「有熱度」，1–${hours - 1} 個小時為「零星有熱度」，0 個小時為「熱度偏低」。缺資料可能改變是否達到 ${hours} 個小時時，先不判斷。`;
+  $('streamDailyRule').textContent = `中文區一晚（早上 8 點到隔天早上 8 點）有 ${hours} 個小時達 ${zhLine} 人為有熱度；連兩晚有熱度，或一晚很多台一起播，才標「值得開」。只熱一晚是「先觀察」，1–${hours - 1} 個小時為「零星有熱度」，0 個小時為「熱度偏低」。缺資料可能改變是否達到 ${hours} 個小時時，先不判斷。`;
   $('streamGlobalRule').textContent = `全球用每天每小時觀眾的中間值，熱門線 ${hot} 人；`
     + `高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 ${PEAK_COOLDOWN.confirmDays} 個完整日低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%，也算已退燒。`
-    + `中文區每天的數字取一天裡第 ${hours} 多人的那一小時。每天至少要有 12 個小時的紀錄才算數。`;
+    + `中文區每晚的數字取一晚裡第 ${hours} 多人的那一小時。每天（每晚）至少要有 12 個小時的紀錄才算數。`;
   $('streamLaunchRule').textContent = LAUNCH_RULE_TEXT;
   $('streamPeerRule').textContent = PEER_RULE_TEXT;
 

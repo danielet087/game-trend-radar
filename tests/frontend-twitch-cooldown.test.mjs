@@ -19,19 +19,34 @@ const omitDayHours = (data, day, missing) => data.filter(row => {
   return n < day * 24 || n >= day * 24 + missing;
 });
 
-test('Chinese cooldown activates at 100 and recovers at the same boundary independently of global', () => {
-  const now = start + 7 * 24 * HOUR;
-  const data = daily(99, 100, 99, 99, 99);
-  assert.equal(analyze(data, now).status, 'not_popular');
-  const chinese = analyzeCooldown(data, { now, region: 'zh' });
-  assert.equal(chinese.settings.threshold, 100);
+test('中文區 counts nights from 08:00, and its heat counts once confirmed: two hot nights or many channels', () => {
+  // Nights from 2026-10-01 08:00 Taipei (the owner, 2026-12-02 23:12–12-03 00:22).
+  const first = Date.parse('2026-10-01T00:00:00Z'), at = n => new Date(first + n * HOUR).toISOString().replace('.000Z', 'Z');
+  const nights = (...values) => values.flatMap((value, n) => Array.from({ length: 24 }, (_, h) => ({ hour: at(n * 24 + h), status: 'observed', viewer_count: value })));
+  const now = first + 9 * 24 * HOUR, zh = data => analyzeCooldown(data, { now, region: 'zh' });
+  const data = nights(99, 100, 100, 99, 99, 99);
+  assert.equal(analyze(data, now).popularAt, null);
+  const chinese = zh(data);
+  assert.deepEqual([chinese.settings.threshold, chinese.settings.dayStartHour], [100, 8]);
+  assert.deepEqual([chinese.days[1].date, chinese.days[1].startAt, chinese.days[1].endAt], ['2026-10-02', at(24), at(48)]);
+  // The first hot night is not confirmed; the second, after it, is.
+  assert.deepEqual(chinese.days.slice(1, 3).map(day => [day.unconfirmed ?? false, day.confirmed]), [[true, false], [false, true]]);
+  assert.equal(chinese.popularAt, at(48));
   assert.equal(chinese.status, 'cooled');
-  assert.equal(chinese.episodes[0].candidateAt, hour(48));
-  assert.equal(chinese.episodes[0].confirmedAt, hour(120));
-  const recovered = analyzeCooldown(daily(99, 100, 99, 99, 99, 100), { now, region: 'zh' });
+  assert.equal(chinese.episodes[0].candidateAt, at(72));
+  assert.equal(chinese.episodes[0].confirmedAt, at(144));
+  // One hot night alone is never popular, and never ends a cooldown; two in a row do.
+  assert.equal(zh(nights(99, 100, 99, 99, 99)).status, 'not_popular');
+  assert.equal(zh(nights(99, 100, 100, 99, 99, 99, 100)).status, 'cooled');
+  const recovered = zh(nights(99, 100, 100, 99, 99, 99, 100, 100));
   assert.equal(recovered.status, 'recovered');
-  assert.equal(cooldownPresentation(recovered).label, '已回到每日熱度門檻');
-  assert.equal(analyzeCooldown(daily(99, 99, 99, 99), { now, region: 'zh' }).status, 'not_popular');
+  assert.equal(cooldownPresentation(recovered).label, '又確認有熱度');
+  // Many channels confirm a first night: two hot hours on 15 channels, no channel with 80% of the viewers.
+  const wide = nights(99, 100).map((row, n) => n >= 24 ? { ...row, streamer_count: 20, largest_stream_viewer_count: 30 } : row);
+  assert.deepEqual([zh(wide).days[1].breadth, zh(wide).popularAt], ['broad', at(24)]);
+  const carried = wide.map(row => row.streamer_count ? { ...row, largest_stream_viewer_count: 90 } : row);
+  assert.deepEqual([zh(carried).days[1].breadth, zh(carried).popularAt], ['one', null]);
+  assert.equal(zh(nights(99, 99, 99, 99)).status, 'not_popular');
 });
 
 test('relative decline records first inclusive 25/50/75 percent milestones without declaring cooldown', () => {
@@ -104,7 +119,7 @@ test('three low Taipei days confirm at the third day end, distinct from the star
   assert.equal(result.latest.day, '2026-10-04'); assert.equal(result.candidate, null);
   assert.equal(result.days[0].date, '2026-10-01'); assert.equal(result.days[0].startAt, hour(0));
   assert.equal(result.days[0].endAt, hour(24));
-  assert.deepEqual(result.settings, { threshold: 3000, confirmDays: 3, timeZone: 'Asia/Taipei', maxMissingHours: 12, minValidHours: 12 });
+  assert.deepEqual(result.settings, { threshold: 3000, confirmDays: 3, timeZone: 'Asia/Taipei', maxMissingHours: 12, minValidHours: 12, dayStartHour: 0 });
 });
 
 test('never-popular games remain not popular and never accumulate cooldown days', () => {

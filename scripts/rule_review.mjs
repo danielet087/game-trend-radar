@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EARLY_RULES, LAUNCH_RULES, PEER_CURVE } from '../src/features/twitch/launch-model.js';
 import { readLaunches } from './launch_sample.mjs';
-import { cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, prelaunchOutcome, ruleOutcome, sameAgeCurve, sameAgeOutcome,
+import { chineseOutcome, cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, prelaunchOutcome, ruleOutcome, sameAgeCurve, sameAgeOutcome,
   smallLaunches, trialRule } from './rule_checks.mjs';
 
 // When a rule needs another look, and how many cases it takes to say so.
@@ -26,6 +26,7 @@ export const REVIEW_RULES = Object.freeze({
   forecast: { min: 30, within: 0.55, likely: 5, hit: 0.7 },
   early: { min: 10, pass: 0.9, sure: 0.95 },
   prelaunch: { min: 8, hot: 0.8 },
+  chinese: { min: 30, hot: 0.75 },
 });
 
 // What each rule was validated on (11-25, with each launch's start as #122 counts it).
@@ -39,13 +40,14 @@ export const BASELINES = Object.freeze({
   forecast: '11-25：回測 47 款，差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。',
   early: '12-02：從第一個小時起判斷（原本滿 3 小時），重播 111 次上市，說首日會過 300 人的 55 次對 51 次，說熱門的 11 次對 10 次（錯的那次首日 2,915 人），說不到 300 人的 38 次全對；7 次到 24 小時還看不出來。',
   prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「值得試播」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
+  chinese: '12-02：重播 11-17～12-01 的 15 晚，中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次對 77 次（84%）；改之前中午 144 次對 78 次（54%）。',
 });
 
 const pct = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '—';
 const status = (enough, drifted) => !enough ? 'few' : drifted ? 'watch' : 'ok';
 
 /** The checks, each with its status and a one-line Chinese summary, from the computed outcomes. */
-export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch }) {
+export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch, chinese }) {
   const R = REVIEW_RULES, checks = [];
   checks.push({ id: 'trial', title: '小遊戲試播標準',
     rule: `首 24 小時 ${LAUNCH_RULES.firstDay} 人以上、最近一天還有 ${LAUNCH_RULES.trialDay} 人以上 → 值得試播（回測看上市第 3 天）`,
@@ -110,6 +112,16 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
       + `（${plan.lasting} 款一週後還有 1,000 人）；其他有人播的 ${wait.said} 款，${wait.hot} 款到。` : '還沒有上市前有追蹤的上市。',
     baseline: BASELINES.prelaunch,
     advice: '說「值得試播」的首日到每天 3,000 人不到八成時，快上市的門檻要重看。' });
+  // 中文區's nights (stream-heat-model.js chineseNight), asked at noon and at 22:30.
+  const noon = chinese?.noon?.said?.['值得開'], evening = chinese?.evening?.said?.['值得開'];
+  const share = side => side?.said ? `${side.said} 次、當晚有熱度 ${side.right} 次（${pct(side.right, side.said)}）` : '0 次';
+  checks.push({ id: 'chinese_night', title: '中文區：值得開',
+    rule: '中文區一晚（早上 8 點到隔天 8 點）4 小時過 100 人算有熱度；連兩晚有熱度，或一晚有 2 小時 15 台以上、最大一台不到 8 成（很多台）才值得開；上市或提前玩開放後 24 小時內，一小時過 100 人就判斷',
+    status: noon ? status(noon.said >= R.chinese.min, noon.right / noon.said < R.chinese.hot) : 'few',
+    summary: chinese ? `重播 ${chinese.noon.from}～${chinese.noon.to} 的 ${chinese.noon.nights} 晚：中午問的值得開 ${share(noon)}，22:30 問的 ${share(evening)}；`
+      + `有熱度的 ${chinese.noon.hotNights} 晚裡，中午沒標值得開或值得試播的 ${chinese.noon.missed} 晚。` : '還沒有中文區的重播。',
+    baseline: BASELINES.chinese,
+    advice: '中午說值得開的晚上，真的有熱度不到七成五時，中文區的規則要重看。' });
   return checks;
 }
 
@@ -129,6 +141,7 @@ export function ruleReview(dir, generatedAt) {
     forecast,
     early: earlyOutcome(all),
     prelaunch: prelaunchOutcome(all),
+    chinese: { noon: chineseOutcome(games, { clocks: [4.5] }), evening: chineseOutcome(games, { clocks: [14.5] }) },
   });
   return { schema_version: 1, generated_at: generatedAt, data_through: index.generated_at ?? null,
     launches: launches.length, attention: checks.filter(check => check.status === 'watch').length, checks };

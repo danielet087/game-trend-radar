@@ -222,14 +222,18 @@ test('until its first whole day since the launch a region keeps the hours since 
   const launch = { ...launchAdvice({ days: launchDays(rows, launchAt, seen), releaseAt: launchAt, now: seen, rows }), anchor };
   assert.equal(launch.stage, 'wait');
   launch.transition = launchTransition(launch, regions, days, seen);
-  assert.deepEqual([launch.transition.global.since, launch.transition.global.path.length, launch.transition.zh.since], [launchAt, 27, launchAt]);
+  // 中文區's launch night (18:00 to 08:00) was whole by morning: its night, not the hours since the launch.
+  assert.deepEqual([launch.transition.global.since, launch.transition.global.path.length, launch.transition.zh], [launchAt, 27, null]);
   const tile = regionTile(days.global, 'global', null, launchPath(launch, 'global'));
   assert.deepEqual([tile.per, tile.raw, tile.trend], ['上市 27 小時', 286, '20 台在播']);
-  assert.equal(regionTile(days.zh, 'zh', null, launchPath(launch, 'zh')).per, '上市 27 小時');
-  // The worldwide reason ends with which way the hours go; the Chinese day that turned hot says when.
+  const zhTile = regionTile(days.zh, 'zh', null, launchPath(launch, 'zh'));
+  assert.deepEqual([zhTile.per, zhTile.value, zhTile.trend], ['每晚', '230', '最高 4,200 人']);
+  // The worldwide reason ends with which way the hours go; one Chinese night alone is 先觀察, with when it was hot
+  // (the owner, 2026-12-02 22:34: 這遊戲中文區 為何是推薦?).
   assert.deepEqual(globalVerdict(days.global, launch), { group: 'trial', label: '第 3 天後再確認', headline: '第 3 天後再確認',
     reason: '首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 20 台在播。' });
-  assert.equal(chineseVerdict(days.zh, launch).reason, '今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。');
+  assert.deepEqual(chineseVerdict(days.zh, launch), { group: 'trial', label: '只熱了一晚', headline: '先觀察', pulse: true,
+    reason: '昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人；今晚到現在還沒有一小時過 100 人（最近一小時 35 人）。今晚到 4 小時過 100 人就值得開。' });
   // Followed only from the launch: the launch rules decide instead of 剛開始記錄.
   const fresh = rows.filter(row => Date.parse(row.hour) >= launchAt);
   const freshDays = { global: analyzeStreamHeat(fresh, { game, region: 'global', date: '2026-12-02', now: seen, launchAt }) };
@@ -261,22 +265,51 @@ test('before a launch, the latest hour once one of the last 24 reached 450 viewe
   assert.equal(busyHour(rows.slice(0, 2), seen, 'global'), null);
 });
 
-test('the Chinese region needs four hours at 100 viewers in a day', () => {
-  const daily = Array(11).fill(5000);
-  const hot = judge(daily, { zh: (day, hour) => hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 } });
-  assert.deepEqual(hot.zh, { group: 'hot', label: '有熱度', headline: '中文台可以繼續播', reason: '最近每天中文台都有熱度。' });
-  assert.equal(regionTile(hot.days.zh, 'zh').value, '150');
-  // The Chinese tile draws its seven days too: the same 150 every day is a flat line at the bottom.
+test('中文區 needs four hours at 100 viewers in a night, and two hot nights in a row for 值得開', () => {
+  // Nights run from 08:00 (the owner, 2026-12-02 23:12–12-03 00:22); here every evening from 20:00 to 23:00.
+  const daily = Array(11).fill(5000), evening = days => (day, hour) => days(day) && hour >= 20
+    ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 };
+  const hot = judge(daily, { zh: evening(() => true) });
+  assert.deepEqual(hot.zh, { group: 'hot', label: '有熱度', headline: '中文台可以繼續播',
+    reason: '最近每晚都有熱度：昨晚 20:00～23:00 有 4 小時過 100 人，最高 150 人。' });
+  assert.deepEqual([regionTile(hot.days.zh, 'zh').per, regionTile(hot.days.zh, 'zh').value], ['每晚', '150']);
+  // The Chinese tile draws its seven nights too: the same 150 every night is a flat line at the bottom.
   assert.match(regionTile(hot.days.zh, 'zh').spark, /^(\S+,28\.0 ){6}\S+,28\.0$/);
-  const hotOn = days => (day, hour) => days(day) && hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 };
-  assert.equal(judge(daily, { zh: hotOn(day => day !== 8) }).zh.reason, '最近大部分的日子中文台都有熱度。');
-  assert.equal(judge(daily, { zh: hotOn(day => [6, 8, 10].includes(day)) }).zh.reason, '最近有幾天中文台有熱度。');
-  const sporadic = judge(daily, { zh: (day, hour) => hour < 2 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 } });
+  // Confirmed heat holds over one cold night; nights hot one at a time never confirm it.
+  assert.equal(judge(daily, { zh: evening(day => day !== 8) }).zh.reason, '最近大部分的晚上有熱度：昨晚 20:00～23:00 有 4 小時過 100 人，最高 150 人。');
+  assert.deepEqual(judge(daily, { zh: evening(day => [5, 7, 9].includes(day)) }).zh, { group: 'trial', label: '只熱了一晚', headline: '先觀察', pulse: true,
+    reason: '昨晚 20:00～23:00 有 4 小時過 100 人，最高 150 人；今天到現在還沒有一小時過 100 人（最近一小時 10 人）。今晚到 4 小時過 100 人就值得開。' });
+  assert.deepEqual(judge(daily, { zh: evening(day => [5, 8].includes(day)) }).zh, { group: 'skip', label: '只熱過一晚', headline: '中文台先不用排',
+    reason: '中文區只有 11/09 晚上熱過，之後就沒熱度了。' });
+  const sporadic = judge(daily, { zh: (day, hour) => hour >= 22 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 } });
   assert.deepEqual(sporadic.zh, { group: 'skip', label: '零星有熱度', headline: '中文台先不用排',
     reason: '中文台只偶爾有幾個小時比較多人看，還不算有熱度。' });
-  const cooled = judge(daily, { zh: (day, hour) => day < 6 && hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 0, streamer_count: 0 } });
-  assert.deepEqual(cooled.zh, { group: 'cooled', label: '已退燒', headline: '中文台建議收尾或換題',
-    reason: '中文區已經退燒，最近都沒什麼人看。' });
+  const cooled = judge(daily, { zh: (day, hour) => day < 6 && hour >= 20 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 0, streamer_count: 0 } });
+  assert.deepEqual(cooled.zh, { group: 'cooled', label: '已退燒', headline: '中文台建議收尾或換題', reason: '中文區連續 3 晚沒有熱度，已經退燒。' });
+  // Confirmed heat that missed the last night: 先觀察, and how many more cold nights make it cooled.
+  assert.deepEqual(judge(daily, { zh: evening(day => day < 9) }).zh, { group: 'trial', label: '開始降溫', headline: '中文台先暫緩加開', pulse: true,
+    reason: '中文區昨晚沒有熱度，再 2 晚沒熱度就算退燒。' });
+});
+
+test('中文區 calls a night on its own: many channels, a few, or one carrying it; one hot hour after a launch', () => {
+  const daily = Array(11).fill(5000);
+  // Tonight from 08:00 to 12:00 (now), four hours at 100 viewers on channels as given.
+  const tonight = (channels, largest) => (day, hour) => day === 10 && hour >= 8 && hour < 12
+    ? { viewer_count: 300, streamer_count: channels, largest_stream_viewer_count: largest } : { viewer_count: 10, streamer_count: 1 };
+  assert.deepEqual(judge(daily, { zh: tonight(20, 60) }).zh, { group: 'hot', label: '很多台一起播', headline: '中文台值得開',
+    reason: '今天到現在 08:00～11:00 有 4 小時過 100 人，最高 300 人，很多台一起在播，不是靠一兩台撐的。' });
+  assert.deepEqual(judge(daily, { zh: tonight(4, 150) }).zh, { group: 'trial', label: '剛熱起來', headline: '中文台可以先試播一場',
+    reason: '今天到現在 08:00～11:00 有 4 小時過 100 人，最高 300 人，有幾台在播；明晚再熱就值得開。' });
+  assert.deepEqual(judge(daily, { zh: tonight(2, 290) }).zh, { group: 'trial', label: '一兩台在撐', headline: '先觀察', pulse: true,
+    reason: '今天到現在 08:00～11:00 有 4 小時過 100 人，最高 300 人，但人大多在同一台，隔晚不一定還熱。' });
+  // In the 24 hours after a launch one hour is enough.
+  const launched = { release_reference: { date: '2026-11-11', precision: 'day' } };
+  const once = (day, hour) => day === 10 && hour === 10 ? { viewer_count: 3766, streamer_count: 18, largest_stream_viewer_count: 1781 } : { viewer_count: 0, streamer_count: 0 };
+  const rows = hourly(daily, { zh: once }), zhRows = projectRows(rows, 'zh');
+  const launchAt = Date.parse('2026-11-11T00:00:00+08:00');
+  const night = starts => chineseVerdict(analyzeStreamHeat(zhRows, { game: launched, region: 'zh', date: '2026-11-11', now, starts }));
+  assert.deepEqual([night([launchAt]).label, night([launchAt]).reason], ['剛熱起來', '上市當天，今天到現在 10:00 有 1 小時過 100 人（3,766 人），有幾台在播；明晚再熱就值得開。']);
+  assert.equal(night([]).label, '熱度偏低');
 });
 
 test('one verdict shows when both regions agree, both when they differ', () => {

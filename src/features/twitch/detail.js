@@ -174,8 +174,10 @@ export function initTwitchDetail() {
         metaLine = metaOf(anchor);
         $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
       }
+      // 中文區's night after a launch or early play's opening needs one hot hour (stream-heat-model.js chineseNight).
+      const starts = [anchor?.launchAt, earlyAt].filter(Number.isFinite);
       const days = { global: analyzeStreamHeat(globalRows, { game, region: 'global', date, now, launchAt: heatStart(anchor) }),
-        zh: analyzeStreamHeat(zhRows, { game, region: 'zh', date, now, launchAt: heatStart(anchor) }) };
+        zh: analyzeStreamHeat(zhRows, { game, region: 'zh', date, now, launchAt: heatStart(anchor), starts }) };
       const latest = days.global.outlook.latest;
       const launch = { ...launchAdvice({ days: launchDays(globalRows, startAt, now), releaseAt: startAt, now, rows: globalRows,
         fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global.popularAt,

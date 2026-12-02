@@ -137,9 +137,10 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const globalTile = card.locator('.tw-plan-tile[data-region="global"]'), chineseTile = card.locator('.tw-plan-tile[data-region="zh"]');
   await expect(globalTile.locator('strong')).toHaveText('1,400');
   await expect(globalTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 63%');
-  await expect(chineseTile.locator('strong')).toHaveText('200');
-  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 60%');
-  await expect(page.locator('#streamDailyRule')).toContainText('有 4 個小時達 100 人為「有熱度」');
+  // 中文區's nights run from 08:00: the last three (11/08 to 11/10) against the three before.
+  await expect(chineseTile.locator('strong')).toHaveText('250');
+  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 50%');
+  await expect(page.locator('#streamDailyRule')).toContainText('有 4 個小時達 100 人為有熱度');
   // Games without hourly records are listed last, with only the current hour.
   const unrecorded = page.locator('.tw-plan-group[data-group="none"]');
   await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄');

@@ -77,10 +77,10 @@ test('the planning list calls both launches from their first hours', async ({ pa
   await page.goto('stream-planning.html');
   const big = page.locator('.tw-plan-card[data-game="1"]');
   await expect(big).toHaveAttribute('data-group', 'hot');
-  // Both regions agree (five Chinese hours over 100): one advice for the card.
+  // Both regions agree (five Chinese hours over 100 on many channels, the launch's first night): one advice for the card.
   await expect(big.locator('.tw-chip-advice')).toHaveText('值得開');
   // One chip for both regions: its hint gives both (the owner, 2026-12-01 22:28: the reasons on hover).
-  await expect(big.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(/^全球・首日熱門：剛上市就很熱.*\n中文區・有熱度：/s);
+  await expect(big.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(/^全球・首日熱門：剛上市就很熱.*\n中文區・很多台一起播：上市當天，今天到現在 10:00～14:00 有 5 小時過 100 人/s);
   // The launch day: the tiles show its latest hour and each hour since its first viewers (10:00).
   const bigTile = big.locator('.tw-plan-tile[data-region="global"]');
   await expect(bigTile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 5 小時');

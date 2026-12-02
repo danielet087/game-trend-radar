@@ -15,12 +15,16 @@ const healthy = {
     thresholds: { 1000: { reached: 9, likely: 7, likely_reached: 6 } } } } },
   early: { launches: 102, open: 7, hot: { said: 15, right: 15 }, pass: { said: 46, right: 43 }, fail: { said: 34, right: 34 } },
   prelaunch: { followed: 27, plan: { said: 10, hot: 10, lasting: 8 }, wait: { said: 12, hot: 3, lasting: 3 } },
+  chinese: {
+    noon: { nights: 15, from: '2026-11-17', to: '2026-12-01', hotNights: 105, missed: 37, said: { 值得開: { said: 83, right: 68 }, 先觀察: { said: 51, right: 13 } } },
+    evening: { nights: 15, from: '2026-11-17', to: '2026-12-01', hotNights: 105, missed: 27, said: { 值得開: { said: 92, right: 77 } } },
+  },
 };
 const byId = checks => Object.fromEntries(checks.map(check => [check.id, check]));
 
 test('the rules as validated on 11-25 all pass, each with a plain summary and what it was validated on', () => {
   const checks = byId(reviewChecks(healthy));
-  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch']);
+  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night']);
   for (const check of Object.values(checks)) {
     assert.equal(check.status, 'ok', check.id);
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
@@ -30,6 +34,15 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.equal(checks.forecast.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。');
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
   assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「值得試播」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
+  assert.equal(checks.chinese_night.summary, '重播 2026-11-17～2026-12-01 的 15 晚：中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次、當晚有熱度 77 次（84%）；有熱度的 105 晚裡，中午沒標值得開或值得試播的 37 晚。');
+});
+
+test('中文區 needs another look when its 值得開 nights at noon end without heat too often', () => {
+  const chinese = said => byId(reviewChecks({ ...healthy, chinese: { ...healthy.chinese, noon: { ...healthy.chinese.noon, said: { 值得開: said } } } })).chinese_night;
+  assert.equal(chinese({ said: 80, right: 59 }).status, 'watch');
+  assert.equal(chinese({ said: 80, right: 60 }).status, 'ok');
+  assert.equal(chinese({ said: 20, right: 10 }).status, 'few');
+  assert.equal(byId(reviewChecks({ ...healthy, chinese: undefined })).chinese_night.summary, '還沒有中文區的重播。');
 });
 
 test('快上市 needs another look when the launch days it plans miss 3,000 viewers too often', () => {
@@ -63,4 +76,19 @@ test('a rule that drifted past its line needs another look', () => {
   assert.equal(sparse.forecast.status, 'few');
   assert.equal(sparse.forecast.summary, '還沒有預估的回測。');
   assert.equal(REVIEW_RULES.trial.held, 0.65);
+});
+
+test('the Chinese replay asks each night with the pages\' own code and scores it on whether the night ended hot', async () => {
+  const { chineseOutcome } = await import('../scripts/rule_checks.mjs');
+  const HOUR = 3600000, first = Date.parse('2026-11-01T08:00:00+08:00'), end = first + 10 * 24 * HOUR;
+  const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
+  // Ten nights from 11-01 08:00; a hot night has 20:00 to 23:00 at 150 Chinese viewers.
+  const rows = hot => Array.from({ length: 240 }, (_, i) => ({ hour: iso(first + i * HOUR), generated_at: iso(first + i * HOUR + 600000), status: 'observed',
+    viewer_count: 1000, streamer_count: 20, audience_regions: { zh: { viewer_count: hot(Math.floor(i / 24)) && i % 24 >= 12 && i % 24 < 16 ? 150 : 5, streamer_count: 2 } } }));
+  const game = { release_reference: { date: '2026-10-01', precision: 'day' } };
+  const games = [rows(() => true), rows(night => night === 5), rows(() => false)].map(data => ({ game, rows: data, now: end }));
+  const result = chineseOutcome(games, { nights: 5, clocks: [4.5] });
+  assert.deepEqual([result.from, result.to, result.hotNights, result.missed], ['2026-11-06', '2026-11-10', 6, 1]);
+  // Every night hot: 值得開 each noon. One hot night: 先不用排 that noon, 先觀察 the next, then 先不用排. Never hot: left out.
+  assert.deepEqual(result.said, { 值得開: { said: 5, right: 5 }, 先不用排: { said: 4, right: 1 }, 先觀察: { said: 1, right: 0 } });
 });

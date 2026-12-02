@@ -60,45 +60,56 @@ const daily = (date, viewers, missing = []) => Array.from({ length:24 }, (_, hou
   hour:iso(dateStart(date) + hour * 3600000), status:missing.includes(hour) ? 'missing' : 'observed',
   viewer_count:typeof viewers === 'function' ? viewers(hour) : viewers,
 }));
-const heat = (rows, date, options = {}) => analyzeStreamHeat(rows, { game, region:'zh', date, now, ...options });
+// 中文區's days are nights from 08:00 (cooldown-model.js DAY_START_HOURS): the same hours, eight later, and a
+// clock nine hours into the night as `now` is into the day.
+const night = (date, viewers, missing = []) => daily(date, viewers, missing).map(row => ({ ...row, hour:iso(Date.parse(row.hour) + 8 * 3600000) }));
+const nightNow = now + 8 * 3600000;
+const heat = (rows, date, options = {}) => analyzeStreamHeat(rows, { game, region:'zh', date, now:options.region === 'global' ? now : nightNow, ...options });
 const high = hour => [4, 7, 11, 21].includes(hour) ? 100 : 0;
 
-test('Chinese daily heat counts all Taipei hours and separates sustained, sporadic, low and missing days', () => {
+test('a Chinese night counts all its hours from 08:00 and separates sustained, sporadic, low and missing nights', () => {
   const date = '2026-11-10';
-  const warm = heat(daily(date, high), date);
+  const warm = heat(night(date, high), date);
   assert.equal(warm.signal, 'hot');
   assert.equal(warm.hits, 4);
   assert.equal(warm.median, 0);
-  assert.equal(heat(daily(date, h => h === 11 ? 848 : 0), date).signal, 'sporadic');
-  assert.equal(heat(daily(date, 0, [0,1,2]), date).signal, 'low');
-  const ambiguous = heat(daily(date, h => [0,11,23].includes(h) ? 150 : 0, [3,4,5]), date);
+  assert.equal(heat(night(date, h => h === 11 ? 848 : 0), date).signal, 'sporadic');
+  assert.equal(heat(night(date, 0, [0,1,2]), date).signal, 'low');
+  const ambiguous = heat(night(date, h => [0,11,23].includes(h) ? 150 : 0, [3,4,5]), date);
   assert.deepEqual([ambiguous.signal, ambiguous.hits, ambiguous.validHours], ['insufficient',3,21]);
+  // Hours before 08:00 belong to the night before.
+  assert.equal(heat(daily(date, high), date).hits, 2);
 });
 
-test('open Taiwan day becomes hot at the fourth hit and retains its date across timezone boundaries', () => {
-  const date = '2026-11-11';
-  const rows = daily(date, h => [0,2,8,11].includes(h) ? 100 : 0);
-  const morning = heat(rows, date, { now:dateStart(date) + 10 * 3600000 });
+test('an open night becomes hot at the fourth hit and keeps the date it started on', () => {
+  const date = '2026-11-11', start = dateStart(date) + 8 * 3600000;
+  const rows = night(date, h => [0,2,8,11].includes(h) ? 100 : 0);
+  const morning = heat(rows, date, { now:start + 10 * 3600000 });
   assert.deepEqual([morning.signal, morning.hits, morning.validHours], ['pending',3,11]);
-  const noon = heat(rows, date, { now:dateStart(date) + 11 * 3600000 });
+  const noon = heat(rows, date, { now:start + 11 * 3600000 });
   assert.deepEqual([noon.signal, noon.hits, noon.validHours], ['hot',4,12]);
+  // After midnight the night is still the one that started on 11-11.
+  assert.equal(heat(rows, '2026-11-12', { now:start + 18 * 3600000 }).date, '2026-11-11');
   assert.equal(streamHeatDate('2026-11-12', now), '2026-11-11');
   assert.equal(streamHeatDate('2026-02-30', now), '2026-11-11');
 });
 
-test('daily cooldown requires earlier heat and three weak determinate days, pausing short ambiguous gaps', () => {
-  const prior = daily('2026-11-05', high);
-  const weak = [...daily('2026-11-06', 0), ...daily('2026-11-08', h => h === 7 ? 120 : 0), ...daily('2026-11-09', 0)];
-  const shortGap = daily('2026-11-07', 0, [0,1,2,3]);
-  const rows = [...prior, ...shortGap, ...weak, ...daily('2026-11-10', high)];
+test('a Chinese cooldown needs confirmed heat before it and three weak determinate nights, pausing short ambiguous gaps', () => {
+  // Two hot nights in a row confirm the heat.
+  const prior = [...night('2026-11-04', high), ...night('2026-11-05', high)];
+  const weak = [...night('2026-11-06', 0), ...night('2026-11-08', h => h === 7 ? 120 : 0), ...night('2026-11-09', 0)];
+  const shortGap = night('2026-11-07', 0, [0,1,2,3]);
+  const rows = [...prior, ...shortGap, ...weak, ...night('2026-11-10', high)];
   assert.equal(heat(rows, '2026-11-07').signal, 'insufficient');
   assert.equal(heat(rows, '2026-11-08').signal, 'sporadic');
   const cooled = heat(rows, '2026-11-09');
   assert.deepEqual([cooled.signal, cooled.confirmedOn], ['cooled','2026-11-10']);
   assert.equal(heat(rows, '2026-11-10').signal, 'hot');
   assert.equal(heat([...weak, ...shortGap], '2026-11-09').signal, 'low');
-  const longGap = daily('2026-11-07', 0, Array.from({ length:13 }, (_, h) => h));
+  const longGap = night('2026-11-07', 0, Array.from({ length:13 }, (_, h) => h));
   assert.equal(heat([...prior, ...weak, ...longGap], '2026-11-09').signal, 'low');
+  // One hot night alone never starts the count.
+  assert.equal(heat([...prior.slice(24), ...shortGap, ...weak], '2026-11-09').signal, 'low');
 });
 
 test('global daily heat uses the selected closed day median, before the release date too', () => {
@@ -121,11 +132,11 @@ test('the global outlook uses the last completed day before today has closed', (
 });
 
 test('a Chinese fall is listed without a label once both periods reach the same number of hours', () => {
-  const rows = Array.from({ length:6 }, (_, i) => daily(`2026-11-${String(i + 5).padStart(2, '0')}`, hour => {
+  const rows = Array.from({ length:6 }, (_, i) => night(`2026-11-${String(i + 5).padStart(2, '0')}`, hour => {
     if (hour === 21) return 10000;
     return [4,7,11].includes(hour) ? i < 3 ? 400 : 200 : 0;
   })).flat();
-  const open = daily('2026-11-11', 9000);
+  const open = night('2026-11-11', 9000);
   const selected = heat([...rows, ...open], '2026-11-11');
   assert.equal(selected.signal, 'hot');
   // New games fall anyway: a fall is shown as numbers, never labelled.
@@ -141,23 +152,23 @@ test('a Chinese fall is listed without a label once both periods reach the same 
 
 const independentlyMeasured = row => ({ ...row, audience_regions: { zh: { measurement_source: 'helix_language_filter' } } });
 
-test('weekly heat counts closed days, before the release too, and preserves uncertain and fully missing days', () => {
+test('weekly heat counts closed nights, before the release too, and preserves uncertain and fully missing nights', () => {
   const rows = [
-    ...daily('2026-11-04', 1000), ...daily('2026-11-05', high),
-    ...daily('2026-11-06', high, [21]), ...daily('2026-11-07', 0),
-    ...daily('2026-11-09', 0), ...daily('2026-11-10', high), ...daily('2026-11-11', 2000),
+    ...night('2026-11-04', 1000), ...night('2026-11-05', high),
+    ...night('2026-11-06', high, [21]), ...night('2026-11-07', 0),
+    ...night('2026-11-09', 0), ...night('2026-11-10', high), ...night('2026-11-11', 2000),
   ];
   // 11-04 comes before the 11-05 release and still counts as a hot day.
   assert.deepEqual(heat(rows, '2026-11-11').week, { total:7, hot:3, unknown:2 });
   assert.deepEqual(heat(rows, '2026-11-07').week, { total:4, hot:2, unknown:1 });
-  assert.equal(heat(daily('2026-11-11', 1000), '2026-11-11').week, null);
+  assert.equal(heat(night('2026-11-11', 1000), '2026-11-11').week, null);
 });
 
-test('today is compared only against previously published observations for the same hours', () => {
+test('tonight is compared only against previously published observations for the same hours', () => {
   const days = ['2026-11-08', '2026-11-09', '2026-11-10'];
-  const past = days.flatMap(date => daily(date, hour => hour < 6 ? 50 : 1000));
-  const current = daily('2026-11-11', hour => hour < 6 ? 100 : 2000).map((row, hour) => ({
-    ...row, generated_at:iso(Date.parse(row.hour) + (hour < 6 ? 60000 : 6 * 3600000)),
+  const past = days.flatMap(date => night(date, hour => hour < 6 ? 50 : 1000));
+  const current = night('2026-11-11', hour => hour < 6 ? 100 : 2000).map((row, hour) => ({
+    ...row, generated_at:iso(Date.parse(row.hour) + (hour < 6 ? 60000 : 9 * 3600000)),
   }));
   assert.deepEqual(heat([...past, ...current], '2026-11-11').todayChange, { change:50, hours:6 });
   assert.equal(heat([...past, ...current.slice(1)], '2026-11-11').todayChange, null);
