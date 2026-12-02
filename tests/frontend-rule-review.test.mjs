@@ -29,7 +29,7 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.equal(checks.same_age_curve.summary, '用 88 款重算：第 3 天一般剩 34%（網站用 34%）、第 7 天一般剩 16%（網站用 16%）、第 14 天一般剩 8%（網站用 8%）。');
   assert.equal(checks.forecast.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。');
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
-  assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「上市當天可以排」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
+  assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「值得試播」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
 });
 
 test('快上市 needs another look when the launch days it plans miss 3,000 viewers too often', () => {

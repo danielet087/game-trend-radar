@@ -29,15 +29,14 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/data/twitch_series/42/2026-10.json', route => route.fulfill({ json: data.chunk }));
 });
 
-test('all supplementary modes work without changing the original chart, URL, data reads or CSV', async ({ page }) => {
+test('all supplementary modes work without changing the URL, data reads or CSV', async ({ page }) => {
   const failures: string[] = [], dataReads: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
   page.on('request', request => { if (request.url().includes('/data/twitch_series/')) dataReads.push(request.url()); });
-  await page.goto('twitch-game.html?region=global&game=42&metric=streamers&back=view%3Darchive%26q%3DTest#historyStatistics');
+  await page.goto('twitch-game.html?region=global&game=42&back=view%3Darchive%26q%3DTest#historyStatistics');
   const stats = page.locator('#historyStatistics');
   await expect(stats).toBeVisible();
   await expect(stats).toHaveAttribute('data-statistics-mode', 'distribution');
-  await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-metric', 'streamers');
   const originalURL = page.url(), reads = dataReads.length;
   await stats.getByRole('button', { name: '熱度動能', exact: true }).click();
   await expect(stats).toHaveAttribute('data-statistics-mode', 'trend');
@@ -52,7 +51,6 @@ test('all supplementary modes work without changing the original chart, URL, dat
   await stats.getByRole('button', { name: '熱門時段', exact: true }).click();
   await expect(stats).toHaveAttribute('data-statistics-mode', 'hourly');
   await stats.locator('[name="statisticsMetric"]').selectOption('median');
-  await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-metric', 'streamers');
   expect(page.url()).toBe(originalURL);
   expect(dataReads).toHaveLength(reads);
   await expect(page.locator('#historyBack')).toHaveAttribute('href', './stream-planning.html?q=Test&view=archive');
@@ -70,7 +68,7 @@ test('date changes recalculate statistics and retain their independent controls'
   await stats.getByRole('button', { name: '熱度動能', exact: true }).click();
   await page.locator('#moreHistory > summary').click();
   await page.getByRole('button', { name: '24 小時', exact: true }).click();
-  await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-range', '24');
+  await expect(page.locator('#historyStatus')).toContainText('24 個小時');
   await expect(stats).toHaveAttribute('data-statistics-mode', 'trend');
   await expect(stats.locator('#statisticsStatus')).toContainText('需要連續兩個完整');
   await stats.getByRole('button', { name: '常態熱度', exact: true }).click();

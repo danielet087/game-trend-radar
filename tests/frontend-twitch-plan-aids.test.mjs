@@ -129,7 +129,7 @@ test('上市前 activity is the last three days with an hour of 100 viewers, and
   assert.equal(prereleaseCall(activity), 'plan');
   assert.equal(prereleaseCall({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } }), 'wait');
   assert.equal(prereleaseCall({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } }), 'wait');
-  assert.deepEqual(PRE_CALLS, { plan:'上市當天可以排', wait:'上市當天再看' });
+  assert.deepEqual(PRE_CALLS, { plan:'值得試播', wait:'先觀察' });
   const quiet = hours(top + HOUR, 72, () => ({ viewer_count:99, streamer_count:1 }));
   assert.equal(prereleaseActivity(quiet, projectRows(quiet, 'zh'), now), null);
   // An hour collected after `now` does not count.

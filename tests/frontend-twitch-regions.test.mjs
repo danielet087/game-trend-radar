@@ -4,7 +4,7 @@ import { forRegion, DEFAULT_REGION, regionOf } from '../src/features/twitch/audi
 import { select } from '../src/features/twitch/selection.js';
 import { seriesRows, csvRows, detailHref, overviewQuery } from '../src/features/twitch/series.js';
 import { archiveGames } from '../src/features/twitch/archive-model.js';
-import { valueOf, statusOf } from '../src/features/twitch/chart.js';
+import { valueOf, statusOf } from '../src/features/twitch/hour-values.js';
 
 const audience = (median = 100, unknown = 0) => ({
   rule: 'followers_gt_1000_viewers_gte_10_v1', min_followers_exclusive: 1000,

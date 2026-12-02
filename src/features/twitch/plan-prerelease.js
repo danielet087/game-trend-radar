@@ -62,7 +62,7 @@ export function prereleaseActivity(rows, zhRows, now) {
   };
 }
 
-export const PRE_CALLS = Object.freeze({ plan: '上市當天可以排', wait: '上市當天再看' });
+export const PRE_CALLS = Object.freeze({ plan: '值得試播', wait: '先觀察' });
 
 /** A 快上市 card's conclusion: 'plan' when many channels carried its busiest hour, else 'wait' (the launch day's early call decides). */
 export const prereleaseCall = activity => prereleaseTags(activity).includes('broad') ? 'plan' : 'wait';

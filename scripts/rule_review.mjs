@@ -38,7 +38,7 @@ export const BASELINES = Object.freeze({
   curve: '網站的同期曲線是 11-25 用 88 款算的：第 3 天一般剩 34%、第 7 天 16%、第 14 天 8%。',
   forecast: '11-25：回測 47 款，差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。',
   early: '11-26：重播 102 次上市，說首日會過 300 人的 46 次對 43 次，說熱門的 15 次全對，說不到 300 人的 34 次全對；7 次到 24 小時還看不出來。',
-  prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「上市當天可以排」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
+  prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「值得試播」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
 });
 
 const pct = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '—';
@@ -103,13 +103,13 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     baseline: BASELINES.early,
     advice: '說會過關的對不到九成，或說熱門、說不到 300 人的對不到九成五時，提早判斷的門檻要重算。' });
   const plan = prelaunch?.plan, wait = prelaunch?.wait;
-  checks.push({ id: 'prelaunch', title: '快上市：上市當天可以排',
-    rule: `上市前 3 天有一小時 ${E.pass.viewers} 人以上、${E.pass.channels} 台以上（很多台在播）→ 上市當天可以排；其他有人播的 → 上市當天再看`,
+  checks.push({ id: 'prelaunch', title: '快上市：值得試播',
+    rule: `上市前 3 天有一小時 ${E.pass.viewers} 人以上、${E.pass.channels} 台以上（很多台在播）→ 值得試播；其他有人播的 → 先觀察`,
     status: prelaunch ? status(plan.said >= R.prelaunch.min, plan.hot / plan.said < R.prelaunch.hot) : 'few',
-    summary: prelaunch ? `上市前 3 天有追蹤的 ${prelaunch.followed} 次上市：說「上市當天可以排」的 ${plan.said} 款，${plan.hot} 款首日到每天 3,000 人`
+    summary: prelaunch ? `上市前 3 天有追蹤的 ${prelaunch.followed} 次上市：說「值得試播」的 ${plan.said} 款，${plan.hot} 款首日到每天 3,000 人`
       + `（${plan.lasting} 款一週後還有 1,000 人）；其他有人播的 ${wait.said} 款，${wait.hot} 款到。` : '還沒有上市前有追蹤的上市。',
     baseline: BASELINES.prelaunch,
-    advice: '說「上市當天可以排」的首日到每天 3,000 人不到八成時，快上市的門檻要重看。' });
+    advice: '說「值得試播」的首日到每天 3,000 人不到八成時，快上市的門檻要重看。' });
   return checks;
 }
 

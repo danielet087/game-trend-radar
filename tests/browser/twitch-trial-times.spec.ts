@@ -265,10 +265,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await page.locator('[data-history-range="7d"]').click();
   await expect(trend).toContainText('截至 2026/11/11');
   await expect(trend.getByRole('row', { name:/11\/11/ }).getByRole('cell')).toHaveText(['11/11（截至目前）', '100%', '—', '—', '2']);
-  // Seven days draw the daily chart; only the worldwide one has the 3,000 line.
-  await expect(page.locator('#historyChart [data-region="zh"] .tw-chart-threshold-label')).toHaveCount(0);
   await page.locator('#pageRegion [data-region="global"]').click();
-  await expect(page.locator('#historyChart [data-region="global"] .tw-chart-threshold-label')).toHaveText('3,000 人門檻');
   await expect(page.locator('#remainingTrend .tw-remaining-trend')).toHaveCount(0);
   await page.locator('#pageRegion [data-region="zh"]').click();
   await page.locator('#launchCurveGenre').selectOption('Strategy');
