@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
-import { launchAdvice, launchDays, launchAnchor } from '../src/features/twitch/launch-model.js';
+import { heatStart, launchAdvice, launchDays, launchAnchor, launchTransition, sinceLaunch } from '../src/features/twitch/launch-model.js';
 import { launchPeaks } from '../src/features/twitch/launches.js';
-import { adviceOf, chineseVerdict, combineVerdicts, compactCount, extraTags, gameMeta, globalVerdict, lastDays, launchHours, launchMeta, launchPulse,
-  recentHours, regionTile, sortEntries, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
+import { adviceOf, busyHour, chineseVerdict, combineVerdicts, compactCount, extraTags, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
+  launchPath, launchPulse, recentHours, regionTile, sortEntries, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
 import { busiestSlot, channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 
@@ -169,6 +169,70 @@ test('the launch day shows its hours: the tiles and the Chinese region', () => {
   // No Chinese viewers yet, or another stage: the rule's verdict.
   assert.equal(chineseVerdict(zhDay, { stage: 'first', zhEarly: { ...zhEarly, path: [hour(0, 0, 0)] } }).label, '熱度偏低');
   assert.equal(chineseVerdict(zhDay, { stage: 'wait', zhEarly }).label, '熱度偏低');
+});
+
+test('until its first whole day since the launch a region keeps the hours since it', () => {
+  // Like Hela：鼠鼠奇旅 (the owner, 2026-12-02 21:26): followed at 0 from 11/28, launched 12/01 18:00, seen 12/02 20:40.
+  const launchAt = Date.parse('2026-12-01T18:00:00+08:00'), seen = Date.parse('2026-12-02T20:40:00+08:00');
+  const global = [22, 142, 1004, 6064, 5656, 2716, 4928, 4099, 2984, 2404, 2133, 4424, 3201, 3622, 2875, 724, 985, 1027, 608, 606, 501, 81, 118,
+    255, 177, 391, 286];
+  const chinese = [0, 0, 17, 4233, 3710, 160, 228, 180, 217, 337, ...Array(15).fill(0), 23, 35];
+  const rows = [];
+  for (let at = Date.parse('2026-11-28T00:00:00+08:00'); at <= Date.parse('2026-12-02T20:00:00+08:00'); at += HOUR) {
+    const i = (at - launchAt) / HOUR;
+    rows.push({ hour: iso(at), generated_at: iso(at + 600000), status: 'observed', viewer_count: i >= 0 ? global[i] : 0,
+      streamer_count: i >= 0 ? 20 : 0, audience_regions: { zh: { viewer_count: i >= 0 ? chinese[i] : 0, streamer_count: i >= 0 && chinese[i] ? 4 : 0 } } });
+  }
+  const zhRows = projectRows(rows, 'zh'), regions = { global: rows, zh: zhRows };
+  const game = { release_reference: { date: '2026-12-01', precision: 'day' } };
+  const anchor = { kind: 'release', launchAt, startAt: launchAt, basis: 'launch' };
+  const heat = (region, date = '2026-12-02', now = seen) => analyzeStreamHeat(regions[region], { game, region, date, now, launchAt: heatStart(anchor) });
+  const days = { global: heat('global'), zh: heat('zh') };
+  // The launch day counts from 18:00, 6 hours and no whole day; the days of 0 before it are no baseline.
+  const launchDay = days.global.days.find(day => day.date === '2026-12-01');
+  assert.deepEqual([launchDay.validHours, launchDay.median, days.global.afterLaunch, days.global.outlook.comparison], [6, null, 0, null]);
+  // It used to read 0 for the launch day, and 0 against 0 (持平).
+  assert.equal(analyzeStreamHeat(rows, { game, region: 'global', date: '2026-12-02', now: seen }).days.find(day => day.date === '2026-12-01').median, 0);
+  const launch = { ...launchAdvice({ days: launchDays(rows, launchAt, seen), releaseAt: launchAt, now: seen, rows }), anchor };
+  assert.equal(launch.stage, 'wait');
+  launch.transition = launchTransition(launch, regions, days, seen);
+  assert.deepEqual([launch.transition.global.since, launch.transition.global.path.length, launch.transition.zh.since], [launchAt, 27, launchAt]);
+  const tile = regionTile(days.global, 'global', null, launchPath(launch, 'global'));
+  assert.deepEqual([tile.per, tile.raw, tile.trend], ['上市 27 小時', 286, '20 台在播']);
+  assert.equal(regionTile(days.zh, 'zh', null, launchPath(launch, 'zh')).per, '上市 27 小時');
+  // The worldwide reason ends with which way the hours go; the Chinese day that turned hot says when.
+  assert.deepEqual(globalVerdict(days.global, launch), { group: 'trial', label: '第 3 天後再確認', headline: '第 3 天後再確認',
+    reason: '首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 20 台在播。' });
+  assert.equal(chineseVerdict(days.zh, launch).reason, '今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。');
+  // Followed only from the launch: the launch rules decide instead of 剛開始記錄.
+  const fresh = rows.filter(row => Date.parse(row.hour) >= launchAt);
+  const freshDays = { global: analyzeStreamHeat(fresh, { game, region: 'global', date: '2026-12-02', now: seen, launchAt }) };
+  assert.equal(globalVerdict(freshDays.global, { ...launch, transition: launchTransition(launch, { global: fresh, zh: [] }, freshDays, seen) }).group, 'trial');
+  assert.equal(globalVerdict(freshDays.global, { ...launch, transition: null }).label, '剛開始記錄');
+  // Not in the first 24 hours (the launch day's own view), not past 48, not after Early Access, not once each day is whole.
+  assert.equal(launchTransition({ ...launch, stage: 'first' }, regions, days, seen), null);
+  assert.equal(launchTransition(launch, regions, days, launchAt + 48 * HOUR), null);
+  assert.equal(launchTransition({ ...launch, anchor: { ...anchor, kind: 'full_release' } }, regions, days, seen), null);
+  assert.equal(heatStart({ ...anchor, kind: 'full_release' }), null);
+  assert.deepEqual(launchTransition(launch, regions, { global: days.global, zh: { afterLaunch: 1 } }, seen).zh, null);
+  assert.equal(launchTransition(launch, regions, { global: { afterLaunch: 1 }, zh: { afterLaunch: 1 } }, seen), null);
+  // At midnight 12/02 is whole: the day, the busiest hour instead of three days against three across the launch.
+  const midnight = Date.parse('2026-12-03T00:30:00+08:00'), after = heat('global', '2026-12-03', midnight);
+  assert.deepEqual([after.afterLaunch, after.outlook.comparison], [1, null]);
+  assert.deepEqual([regionTile(after, 'global').per, regionTile(after, 'global').trend], ['每天', '最高 4,900 人']);
+  // An hour counts once it is published (ten minutes after it starts here).
+  assert.deepEqual(sinceLaunch(rows, launchAt, launchAt + 2 * HOUR + 600000).path.map(hour => hour.viewers), [22, 142, 1004]);
+});
+
+test('before a launch, the latest hour once one of the last 24 reached 450 viewers (中文區 100)', () => {
+  const seen = Date.parse('2026-12-02T20:40:00+08:00');
+  const row = (ago, viewers, zh = 0) => ({ hour: iso(seen - 40 * 60000 - ago * HOUR), generated_at: iso(seen - 30 * 60000 - ago * HOUR),
+    status: 'observed', viewer_count: viewers, streamer_count: viewers ? 37 : 0, audience_regions: { zh: { viewer_count: zh, streamer_count: zh ? 3 : 0 } } });
+  const rows = [row(30, 9000), row(2, 0), row(1, 3930, 20), row(0, 4472, 120)];
+  assert.deepEqual(busyHour(rows, seen, 'global'), { at: Date.parse('2026-12-02T20:00:00+08:00'), viewers: 4472, channels: 37 });
+  assert.equal(busyHour(projectRows(rows, 'zh'), seen, 'zh').viewers, 120);
+  // An hour from more than a day ago does not count.
+  assert.equal(busyHour(rows.slice(0, 2), seen, 'global'), null);
 });
 
 test('the Chinese region needs four hours at 100 viewers in a day', () => {

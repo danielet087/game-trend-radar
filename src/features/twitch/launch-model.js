@@ -169,6 +169,13 @@ export function launchAnchor(record, rows, now, releaseTimeUtc) {
   return { kind: launch.kind, launchAt, ...launchStart(rows, launchAt, now, { walkBack: launch.kind !== 'full_release' }) };
 }
 
+/**
+ * Where the heat's days count from (stream-heat-model.js `launchAt`): the
+ * launch's start, but not a full release after Early Access, whose game was
+ * played and streamed before it.
+ */
+export const heatStart = anchor => anchor && anchor.kind !== 'full_release' && Number.isFinite(anchor.startAt) ? anchor.startAt : null;
+
 // The week-later forecast. A launch's level over its first 24 (later 48)
 // hours times past launches' ratios of days 7-9 (hours 144-216 after the
 // start) to the same hours: the median ratio gives the estimate, the 10th and
@@ -266,6 +273,24 @@ export function launchForecast(rows, startAt, now, model, { later = false } = {}
 }
 
 /**
+ * Each hour with data from the start until `end`, oldest first ({ at,
+ * viewers, channels, largest }), for the launch's live view. The clock
+ * (上市 N 小時) runs from `since`: the first hour with viewers, as a date
+ * without a time starts at midnight; the worldwide one is passed on to the
+ * Chinese region.
+ */
+export function sinceLaunch(rows, startAt, now, { since = null, end = Infinity } = {}) {
+  const path = [];
+  for (const row of rows || []) {
+    const at = Date.parse(row?.hour), value = observedViewers(row, now);
+    if (value === null || !(at >= startAt && at < end)) continue;
+    path.push({ at, viewers: value, channels: count(row.streamer_count) ?? 0, largest: count(row.largest_stream_viewer_count) });
+  }
+  path.sort((a, b) => a.at - b.at);
+  return { startAt, since: since ?? (path.find(hour => hour.viewers > 0) ?? path[0])?.at ?? startAt, path };
+}
+
+/**
  * The first 24 hours so far, at `now`: the hours with data, their median
  * viewers and channels, and the launch-day call (EARLY_RULES): 'hot' (over
  * 3,000), 'pass' (over 300), 'fail' (under 300) or null while it is unclear.
@@ -273,17 +298,8 @@ export function launchForecast(rows, startAt, now, model, { later = false } = {}
  */
 export function earlyCall(rows, startAt, now, since = null) {
   if (!Number.isFinite(startAt) || !(now >= startAt) || now >= startAt + DAY) return null;
-  // Each hour so far, oldest first, for the launch day's live view (the call reads their medians).
-  const path = [];
-  for (const row of rows || []) {
-    const at = Date.parse(row?.hour), value = observedViewers(row, now);
-    if (value === null || !(at >= startAt && at < startAt + DAY)) continue;
-    path.push({ at, viewers: value, channels: count(row.streamer_count) ?? 0, largest: count(row.largest_stream_viewer_count) });
-  }
-  path.sort((a, b) => a.at - b.at);
-  // The launch day's clock (上市 N 小時) runs from its first hour with viewers: a date without a
-  // time starts at midnight. `since` passes the worldwide one on to the Chinese region.
-  const begin = since ?? (path.find(hour => hour.viewers > 0) ?? path[0])?.at ?? startAt;
+  // The call reads the medians of the hours so far.
+  const { path, since: begin } = sinceLaunch(rows, startAt, now, { since, end: startAt + DAY });
   if (!path.length) return { hours: 0, viewers: null, channels: null, call: null, startAt, since: begin, path };
   const rule = EARLY_RULES, hours = path.length;
   const median = quantile(path.map(hour => hour.viewers), .5), streams = quantile(path.map(hour => hour.channels), .5);
@@ -292,6 +308,30 @@ export function earlyCall(rows, startAt, now, since = null) {
       : median >= rule.pass.viewers && streams >= rule.pass.channels ? 'pass'
         : hours >= rule.failHours && median < rule.fail.viewers ? 'fail' : null;
   return { hours, viewers: median, channels: streams, call, startAt, since: begin, path };
+}
+
+// After the first 24 hours the launch rules read whole days, but the region's
+// first whole Taipei day since the launch can take up to 36 hours (Hela：鼠鼠
+// 奇旅 launched at 18:00: its day had 6 hours, the next one closed at 30). Until
+// it is in, the region keeps the hours since the launch, so the tiles and the
+// reasons say which way it is going (the owner, 2026-12-02 21:26: 滿一天前的
+// 過渡期要有資訊判斷熱度趨勢，不然會跟其他人差一天熱度). Never past two days.
+export const TRANSITION_HOURS = 48;
+
+/**
+ * Each region's hours since the launch ({ global, zh }, sinceLaunch's, null
+ * once that region has a whole day since), from the end of the first 24 hours
+ * until the transition ends; null outside it. `heat` holds both regions'
+ * analyzeStreamHeat with heatStart's `launchAt`.
+ */
+export function launchTransition(launch, rows, heat, now) {
+  const startAt = launch?.anchor?.startAt;
+  if (['first', 'prelaunch'].includes(launch?.stage) || !Number.isFinite(startAt) || heatStart(launch.anchor) === null
+    || !(now >= startAt + DAY) || now >= startAt + TRANSITION_HOURS * HOUR) return null;
+  const global = sinceLaunch(rows.global, startAt, now);
+  const result = { global: heat.global?.afterLaunch === 0 ? global : null,
+    zh: heat.zh?.afterLaunch === 0 ? sinceLaunch(rows.zh, startAt, now, { since: global.since }) : null };
+  return result.global || result.zh ? result : null;
 }
 
 /** Whole 24-hour days since release; a day needs 12 observed hours for a median. */

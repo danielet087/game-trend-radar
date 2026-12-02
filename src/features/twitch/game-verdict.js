@@ -2,7 +2,7 @@ import { node } from './presentation.js';
 import { formatCount as fmt } from './number-format.js';
 import { infoHeading } from './info-notes.js';
 import { CHINESE_DAILY_HEAT_HITS, PEAK_COOLDOWN, cooldownThreshold } from './cooldown-model.js';
-import { FORECAST_RULES, LAUNCH_RULES, PEER_CURVE_BASIS } from './launch-model.js';
+import { FORECAST_RULES, LAUNCH_RULES, PEER_CURVE_BASIS, heatStart } from './launch-model.js';
 import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT, forecastRuleText, launchFlagText } from './launch-advice.js';
 import { currentLaunch, launchPeakText } from './launches.js';
 import { dateStart, dayOf } from './series.js';
@@ -10,7 +10,8 @@ import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { adviceOf, chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, recentHours, shortDate, verdictState } from './trend-verdict.js';
+import { BUSY_HOUR, adviceOf, busyHour, chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, launchPath, recentHours, shortDate,
+  verdictState } from './trend-verdict.js';
 import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 
 // The Twitch game page's top: 現在還值得播嗎 (both regions' verdicts, the
@@ -538,7 +539,8 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const { wrap } = infoHeading('h2', '現在還值得播嗎', { id: 'verdictInfo', label: '怎麼判斷值不值得播', className: 'tw-game-card-head', lines: [
       `全球：到過每天 ${globalLine} 人後，連續 3 天低於 ${globalLine} 人就算退燒；高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 3 天低於自己高峰的 ${share}% 也算。`,
       `中文區：一天裡至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度，1～${hours - 1} 個小時算零星有熱度。`, line,
-      '上市第一天，還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比），格子放最近一小時的人數和在播台數；其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。',
+      '上市後到第一個完整的一天出來之前（最多 2 天），格子放最近一小時的人數和在播台數。上市第一天還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比）；之後走勢接在原因後面。',
+      `還沒上市、但最近 24 小時有一小時到 ${fmt(BUSY_HOUR.global)} 人（中文區 ${fmt(BUSY_HOUR.zh)} 人）時，格子也放最近一小時。其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。`,
       days.global?.popularAt ? null : rules] });
     if (split) wrap.append(node('span', 'tw-split-chip', '兩區建議不同'));
     const regions = node('div', 'tw-verdict-regions');
@@ -548,12 +550,16 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const yesterday = dayOf(state.now - DAY);
     const when = latest ? (latest.date === yesterday ? `昨天（${shortDate(latest.date)}）` : shortDate(latest.date)) : '最近一天';
     const ratio = latest && peak?.value > 0 ? latest.value / peak.value : null;
-    // The launch day: its latest hour and channels, not the days before it (the owner, 2026-12-01 21:39).
-    const launchDay = state.launch?.stage === 'first' ? (region === 'global' ? state.launch.early : state.launch.zhEarly) : null;
-    const hour = launchDay?.path?.at(-1);
+    // From the launch until its first whole day: the latest hour and channels, not the days before it
+    // (the owner, 2026-12-01 21:39 and 2026-12-02 21:26).
+    const launchDay = launchPath(state.launch, region), hour = launchDay?.path?.at(-1);
+    const rows = region === 'global' ? state.rows ?? [] : projectRows(state.rows ?? [], region);
+    // Before the launch, an hour worth streaming while the days had nobody: the latest hour.
+    const busy = !hour && state.launch?.stage === 'prelaunch' && !(latest?.value >= BUSY_HOUR[region]) ? busyHour(rows, state.now, region) : null;
     // Before the first whole day otherwise, the hours of the last day: their middle hour and channels.
-    const sofar = latest || hour ? null : recentHours(region === 'global' ? state.rows : projectRows(state.rows ?? [], region), state.now, state.now - DAY);
+    const sofar = latest || hour || busy ? null : recentHours(rows, state.now, state.now - DAY);
     tiles.append(hour ? tileItem(`${REGION_NAMES[region]}・上市 ${launchHours(launchDay)} 小時`, `${fmt(hour.viewers)} 人`, `${fmt(hour.channels)} 台在播`)
+      : busy ? tileItem(`${REGION_NAMES[region]}・最近一小時`, `${fmt(busy.viewers)} 人`, `${fmt(busy.channels)} 台在播`)
       : sofar ? tileItem(`${REGION_NAMES[region]}・每小時`, `約 ${people(sofar.viewers)}`, `${fmt(Math.round(sofar.channels))} 台在播`)
         : tileItem(`${when}${REGION_NAMES[region]}`, latest ? `約 ${people(latest.value)}` : '—',
           ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`));
@@ -635,12 +641,16 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
 
   function renderDaily() {
     const { days, record } = state, day = days[region];
-    const points = closedDays(day, region);
-    const first = points.findIndex(item => item.value !== null);
-    const closed = first < 0 ? [] : points.slice(first);
     const current = currentLaunch(record, state.now), launch = current?.date ?? null;
+    // Days nobody watched before the launch are not drawn (a game followed before its release had a row
+    // of 0: Hela：鼠鼠奇旅, 2026-12-02), and once launched only the days since count as whole days.
+    const startAt = heatStart(state.launch?.anchor), from = Number.isFinite(startAt) ? dayOf(startAt) : launch;
+    const points = closedDays(day, region);
+    const first = points.findIndex(item => item.value !== null && !(from && item.date < from && item.value === 0));
+    const closed = first < 0 ? [] : points.slice(first);
+    const whole = Number.isFinite(startAt) && startAt <= state.now ? closed.filter(item => item.date >= from).length : closed.length;
     // Until two whole days exist (the launch days, a game just picked up), every hour of the last two days.
-    const hourly = closed.length < 2 ? hourlyPoints(state.rows, region, state.now) : null;
+    const hourly = whole < 2 ? hourlyPoints(state.rows, region, state.now) : null;
     // 每小時 works whatever the days hold, so a region with fewer whole days keeps the chosen view.
     if (view.unit === 'hourly') { renderHours(day, closed, launch); restoreFocus(); return; }
     const shown = hourly ?? closed;
@@ -649,7 +659,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const gap = known.some((i, n) => n > 0 && i > known[n - 1] + 1)
       ? `中間沒有資料的${hourly ? '小時' : '日子'}（那段時間沒在追蹤，或沒收到資料）用淡色點線接起來。` : null;
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: hourly ? [
-      '還沒有兩個完整的一天，先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。',
+      '還沒有兩個完整的一天（上市後的才算），先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。上市前沒人看的日子不畫。',
       `虛線是熱門線：全球每天 ${globalLine} 人；中文區一天要有 ${hours} 個小時過 ${zhLine} 人。`, gap] : [
       '每天約多少人在看：一天裡每小時同時觀看人數的中間值。', `虛線是熱門線：全球每天 ${globalLine} 人。`,
       `切到中文區時只算中文直播，取一天裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`, gap,
