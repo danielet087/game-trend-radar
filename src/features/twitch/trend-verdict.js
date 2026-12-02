@@ -84,9 +84,18 @@ function dateText(date, today) {
   return date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : date.replaceAll('-', '/');
 }
 
-/** "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始" or "還沒上市・01/20 上市". */
-export function launchMeta(record, date) {
-  const launches = gameLaunches(record), at = dateStart(date);
+// While early play is open before the launch (launch-model.js launchAnchor,
+// kind 'early_play'), the launch it stands in for: 「12/04 上市」.
+function openedEarly(record, date, anchor) {
+  if (anchor?.kind !== 'early_play') return null;
+  const launches = gameLaunches(record), official = launches ? launches.earlyAccess : record?.release_reference;
+  return Number.isFinite(dateStart(official?.date)) ? `${dateText(official.date, date)} ${launches ? '開始搶先體驗' : '上市'}` : null;
+}
+
+/** "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 上市". */
+export function launchMeta(record, date, anchor = null) {
+  const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
+  if (early) return `提前玩中・${early}`;
   if (launches) {
     const { earlyAccess, fullRelease } = launches;
     if (fullRelease && at >= dateStart(fullRelease.date))
@@ -100,10 +109,11 @@ export function launchMeta(record, date) {
   return `上市第 ${launchDay(date, reference.date)} 天・${dateText(reference.date, date)} 上市`;
 }
 
-/** The game page's line under the title: "Steam 11/16 上市・今天第 10 天". */
-export function gameMeta(record, date) {
+/** The game page's line under the title: "Steam 11/16 上市・今天第 10 天", in early play "Steam 12/04 上市・提前玩中". */
+export function gameMeta(record, date, anchor = null) {
   const store = (record?.release_reference?.source ?? '').split(/\s+/)[0], prefix = store ? `${store} ` : '';
-  const launches = gameLaunches(record), at = dateStart(date);
+  const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
+  if (early) return `${prefix}${early}・提前玩中`;
   if (launches) {
     const { earlyAccess, fullRelease } = launches;
     if (fullRelease && at >= dateStart(fullRelease.date))
@@ -143,13 +153,17 @@ function popularVerdict(day, outlook) {
   }
 }
 
+/** What the launch rules count from: 上市, or 提前玩 while early play stands in for the launch (launch-model.js launchAnchor). */
+export const launchWord = anchor => anchor?.kind === 'early_play' ? '提前玩' : '上市';
+
 /**
  * A region's hours since the launch while they stand in for its days: the
- * launch day's (earlyCall), then until its first whole day (launchTransition).
+ * launch day's (earlyCall), then until its first whole day (launchTransition),
+ * with the `word` their clock goes by (launchWord).
  */
 export function launchPath(launch, region) {
-  if (launch?.stage === 'first') return (region === 'zh' ? launch.zhEarly : launch.early) ?? null;
-  return launch?.transition?.[region] ?? null;
+  const path = launch?.stage === 'first' ? (region === 'zh' ? launch.zhEarly : launch.early) : launch?.transition?.[region];
+  return path ? { ...path, word: launchWord(launch.anchor) } : null;
 }
 
 /** 上市 N 小時: the launch day's hours up to its latest record, from its first hour with viewers. */
@@ -176,13 +190,16 @@ const carried = (hour, region) => region === 'zh'
  */
 export function launchPulse(early, region = 'global') {
   const path = early?.path ?? [], area = region === 'zh' ? '中文區' : '';
-  if (!path.length) return { label: '剛上市', reason: `剛上市，${area}還沒有每小時的紀錄。`, direction: null };
+  // Early play's clock says 提前玩 (launchPath).
+  const word = early?.word ?? '上市', fresh = word === '上市' ? '剛上市' : '剛開放';
+  if (!path.length) return { label: fresh, reason: `${word === '上市' ? '剛上市' : '提前玩剛開放'}，${area}還沒有每小時的紀錄。`, direction: null };
   const last = path.at(-1), hours = launchHours(early);
-  if (path.every(hour => hour.viewers < 1)) return { label: '還沒人播', reason: `上市 ${hours} 小時，${area}還沒有人在播。`, direction: null };
-  const shown = path.slice(-4).map(hour => hourCount(hour.viewers)).join(' → ');
+  if (path.every(hour => hour.viewers < 1)) return { label: '還沒人播', reason: `${word} ${hours} 小時，${area}還沒有人在播。`, direction: null };
+  // 「1.1 萬人」, 「4,433 人」.
+  const shown = path.slice(-4).map(hour => hourCount(hour.viewers)).join(' → '), unit = shown.endsWith('萬') ? '人' : ' 人';
   const channels = `${formatCount(last.channels)} 台在播`;
-  if (path.length === 1) return { label: '剛上市', reason: `上市 ${hours} 小時，${area}這一小時 ${shown} 人、${channels}。`, direction: null };
-  const steps = `上市 ${hours} 小時，${area}${path.length > 4 ? '最近 4 小時' : '每小時'} ${shown} 人`;
+  if (path.length === 1) return { label: fresh, reason: `${word} ${hours} 小時，${area}這一小時 ${shown}${unit}、${channels}。`, direction: null };
+  const steps = `${word} ${hours} 小時，${area}${path.length > 4 ? '最近 4 小時' : '每小時'} ${shown}${unit}`;
   if (carried(last, region)) {
     return { label: '一兩台在撐', reason: `${steps}，但現在只有 ${channels}，人數大多是一兩台大實況主帶起來的。`, direction: null };
   }
@@ -194,10 +211,11 @@ export function launchPulse(early, region = 'global') {
 // The launch day, from the hours so far (EARLY_RULES); the first 24 hours
 // decide once they are over. Until the hours call it, where it stands.
 function earlyVerdict(early) {
+  const opened = early?.word === '提前玩', start = opened ? '提前玩一開放' : '剛上市';
   switch (early?.hours >= EARLY_RULES.minHours ? early.call : null) {
-    case 'hot': return verdict('hot', '首日熱門', '剛上市就很熱，而且很多台一起在播，不是靠一兩台撐的。', '值得開');
-    case 'pass': return verdict('trial', '首日大概過關', '剛上市就有一定人氣，也有不少台在播，第 3 天再決定要不要長播。', '可以先試播一場');
-    case 'fail': return verdict('skip', '先不用排', '上市好幾個小時都沒什麼人看，首日大概過不了關。');
+    case 'hot': return verdict('hot', '首日熱門', `${start}就很熱，而且很多台一起在播，不是靠一兩台撐的。`, '值得開');
+    case 'pass': return verdict('trial', '首日大概過關', `${start}就有一定人氣，也有不少台在播，第 3 天再決定要不要長播。`, '可以先試播一場');
+    case 'fail': return verdict('skip', '先不用排', `${opened ? '提前玩開放' : '上市'}好幾個小時都沒什麼人看，首日大概過不了關。`);
     default: {
       const pulse = launchPulse(early, 'global');
       return { ...verdict('trial', pulse.label, pulse.reason, '先觀察'), pulse: true };
@@ -231,7 +249,7 @@ function smallVerdict(outlook, launch) {
     case 'wait':
       return verdict('trial', '第 3 天後再確認', '首日過了第一關，第 3 天還有人看就值得試播。');
     case 'first':
-      return earlyVerdict(launch.early);
+      return earlyVerdict(launchPath(launch, 'global'));
     case 'prelaunch':
       return verdict('skip', '還沒上市', '還沒上市，上市後先看首日人氣。', '等上市後再看');
     default:
@@ -246,7 +264,7 @@ function smallVerdict(outlook, launch) {
  * (the owner, 2026-12-02 22:34: 快上市標籤也要統一標籤作法 不要另外獨立).
  * The rule is plan-prerelease.js prereleaseCall's: an hour of 450 viewers on
  * 15 channels (EARLY_RULES.pass) is 值得試播; otherwise 先觀察 until the
- * launch day's early call.
+ * launch day's early call, from the first hour of the launch or early play.
  */
 export function prereleaseVerdict(activity) {
   const { viewers, channels } = activity.peak, rule = EARLY_RULES.pass;
@@ -254,8 +272,8 @@ export function prereleaseVerdict(activity) {
     return verdict('trial', '上市前就很多台在播', '上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。', '上市當天值得排');
   }
   return viewers >= rule.viewers
-    ? { ...verdict('trial', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市滿 3 小時會先判斷首日。', '先觀察'), pulse: true }
-    : { ...verdict('trial', '人還不多', '上市前看的人還不多；上市滿 3 小時會先判斷首日。', '先觀察'), pulse: true };
+    ? { ...verdict('trial', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市或提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true }
+    : { ...verdict('trial', '人還不多', '上市前看的人還不多；上市或提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true };
 }
 
 /** Worldwide verdict from the heat analysis and the launch rules. */
@@ -267,7 +285,7 @@ export function globalVerdict(day, launch) {
   if (!day?.outlook) return UNKNOWN;
   // Until the first whole day since the launch (launchTransition), the launch rules decide and the reason
   // ends with which way the hours since the launch go.
-  const transition = launch?.transition?.global;
+  const transition = launch?.stage === 'first' ? null : launchPath(launch, 'global');
   if (!started(day) && !day.popularAt && !transition && !launch?.stage?.match?.(/^(first|prelaunch)$/)) return STARTING;
   const result = day.popularAt ? popularVerdict(day, day.outlook) : smallVerdict(day.outlook, launch);
   if (!transition?.path.length) return result;
@@ -368,7 +386,7 @@ export function lastDays(day, region, count = 7) {
 export function regionTile(day, region, hours = null, early = null) {
   const last = early?.path?.at(-1);
   if (last) {
-    return { per: `上市 ${launchHours(early)} 小時`, hourly: true, value: compactCount(last.viewers), raw: last.viewers,
+    return { per: `${early.word ?? '上市'} ${launchHours(early)} 小時`, hourly: true, value: compactCount(last.viewers), raw: last.viewers,
       trend: `${formatCount(last.channels)} 台在播`, direction: null, change: null,
       spark: sparkPoints(early.path.map(hour => hour.viewers), SPARK_MIN_SPAN[region] ?? 0) };
   }
@@ -437,7 +455,7 @@ export function extraTags(launch, global) {
 // Within a group: stronger labels first, then the busier games.
 const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 回到高檔: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
   值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
-  剛上市: 4, 還沒人播: 4, 開始降溫: 4 };
+  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4 };
 
 /** Sort entries ({ verdict, tile }) inside a group by advice, viewers or the recent change. */
 export function sortEntries(entries, sort, region) {

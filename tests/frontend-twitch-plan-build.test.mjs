@@ -4,7 +4,8 @@ import { buildPlan, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { analyzeGame, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { analyzeGame, earlyStarts, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { adviceOf } from '../src/features/twitch/trend-verdict.js';
 
 // The hourly deploy's 開台選題 list (scripts/build_twitch_plan.mjs) on
 // 2026-11-30 13:30 Taiwan time, from hourly records since 11-20.
@@ -116,4 +117,43 @@ test('the monthly review counts the launch days 快上市 would have planned and
     { kind:'release', launchAt, rows:rows(() => [0, 0], 4000, 1500).filter(row => Date.parse(row.hour) >= launchAt) },
   ];
   assert.deepEqual(prelaunchOutcome(launches), { followed:3, plan:{ said:1, hot:1, lasting:1 }, wait:{ said:1, hot:0, lasting:0 } });
+});
+
+test('a game whose early play has opened leaves 快上市 and is judged from the opening', () => {
+  // Like Warhammer 40,000: Dawn of War IV (the owner, 2026-12-02 23:39): early play from 12/05 00:00, launch 12/08.
+  const opening = taipei('2026-12-05T00:00:00'), from = taipei('2026-12-02T00:00:00'), appid = '2272360';
+  const busy = { [taipei('2026-12-04T23:00:00')]:[1719, 36], [opening]:[10507, 137], [opening + HOUR]:[28099, 446], [opening + 2 * HOUR]:[33053, 509] };
+  const index = (viewers = true) => {
+    const months = {}, hours = {};
+    for (let at = from; at <= opening + 2 * HOUR; at += HOUR) {
+      const [viewer_count, streamer_count] = viewers ? busy[at] ?? [0, 0] : [0, 0];
+      months[stamp(at)] = stamp(at + 600000);
+      hours[stamp(at)] = { generated_at:stamp(at + 600000), viewer_count, streamer_count, streamer_counts_above_viewers:[0, 0, 0, 0], audience_regions:{ zh:zh(0, 0) } };
+    }
+    const record = { name:'提前玩遊戲', display_name:'提前玩遊戲', archive_eligible:true, tracking_status:'active', months:['2026-12'],
+      first_hour:stamp(from), last_hour:stamp(opening + 2 * HOUR),
+      release_reference:{ date:'2026-12-08', precision:'day', source:'Steam 台灣商店', steam_appid:appid } };
+    return { index:{ schema_version:1, timezone:'Asia/Taipei', generated_at:generated, months:{ '2026-12':months }, games:{ '9':record } },
+      chunks:{ '2026-12':{ schema_version:1, timezone:'Asia/Taipei', game_id:'9', month:'2026-12', projection:'stream_heat_v2', hours } }, record };
+  };
+  const facts = { schema_version:1, games:{ [appid]:{ checked_at:'2026-12-04T00:00:00Z',
+    advance_access:{ starts_at:'2026-12-04T16:00:00Z', editions:['提前玩遊戲 Commander Edition'] } } } };
+  const early = earlyStarts(facts);
+  assert.deepEqual([...early], [[appid, opening]]);
+  assert.deepEqual([...earlyStarts(null)], []);
+  const times = new Map([[appid, '2026-12-07T16:00:00Z']]);
+  const judge = (now, early, viewers) => analyzeGame({ id:'9', ...index(viewers), upcoming:true, date:'2026-12-05', now, times, early });
+  // Before the opening it is 快上市.
+  const before = judge(taipei('2026-12-04T23:30:00'), early);
+  assert.deepEqual([before.state, before.plan.launch.stage, adviceOf(before.plan.verdicts.global)], ['ready', 'prelaunch', '值得試播']);
+  assert.ok(before.plan.pre);
+  // From the opening it is judged as a launch day among the others, by 提前玩 hours.
+  const open = judge(opening + 2.5 * HOUR, early);
+  assert.deepEqual([open.state, open.plan.pre, open.plan.launch.stage], ['ready', null, 'first']);
+  assert.deepEqual([adviceOf(open.plan.verdicts.global), open.plan.verdicts.global.label], ['值得開', '首日熱門']);
+  assert.equal(open.plan.tiles.global.per, '提前玩 3 小時');
+  assert.deepEqual(storedPlan(open.plan).launch, { stage:'first', anchor:{ startAt:opening, kind:'early_play', releaseAt:taipei('2026-12-08T00:00:00') } });
+  // Without store facts it stays 快上市, and nobody streaming it keeps it hidden, as before its release.
+  assert.ok(judge(opening + 2.5 * HOUR, null).plan.pre);
+  assert.equal(judge(opening + 2.5 * HOUR, early, false).state, 'hidden');
 });

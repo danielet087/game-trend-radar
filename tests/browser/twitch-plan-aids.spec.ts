@@ -109,10 +109,10 @@ function planningFiles(): Record<string, unknown> {
 }
 
 // The list as the hourly deploy publishes it at the page's 13:30 (the deploy's own script on these files).
-function publishedPlan() {
+function publishedPlan(files = planningFiles()) {
   const dir = mkdtempSync(join(tmpdir(), 'radar-plan-'));
   try {
-    for (const [name, json] of Object.entries(planningFiles())) {
+    for (const [name, json] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       writeFileSync(join(dir, name), JSON.stringify(json));
     }
@@ -122,12 +122,12 @@ function publishedPlan() {
 }
 
 // Without a published list (plan), the page works today's list out itself.
-async function mockPlanning(page: Page, { plan = null }: { plan?: unknown } = {}) {
+async function mockPlanning(page: Page, { plan = null, files = planningFiles() }: { plan?: unknown, files?: Record<string, unknown> } = {}) {
   await page.clock.setFixedTime(new Date('2026-11-30T13:30:00+08:00'));
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route('**/data/twitch_steam_mapping.json', route => route.fulfill({ status: 404, body: '{}' }));
   await page.route('**/data/twitch_plan.json', route => plan ? route.fulfill({ json: plan }) : route.fulfill({ status: 404, body: '{}' }));
-  for (const [name, json] of Object.entries(planningFiles())) await page.route(`**/data/${name}`, route => route.fulfill({ json }));
+  for (const [name, json] of Object.entries(files)) await page.route(`**/data/${name}`, route => route.fulfill({ json }));
 }
 
 test('each card ranks 我的台 in its slot, the list can put the best places first, and the game page shares the setting', async ({ page }) => {
@@ -308,6 +308,46 @@ test('快上市 lists the games streamed before their release with one conclusio
   await page.locator('#verdictFilters [data-group="pre"]').click();
   await expect(page).toHaveURL(/group=pre/);
   await expect(page.locator('.tw-plan-group')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('once its early play opens, a game leaves 快上市 and is judged from the opening, on the list and the game page', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // 上市前大作's deluxe edition opened at 02:00 today, its busiest hour (the owner, 2026-12-02 23:39: 提前開玩的第一天
+  // 第一個小時就會有數據，這時候也要開始給使用者建議). Worked out on the page, then from the published list.
+  const files = planningFiles();
+  (files['store_facts.json'] as { games: Record<string, { advance_access: { starts_at: string } }> }).games['88010'].advance_access.starts_at = '2026-11-29T18:00:00Z';
+  for (const plan of [null, publishedPlan(files)]) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await mockPlanning(page, { plan, files });
+    await page.goto('stream-planning.html');
+    const card = page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card[data-game="10"]');
+    await expect(card).toHaveCount(1);
+    await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.tw-plan-group')).toHaveCount(3);
+    expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'none']);
+    await expect(card.locator('.tw-plan-meta')).toHaveText('提前玩中・12/03 上市');
+    await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版 已經可以播（11/30 02:00 起）');
+    // Twelve hours of a median 1,000 viewers on 50 channels: the launch-day call, by 提前玩 hours; it came from 快上市.
+    await expect(card.locator('.tw-plan-mark')).toHaveText('今天新進');
+    const global = card.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip');
+    await expect(global).toHaveText('值得試播');
+    await expect(card.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
+    await global.hover();
+    await expect(card.locator('.tw-plan-region[data-region="global"] .tw-chip-tip')).toHaveText(/^首日大概過關：提前玩一開放就有一定人氣/);
+    await expect(card.locator('.tw-plan-tile .tw-plan-tile-label')).toHaveText(['全球・提前玩 12 小時', '中文區・提前玩 12 小時']);
+    // The ticker keeps it, open now and listed.
+    const early = page.locator('#planEarlyPlay');
+    await early.locator('.flip-ticker-more').click();
+    expect(await early.locator('dialog .early-row').evaluateAll(rows => rows.map(row => [row.querySelector('.early-row-name')?.textContent,
+      [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|')]))).toEqual([
+      ['上市前大作', '現在就能播'], ['高級版先玩', '7 天後開放|還沒人播']]);
+    await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
+  }
+  // The game page says the same.
+  await page.locator('.tw-plan-card[data-game="10"]').getByRole('link', { name: '詳細分析（上市前大作）', exact: true }).click();
+  await expect(page.locator('#gameMeta')).toHaveText(/^Steam 12\/03 上市・提前玩中/);
+  await expect(page.locator('#verdictPanel .tw-verdict-tiles dt').first()).toHaveText('全球・提前玩 12 小時');
   expect(errors).toEqual([]);
 });
 

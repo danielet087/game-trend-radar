@@ -29,10 +29,16 @@ export const LAUNCH_RULES = Object.freeze({
 // 450 viewers on 15 channels one over 300 (43 of 46); with six hours, a
 // median under 150 viewers called one under 300 (34 of 34). Channels count
 // because right after a launch one big streamer can carry the total: ALYSSA
-// had 11,593 viewers on four channels and a first day of 41. Recompute with
+// had 11,593 viewers on four channels and a first day of 41. From 2026-12-03
+// the call starts with the first hour (the owner, 2026-12-02 23:39: 上市第一
+// 個小時就有數據，這時候就要開始給建議): over 111 launches with a known first
+// day, asked every half past, the first hour on called 首日熱門 right 10 times
+// in 11 (the miss had 2,915) and 首日大概過關 51 in 55, about two hours
+// earlier, against 17 in 17 and 45 in 49 with three hours; as many calls (14)
+// were later taken back either way. Recompute with
 // scripts/backtest_launch_advice.mjs before changing them.
 export const EARLY_RULES = Object.freeze({
-  minHours: 3, failHours: 6,
+  minHours: 1, failHours: 6,
   hot: { viewers: 6000, channels: 150 },
   pass: { viewers: 450, channels: 15 },
   fail: { viewers: 150 },
@@ -158,14 +164,31 @@ export function launchStart(rows, launchAt, now, { walkBack = true } = {}) {
   return startAt === null ? base : { startAt, basis: 'pre_launch' };
 }
 
+// Early play (Steam Advance Access, `advance_access.starts_at` in
+// data/store_facts.json): buyers of an edition play, and stream, before the
+// launch. From its opening hour until the launch, the launch rules count from
+// the opening as if it were the launch (the owner, 2026-12-02 23:39: 提前開玩
+// 的第一天第一個小時就會有數據，這時候也要開始給使用者建議; Warhammer 40,000:
+// Dawn of War IV had 33,000 viewers on 509 channels two hours after its early
+// play opened, three days before its launch). The launch then judges its own
+// first day, and 24 hours on launchStart may take its days back to the
+// opening, as for any launch streamed before. Not for a full release after
+// Early Access, and never more than START_RULES.days before the launch.
+
 /**
  * The launch the launch rules count from at `now` (an Early Access game's
- * full release is a launch of its own), its instant, and where its days start.
+ * full release is a launch of its own; `earlyAt`, early play's opening, while
+ * it is open before the launch), its instant, and where its days start. Early
+ * play's anchor is kind 'early_play' with the launch's own instant as
+ * `releaseAt`.
  */
-export function launchAnchor(record, rows, now, releaseTimeUtc) {
+export function launchAnchor(record, rows, now, releaseTimeUtc, earlyAt = null) {
   const launch = currentLaunch(record, now);
   const launchAt = launch ? launchInstant(launch, releaseTimeUtc) : null;
   if (!Number.isFinite(launchAt)) return null;
+  const opening = Number.isFinite(earlyAt) ? earlyAt - earlyAt % HOUR : NaN;
+  if (launch.kind !== 'full_release' && opening < launchAt && launchAt - opening <= START_RULES.days * DAY && now >= opening && now < launchAt)
+    return { kind: 'early_play', launchAt: opening, releaseAt: launchAt, ...launchStart(rows, opening, now) };
   return { kind: launch.kind, launchAt, ...launchStart(rows, launchAt, now, { walkBack: launch.kind !== 'full_release' }) };
 }
 

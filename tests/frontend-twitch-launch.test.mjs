@@ -64,8 +64,9 @@ const opening = hours => hours.map(([viewers, channels], hour) => ({ hour: iso(r
   generated_at: iso(release + hour * HOUR + 600000), status: 'observed', viewer_count: viewers, streamer_count: channels }));
 const callAfter = (hours, at = hours.length) => earlyCall(opening(hours), release, release + at * HOUR);
 
-test('the launch day calls the first day from three hours of viewers and channels', () => {
-  assert.deepEqual(EARLY_RULES, { minHours: 3, failHours: 6, hot: { viewers: 6000, channels: 150 }, pass: { viewers: 450, channels: 15 }, fail: { viewers: 150 } });
+test('the launch day calls the first day from its first hour of viewers and channels', () => {
+  // From the first hour (the owner, 2026-12-02 23:39; three hours until then).
+  assert.deepEqual(EARLY_RULES, { minHours: 1, failHours: 6, hot: { viewers: 6000, channels: 150 }, pass: { viewers: 450, channels: 15 }, fail: { viewers: 150 } });
   const summary = early => early && { hours: early.hours, viewers: early.viewers, channels: early.channels, call: early.call };
   assert.deepEqual(summary(callAfter([[500, 20], [600, 25], [450, 15]])), { hours: 3, viewers: 500, channels: 20, call: 'pass' });
   // Each hour so far, oldest first, and the hour its clock (上市 N 小時) starts: the first with viewers.
@@ -74,8 +75,10 @@ test('the launch day calls the first day from three hours of viewers and channel
   assert.equal(climbing.since, climbing.path[1].at);
   assert.equal(earlyCall(opening([[0, 0], [5, 1]]), release, release + 3 * HOUR, release - HOUR).since, release - HOUR);
   assert.equal(callAfter([[7000, 200], [9000, 190], [6500, 160]]).call, 'hot');
-  // Two hours are too few, however busy.
-  assert.equal(callAfter([[9000, 300], [9000, 300]]).call, null);
+  // One hour is enough; none is not.
+  assert.equal(callAfter([[9000, 300]]).call, 'hot');
+  assert.equal(callAfter([[500, 20]]).call, 'pass');
+  assert.equal(callAfter([[9000, 300]], 0.05).call, null);
   // One big streamer is not heat: thousands of viewers on a few channels.
   const carried = callAfter([[11593, 4], [13055, 11], [4433, 10]]);
   assert.deepEqual([carried.call, carried.viewers, carried.channels], [null, 11593, 10]);
@@ -84,7 +87,7 @@ test('the launch day calls the first day from three hours of viewers and channel
   assert.equal(callAfter(quiet).call, null);
   assert.equal(callAfter([...quiet, [70, 4]]).call, 'fail');
   // Only hours published by `now` count; nothing before the release or after its first day.
-  assert.deepEqual(summary(callAfter([[500, 20], [600, 25], [450, 15]], 2.05)), { hours: 2, viewers: 550, channels: 22.5, call: null });
+  assert.deepEqual(summary(callAfter([[500, 20], [600, 25], [300, 10]], 2.05)), { hours: 2, viewers: 550, channels: 22.5, call: 'pass' });
   assert.equal(earlyCall(opening([[500, 20]]), release, release - HOUR), null);
   assert.equal(earlyCall(opening([[500, 20]]), release, release + 24 * HOUR), null);
   assert.deepEqual(earlyCall([], release, release + HOUR), { hours: 0, viewers: null, channels: null, call: null, startAt: release, since: release, path: [] });

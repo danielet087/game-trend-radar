@@ -4,6 +4,8 @@ import { fullSeriesRows } from './series.js';
 import { steamAppOf } from './launch-model.js';
 import { combineVerdicts } from './trend-verdict.js';
 import { planGame } from './plan-game.js';
+import { prereleaseActivity } from './plan-prerelease.js';
+import { storeFacts } from '../detail/store.js';
 
 // 開台選題's list, worked out once each hour: scripts/build_twitch_plan.mjs
 // runs this in the deploy (pages-deploy.yml) and publishes
@@ -41,11 +43,26 @@ export function releaseTimes(snapshot) {
   return new Map((snapshot?.public_catalog?.games || []).map(raw => [String(raw.appid), raw.release_time_utc]));
 }
 
-/** One game's analysis from its hourly chunks: hidden when it is before its release and nobody streams it. */
-export function analyzeGame({ id, record, index, chunks, upcoming = false, date, now, times, compare = false }) {
-  const rows = fullSeriesRows(index, chunks, id);
-  const plan = planGame(record, rows, { date, now, releaseTime: times.get(steamAppOf(record) ?? ''), compare });
-  return { state: upcoming && !plan.pre ? 'hidden' : 'ready', plan };
+/** Early play's openings (Steam Advance Access) by AppID, from data/store_facts.json. */
+export function earlyStarts(document) {
+  const games = document?.games && typeof document.games === 'object' ? Object.keys(document.games) : [];
+  return new Map(games.flatMap(appid => {
+    const at = storeFacts(document, appid)?.advanceAccess?.startsAt;
+    return Number.isFinite(at) ? [[appid, at]] : [];
+  }));
+}
+
+/**
+ * One game's analysis from its hourly chunks. Before its release a game is
+ * listed once streamed (an hour of 100 viewers in the last three days): in
+ * 快上市, or among the others once its early play has opened (`early`, from
+ * earlyStarts); otherwise it is hidden.
+ */
+export function analyzeGame({ id, record, index, chunks, upcoming = false, date, now, times, early = null, compare = false }) {
+  const rows = fullSeriesRows(index, chunks, id), appid = steamAppOf(record) ?? '';
+  const plan = planGame(record, rows, { date, now, releaseTime: times.get(appid), earlyAt: early?.get(appid) ?? null, compare });
+  const streamed = plan.pre || (plan.launch.anchor?.kind === 'early_play' && prereleaseActivity(rows, [], plan.asOf));
+  return { state: upcoming && !streamed ? 'hidden' : 'ready', plan };
 }
 
 /** The group a ready game is listed in for a region. */
@@ -82,9 +99,11 @@ export function changeMark(today, yesterday) {
  * read. The days and the launch's details stay on the game page.
  */
 export function storedPlan(plan) {
-  const { verdicts, tiles, tags, flags, pre, asOf, launch } = plan;
+  const { verdicts, tiles, tags, flags, pre, asOf, launch } = plan, anchor = launch.anchor;
+  // Early play keeps its kind and the launch's own instant, for the card's line and the early-play ticker.
+  const early = anchor?.kind === 'early_play' ? { kind: anchor.kind, releaseAt: anchor.releaseAt } : {};
   return { verdicts, tiles, tags, flags, pre, asOf,
-    launch: { stage: launch.stage, anchor: launch.anchor ? { startAt: launch.anchor.startAt } : null } };
+    launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
 }
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
