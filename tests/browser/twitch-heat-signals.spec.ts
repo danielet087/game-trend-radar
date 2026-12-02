@@ -104,7 +104,10 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('快上市');
   await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 上市・還有 70 天');
   await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['值得試播']);
-  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-call', 'plan');
+  // The same chip as every card (the owner, 2026-12-02 22:34): the advice's colors, the state and why on hover.
+  await expect(beta).toHaveAttribute('data-call', 'plan');
+  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
+  await expect(beta.locator('.tw-plan-advice .tw-chip-tip')).toHaveText('上市前就很多台在播：上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。');
   await expect(beta.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・最近 3 天最高');
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('那小時 20 台在播');

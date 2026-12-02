@@ -32,8 +32,10 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
   // The launch day's Chinese hours, for its verdict and tile.
   if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, asOf, launch.early?.since);
   launch.transition = launchTransition(launch, { global: rows, zh: zhRows }, days, asOf);
-  const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh, launch) };
+  // 快上市: streamed before the launch; its conclusion is the worldwide verdict.
   const pre = launch.stage === 'prelaunch' ? prereleaseActivity(rows, zhRows, asOf) : null;
+  launch.pre = pre;
+  const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh, launch) };
   return { days, launch, verdicts, asOf, pre };
 }
 

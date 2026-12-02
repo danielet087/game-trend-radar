@@ -239,11 +239,31 @@ function smallVerdict(outlook, launch) {
   }
 }
 
+/**
+ * Before the launch, a game streamed in the last three days (快上市,
+ * plan-prerelease.js prereleaseActivity) gets its conclusion as a verdict, so
+ * its chip, colors and hover are the others' and the game page says the same
+ * (the owner, 2026-12-02 22:34: 快上市標籤也要統一標籤作法 不要另外獨立).
+ * The rule is plan-prerelease.js prereleaseCall's: an hour of 450 viewers on
+ * 15 channels (EARLY_RULES.pass) is 值得試播; otherwise 先觀察 until the
+ * launch day's early call.
+ */
+export function prereleaseVerdict(activity) {
+  const { viewers, channels } = activity.peak, rule = EARLY_RULES.pass;
+  if (viewers >= rule.viewers && channels >= rule.channels) {
+    return verdict('trial', '上市前就很多台在播', '上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。', '上市當天值得排');
+  }
+  return viewers >= rule.viewers
+    ? { ...verdict('trial', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市滿 3 小時會先判斷首日。', '先觀察'), pulse: true }
+    : { ...verdict('trial', '人還不多', '上市前看的人還不多；上市滿 3 小時會先判斷首日。', '先觀察'), pulse: true };
+}
+
 /** Worldwide verdict from the heat analysis and the launch rules. */
 const STARTING = Object.freeze(verdict('unknown', '剛開始記錄', '剛開始記錄，滿一天後再判斷。', '先等滿一天'));
 const started = day => day.days?.some(item => item.complete);
 
 export function globalVerdict(day, launch) {
+  if (launch?.stage === 'prelaunch' && launch.pre) return prereleaseVerdict(launch.pre);
   if (!day?.outlook) return UNKNOWN;
   // Until the first whole day since the launch (launchTransition), the launch rules decide and the reason
   // ends with which way the hours since the launch go.

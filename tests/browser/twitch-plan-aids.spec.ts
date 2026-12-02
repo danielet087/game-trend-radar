@@ -273,6 +273,10 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(card.locator('h3')).toHaveText('上市前大作');
   // 10,589 viewers on 259 channels: plan the launch day; no heat verdict beside it.
   await expect(card.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['值得試播']);
+  await expect(card.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
+  await card.locator('.tw-plan-advice .tw-verdict-chip').hover();
+  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toBeVisible();
+  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(/^上市前就很多台在播：/);
   await expect(card.locator('.tw-plan-meta')).toHaveText('12/03 上市・還有 3 天・11/30 起有人播');
   await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
   await expect(card.locator('.tw-plan-now')).toHaveText('現在 1,081 人看・59 台在播・每台中位數 —（待新條件收集）');

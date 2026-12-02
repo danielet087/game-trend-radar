@@ -9,6 +9,7 @@ import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.j
 import { createLaunchCurves, validCurves } from './launch-curves.js';
 import { earlyCall, forecastModel, heatStart, launchAdvice, launchAnchor, launchDays, launchForecast, launchTransition, steamAppOf } from './launch-model.js';
 import { currentLaunch, launchPeaks, waitingText } from './launches.js';
+import { prereleaseActivity } from './plan-prerelease.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
@@ -165,6 +166,8 @@ export function initTwitchDetail() {
       // The launch day's Chinese hours, for its verdict and tile.
       if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, now, launch.early?.since);
       launch.transition = launchTransition(launch, { global: globalRows, zh: zhRows }, days, now);
+      // Streamed before the launch (快上市): the list's conclusion here too.
+      if (launch.stage === 'prelaunch') launch.pre = prereleaseActivity(globalRows, zhRows, now);
       heat = { full, days, launch };
       verdict.update({ days, launch, record: game, now, rows: full });
       renderRemaining();
