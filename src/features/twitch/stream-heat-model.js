@@ -154,7 +154,7 @@ function nightHours(rows, start, end, now) {
  * of confirmed heat; 'skip' otherwise ('unknown' without a judged night of the
  * three before). Tonight needs four hours at the line, or one in the 24 hours
  * after a launch or early play's opening (`starts`). Replayed on 2026-11-17 to
- * 12-01 at noon, 值得開 was right 65 times in 79 (82%), against 78 in 144 (54%)
+ * 12-01 at noon, 值得開 was right 68 times in 83 (82%), against 78 in 144 (54%)
  * with days from midnight and heat on its own.
  */
 function chineseNight(data, rows, { start, end, now, starts }) {
