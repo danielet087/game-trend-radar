@@ -139,9 +139,9 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(world.locator('.tw-forecast-row strong')).toHaveText(['約 9,000 人', /^比最近一天少 \d+%，約剩 1,000 人$/, /^比最近一天少 \d+%，約剩 510 人$/]);
   await expect(world.locator('.tw-forecast-change')).toHaveText([/^少 \d+%$/, /^少 \d+%$/]);
   await expect(world.locator('.tw-forecast-range')).toHaveText(['八成在 250～1,800 人', '八成在 120～900 人']);
-  await expect(chinese.locator('.tw-forecast-row dt')).toHaveText(['最近一天11/10人多時段']);
+  await expect(chinese.locator('.tw-forecast-row dt')).toHaveText(['最近一晚11/10人多時段']);
   await expect(chinese.locator('.tw-forecast-row strong')).toHaveText(['約 20 人']);
-  await expect(chinese.locator('.tw-forecast-before')).toHaveText('還沒有前後各 3 天可以比');
+  await expect(chinese.locator('.tw-forecast-before')).toHaveText('還沒有前後各 3 晚可以比');
   // No box title, no backtest sentence (the owner, 2026-12-01 16:46), no probability bars, and no
   // percentage against the first day: the same-period line is in words (17:40).
   await expect(page.locator('#nextPanel .tw-forecast-title')).toHaveCount(0);

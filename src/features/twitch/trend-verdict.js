@@ -4,8 +4,8 @@ import { count, HOUR } from './metrics.js';
 import { quantile } from './statistics-model.js';
 import { gameLaunches, launchPeakText } from './launches.js';
 import { EARLY_RULES } from './launch-model.js';
-import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS } from './stream-heat-model.js';
-import { cooldownThreshold } from './cooldown-model.js';
+import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS, dayStartOf } from './stream-heat-model.js';
+import { CHINESE_DAILY_HEAT_HITS, CONFIRM_DAYS, cooldownThreshold } from './cooldown-model.js';
 import { launchFlagShort, launchPeerShort } from './launch-advice.js';
 
 // One verdict per region for the planning list and the game page: which
@@ -51,7 +51,7 @@ export function compactCount(value) {
   return rounded >= 10000 ? `${formatCount(rounded / 10000)} 萬` : formatCount(rounded);
 }
 // The region's daily number: worldwide the median hour, in the Chinese region
-// the fourth-busiest hour (the hour behind "four hours at 100 viewers").
+// the night's fourth-busiest hour (the hour behind "four hours at 100 viewers").
 export const dailyValue = (day, region) => region === 'zh' ? day?.fourthHighestViewers ?? null : day?.median ?? null;
 // "8,400 人" but "1.4 萬人".
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
@@ -295,50 +295,70 @@ export function globalVerdict(day, launch) {
 
 
 /**
- * Chinese-region verdict: four hours at 100 viewers in a day is heat. From the
- * launch until its first whole day (launchPath), until that heat, the hours
- * since the launch say where it stands instead of the days before it
- * (launchPulse); the group stays the rule's.
+ * Chinese-region verdict, on nights from 08:00 (stream-heat-model.js
+ * chineseNight). From the launch until its first whole day (launchPath), until
+ * a night calls it, the hours since the launch say where it stands instead of
+ * the days before it (launchPulse); the group stays the rule's.
  */
 export function chineseVerdict(day, launch = null) {
-  const base = chineseRule(day), early = launchPath(launch, 'zh');
-  if (!early?.path?.some(hour => hour.viewers > 0) || base.group === 'hot' || base.group === 'cooled') return base;
+  const base = chineseRule(day, launchWord(launch?.anchor)), early = launchPath(launch, 'zh');
+  if (!early?.path?.some(hour => hour.viewers > 0) || !['skip', 'unknown'].includes(day?.night?.call ?? 'unknown')) return base;
   const pulse = launchPulse(early, 'zh');
   return { ...verdict(base.group, pulse.label, pulse.reason, '先觀察'), pulse: true };
 }
 
-// A Chinese day hot on its own, before any hot day of the week: when its hours
-// passed the line and where the latest hour stands (the owner, 2026-12-02:
-// 「今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。」).
-const clock = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16);
-function todayHeat(hours) {
-  const hot = hours?.hot;
-  if (!hot) return '中文台今天已經熱起來了。';
-  const last = hours.last ? `；最近一小時 ${hourCount(hours.last.viewers)} 人` : '';
-  return `今天 ${clock(hot.from)}～${clock(hot.to)} 有 ${hot.count} 小時過 ${cooldownThreshold('zh')} 人，最高 ${hourCount(hot.peak)} 人${last}。`;
+// A night in words, with when its hours passed the line (the owner, 2026-12-02:
+// 「昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人」).
+const clock = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16), ZH_LINE = cooldownThreshold('zh');
+// 「4,233 人」, 「2 萬人」.
+const hourPeople = value => { const text = hourCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
+const hotText = (hot, hits) => hits === 1 ? `${clock(hot.from)} 有 1 小時過 ${ZH_LINE} 人（${hourPeople(hot.peak)}）`
+  : `${clock(hot.from)}～${clock(hot.to)} 有 ${hits} 小時過 ${ZH_LINE} 人，最高 ${hourPeople(hot.peak)}`;
+const nightText = night => `${night.lastNight ? '昨晚' : `${shortDate(night.date)} 晚上`} ${hotText(night.hot, night.hits)}`;
+// The night so far is 今天 while its latest hour is between 08:00 and 18:00, then 今晚.
+const tonightName = tonight => { const at = tonight.last?.at, hour = Number.isFinite(at) ? Number(clock(at).slice(0, 2)) : null;
+  return hour >= 8 && hour < 18 ? '今天' : '今晚'; };
+const tonightText = tonight => tonight.hot ? `${tonightName(tonight)}到現在 ${hotText(tonight.hot, tonight.hits)}`
+  : `${tonightName(tonight)}到現在還沒有一小時過 ${ZH_LINE} 人${tonight.last ? `（最近一小時 ${hourPeople(tonight.last.viewers)}）` : ''}`;
+function weekText(week) {
+  const known = week && week.unknown !== week.total;
+  return known && week.hot === week.total ? '最近每晚都有熱度' : known && week.hot * 2 > week.total ? '最近大部分的晚上有熱度' : '最近有熱度';
 }
 
-function chineseRule(day) {
-  if (!day?.outlook) return UNKNOWN;
-  if (!started(day) && day.signal !== 'hot') return STARTING;
-  const outlook = day.outlook, week = day.week;
-  switch (outlook.signal) {
-    case 'hot': {
-      // Heat is a day with four busy hours (100 viewers or more).
-      const known = week && week.unknown !== week.total;
-      const reason = day.signal === 'hot' && !week?.hot ? todayHeat(day.hours)
-        : known && week.hot === week.total ? '最近每天中文台都有熱度。' : known && week.hot * 2 > week.total ? '最近大部分的日子中文台都有熱度。'
-          : known && week.hot ? '最近有幾天中文台有熱度。' : '最近一天中文台有熱度。';
-      return verdict('hot', '有熱度', reason, '中文台可以繼續播');
-    }
-    case 'rising': return verdict('hot', '回到高檔', '中文區最近幾天又變熱，熱度回來了。', '中文台可以繼續播');
-    case 'recovered': return verdict('hot', '熱度回升', '中文區退燒後又熱起來了。', '中文台可以安排回訪');
-    case 'suspected': return verdict('hot', '開始降溫', '中文區這幾天變冷，再這樣幾天就算退燒。', '中文台先暫緩加開');
+// Watching rather than advising: the chip says 先觀察 and the card stays last in its group.
+const watching = (label, reason, headline = '先觀察') => ({ ...verdict('trial', label, reason, headline), pulse: true });
+
+function chineseRule(day, word = '上市') {
+  const night = day?.night;
+  if (!day?.outlook || !night) return UNKNOWN;
+  const { call, why, tonight, last, once, lowNights } = night;
+  // One hot hour in the 24 hours after the launch (or early play's opening) is enough for its first night.
+  const first = tonight.launch ? `${word === '上市' ? '上市' : '提前玩開放'}當天，` : '';
+  switch (call) {
+    case 'hot':
+      if (why === 'recovered') return verdict('hot', '熱度回升', `中文區退燒後又熱起來了：${nightText(last)}。`, '中文台可以安排回訪');
+      if (why === 'continuing') return verdict('hot', '有熱度', `${weekText(day.week)}：${nightText(last)}。`, '中文台可以繼續播');
+      if (why === 'second') {
+        const twice = night.lastNight?.hits >= CHINESE_DAILY_HEAT_HITS;
+        return verdict('hot', twice ? '連兩晚有熱度' : '又熱起來了', `${twice ? '昨晚有熱度' : '之前確認過有熱度'}，${tonightText(tonight)}。`, '中文台可以繼續播');
+      }
+      return verdict('hot', '很多台一起播', `${first}${tonightText(tonight)}，很多台一起在播，不是靠一兩台撐的。`, '中文台值得開');
+    case 'trial':
+      return verdict('trial', '剛熱起來', `${first}${tonightText(tonight)}，有幾台在播；明晚再熱就值得開。`, '中文台可以先試播一場');
+    case 'watch':
+      if (why === 'one') return watching('一兩台在撐', `${first}${tonightText(tonight)}，但人大多在同一台，隔晚不一定還熱。`);
+      if (why === 'once') return watching('只熱了一晚', `${nightText(last)}；${tonightText(tonight)}。`
+        + (last.lastNight ? `今晚到 ${CHINESE_DAILY_HEAT_HITS} 小時過 ${ZH_LINE} 人就值得開。` : ''));
+      return watching('開始降溫', lowNights ? `中文區${lowNights === 1 ? '昨晚' : `連續 ${lowNights} 晚`}沒有熱度，再 ${CONFIRM_DAYS - lowNights} 晚沒熱度就算退燒。`
+        : '中文區最近幾晚缺紀錄，看不出熱度還在不在。', '中文台先暫緩加開');
     case 'cooled':
-      return verdict('cooled', '已退燒', outlook.latest?.thresholdHits ? '中文區已經退燒，最近只剩零星時段有人看。' : '中文區已經退燒，最近都沒什麼人看。', '中文台建議收尾或換題');
-    case 'sporadic': return verdict('skip', '零星有熱度', '中文台只偶爾有幾個小時比較多人看，還不算有熱度。', '中文台先不用排');
-    case 'low': return verdict('skip', '熱度偏低', '中文台最近看的人不多。', '中文台先不用排');
-    default: return UNKNOWN;
+      return verdict('cooled', '已退燒', `中文區連續 ${CONFIRM_DAYS} 晚沒有熱度，已經退燒${last?.hits ? '，最近只剩零星時段有人看' : ''}。`, '中文台建議收尾或換題');
+    case 'skip':
+      if (why === 'faded') return verdict('skip', '只熱過一晚', `中文區只有 ${shortDate(once.date)} 晚上熱過，之後就沒熱度了。`, '中文台先不用排');
+      if (why === 'sporadic') return verdict('skip', '零星有熱度', '中文台只偶爾有幾個小時比較多人看，還不算有熱度。', '中文台先不用排');
+      return verdict('skip', '熱度偏低', '中文台最近看的人不多。', '中文台先不用排');
+    default:
+      return started(day) ? UNKNOWN : STARTING;
   }
 }
 
@@ -372,7 +392,7 @@ const SPARK_MIN_SPAN = { global: 0, zh: cooldownThreshold('zh') };
 
 /** The last seven closed days' values up to `through`, oldest first (null for a gap). */
 export function lastDays(day, region, count = 7) {
-  const end = dateStart(day?.through);
+  const end = dayStartOf(day?.through, region);
   if (!Number.isFinite(end)) return [];
   const byStart = new Map((day.days ?? []).filter(item => item.isClosed).map(item => [Date.parse(item.startAt), item]));
   return Array.from({ length: count }, (_, i) => dailyValue(byStart.get(end - (count - 1 - i) * DAY), region));
@@ -400,7 +420,7 @@ export function regionTile(day, region, hours = null, early = null) {
   // busiest hour of the same day instead.
   const trend = comparison ? trendOf(comparison, region)
     : { text: Number.isFinite(latest?.highestViewers) ? `最高 ${people(latest.highestViewers)}` : '', direction: null };
-  return { per: '每天', value: compactCount(value), raw: Number.isFinite(value) ? value : null, trend: trend.text, direction: trend.direction,
+  return { per: region === 'zh' ? '每晚' : '每天', value: compactCount(value), raw: Number.isFinite(value) ? value : null, trend: trend.text, direction: trend.direction,
     change: comparison?.change ?? null, spark: sparkPoints(lastDays(day, region), SPARK_MIN_SPAN[region] ?? 0) };
 }
 
@@ -453,9 +473,9 @@ export function extraTags(launch, global) {
 }
 
 // Within a group: stronger labels first, then the busier games.
-const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 回到高檔: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
-  值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
-  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4 };
+const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 連兩晚有熱度: 0, 很多台一起播: 0, 回到高檔: 1, 又熱起來了: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
+  值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 剛熱起來: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
+  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4, 只熱了一晚: 4 };
 
 /** Sort entries ({ verdict, tile }) inside a group by advice, viewers or the recent change. */
 export function sortEntries(entries, sort, region) {

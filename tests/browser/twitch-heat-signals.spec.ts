@@ -120,7 +120,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 8%');
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+ ){6}\S+$/);
   // The Chinese tile has its line too; twenty viewers a day stays flat at the bottom.
-  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每天');
+  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每晚');
   await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+,28\.0 ){6}\S+,28\.0$/);
   // Grouping by the Chinese region puts every released game in 先不用排.
   await page.locator('#audienceRegion').selectOption('zh');

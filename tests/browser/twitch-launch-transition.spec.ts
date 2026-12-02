@@ -78,18 +78,20 @@ test('after the first 24 hours the card keeps the hours since the launch until i
   await expect(global.locator('.tw-plan-tile-label')).toHaveText('全球・上市 27 小時');
   await expect(global.locator('strong')).toHaveText('290');
   await expect(global.locator('.tw-plan-trend')).toHaveText('28 台在播');
+  // 中文區's launch night (18:00 to 08:00) was whole by morning: its night, not the hours since the launch.
   const chinese = card.locator('.tw-plan-tile[data-region="zh"]');
-  await expect(chinese.locator('.tw-plan-tile-label')).toHaveText('中文區・上市 27 小時');
-  await expect(chinese.locator('strong')).toHaveText('35');
+  await expect(chinese.locator('.tw-plan-tile-label')).toHaveText('中文區・每晚');
+  await expect(chinese.locator('strong')).toHaveText('230');
+  await expect(chinese.locator('.tw-plan-trend')).toHaveText('最高 4,200 人');
   await expect(card.locator('.tw-spark')).toHaveCount(2);
-  // The worldwide reason ends with which way the hours go; the Chinese one says when it was hot.
-  const chip = card.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip');
+  // One hot Chinese night alone is 先觀察 (the owner, 2026-12-02 22:34: 這遊戲中文區 為何是推薦?), in the same group
+  // as the worldwide 值得試播: one chip, both reasons on hover. The worldwide one ends with which way the hours go.
+  const chip = card.locator('.tw-chip-advice');
   await expect(chip).toHaveText('值得試播');
   await chip.hover();
-  await expect(card.locator('.tw-plan-region[data-region="global"] .tw-chip-tip')).toHaveText(
-    '第 3 天後再確認：首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 28 台在播。');
-  await expect(card.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText(
-    '有熱度：今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。');
+  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(
+    '全球・第 3 天後再確認：首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 28 台在播。\n'
+    + '中文區・只熱了一晚：昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人；今晚到現在還沒有一小時過 100 人（最近一小時 35 人）。今晚到 4 小時過 100 人就值得開。');
   expect(errors).toEqual([]);
 });
 
@@ -109,12 +111,13 @@ test('the game page shows the hours since the launch and draws 48 hours until tw
   await expect(page.locator('#dailyPanel h2')).toHaveText('上市後每小時有多少人在看');
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveAttribute('aria-label', /12\/01 21:00 高峰 6,064 人/);
   const chinese = page.locator('#verdictPanel .tw-verdict-region[data-region="zh"]');
-  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('值得開');
-  await expect(chinese.locator('p')).toHaveText('今天 00:00～03:00 有 4 小時過 100 人，最高 337 人；最近一小時 35 人。');
+  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(chinese.locator('strong')).toHaveText('只熱了一晚');
+  await expect(chinese.locator('p')).toHaveText('昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人；今晚到現在還沒有一小時過 100 人（最近一小時 35 人）。今晚到 4 小時過 100 人就值得開。');
   await page.getByRole('button', { name: '中文區', exact: true }).first().click();
-  await expect(tile.locator('dt')).toHaveText('中文區・上市 27 小時');
-  await expect(tile.locator('strong')).toHaveText('35 人');
-  await expect(tile.locator('dd span')).toHaveText('5 台在播');
+  await expect(tile.locator('dt')).toHaveText('昨晚（12/01）中文區');
+  await expect(tile.locator('strong')).toHaveText('約 230 人');
+  await expect(tile.locator('dd span')).toHaveText('就是目前的高峰');
   expect(errors).toEqual([]);
 });
 
@@ -134,6 +137,6 @@ test('before its launch a game streamed only today shows its latest hour, not a 
   await expect(page.locator('#dailyPanel .tw-daily-chart')).toHaveAttribute('aria-label', /高峰 4,472 人/);
   // Nobody in the Chinese region: the day as before.
   await page.getByRole('button', { name: '中文區', exact: true }).first().click();
-  await expect(tile.locator('dt')).toHaveText('昨天（12/01）中文區');
+  await expect(tile.locator('dt')).toHaveText('昨晚（12/01）中文區');
   expect(errors).toEqual([]);
 });

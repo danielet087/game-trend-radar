@@ -25,8 +25,10 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime, ear
   // An Early Access game's full release is a launch of its own; streams at
   // launch level just before a launch move where its days start.
   const anchor = launchAnchor(record, rows, asOf, releaseTime, earlyAt), startAt = anchor?.startAt ?? null;
+  // 中文區's night after a launch or early play's opening needs one hot hour (stream-heat-model.js chineseNight).
+  const starts = [anchor?.launchAt, earlyAt].filter(Number.isFinite);
   const days = Object.fromEntries(REGIONS.map(region => [region,
-    analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now, launchAt: heatStart(anchor) })]));
+    analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now: asOf, launchAt: heatStart(anchor), starts })]));
   const latest = days.global?.outlook.latest;
   const launch = { ...launchAdvice({ days: launchDays(rows, startAt, asOf), releaseAt: startAt, now: asOf, rows,
     fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global?.popularAt,

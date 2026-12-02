@@ -61,7 +61,7 @@ export function cooldownPresentation(data, context = {}, now = Date.now()) {
   const status = stale ? 'stale' : todayHasHeat ? 'watching' : verdict.status;
   const basis = status === 'cooled' ? verdict.basis : 'threshold';
   const reference = context.releaseReference;
-  const recoveryLabel = data.settings.minimumHits ? '已回到每日熱度門檻' : `已回到 ${fmt(data.settings.threshold)} 人門檻`;
+  const recoveryLabel = data.settings.minimumHits ? '又確認有熱度' : `已回到 ${fmt(data.settings.threshold)} 人門檻`;
   const label = todayHasHeat ? '今日有熱度' : status === 'recovered' ? recoveryLabel
     : basis === 'peak' ? `已退燒（低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%）` : statuses[status] || statuses.insufficient;
   return { data, status, basis, label, todayHasHeat,
@@ -106,9 +106,11 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
 
   const thresholdLabel = () => `${fmt(cooldownThreshold(context.region))} 人`;
   const usesHits = () => context.region === 'zh';
-  const hotRule = () => usesHits() ? `每日達 ${thresholdLabel()}至少 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數達 ${thresholdLabel()}`;
-  const lowRule = () => usesHits() ? `每日達標少於 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數低於 ${thresholdLabel()}`;
-  const recoveryRule = () => usesHits() ? '回到每日熱度門檻' : `回到 ${thresholdLabel()}門檻`;
+  // 中文區's days are nights from 08:00, and its heat counts once confirmed (cooldown-model.js NIGHT_RULES).
+  const hotRule = () => usesHits() ? `每晚達 ${thresholdLabel()}至少 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數達 ${thresholdLabel()}`;
+  const lowRule = () => usesHits() ? `每晚達標少於 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數低於 ${thresholdLabel()}`;
+  const recoveryRule = () => usesHits() ? '再確認有熱度（連兩晚，或一晚很多台一起播）' : `回到 ${thresholdLabel()}門檻`;
+  const startRule = () => usesHits() ? '確認有熱度（連兩晚，或一晚 2 小時 15 台以上、最大一台不到 8 成）' : hotRule();
 
   function releaseDate() {
     const reference = context.releaseReference;
@@ -297,7 +299,8 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       const gap = day.missingHours > data.settings.maxMissingHours ? '缺測超過 12 小時，中斷計數' : '缺測可能影響判定，暫停計數';
       item.append(el('span', '', day.date.replaceAll('-', '/')), el('strong', '', value),
         el('small', '', `有效 ${day.validHours} / 24 筆 · 缺 ${day.missingHours ?? 24 - day.validHours} 小時`),
-        el('small', '', !day.complete ? gap : day.status === 'not_popular' ? '尚未達熱門門檻，不累積退燒天數' : day.belowThreshold ? lowRule() : `${hotRule()}，低熱度計數歸零`));
+        el('small', '', !day.complete ? gap : day.unconfirmed ? '只熱這一晚，還沒確認有熱度（要連兩晚，或很多台一起播）'
+          : day.status === 'not_popular' ? '尚未達熱門門檻，不累積退燒天數' : day.belowThreshold ? lowRule() : `${hotRule()}，低熱度計數歸零`));
       list.append(item);
     }
     evidence.append(list);
@@ -358,7 +361,7 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       if (stale) detail = '最新觀測已落後超過 12 小時，保留既有事件與日級計數；目前熱度狀態需等待新資料。';
       else if (presentation.todayHasHeat) detail = `今日已有 ${openDay.thresholdHits} 次達 ${threshold}。`;
       else if (presentation.basis === 'peak') detail = `${peakRule()}。${fmt(data.settings.threshold)} 人門檻另外判定，見下方。`;
-      else if (data.status === 'not_popular') detail = `首次出現${hotRule()}的統計日後，開始檢查退燒。`;
+      else if (data.status === 'not_popular') detail = `${usesHits() ? startRule() : `首次出現${hotRule()}的統計日`}後，開始檢查退燒。`;
       else if (data.status === 'suspected') detail = data.pendingRecheck
         ? `缺測中斷後重新計數，已有 ${lowDays} / 3 天符合「${lowRule()}」。`
         : `已有 ${lowDays} / 3 天符合「${lowRule()}」。${historical ? '後續可判定日不足。' : '滿 3 個可判定日後確認。'}`;
@@ -367,7 +370,7 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       else if (data.status === 'gap') detail = data.latest.missingHours > data.settings.maxMissingHours
         ? '已結束的統計日缺測超過 12 小時，連續計數中斷。' : '缺測可能影響單日判定，退燒計數暫停。';
       else if (data.status === 'insufficient') detail = usesHits()
-        ? '需要已結束的台灣日期，且資料足以判定達標次數。' : '需要已結束的台灣日期，每天至少 12 筆有效逐時總觀眾。';
+        ? '需要已結束的一晚（早上 8 點到隔天早上 8 點），且資料足以判定達標次數。' : '需要已結束的台灣日期，每天至少 12 筆有效逐時總觀眾。';
       else detail = `依「${lowRule()}」檢查退燒。`;
       const pendingDay = openDay && !openDay.isClosed && !presentation.todayHasHeat ? ` ${openDay.date} 統計中。` : '';
       stateDetail.textContent = `${prefix} ${detail}${pendingDay}`;
@@ -376,14 +379,15 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       summary.replaceChildren(
         card('連續低熱度起始日', episode?.candidateAt ? at(episode.candidateAt) : '尚未出現', episode?.candidateAt ? `${dayHint(episode.candidateAt) ? `${dayHint(episode.candidateAt)} · ` : ''}第一個低於門檻的統計日` : `依 ${threshold}門檻觀察`),
         card('退燒確認時間', episode?.confirmedAt ? at(episode.confirmedAt) : '尚未確認', episode?.confirmedAt ? `${dayHint(episode.confirmedAt) ? `${dayHint(episode.confirmedAt)} · ` : ''}第三個連續有效統計日結束` : `連續 3 個可判定日${lowRule()}`),
-        usesHits() ? card('最近完整日達標次數', data.latest.day ? `${data.latest.thresholdHits} 次` : '—',
+        usesHits() ? card('最近完整一晚達標次數', data.latest.day ? `${data.latest.thresholdHits} 次` : '—',
           data.latest.day ? `${data.latest.day} · 達 ${threshold} · 有效 ${data.latest.validHours}/24 筆` : '尚無已結束的統計日')
           : card('最新每日觀眾中位數', finite(data.latest?.median) ? `${fmt(data.latest.median)} 人` : '—', data.latest?.day ? `${data.latest.day} · 當日有效逐時總觀眾的中位數` : '尚無已結束的統計日'),
-        card('退燒檢查', !data.popularAt ? '尚未啟用' : lowDays >= 3 ? `${lowDays} 天` : `${lowDays} / 3 天`, !data.popularAt ? `${hotRule()}後啟用` : data.pendingRecheck ? '缺測中斷後重新累積' : lowRule()),
+        card('退燒檢查', !data.popularAt ? '尚未啟用' : lowDays >= 3 ? `${lowDays} ${usesHits() ? '晚' : '天'}` : `${lowDays} / 3 ${usesHits() ? '晚' : '天'}`,
+          !data.popularAt ? `${startRule()}後啟用` : data.pendingRecheck ? '缺測中斷後重新累積' : lowRule()),
       );
-      range.textContent = `全期判定：${at(data.firstHour)} — ${at(data.lastHour)} · 有效 ${data.coverage.valid} / ${data.coverage.total} 個時段 · 可判定 ${data.coverage.completeDays} / ${data.coverage.totalDays} 天 · 台灣時間`;
+      range.textContent = `全期判定：${at(data.firstHour)} — ${at(data.lastHour)} · 有效 ${data.coverage.valid} / ${data.coverage.total} 個時段 · 可判定 ${data.coverage.completeDays} / ${data.coverage.totalDays} ${usesHits() ? '晚' : '天'} · 台灣時間`;
       method.textContent = usesHits()
-        ? '缺測可能讓達標次數跨過門檻時，當日暫不計入。缺測超過 12 小時會中斷計數。'
+        ? '一晚是台灣時間早上 8 點到隔天早上 8 點。確認有熱度（連兩晚，或一晚很多台一起播）後開始檢查退燒，連續 3 晚達標少於 4 次即確認退燒；退燒後要再確認有熱度才解除。缺測可能讓達標次數跨過門檻時，那晚暫不計入；缺測超過 12 小時會中斷計數。'
         : `以台灣時間統計。日期結束且至少有 12 小時有效量測，才計算逐時總觀眾的每日中位數。首次達 ${threshold}後開始檢查退燒。連續 3 個有效日低於 ${threshold}即確認退燒，缺測超過 12 小時會中斷計數。後續有效日回到門檻時解除退燒狀態。`;
       renderEvidence(); renderDecline(); renderEvents(); draw();
       onSummary({ data, status: displayStatus, label: status.textContent,

@@ -9,6 +9,11 @@ import { LAUNCH_RULES, PEER_CURVE, earlyCall, peerComparison } from '../src/feat
 import { quantile } from '../src/features/twitch/statistics-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { prereleaseActivity, prereleaseCall } from '../src/features/twitch/plan-prerelease.js';
+import { planVerdicts } from '../src/features/twitch/plan-game.js';
+import { adviceOf } from '../src/features/twitch/trend-verdict.js';
+import { dayStartOf, regionDayOf } from '../src/features/twitch/stream-heat-model.js';
+import { CHINESE_DAILY_HEAT_HITS, cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
+import { dayOf } from '../src/features/twitch/series.js';
 
 const DAY = 24 * HOUR;
 const median = values => quantile(values, .5);
@@ -165,4 +170,45 @@ export function prelaunchOutcome(launches) {
     if (week.length >= 36 && median(week) >= 1000) side.lasting++;
   }
   return { followed, ...calls };
+}
+
+/**
+ * 中文區's advice replayed on the last `nights` closed nights (from 08:00),
+ * asked at each of `clocks` (hours after the night's start: 4.5 is 12:30,
+ * 14.5 is 22:30) with the code the pages run (plan-game.js planVerdicts), and
+ * scored against whether that night ended with four hours at 100 viewers.
+ * Games that never had a Chinese hour at 100 in the span are left out (they
+ * cannot be called worth streaming). Each chip counts as said, and right
+ * when the night ended hot; `missed` counts hot nights with neither 值得開
+ * nor 值得試播.
+ */
+export function chineseOutcome(games, { nights = 14, clocks = [4.5, 14.5] } = {}) {
+  const line = cooldownThreshold('zh'), latest = Math.max(...games.map(item => item.now));
+  const last = dayStartOf(regionDayOf(latest, 'zh'), 'zh') - DAY, first = last - (nights - 1) * DAY;
+  const said = {}, tally = word => (said[word] ||= { said: 0, right: 0 });
+  let hotNights = 0, missed = 0;
+  for (const { game, rows, now: end, releaseTime, earlyAt } of games) {
+    const zhRows = projectRows(rows, 'zh');
+    const byHour = new Map(zhRows.filter(row => row.status === 'observed' && Number.isFinite(row.viewer_count)).map(row => [Date.parse(row.hour), row.viewer_count]));
+    if (![...byHour].some(([at, viewers]) => at >= first - 3 * DAY && viewers >= line)) continue;
+    for (let start = first; start <= last && start + DAY <= end; start += DAY) {
+      const values = Array.from({ length: 24 }, (_, i) => byHour.get(start + i * HOUR)).filter(value => value !== undefined);
+      const hits = values.filter(value => value >= line).length, hot = hits >= CHINESE_DAILY_HEAT_HITS;
+      // Only nights that can be judged: hot, or too few hours at the line even with the missing ones.
+      if (!hot && hits + 24 - values.length >= CHINESE_DAILY_HEAT_HITS) continue;
+      if (hot) hotNights++;
+      let positive = false;
+      for (const clock of clocks) {
+        const now = start + clock * HOUR;
+        if (now >= end) continue;
+        const word = adviceOf(planVerdicts(game, rows, zhRows, { date: dayOf(now), now, releaseTime, earlyAt }).verdicts.zh);
+        const side = tally(word);
+        side.said++;
+        if (hot) side.right++;
+        if (word === '值得開' || word === '值得試播') positive = true;
+      }
+      if (hot && !positive) missed++;
+    }
+  }
+  return { nights, from: dayOf(first + 8 * HOUR), to: dayOf(last + 8 * HOUR), hotNights, missed, said };
 }

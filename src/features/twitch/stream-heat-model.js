@@ -1,7 +1,7 @@
 import { count, HOUR } from './metrics.js';
 import { gameLaunches } from './launches.js';
 import { dateStart, dayOf } from './series.js';
-import { analyzeCooldown, cooldownVerdict } from './cooldown-model.js';
+import { DAY_START_HOURS, analyzeCooldown, cooldownVerdict, nightBreadth } from './cooldown-model.js';
 import { quantile } from './statistics-model.js';
 import { isIndependentChineseMeasurement } from './audience-region.js';
 
@@ -13,14 +13,20 @@ export const MIN_PAIRED_HEAT_HOURS = 6;
 export const MIN_CONCENTRATION_HOURS = 3;
 const median = values => quantile(values, .5);
 
-export function streamHeatDate(date, now = Date.now()) {
-  const start = dateStart(date);
-  return Number.isFinite(start) && start <= now ? date : dayOf(now);
+// A region's day starts at its hour on its Taipei date (cooldown-model.js
+// DAY_START_HOURS): in 中文區 the night from 08:00.
+export const dayStartOf = (date, region = 'global') => dateStart(date) + (DAY_START_HOURS[region] ?? 0) * HOUR;
+/** The date of the region's day that `at` falls in. */
+export const regionDayOf = (at, region = 'global') => dayOf(at - (DAY_START_HOURS[region] ?? 0) * HOUR);
+
+export function streamHeatDate(date, now = Date.now(), region = 'global') {
+  const start = dayStartOf(date, region);
+  return Number.isFinite(start) && start <= now ? date : regionDayOf(now, region);
 }
 
-export function streamHeatThrough(date, now = Date.now()) {
-  const selected = dateStart(streamHeatDate(date, now));
-  return dayOf(Math.min(selected, dateStart(dayOf(now)) - DAY));
+export function streamHeatThrough(date, now = Date.now(), region = 'global') {
+  const selected = dayStartOf(streamHeatDate(date, now, region), region);
+  return regionDayOf(Math.min(selected, dayStartOf(regionDayOf(now, region), region) - DAY), region);
 }
 
 function dailySignal(day, open, minimumHits) {
@@ -129,6 +135,54 @@ function dayHours(rows, start, end, now, threshold) {
     last: hours.at(-1) ?? null };
 }
 
+// The hours of a night with its channels and biggest channel, oldest first.
+function nightHours(rows, start, end, now) {
+  return [...observedHours(rows, start, end, now).entries()].sort(([a], [b]) => a - b).flatMap(([at, row]) => {
+    const viewers = count(row.viewer_count);
+    return viewers === null ? [] : [{ at, viewers, channels: count(row.streamer_count) ?? 0, largest: count(row.largest_stream_viewer_count) }];
+  });
+}
+
+/**
+ * 中文區's advice for the night from `start` as known at `now`, on nights
+ * (cooldown-model.js DAY_START_HOURS and NIGHT_RULES; the owner, 2026-12-02
+ * 23:12–12-03 00:22): 'hot' (值得開) while confirmed heat holds (the latest
+ * night hot), on a second hot night in a row, or on a first one carried by many
+ * channels; 'trial' (值得試播) on a first hot night on a few channels; 'watch'
+ * (先觀察) on a first one carried by one channel, after a single hot night, or
+ * when confirmed heat missed the latest night; 'cooled' after three cold nights
+ * of confirmed heat; 'skip' otherwise ('unknown' without a judged night of the
+ * three before). Tonight needs four hours at the line, or one in the 24 hours
+ * after a launch or early play's opening (`starts`). Replayed on 2026-11-17 to
+ * 12-01 at noon, 值得開 was right 65 times in 79 (82%), against 78 in 144 (54%)
+ * with days from midnight and heat on its own.
+ */
+function chineseNight(data, rows, { start, end, now, starts }) {
+  const { threshold, minimumHits } = data.settings;
+  const closed = data.days.filter(day => day.isClosed && Date.parse(day.startAt) < start);
+  const hotNight = day => day?.thresholdHits >= minimumHits;
+  const last = closed.findLast(day => (day.complete || hotNight(day)) && Date.parse(day.startAt) >= start - STREAM_HEAT_DAYS * DAY) ?? null;
+  const lastNight = closed.at(-1) && Date.parse(closed.at(-1).startAt) === start - DAY ? closed.at(-1) : null;
+  const episode = data.episodes.at(-1), cooled = Boolean(episode && !episode.recoveryAt);
+  const established = Boolean(data.popularAt) && !cooled, lowNights = closed.at(-1)?.lowDays ?? 0;
+  // Tonight so far.
+  const hours = nightHours(rows, start, end, now), hot = hours.filter(hour => hour.viewers >= threshold);
+  const tonight = { hits: hot.length, hot: hot.length ? { from: hot[0].at, to: hot.at(-1).at, peak: Math.max(...hot.map(hour => hour.viewers)) } : null,
+    last: hours.at(-1) ?? null, breadth: nightBreadth(hot), launch: hot.some(hour => starts.some(at => hour.at >= at && hour.at < at + DAY)) };
+  // A hot night of the three before that heat never followed (one night alone).
+  const once = established || cooled ? null : closed.findLast(day => hotNight(day) && Date.parse(day.startAt) >= start - STREAM_HEAT_DAYS * DAY) ?? null;
+  const night = day => day && { date: day.date, hits: day.thresholdHits, hot: day.hot, confirmed: day.confirmed, lastNight: day === lastNight };
+  const result = (call, why) => ({ call, why, tonight, last: night(last), once: night(once), lastNight: night(lastNight), lowNights });
+  if (hotNight(last) && (last.confirmed || established)) return result('hot', last.status === 'recovered' ? 'recovered' : 'continuing');
+  if (tonight.hits >= minimumHits && (established || hotNight(lastNight))) return result('hot', 'second');
+  if (tonight.hits >= (tonight.launch ? 1 : minimumHits)) return result({ broad: 'hot', one: 'watch' }[tonight.breadth] ?? 'trial', tonight.breadth);
+  if (hotNight(last)) return result('watch', 'once');
+  if (established) return result('watch', 'cooling');
+  if (cooled) return result('cooled', 'cooled');
+  if (!last) return result('unknown', 'unknown');
+  return result('skip', once ? 'faded' : last.thresholdHits > 0 ? 'sporadic' : 'low');
+}
+
 function remainingViewers(row) {
   const viewers = count(row?.viewer_count), largest = count(row?.largest_stream_viewer_count);
   return viewers !== null && largest !== null && largest <= viewers ? viewers - largest : null;
@@ -181,16 +235,18 @@ function concentration(rows, start, end, now) {
 }
 
 /**
- * One region's heat for `date` as known at `now`. `launchAt` (where the
- * launch's days start, launch-model.js heatStart) keeps the hours before the
- * launch out of its own day and the three days against three from reaching
- * back before it; `afterLaunch` counts the whole days since.
+ * One region's heat for `date` as known at `now` (in 中文區 the night of that
+ * date, from 08:00). `launchAt` (where the launch's days start,
+ * launch-model.js heatStart) keeps the hours before the launch out of its own
+ * day and the three days against three from reaching back before it;
+ * `afterLaunch` counts the whole days since. In 中文區, `night` is the advice
+ * (chineseNight), with `starts` the launch's and early play's instants.
  */
-export function analyzeStreamHeat(rows, { game, region = 'global', date, now = Date.now(), launchAt = null }) {
-  date = streamHeatDate(date, now);
-  const start = dateStart(date), end = start + DAY, open = now < end;
+export function analyzeStreamHeat(rows, { game, region = 'global', date, now = Date.now(), launchAt = null, starts = [] }) {
+  date = streamHeatDate(date, now, region);
+  const start = dayStartOf(date, region), end = start + DAY, open = now < end;
   const launched = Number.isFinite(launchAt) && launchAt <= Math.min(now, end) ? launchAt : null;
-  const launchDay = launched === null ? -Infinity : dateStart(dayOf(launched));
+  const launchDay = launched === null ? -Infinity : dayStartOf(regionDayOf(launched, region), region);
   const reference = game.release_reference;
   // Before the first launch: an Early Access game launched when it began.
   const releaseDate = gameLaunches(game)?.earlyAccess.date ?? (reference?.precision === 'day' ? reference.date : null);
@@ -204,7 +260,7 @@ export function analyzeStreamHeat(rows, { game, region = 'global', date, now = D
   const { threshold, minimumHits } = data.settings;
   const hits = day?.thresholdHits ?? 0, validHours = day?.validHours ?? 0;
   const signal = dailySignal(day, open, minimumHits);
-  const through = dateStart(streamHeatThrough(date, now));
+  const through = dayStartOf(streamHeatThrough(date, now, region), region);
   const recentStart = through - (STREAM_HEAT_DAYS - 1) * DAY;
   const comparison = compareHeat(data.days, recentStart, region, available, launchDay);
   const latest = data.days.findLast(item => item.complete && Date.parse(item.startAt) >= recentStart);
@@ -221,12 +277,13 @@ export function analyzeStreamHeat(rows, { game, region = 'global', date, now = D
   return {
     date, prelaunch, signal, threshold, hits, validHours, median: day?.median ?? null, popularAt: data.popularAt,
     // Every Taipei day of the history and the last closed day the trend reaches.
-    days: data.days, through: dayOf(through),
+    days: data.days, through: regionDayOf(through, region),
     afterLaunch: launched === null ? null : data.days.filter(item => item.complete && Date.parse(item.startAt) >= launchDay).length,
     hours: minimumHits ? dayHours(available, start, end, now, threshold) : null,
     week:heatWeek(data.days, through), todayChange:open ? todayChange(available, start, now, region) : null,
     confirmedOn: signal === 'cooled' ? confirmationDate(data) : null,
     concentration: minimumHits && validHours >= MIN_CONCENTRATION_HOURS ? concentration(available, start, end, now) : null,
+    night: minimumHits ? chineseNight(data, available, { start, end, now, starts }) : null,
     outlook: { signal:outlookSignal, comparison, latest, cooledBy,
       peak: cooledBy === 'peak' ? data.peakCooldown.peak.median : null,
       confirmedOn: outlookSignal === 'cooled' ? confirmationDate(data) : null },

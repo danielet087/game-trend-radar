@@ -31,8 +31,10 @@ export function readLaunches(dir) {
     try { rows = fullSeriesRows(index, chunks, id); } catch { continue; }
     const now = Math.min(Date.parse(game.last_hour) + HOUR, latest);
     const name = game.display_name || game.name;
-    games.push({ id, name, game, rows, now });
     const appid = steamAppOf(game), exact = releaseTimes.get(appid ?? '');
+    // Steam's release time and early play's opening, as the pages take them.
+    const earlyAt = Date.parse(facts[appid ?? '']?.advance_access?.starts_at);
+    games.push({ id, name, game, rows, now, releaseTime: exact ?? null, earlyAt: Number.isFinite(earlyAt) ? earlyAt : null });
     const both = gameLaunches(game), found = [];
     if (both) {
       const day = both.earlyAccess.date, started = Date.parse(facts[appid]?.early_access?.started_at);
