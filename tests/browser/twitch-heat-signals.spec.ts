@@ -103,7 +103,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'hot');
   await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('快上市');
   await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 上市・還有 70 天');
-  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['上市當天可以排']);
+  await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['值得試播']);
   await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-call', 'plan');
   await expect(beta.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・最近 3 天最高');

@@ -1,12 +1,10 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { canonicalID, HOUR } from './metrics.js';
-import { mount, valueOf, statusOf } from './chart.js';
+import { valueOf, statusOf } from './hour-values.js';
 import { node, fmt, time } from './presentation.js';
 import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dayOf, metrics, csvRows } from './series.js';
-import { cooldownThreshold } from './cooldown-model.js';
-import { CHINESE_MEASUREMENT_CHANGE_AT, regionNames, regionOf } from './audience-region.js';
+import { regionNames, regionOf } from './audience-region.js';
 import { projectRows } from './region-views.js';
-import { dailyRows } from './daily-series.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
 import { createLaunchCurves, validCurves } from './launch-curves.js';
 import { earlyCall, forecastModel, heatStart, launchAdvice, launchAnchor, launchDays, launchForecast, launchTransition, steamAppOf } from './launch-model.js';
@@ -20,6 +18,10 @@ import { gameMeta } from './trend-verdict.js';
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
 const LEGACY_SCOPES = ['summary_region', 'history_region', 'cooldown_region', 'statistics_region', 'trial_region', 'rank_region', 'launch_region'];
+// The folded section's own chart chose a metric and daily or hourly points;
+// it was a copy of the 每天 card's and went on 2026-12-02 (the owner: 拿掉).
+// Its range figures and the hourly table's status are about 總觀眾.
+const LEGACY_CHART = ['metric', 'resolution'], METRIC = 'viewers';
 // The folded sections load their code when first opened.
 let statisticsModule, cooldownModule;
 const loadStatistics = () => statisticsModule ||= import('./statistics.js');
@@ -28,8 +30,6 @@ const loadCooldown = () => cooldownModule ||= import('./cooldown.js');
 export function initTwitchDetail() {
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search), events = new AbortController();
-  let metric = Object.hasOwn(metrics, params.get('metric')) ? params.get('metric') : 'viewers';
-  let resolution = ['daily', 'hourly'].includes(params.get('resolution')) ? params.get('resolution') : '';
   const id = canonicalID(params.get('game')), cache = new Map(), back = overviewQuery(params.get('back') || '');
   let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh'));
   const verdict = createGameVerdict({ $, signal: events.signal,
@@ -43,7 +43,7 @@ export function initTwitchDetail() {
       $('gameMeta').textContent = [metaLine, shown ? genre : null].filter(Boolean).join('・');
     } });
   let index, game, window, rows = [], fullHistoryLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
-  let charts = [], statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
+  let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
   let releaseTime = null, heat = null;
   bindInfoNotes($('mainContent'), events.signal);
   const backView = new URLSearchParams(back).get('view');
@@ -51,10 +51,9 @@ export function initTwitchDetail() {
   $('historyBack').href = planningRedirectHref(back);
   $('historyBack').textContent = backView === 'archive' ? '← 歷史資料庫' : '← 開台選題';
   function syncURL() {
-    params.set('game', id); params.set('metric', metric);
-    for (const key of LEGACY_SCOPES) params.delete(key);
+    params.set('game', id);
+    for (const key of [...LEGACY_SCOPES, ...LEGACY_CHART]) params.delete(key);
     if (region === 'global') params.delete('region'); else params.set('region', region);
-    if (resolution) params.set('resolution', resolution); else params.delete('resolution');
     const next = new URLSearchParams(back).toString();
     if (next) params.set('back', next); else params.delete('back');
     history.replaceState(null, '', location.pathname + '?' + params + location.hash);
@@ -95,7 +94,7 @@ export function initTwitchDetail() {
     return body;
   }
   function summaryValues(data) {
-    const valid = data.map(row => valueOf(row, metric)).filter(value => value !== null);
+    const valid = data.map(row => valueOf(row, METRIC)).filter(value => value !== null);
     return [valid.length ? Math.max(...valid) : null,
       valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length * 10) / 10 : null,
       valid.at(-1), valid.length + ' / ' + data.length];
@@ -106,53 +105,29 @@ export function initTwitchDetail() {
     $('historySummary').replaceChildren(...labels.map((label, i) => {
       const card = node('div', 'tw-history-stat');
       card.append(node('span', '', label), node('strong', '', typeof values[i] === 'string' ? values[i] : fmt(values[i])),
-        node('small', '', i === 3 ? '缺資料不當成 0' : metrics[metric] + ' · ' + (metric === 'streamers' ? '台' : metric === 'median' ? '人／台' : '人')));
+        node('small', '', i === 3 ? '缺資料不當成 0' : metrics[METRIC] + ' · 人'));
       return card;
     }));
   }
-  function renderChart() {
-    charts.forEach(dispose => dispose()); charts = [];
-    const daily = metric === 'viewers' && rows.length > 24 && resolution !== 'hourly';
-    $('historyResolution').hidden = metric !== 'viewers' || rows.length <= 24;
-    document.querySelectorAll('[data-history-resolution]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.historyResolution === (daily ? 'daily' : 'hourly'))));
-    const data = projectRows(rows, region);
-    const root = panel($('historyChart'), 'historyChart');
-    charts.push(mount(root, { rows: daily ? dailyRows(data, { region }) : data, gameName: (game.display_name || game.name) + ' · ' + regionNames[region],
-      rangeOptions: [], initialRange: daily ? Number.MAX_SAFE_INTEGER : rows.length, rangeHours: rows.length,
-      initialMetric: metric, granularity: daily ? 'daily' : 'hourly', domainMaximum: 0,
-      ...(region === 'zh' ? { measurementChangeAt: CHINESE_MEASUREMENT_CHANGE_AT } : {}),
-      ...(daily && region === 'global' ? { referenceValue: cooldownThreshold(region) } : {}),
-      onMetricChange(value) {
-        metric = value; syncURL(); renderHistory();
-        $('historyChart').querySelector('.tw-chart-metric[data-metric="' + value + '"]')?.focus({ preventScroll: true });
-      } }));
-    $('historyChartNote').textContent = daily ? '每天的總觀眾取一天裡每小時的中間值，只算已結束的日子。' + (region === 'zh' ? '' : '虛線是全球熱門線。')
-      : '每小時的數字是原始紀錄。單台觀眾中位數和每天的總觀眾是不同的數字。';
-  }
   function table() {
     const data = projectRows(rows, region);
-    const headers = ['時段（台灣）', ...['viewers', 'streamers', 'median'].map(key => metrics[key]), '目前指標狀態'];
+    const headers = ['時段（台灣）', ...['viewers', 'streamers', 'median'].map(key => metrics[key]), '紀錄狀態'];
     const head = $('historyTableBody').closest('table').querySelector('thead tr');
     head.replaceChildren(...headers.map(label => { const th = node('th', '', label); th.scope = 'col'; return th; }));
     const ordered = rows.map((row, i) => ({ row, i })); if (descending) ordered.reverse();
     const pages = Math.max(1, Math.ceil(ordered.length / 24)); page = Math.min(page, pages - 1);
     $('historyTableBody').replaceChildren(...ordered.slice(page * 24, (page + 1) * 24).map(({ row, i }) => {
-      const tr = node('tr'), at = node('td'), select = node('button', 'tw-hour-link', time(row.hour));
-      select.type = 'button'; select.title = '在圖表查看此時段';
-      select.addEventListener('click', () => {
-        resolution = 'hourly'; syncURL(); renderChart(); charts.forEach(chart => chart.select(i, false));
-        $('historyChart').scrollIntoView({ block: 'nearest' });
-      });
-      at.append(select); tr.append(at);
+      const tr = node('tr');
+      tr.append(node('td', '', time(row.hour)));
       for (const key of ['viewers', 'streamers', 'median']) {
-        const td = node('td', key === metric ? 'tw-selected-column' : '', fmt(valueOf(data[i], key)));
+        const td = node('td', key === METRIC ? 'tw-selected-column' : '', fmt(valueOf(data[i], key)));
         td.title = statusOf(data[i], key); tr.append(td);
       }
       const scoped = data[i];
       const label = scoped.audience_region_status === 'unavailable' ? '未收集中文區' : scoped.status === 'missing' ? '無收集紀錄'
-        : scoped.status === 'absent' ? '未列入觀測' : valueOf(scoped, metric) === null ? '此指標待補' : '已觀測';
+        : scoped.status === 'absent' ? '未列入觀測' : valueOf(scoped, METRIC) === null ? '總觀眾待補' : '已觀測';
       const status = node('td', '', label);
-      status.title = statusOf(scoped, metric); tr.append(status); return tr;
+      status.title = statusOf(scoped, METRIC); tr.append(status); return tr;
     }));
     $('historyPagination').textContent = '第 ' + (page + 1) + ' / ' + pages + ' 頁 · 共 ' + rows.length + ' 個時段';
     $('historyPrevious').disabled = page === 0; $('historyNext').disabled = page === pages - 1;
@@ -164,7 +139,7 @@ export function initTwitchDetail() {
     box.replaceChildren(renderRemainingTrend({ through, rows: remainingAudienceTrend(projectRows(heat.full, 'zh'), { date: through }) }));
   }
   function renderHistory() {
-    renderChart(); renderSummary(); table(); renderRemaining();
+    renderSummary(); table(); renderRemaining();
     const count = projectRows(rows, region).filter(row => row.status === 'observed' && row.audience_region_status !== 'unavailable').length;
     message(regionNames[region] + ' · ' + rows.length + ' 個小時，' + count + ' 個小時有紀錄。');
   }
@@ -295,7 +270,6 @@ export function initTwitchDetail() {
     } finally { if (token === request) $('historyPanel').setAttribute('aria-busy', 'false'); }
   }
   document.querySelectorAll('#pageRegion [data-region]').forEach(button => button.addEventListener('click', () => setRegion(button.dataset.region)));
-  document.querySelectorAll('[data-history-resolution]').forEach(button => button.addEventListener('click', () => { resolution = button.dataset.historyResolution; syncURL(); renderHistory(); }));
   document.querySelectorAll('[data-history-range]').forEach(button => button.addEventListener('click', () => { params.set('range', button.dataset.historyRange); params.delete('start'); params.delete('end'); load(); }));
   $('historyDates').addEventListener('submit', event => { event.preventDefault(); params.set('range', 'custom'); params.set('start', $('historyStart').value); params.set('end', $('historyEnd').value); load(); });
   $('historyRefresh').addEventListener('click', () => load(true));
@@ -314,5 +288,5 @@ export function initTwitchDetail() {
   if (location.hash === '#historyStatistics') $('moreStatistics').open = true;
   setRegion(region);
   load();
-  return () => { disposed = true; request++; summaryRequest++; events.abort(); slots.reset(); launchCurves.reset(); charts.forEach(dispose => dispose()); stats?.destroy(); cooldown?.destroy(); };
+  return () => { disposed = true; request++; summaryRequest++; events.abort(); slots.reset(); launchCurves.reset(); stats?.destroy(); cooldown?.destroy(); };
 }

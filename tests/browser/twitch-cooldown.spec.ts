@@ -110,7 +110,7 @@ test('the full-history cooldown onset and confirmation survive date changes with
   await expect(page.locator('#cooldownReleaseSummary')).toContainText('第 6 天才開始觀測');
   await expect(page.locator('#cooldownChart svg')).toBeVisible();
   await page.locator('#moreHistory > summary').click();
-  await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-range', '24');
+  await expect(page.locator('#historyStatus')).toContainText('24 個小時');
   const summary = await page.locator('#cooldownSummary').innerText();
   await page.getByRole('button', { name: '7 天', exact: true }).click();
   await expect(panel).toHaveAttribute('data-cooldown-status', 'cooled');
@@ -119,7 +119,7 @@ test('the full-history cooldown onset and confirmation survive date changes with
   await expect(panel.locator('select')).toHaveCount(0);
   await expect(page.locator('#cooldownRule')).toContainText('3,000');
   await expect(page.locator('#cooldownDailyEvidence')).toContainText('24 / 24');
-  await expect(page.locator('#historyChart .tw-chart')).toHaveAttribute('data-range', '168');
+  await expect(page.locator('#historyStatus')).toContainText('168 個小時');
   await page.locator('#moreStatistics > summary').click();
   await expect(page.locator('#historyStatistics')).toBeVisible();
   await expect(page.locator('#historyExport')).toBeEnabled();

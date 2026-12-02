@@ -172,7 +172,8 @@ const hintLine = (verdict, prefix = '') => {
   return verdict?.reason ? `${prefix}${state ? `${state}：` : ''}${verdict.reason}` : state && `${prefix}${state}`;
 };
 
-// A 快上市 card's conclusion (plan-prerelease.js): 上市當天可以排 or 上市當天再看.
+// A 快上市 card's conclusion (plan-prerelease.js): 值得試播 or 先觀察, the
+// advice chips' words (the owner, 2026-12-02 21:14), in the group's colors.
 function callChip(call, className) {
   const element = chip({ group: 'pre', label: PRE_CALLS[call] }, PRE_CALLS[call], className);
   element.dataset.call = call;
