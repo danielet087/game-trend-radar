@@ -28,31 +28,30 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/data/twitch_series/42/2026-10.json', route => route.fulfill({ json: data.chunk }));
 });
 
-test('history ranges, metrics, selected hour, export and return filters work together', async ({ page }) => {
+test('history ranges, range figures, hourly table, export and return filters work together', async ({ page }) => {
   const failures: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
-  await page.goto('twitch-game.html?region=global&game=42&back=q%3DTest%26sort%3Dviewers');
+  // metric and resolution chose the folded section's own chart, removed on 2026-12-02.
+  await page.goto('twitch-game.html?region=global&game=42&metric=median&resolution=hourly&back=q%3DTest%26sort%3Dviewers');
   await expect(page.locator('#pageTitle')).toHaveText('測試遊戲');
   await page.locator('#moreHistory > summary').click();
   await expect(page.locator('#historyStatus')).toContainText('168 個小時');
+  await expect(page).not.toHaveURL(/metric=|resolution=/);
   await expect(page.locator('#historyBack')).toHaveAttribute('href', './stream-planning.html?q=Test&sort=now');
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-range', '168');
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'daily');
+  await expect(page.locator('#moreHistory svg')).toHaveCount(0);
+  await expect(page.locator('#historySummary .tw-history-stat').first()).toContainText('1,167');
+  await expect(page.locator('#historySummary .tw-history-stat').nth(3)).toContainText('166 / 168');
   await expect(page.locator('.tw-hourly')).not.toHaveAttribute('open', '');
-  await expect(page.locator('.tw-chart-threshold-label')).toHaveText('3,000 人門檻');
-  await page.locator('#historyResolution').getByRole('button', { name: '每小時', exact: true }).click();
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'hourly');
-  await page.locator('#historyResolution').getByRole('button', { name: '每天', exact: true }).click();
   await page.getByRole('button', { name: '30 天', exact: true }).click();
   await expect(page.locator('#historyStatus')).toContainText('720 個小時');
   await page.getByRole('button', { name: '24 小時', exact: true }).click();
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-range', '24');
-  await page.getByRole('button', { name: '單台觀眾中位數', exact: true }).click();
-  await expect(page).toHaveURL(/metric=median/);
+  await expect(page.locator('#historyStatus')).toContainText('24 個小時');
   await page.locator('.tw-hourly > summary').click();
-  await page.locator('#historyTableBody tr').nth(1).getByRole('button').click();
-  await expect(page.locator('.tw-chart-status')).toContainText('追隨者數待補');
-  await expect(page.locator('.tw-chart-value')).toHaveText('—');
+  const partial = page.locator('#historyTableBody tr').nth(1);
+  await expect(partial.getByRole('button')).toHaveCount(0);
+  await expect(partial.locator('td').nth(3)).toHaveText('—');
+  await expect(partial.locator('td').nth(3)).toHaveAttribute('title', /追隨者數待補/);
+  await expect(partial.locator('td').nth(4)).toHaveText('已觀測');
   await page.locator('#historyStart').fill('2026-10-21');
   await page.locator('#historyEnd').fill('2026-10-21');
   await page.getByRole('button', { name: '套用日期' }).click();
@@ -63,32 +62,30 @@ test('history ranges, metrics, selected hour, export and return filters work tog
   await expect((await download).suggestedFilename()).toBe('twitch-42-2026-10-21-2026-10-21.csv');
   await page.reload();
   await page.locator('#moreHistory > summary').click();
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-metric', 'median');
   await expect(page.locator('#historyStart')).toHaveValue('2026-10-21');
   expect(failures).toEqual([]);
 });
 
-test('mobile history fits the viewport and the chart supports keyboard selection', async ({ page }) => {
+test('mobile history fits the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('twitch-game.html?region=global&game=42&range=24h');
   await page.locator('#moreHistory > summary').click();
   await expect(page.locator('#historyContent')).toBeVisible();
-  await page.locator('.tw-chart-scrubber').focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.tw-chart-time')).toContainText('14:00');
+  await page.locator('.tw-hourly > summary').click();
+  await expect(page.locator('#historyTableBody tr')).toHaveCount(24);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-test('choosing an hourly table record switches the daily chart to the exact original hour', async ({ page }) => {
+test('the hourly table lists the original hours, newest first unless reversed', async ({ page }) => {
   await page.goto('twitch-game.html?game=42');
   await page.locator('#moreHistory > summary').click();
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'daily');
   await page.locator('.tw-hourly > summary').click();
-  await page.locator('#historyTableBody tr').first().getByRole('button').click();
-  await expect(page.locator('.tw-chart')).toHaveAttribute('data-aggregation', 'hourly');
-  await expect(page.locator('.tw-chart-time')).toContainText('15:00');
-  await expect(page.locator('.tw-chart-value')).toHaveText('0');
-  await expect(page).toHaveURL(/resolution=hourly/);
+  const first = page.locator('#historyTableBody tr').first();
+  await expect(first.locator('td').first()).toContainText('15:00');
+  await expect(first.locator('td').nth(1)).toHaveText('0');
+  await page.locator('#historyOrder').selectOption('asc');
+  await expect(first.locator('td').first()).toContainText('2026/10/15');
+  await expect(page.locator('#historyPagination')).toHaveText('第 1 / 7 頁 · 共 168 個時段');
 });
 
 test('failed monthly data can be retried without displaying it as zero', async ({ page }) => {

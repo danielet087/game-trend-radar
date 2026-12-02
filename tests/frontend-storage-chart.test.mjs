@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { valueOf, statusOf } from '../src/features/twitch/chart.js';
+import { valueOf, statusOf } from '../src/features/twitch/hour-values.js';
 
 test('history chart preserves real zero and keeps absent or missing measurements empty', () => {
   assert.equal(valueOf({status:'observed',viewer_count:0},'viewers'),0);

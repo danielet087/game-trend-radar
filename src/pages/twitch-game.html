@@ -74,18 +74,13 @@
             <p id="historyStatus" class="tw-detail-status" role="status" aria-live="polite">正在讀取逐時歷史…</p>
             <div id="historyContent" hidden>
               <p id="historyRangeLabel" class="tw-history-range-label"></p>
-              <div id="historyResolution" class="tw-history-resolution" role="group" aria-label="圖表粒度" hidden>
-                <span>總觀眾趨勢</span><button type="button" data-history-resolution="daily" aria-pressed="true">每天</button><button type="button" data-history-resolution="hourly" aria-pressed="false">每小時</button>
-              </div>
-              <div id="historyChart" class="tw-detail-chart"></div>
-              <p id="historyChartNote" class="tw-detail-note"></p>
-              <div id="historySummary" class="tw-history-stats" aria-label="所選指標的逐時區間統計"></div>
+              <div id="historySummary" class="tw-history-stats" aria-label="這段時間的總觀眾統計"></div>
               <p class="tw-detail-note">平均只算有紀錄的小時。沒收集、沒列入觀測和待補的小時留空；沒列入不代表 0 人。自訂日期最多 31 天。</p>
               <details class="tw-hourly">
                 <summary>每小時明細 <span>數字與缺資料的小時</span></summary>
-                <div class="tw-hourly-tools"><p>點時間可在圖上看那個小時。</p><label>時間排序 <select id="historyOrder"><option value="desc">由新到舊</option><option value="asc">由舊到新</option></select></label></div>
+                <div class="tw-hourly-tools"><label>時間排序 <select id="historyOrder"><option value="desc">由新到舊</option><option value="asc">由舊到新</option></select></label></div>
                 <div class="tw-hourly-scroll" tabindex="0" role="region" aria-label="可橫向捲動的逐時明細表">
-                  <table><thead><tr><th scope="col">時段（台灣）</th><th scope="col">總觀眾</th><th scope="col">開台數</th><th scope="col">單台觀眾中位數</th><th scope="col">目前指標狀態</th></tr></thead><tbody id="historyTableBody"></tbody></table>
+                  <table><thead><tr><th scope="col">時段（台灣）</th><th scope="col">總觀眾</th><th scope="col">開台數</th><th scope="col">單台觀眾中位數</th><th scope="col">紀錄狀態</th></tr></thead><tbody id="historyTableBody"></tbody></table>
                 </div>
                 <div class="tw-history-pagination"><button id="historyPrevious" type="button">← 上一頁</button><span id="historyPagination"></span><button id="historyNext" type="button">下一頁 →</button></div>
               </details>

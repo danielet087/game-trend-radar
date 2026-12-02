@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validIndex, validChunk, validHeatChunk, heatPath, HEAT_PROJECTION, windowFor, monthsFor, seriesRows, detailHref, overviewQuery, csvRows } from '../src/features/twitch/series.js';
-import { valueOf } from '../src/features/twitch/chart.js';
+import { valueOf } from '../src/features/twitch/hour-values.js';
 
 const hour = '2026-09-30T16:00:00Z', generated = '2026-09-30T16:12:00Z';
 const index = { schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, games: { '42': { name: 'Test', months: ['2026-10'] } },
