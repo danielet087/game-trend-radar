@@ -12,6 +12,7 @@ import { ACTIONABLE, changeMark, planGroup, recomputedGroups, storedPlan, validP
 import { planGame } from '../src/features/twitch/plan-game.js';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
+import { adviceOf, globalVerdict, prereleaseVerdict, verdictState } from '../src/features/twitch/trend-verdict.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
@@ -130,6 +131,16 @@ test('上市前 activity is the last three days with an hour of 100 viewers, and
   assert.equal(prereleaseCall({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } }), 'wait');
   assert.equal(prereleaseCall({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } }), 'wait');
   assert.deepEqual(PRE_CALLS, { plan:'值得試播', wait:'先觀察' });
+  // The conclusion is the worldwide verdict before the launch, on the same chips as every card and the game page
+  // (the owner, 2026-12-02 22:34: 快上市標籤也要統一標籤作法 不要另外獨立).
+  const plan = prereleaseVerdict(activity);
+  assert.deepEqual([adviceOf(plan), verdictState(plan), plan.group], ['值得試播', '上市前就很多台在播', 'trial']);
+  assert.deepEqual(globalVerdict(null, { stage:'prelaunch', pre:activity }), plan);
+  const narrow = prereleaseVerdict({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } });
+  assert.deepEqual([adviceOf(narrow), verdictState(narrow), narrow.reason], ['先觀察', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市滿 3 小時會先判斷首日。']);
+  assert.deepEqual([adviceOf(prereleaseVerdict({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } })), prereleaseVerdict({ peak:{ viewers:160, channels:4 } }).label], ['先觀察', '人還不多']);
+  // Nobody streamed it: the launch rules' 還沒上市.
+  assert.equal(globalVerdict({ outlook:{ signal:'low' }, days:[] }, { stage:'prelaunch', pre:null }).label, '還沒上市');
   const quiet = hours(top + HOUR, 72, () => ({ viewer_count:99, streamer_count:1 }));
   assert.equal(prereleaseActivity(quiet, projectRows(quiet, 'zh'), now), null);
   // An hour collected after `now` does not count.

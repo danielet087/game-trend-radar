@@ -21,7 +21,8 @@ import { EARLY_RULES, steamAppOf } from './launch-model.js';
 import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT } from './launch-advice.js';
 import { formatCount as fmt } from './number-format.js';
 import { bindInfoNotes, infoHeading } from './info-notes.js';
-import { GROUP_ORDER, VERDICT_GROUPS, adviceOf, combineVerdicts, compactCount, launchMeta, shortDate, sortEntries, sparkPoints, verdictState } from './trend-verdict.js';
+import { GROUP_ORDER, VERDICT_GROUPS, adviceOf, combineVerdicts, compactCount, launchMeta, prereleaseVerdict, shortDate, sortEntries, sparkPoints,
+  verdictState } from './trend-verdict.js';
 import { VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
 import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from './plan-ranks.js';
@@ -171,14 +172,6 @@ const hintLine = (verdict, prefix = '') => {
   const state = verdictState(verdict);
   return verdict?.reason ? `${prefix}${state ? `${state}：` : ''}${verdict.reason}` : state && `${prefix}${state}`;
 };
-
-// A 快上市 card's conclusion (plan-prerelease.js): 值得試播 or 先觀察, the
-// advice chips' words (the owner, 2026-12-02 21:14), in the group's colors.
-function callChip(call, className) {
-  const element = chip({ group: 'pre', label: PRE_CALLS[call] }, PRE_CALLS[call], className);
-  element.dataset.call = call;
-  return element;
-}
 
 function tag(label, tone) {
   const element = node('span', 'tw-plan-tag', label);
@@ -463,13 +456,14 @@ export function initStreamPlanningPage() {
     return Number.isFinite(anchor) ? anchor : launch ? dateStart(launch.date) : NaN;
   }
 
-  // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js).
+  // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on the
+  // advice chips like every card: 值得試播 or 先觀察, the state and why on hover.
   function buildPreCard(entry, region) {
-    const { game } = entry, activity = entry.plan.pre, call = prereleaseCall(activity);
+    const { game } = entry, activity = entry.plan.pre, call = prereleaseCall(activity), verdict = prereleaseVerdict(activity);
     const card = node('article', 'tw-plan-card tw-plan-pre');
     card.dataset.game = game.game_id; card.dataset.group = 'pre'; card.dataset.call = call;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
-    titleRow.append(node('h3', '', game.game_name), callChip(call, 'tw-chip-inline'));
+    titleRow.append(node('h3', '', game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-inline`, 'tw-chip-inline'));
     name.append(titleRow);
     const meta = prereleaseMeta(entry.record, entry.date);
     if (meta) name.append(node('span', 'tw-plan-meta', meta));
@@ -478,7 +472,7 @@ export function initStreamPlanningPage() {
     name.append(nowLine(game, region, { quiet: true }));
     head.append(cover(game), name);
     const advice = node('div', 'tw-plan-advice');
-    advice.append(callChip(call, 'tw-chip-advice'));
+    advice.append(adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-advice`, 'tw-chip-advice'));
     const tags = prereleaseTags(activity);
     if (tags.length) {
       const box = node('div', 'tw-plan-tags');
