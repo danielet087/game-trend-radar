@@ -2,7 +2,7 @@ import { RadarStorage } from '../../data/storage.ts';
 import { canonicalID, HOUR } from './metrics.js';
 import { valueOf, statusOf } from './hour-values.js';
 import { node, fmt, time } from './presentation.js';
-import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dayOf, metrics, csvRows } from './series.js';
+import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dateStart, dayOf, metrics, csvRows } from './series.js';
 import { regionNames, regionOf } from './audience-region.js';
 import { projectRows } from './region-views.js';
 import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
@@ -15,6 +15,7 @@ import { createGameVerdict } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './trend-verdict.js';
+import { storeFacts } from '../detail/store.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -36,13 +37,17 @@ export function initTwitchDetail() {
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
   const slots = createStreamSlots({ $, params, onChange: syncURL, onRank: value => verdict.setRank(value), signal: events.signal });
-  let metaLine = '';
+  let metaLine = '', curveGenre = null;
   const launchCurves = createLaunchCurves({ $, params, onChange: syncURL, region: () => region,
     onShow(shown, genre) {
       $('moreCurves').hidden = !shown;
       $('launchCurveTitle').textContent = shown && genre ? `同類${genre}新作的上市曲線` : '同類新作的上市曲線';
-      $('gameMeta').textContent = [metaLine, shown ? genre : null].filter(Boolean).join('・');
+      curveGenre = shown ? genre : null;
+      $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
     } });
+  // The line under the title; in early play it says so (trend-verdict.js gameMeta).
+  const metaOf = (anchor = null) => [gameMeta(game, dayOf(Date.now()), anchor),
+    game.tracking_status === 'ended' ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
   let index, game, window, rows = [], fullHistoryLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
   let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
   let releaseTime = null, heat = null;
@@ -81,6 +86,15 @@ export function initTwitchDetail() {
       releaseTime = { appid, value: file?.release_time_utc ?? null };
     }
     return releaseTime.value;
+  }
+  // Early play's opening (Steam Advance Access, data/store_facts.json) stands in
+  // for the launch until it (launch-model.js launchAnchor): read around a launch
+  // still ahead or just past.
+  async function steamEarlyPlay(now) {
+    const appid = steamAppOf(game), launch = currentLaunch(game, now);
+    if (!appid || !(dateStart(launch?.date) + 2 * 24 * HOUR > now)) return null;
+    const document = await RadarStorage.loadStoreFacts({ allowStale: false });
+    return storeFacts(document, appid)?.advanceAccess?.startsAt ?? null;
   }
   // The forecast's ratios ride along with the launch curves.
   async function forecastRatios() {
@@ -147,15 +161,19 @@ export function initTwitchDetail() {
   async function renderVerdict() {
     const token = ++summaryRequest, version = request;
     try {
-      const [full, releaseTimeUtc, model] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
-        forecastRatios().catch(() => null)]);
-      if (disposed || token !== summaryRequest || version !== request) return;
       // Launch advice, dark-horse labels and the forecast always read worldwide
       // viewers. A game no longer tracked replays its last tracked day.
       const last = Date.parse(game.last_hour);
       const now = game.tracking_status === 'ended' && Number.isFinite(last) ? Math.min(Date.now(), last + HOUR) : Date.now();
+      const [full, releaseTimeUtc, model, earlyAt] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
+        forecastRatios().catch(() => null), steamEarlyPlay(now).catch(() => null)]);
+      if (disposed || token !== summaryRequest || version !== request) return;
       const date = dayOf(now), globalRows = projectRows(full, 'global'), zhRows = projectRows(full, 'zh');
-      const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc), startAt = anchor?.startAt ?? null;
+      const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc, earlyAt), startAt = anchor?.startAt ?? null;
+      if (anchor?.kind === 'early_play') {
+        metaLine = metaOf(anchor);
+        $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
+      }
       const days = { global: analyzeStreamHeat(globalRows, { game, region: 'global', date, now, launchAt: heatStart(anchor) }),
         zh: analyzeStreamHeat(zhRows, { game, region: 'zh', date, now, launchAt: heatStart(anchor) }) };
       const latest = days.global.outlook.latest;
@@ -249,8 +267,7 @@ export function initTwitchDetail() {
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;
       document.title = name + '｜Twitch 遊戲頁｜Game Trend Radar'; $('pageTitle').textContent = name;
-      const waiting = game.tracking_status === 'ended' ? waitingText(game) : null;
-      metaLine = [gameMeta(game, dayOf(Date.now())), game.tracking_status === 'ended' ? (waiting || '已結束追蹤') : null].filter(Boolean).join('・');
+      metaLine = metaOf();
       $('gameMeta').textContent = metaLine;
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';
       const verdictLoad = renderVerdict();

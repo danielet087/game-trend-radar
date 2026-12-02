@@ -11,18 +11,20 @@ import { chineseConcentration, chineseGap } from './plan-tags.js';
 // One 開台選題 card's analysis from a game's hourly rows: both regions'
 // verdicts, the tiles, the tags, its 快上市 activity and, for the cards'
 // 今天新進 and 昨天還… (plan-list.js), the same verdicts as the list showed
-// them at the end of yesterday.
+// them at the end of yesterday. `earlyAt` is the opening of the game's early
+// play (Steam Advance Access), which stands in for the launch until it
+// (launch-model.js launchAnchor).
 
 const DAY = 24 * HOUR;
 const REGIONS = ['global', 'zh'];
 
 /** Both regions' heat, the launch advice and the verdicts for `date` as known at `now`. */
-export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
+export function planVerdicts(record, rows, zhRows, { date, now, releaseTime, earlyAt = null }) {
   // As of the end of the chosen day, so a past date replays what was known then.
   const asOf = Math.min(now, dateStart(date) + DAY);
   // An Early Access game's full release is a launch of its own; streams at
   // launch level just before a launch move where its days start.
-  const anchor = launchAnchor(record, rows, asOf, releaseTime), startAt = anchor?.startAt ?? null;
+  const anchor = launchAnchor(record, rows, asOf, releaseTime, earlyAt), startAt = anchor?.startAt ?? null;
   const days = Object.fromEntries(REGIONS.map(region => [region,
     analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now, launchAt: heatStart(anchor) })]));
   const latest = days.global?.outlook.latest;
@@ -44,9 +46,9 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime }) {
  * verdicts and 上市前 activity as of the last moment of yesterday, when the
  * list's trends reached the day before yesterday.
  */
-export function planGame(record, rows, { date, now, releaseTime, compare = false }) {
+export function planGame(record, rows, { date, now, releaseTime, earlyAt = null, compare = false }) {
   const zhRows = projectRows(rows, 'zh');
-  const current = planVerdicts(record, rows, zhRows, { date, now, releaseTime });
+  const current = planVerdicts(record, rows, zhRows, { date, now, releaseTime, earlyAt });
   const { days, launch, verdicts, asOf } = current;
   // The tiles' numbers before the first whole day: the hours since the launch, or of the last day.
   const startAt = launch.anchor?.startAt ?? null;
@@ -58,7 +60,7 @@ export function planGame(record, rows, { date, now, releaseTime, compare = false
   let before = null;
   if (compare) {
     const end = dateStart(date) - 1;
-    const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime });
+    const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime, earlyAt });
     before = { global: yesterday.verdicts.global, zh: yesterday.verdicts.zh, pre: Boolean(yesterday.pre) };
   }
   const tiles = { global: regionTile(days.global, 'global', sofar.global, launchPath(launch, 'global')),

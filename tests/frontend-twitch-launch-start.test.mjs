@@ -52,6 +52,26 @@ test('the anchor follows the current launch, and a full release keeps its own in
   assert.equal(launchAnchor({}, rows, launchAt + 30 * HOUR, null), null);
 });
 
+test('early play stands in for the launch from its opening hour until the launch', () => {
+  // Streams from early play's opening, 72 hours before the launch (Warhammer 40,000: Dawn of War IV, 2026-12-01).
+  const rows = rowsFrom([[-72, 30, 'observed', 2000]]);
+  const game = { release_reference: { date: '2026-11-05', precision: 'day', steam_appid: '1' } };
+  const opening = launchAt - 72 * HOUR, anchor = (now, earlyAt = opening + 20 * 60000, record = game) =>
+    launchAnchor(record, rows, now, '2026-11-05T00:20:00Z', earlyAt);
+  // Before the opening, the launch; from the opening hour, early play with the launch's own instant.
+  assert.deepEqual(anchor(opening - HOUR), { kind: 'release', launchAt, startAt: launchAt, basis: 'launch' });
+  assert.deepEqual(anchor(opening + HOUR), { kind: 'early_play', launchAt: opening, releaseAt: launchAt, startAt: opening, basis: 'launch' });
+  // The launch judges its own first day; 24 hours on, its days go back to the opening, as for any launch streamed before.
+  assert.deepEqual(anchor(launchAt + HOUR), { kind: 'release', launchAt, startAt: launchAt, basis: 'launch' });
+  assert.deepEqual(anchor(launchAt + 26 * HOUR), { kind: 'release', launchAt, startAt: opening, basis: 'pre_launch' });
+  // Not for a full release after Early Access, not more than 14 days before the launch, and not without an opening.
+  const twice = { ...game, launches: { early_access: { date: '2025-03-01', source: 'Steam 台灣商店' },
+    full_release: { date: '2026-11-05', source: 'Steam 台灣商店' } } };
+  assert.equal(anchor(launchAt - 2 * HOUR, opening, twice).kind, 'full_release');
+  assert.equal(anchor(launchAt - 2 * HOUR, launchAt - 15 * DAY).kind, 'release');
+  assert.equal(anchor(launchAt - 2 * HOUR, null).kind, 'release');
+});
+
 const model = forecastModel({ trained_through: '2026-11-24T16:00:00Z', launches: 40,
   checkpoints: { 24: Array.from({ length: 40 }, (_, i) => (i + 1) / 100), 48: Array.from({ length: 40 }, (_, i) => (i + 1) / 50) },
   backtest: { 48: { launches: 30, median_miss: 2.5, within_range: 0.7, thresholds: {} } } });

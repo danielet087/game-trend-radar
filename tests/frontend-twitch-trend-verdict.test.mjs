@@ -118,7 +118,10 @@ test('on the launch day the hours so far call the first day', () => {
     reason: '上市 3 小時，每小時 1.2 萬 → 1.3 萬 → 4,433 人，但現在只有 10 台在播，人數大多是一兩台大實況主帶起來的。' });
   assert.deepEqual(launchDay([[300, 12], [320, 13], [280, 11]]), { group: 'trial', label: '人數持平', headline: '先觀察', pulse: true,
     reason: '上市 3 小時，每小時 300 → 320 → 280 人，現在 11 台在播。' });
-  assert.deepEqual(launchDay([[500, 20]]), { group: 'trial', label: '剛上市', headline: '先觀察', pulse: true, reason: '上市 1 小時，這一小時 500 人、20 台在播。' });
+  // The first hour already calls it (the owner, 2026-12-02 23:39); one that does not says 剛上市.
+  assert.deepEqual(launchDay([[500, 20]]), { group: 'trial', label: '首日大概過關', headline: '可以先試播一場',
+    reason: '剛上市就有一定人氣，也有不少台在播，第 3 天再決定要不要長播。' });
+  assert.deepEqual(launchDay([[300, 12]]), { group: 'trial', label: '剛上市', headline: '先觀察', pulse: true, reason: '上市 1 小時，這一小時 300 人、12 台在播。' });
   // Hela: 22 → 142 → 1,004 with 26 channels was 等首日數據 at 20:30 (the median, 142, under 450).
   assert.deepEqual(launchDay([[22, 2], [142, 11], [1004, 26]]), { group: 'trial', label: '人數上升中', headline: '先觀察', pulse: true,
     reason: '上市 3 小時，每小時 22 → 142 → 1,004 人，現在 26 台在播。' });
@@ -169,6 +172,29 @@ test('the launch day shows its hours: the tiles and the Chinese region', () => {
   // No Chinese viewers yet, or another stage: the rule's verdict.
   assert.equal(chineseVerdict(zhDay, { stage: 'first', zhEarly: { ...zhEarly, path: [hour(0, 0, 0)] } }).label, '熱度偏低');
   assert.equal(chineseVerdict(zhDay, { stage: 'wait', zhEarly }).label, '熱度偏低');
+});
+
+test('early play open before the launch goes by 提前玩, on the card and the game page', () => {
+  // Warhammer 40,000: Dawn of War IV: early play from 12/01 00:00, launch 12/04 (the owner, 2026-12-02 23:39).
+  const start = Date.parse('2026-12-01T00:00:00+08:00'), hour = (at, viewers, channels) => ({ at: start + at * HOUR, viewers, channels, largest: null });
+  const anchor = { kind: 'early_play', launchAt: start, releaseAt: Date.parse('2026-12-04T00:00:00+08:00'), startAt: start, basis: 'launch' };
+  const early = { hours: 1, viewers: 10507, channels: 137, call: 'pass', startAt: start, since: start, path: [hour(0, 10507, 137)] };
+  const launch = { stage: 'first', early, zhEarly: { ...early, call: null, path: [hour(0, 583, 5)] }, anchor };
+  const path = launchPath(launch, 'global');
+  assert.equal(path.word, '提前玩');
+  assert.equal(launchPath({ ...launch, anchor: { ...anchor, kind: 'release' } }, 'global').word, '上市');
+  assert.equal(regionTile(null, 'global', null, path).per, '提前玩 1 小時');
+  const day = { outlook: { signal: 'low' }, days: [] };
+  assert.deepEqual(globalVerdict(day, launch), { group: 'trial', label: '首日大概過關', headline: '可以先試播一場',
+    reason: '提前玩一開放就有一定人氣，也有不少台在播，第 3 天再決定要不要長播。' });
+  assert.equal(globalVerdict(day, { ...launch, early: { ...early, call: 'hot' } }).reason, '提前玩一開放就很熱，而且很多台一起在播，不是靠一兩台撐的。');
+  assert.deepEqual(launchPulse({ ...path, call: null }), { label: '剛開放', reason: '提前玩 1 小時，這一小時 1.1 萬人、137 台在播。', direction: null });
+  assert.equal(chineseVerdict(day, launch).reason, '提前玩 1 小時，中文區這一小時 583 人、5 台在播。');
+  // The card's line and the game page's say so; at the launch they say 上市 again.
+  const record = { release_reference: { date: '2026-12-04', precision: 'day', source: 'Steam 台灣商店' } };
+  assert.equal(launchMeta(record, '2026-12-01', anchor), '提前玩中・12/04 上市');
+  assert.equal(gameMeta(record, '2026-12-01', anchor), 'Steam 12/04 上市・提前玩中');
+  assert.equal(launchMeta(record, '2026-12-01', { ...anchor, kind: 'release' }), '還沒上市・12/04 上市');
 });
 
 test('until its first whole day since the launch a region keeps the hours since it', () => {

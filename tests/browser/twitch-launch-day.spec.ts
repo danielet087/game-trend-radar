@@ -103,7 +103,7 @@ test('the planning list calls both launches from their first hours', async ({ pa
   await page.locator('#planInfoButton').click();
   await page.locator('#planInfo .tw-info-more summary').click();
   await expect(page.locator('#planInfoHours')).toContainText('標「每小時」');
-  await expect(page.locator('#streamLaunchRule')).toContainText('上市頭 24 小時，先用到目前為止每小時的中位數提早判斷');
+  await expect(page.locator('#streamLaunchRule')).toContainText('從第一個小時起用到目前為止每小時的中位數提早判斷');
   expect(errors).toEqual([]);
 });
 

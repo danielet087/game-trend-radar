@@ -5,8 +5,8 @@
 // usage: node scripts/build_twitch_plan.mjs DATA_DIR [--previous FILE] [--now ISO] [--out FILE]
 //   DATA_DIR is laid out like the site's ./data/ (twitch_live.json,
 //   twitch_tracking.json, twitch_steam_mapping.json, catalog.json,
-//   twitch_series/, twitch_history_close/). Writes DATA_DIR/twitch_plan.json
-//   unless --out says otherwise.
+//   store_facts.json, twitch_series/, twitch_history_close/). Writes
+//   DATA_DIR/twitch_plan.json unless --out says otherwise.
 //   --previous is the file the live site serves now. The groups it showed at
 //   the end of yesterday become `previous`, what each card's 今天新進 and
 //   昨天還… compare with. Without it (the first deploy of this step, or when
@@ -21,7 +21,7 @@ import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { PLAN_SCHEMA, analyzeGame, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
+import { PLAN_SCHEMA, analyzeGame, earlyStarts, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -87,7 +87,8 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
   const snapshot = currentSnapshot(read), index = read('twitch_series/index.json');
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   const date = dayOf(now), yesterday = dayOf(dateStart(date) - 1);
-  const times = releaseTimes(snapshot), channel = { ...SLOT_DEFAULTS };
+  // Early play's openings stand in for the launch until it (store_facts.json; without it, none).
+  const times = releaseTimes(snapshot), early = earlyStarts(read('store_facts.json', true)), channel = { ...SLOT_DEFAULTS };
   const games = {}, groups = {}, befores = [];
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
@@ -96,7 +97,7 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
     } else {
       try {
         const chunks = chunksOf(read, index, id, record);
-        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, compare: true });
+        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early, compare: true });
         let ranks = null;
         try { ranks = channelRanks(index, chunks, id, plan.asOf, channel); } catch { /* The card shows no place. */ }
         games[id] = { state, plan: storedPlan(plan), ranks };

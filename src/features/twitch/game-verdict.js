@@ -405,7 +405,7 @@ function gameLine(days, verdicts, launch) {
       : `這款 ${shortDate(outlook.confirmedOn)} 確認退燒：連續 3 天每天不到 ${globalLine} 人。`;
   }
   if (days.global?.popularAt) return `這款每天到過 ${globalLine} 人，看退燒的規則。`;
-  if (launch?.stage === 'first') return `上市頭 24 小時，全球先用到目前為止每小時的人數和台數提早判斷首日；滿 24 小時後看首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
+  if (launch?.stage === 'first') return `${launch.anchor?.kind === 'early_play' ? '提前玩開放後' : '上市'}頭 24 小時，全球從第一個小時起用到目前為止每小時的人數和台數提早判斷首日；滿 24 小時後看首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
   return `這款每天沒到過 ${globalLine} 人，全球看小遊戲的規則：首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
 }
 
@@ -540,6 +540,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       `全球：到過每天 ${globalLine} 人後，連續 3 天低於 ${globalLine} 人就算退燒；高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 3 天低於自己高峰的 ${share}% 也算。`,
       `中文區：一天裡至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度，1～${hours - 1} 個小時算零星有熱度。`, line,
       '上市後到第一個完整的一天出來之前（最多 2 天），格子放最近一小時的人數和在播台數。上市第一天還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比）；之後走勢接在原因後面。',
+      'Steam 高級版可以提前玩的遊戲，從開放那一小時起就當成上市第一天判斷；正式上市那天再判斷一次首日。',
       `還沒上市、但最近 24 小時有一小時到 ${fmt(BUSY_HOUR.global)} 人（中文區 ${fmt(BUSY_HOUR.zh)} 人）時，格子也放最近一小時。其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。`,
       days.global?.popularAt ? null : rules] });
     if (split) wrap.append(node('span', 'tw-split-chip', '兩區建議不同'));
@@ -558,7 +559,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const busy = !hour && state.launch?.stage === 'prelaunch' && !(latest?.value >= BUSY_HOUR[region]) ? busyHour(rows, state.now, region) : null;
     // Before the first whole day otherwise, the hours of the last day: their middle hour and channels.
     const sofar = latest || hour || busy ? null : recentHours(rows, state.now, state.now - DAY);
-    tiles.append(hour ? tileItem(`${REGION_NAMES[region]}・上市 ${launchHours(launchDay)} 小時`, `${fmt(hour.viewers)} 人`, `${fmt(hour.channels)} 台在播`)
+    tiles.append(hour ? tileItem(`${REGION_NAMES[region]}・${launchDay.word} ${launchHours(launchDay)} 小時`, `${fmt(hour.viewers)} 人`, `${fmt(hour.channels)} 台在播`)
       : busy ? tileItem(`${REGION_NAMES[region]}・最近一小時`, `${fmt(busy.viewers)} 人`, `${fmt(busy.channels)} 台在播`)
       : sofar ? tileItem(`${REGION_NAMES[region]}・每小時`, `約 ${people(sofar.viewers)}`, `${fmt(Math.round(sofar.channels))} 台在播`)
         : tileItem(`${when}${REGION_NAMES[region]}`, latest ? `約 ${people(latest.value)}` : '—',
@@ -736,7 +737,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       const age = launch?.latest?.index ?? null;
       nextPanel.append(node('p', 'tw-game-empty', age !== null && age > 20 ? '上市超過 3 週，不再跟同期遊戲比，也不再預估。'
         : launch?.basis === 'no_first_day' ? '首日沒有完整資料，沒辦法跟同期遊戲比，也不做預估。'
-          : ['first', 'prelaunch'].includes(launch?.stage) ? '上市滿 24 小時後才預估第 7～9 天和兩週後，第 3 天起跟同期遊戲比。'
+          : ['first', 'prelaunch'].includes(launch?.stage) ? `${launch.anchor?.kind === 'early_play' ? '提前玩開放' : '上市'}滿 24 小時後才預估第 7～9 天和兩週後，第 3 天起跟同期遊戲比。`
             : launch?.first !== undefined && launch.first < LAUNCH_RULES.firstDay ? `首日不到 ${fmt(LAUNCH_RULES.firstDay)} 人，不跟同期遊戲比。`
               : '上市第 3～21 天才跟同期遊戲比，上市滿 24 小時才預估第 7～9 天和兩週後；這款現在還不適用。'));
     }

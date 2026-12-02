@@ -28,7 +28,7 @@ import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './m
 import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from './plan-ranks.js';
 import { PRE_CALLS, PRE_RULES, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { PLAN_TAGS, largestShare } from './plan-tags.js';
-import { PLAN_PATH, analyzeGame, changeMark, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
+import { PLAN_PATH, analyzeGame, changeMark, earlyStarts, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
 
 const REGIONS = ['global', 'zh'];
 const REGION_NAMES = { global: '全球', zh: '中文區' };
@@ -51,9 +51,9 @@ const hh = hour => `${String(hour).padStart(2, '0')}:00`;
 const hot = fmt(cooldownThreshold('global')), zhLine = fmt(cooldownThreshold('zh')), hours = CHINESE_DAILY_HEAT_HITS;
 const pass = EARLY_RULES.pass;
 const GROUP_INFO = {
-  pre: [`還沒上市（Steam 或 IGDB 的上市日還沒到；搶先體驗的遊戲算到搶先體驗開始），最近 3 天有一個小時至少 ${fmt(PRE_RULES.minViewers)} 人在看：試玩版、搶先體驗、高級版提前玩或媒體試玩。上市後照首日人氣分到其他組。`,
+  pre: [`還沒上市（Steam 或 IGDB 的上市日還沒到；搶先體驗的遊戲算到搶先體驗開始），最近 3 天有一個小時至少 ${fmt(PRE_RULES.minViewers)} 人在看：試玩版、搶先體驗或媒體試玩。上市後照首日人氣分到其他組；Steam 高級版的提前玩一開放，就當成上市第一天，移到其他組。`,
     `${PRE_CALLS.plan}：最近 3 天最多人的那小時有 ${fmt(pass.viewers)} 人以上、${pass.channels} 台以上（很多台在播）。回測上市前 3 天有追蹤的 27 次上市，這樣的 10 款上市第一天全部到每天 ${hot} 人，8 款一週後還有 1,000 人。`,
-    `${PRE_CALLS.wait}：人多但不到 ${pass.channels} 台（多半是一兩台在播），或人還不多。其他上市前有人播的 12 款，第一天到每天 ${hot} 人的只有 3 款；上市滿 3 小時，網站會先判斷首日。`,
+    `${PRE_CALLS.wait}：人多但不到 ${pass.channels} 台（多半是一兩台在播），或人還不多。其他上市前有人播的 12 款，第一天到每天 ${hot} 人的只有 3 款；上市或提前玩開放後第一個小時，網站就會先判斷首日。`,
     `中文區也有人播：中文台最近 3 天有一個小時到 ${PRE_RULES.zhViewers} 人。`,
     '想搶先：Steam 商店的「提前玩」（Advance Access），買指定版本能在上市前先播；主機版沒有這項。'],
   hot: [`全球：每天 ${hot} 人以上，還沒退燒。`, `中文區：一天裡至少 ${hours} 個小時有 ${zhLine} 人以上在看。`],
@@ -418,6 +418,9 @@ export function initStreamPlanningPage() {
     titleRow.append(heading, combined.split ? node('span', 'tw-split-chip', '兩區不同') : adviceChip(main, both, `tip-${game.game_id}-inline`, 'tw-chip-inline'));
     name.append(titleRow);
     if (entry.meta) name.append(node('span', 'tw-plan-meta', entry.meta));
+    // Early play open before the launch: which edition plays (as on a 快上市 card).
+    const early = entry.plan?.launch?.anchor?.kind === 'early_play' ? earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf) : '';
+    if (early) name.append(node('span', 'tw-plan-early', early));
     name.append(nowLine(game, region), rankLine(entry));
     head.append(cover(game), name);
     // The conclusion only: the verdict and its tags. Why, and the numbers
@@ -451,9 +454,10 @@ export function initStreamPlanningPage() {
     const appid = steamAppOf(entry.record) ?? steamStoreLinks(entry.game)[0]?.steam_appid;
     return appid ? storeFacts(facts.document, appid)?.advanceAccess ?? null : null;
   }
+  // The launch's own instant (early play keeps it as releaseAt).
   function launchAtOf(entry) {
-    const anchor = entry.plan?.launch?.anchor?.startAt, launch = upcomingLaunch(entry.record);
-    return Number.isFinite(anchor) ? anchor : launch ? dateStart(launch.date) : NaN;
+    const anchor = entry.plan?.launch?.anchor, at = anchor?.releaseAt ?? anchor?.startAt, launch = upcomingLaunch(entry.record);
+    return Number.isFinite(at) ? at : launch ? dateStart(launch.date) : NaN;
   }
 
   // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on the
@@ -518,14 +522,17 @@ export function initStreamPlanningPage() {
   // launch whose Steam edition plays early, streamed yet (快上市) or not, in
   // a ticker of its own that shows one at a time (shared/flip-ticker.js).
   function renderEarly() {
-    const items = !facts?.document || search.value.trim() ? [] : entries.filter(entry => entry.plan?.launch?.stage === 'prelaunch').flatMap(entry => {
+    const before = entry => entry.plan?.launch?.stage === 'prelaunch' || entry.plan?.launch?.anchor?.kind === 'early_play';
+    const items = !facts?.document || search.value.trim() ? [] : entries.filter(before).flatMap(entry => {
       const launch = upcomingLaunch(entry.record);
       const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
       return play ? [{ entry, play, launch }] : [];
     }).sort((a, b) => a.play.startsAt - b.play.startsAt);
     // One date a line in the ticker; the list sets both side by side (early-ticker.js).
     const now = items[0]?.entry.asOf ?? Date.now();
-    const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: entry.plan.pre ? '' : '還沒人播' }));
+    // 還沒人播: no 快上市 card, or, once early play is open, no card of its own.
+    const listed = entry => entry.plan.pre || (entry.plan.launch?.anchor?.kind === 'early_play' && entry.state === 'ready');
+    const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
     earlyTicker?.render(shown.map(item => earlyTickerItem({ ...item, verb: '播', now })),
       items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`).join('|'),
       earlyList(shown, { now, verb: '播' }));
@@ -679,13 +686,13 @@ export function initStreamPlanningPage() {
   }
 
   // A game worked out here: another date, or one today's published list lacks.
-  async function observeGame(entry, archive, date, now, times, compare) {
+  async function observeGame(entry, archive, date, now, times, early, compare) {
     const { record } = entry;
     if (!archive) return { message: '逐時資料暫時無法讀取' };
     if (!Array.isArray(record?.months) || !record.months.length) return { message: '尚無逐時紀錄' };
     try {
       const chunks = await chunksFor(entry, archive);
-      return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, compare }), chunks };
+      return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, early, compare }), chunks };
     } catch { return { message: '逐時資料暫時無法讀取' }; }
   }
 
@@ -694,7 +701,7 @@ export function initStreamPlanningPage() {
     if (result.plan) {
       const { plan } = result;
       Object.assign(entry, { state: result.state, plan, chunks: result.chunks ?? null, asOf: plan.asOf, launch: plan.launch,
-        verdicts: plan.verdicts, tiles: plan.tiles, tags: plan.tags, flags: plan.flags, meta: launchMeta(entry.record, entry.date), ranks, cards: null });
+        verdicts: plan.verdicts, tiles: plan.tiles, tags: plan.tags, flags: plan.flags, meta: launchMeta(entry.record, entry.date, plan.launch?.anchor), ranks, cards: null });
     } else Object.assign(entry, { state: entry.upcoming ? 'hidden' : 'none', message: result.message, cards: null });
   }
 
@@ -791,16 +798,20 @@ export function initStreamPlanningPage() {
           if (consoles.map(twitchPage).some(Boolean)) schedule();
         });
       }
-      // Steam Advance Access for the games before their release.
+      // Steam Advance Access for the games before their release: the cards' early-play line, and early
+      // play's opening, from which a game worked out here is judged as if launched (plan-list.js earlyStarts).
+      let early = Promise.resolve(null);
       if (upcoming.length) {
         const pending = { document: null };
         facts = pending;
-        RadarStorage.loadStoreFacts({ force, allowStale: false }).then(document => {
+        const loading = RadarStorage.loadStoreFacts({ force, allowStale: false }).catch(() => null);
+        early = loading.then(earlyStarts);
+        loading.then(document => {
           if (!active() || facts !== pending || !document) return;
           pending.document = document;
-          for (const entry of entries) if (entry.plan?.pre) entry.cards = null;
+          for (const entry of entries) if (entry.plan?.pre || entry.plan?.launch?.anchor?.kind === 'early_play') entry.cards = null;
           schedule();
-        }).catch(() => { /* The cards stay without the early-play line. */ });
+        });
       }
       // Worked out here, today's cards also hold yesterday's verdicts for their marks.
       const compare = date === today && !usable;
@@ -814,7 +825,7 @@ export function initStreamPlanningPage() {
       const worker = async () => {
         while (next < order.length && active()) {
           const entry = order[next++];
-          const result = await observeGame(entry, archive, date, now, times, compare);
+          const result = await observeGame(entry, archive, date, now, times, entry.upcoming ? await early : null, compare);
           if (!active()) return;
           done++;
           settle(entry, result);
