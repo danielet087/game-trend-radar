@@ -60,11 +60,12 @@ const GROUP_INFO = {
     `中文區（早上 8 點到隔天早上 8 點算一晚）：一晚至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷。`],
   trial: [`小遊戲（每天沒到過 ${hot} 人）看全球觀眾：首 24 小時 300 人以上、最近一天還有 200 人以上。`,
     '還沒滿 3 天的新遊戲先放這裡，等第 3 天再確認。',
-    '中文區：第一晚熱起來、幾台在播的值得試播；只熱一晚、一兩台在撐、或昨晚剛沒熱度的標「先觀察」，排在這組最後。'],
+    '中文區：第一晚熱起來、幾台在播的值得試播；只熱一晚、一兩台在撐、或昨晚剛沒熱度的標「先觀察」，排在這組最後。',
+    '上市（或提前玩開放）一週內、全球值得播，中文區卻還沒熱度的也標「先觀察」：中文區還沒什麼人播，你開的話會是少數幾台。'],
   horse: ['小遊戲上市第 3 天（48～72 小時）不比首日少、最近一天也不比首日少；一週後還是首日的 2 倍以上叫「延燒中」。'],
   cooled: [`到過每天 ${hot} 人後，連續 3 天低於 ${hot} 人；或高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人後，連續 3 天低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%。`,
     `中文區：確認有熱度之後，連續 3 晚沒有 ${hours} 個小時 ${zhLine} 人以上。`],
-  skip: ['小遊戲首 24 小時不到 300 人，或最近一天不到 200 人。', `中文區：最近一晚不到 ${hours} 個小時過 ${zhLine} 人，或只熱過一晚就沒了。`],
+  skip: ['小遊戲首 24 小時不到 300 人，或最近一天不到 200 人。', `中文區：最近一晚不到 ${hours} 個小時過 ${zhLine} 人，或只熱過一晚就沒了；上市一週內、全球值得播的改標「先觀察」。`],
   unknown: ['剛開始記錄，或最近缺資料，還沒有一個完整的日子可以判斷。', '滿一天後就會分到上面的組。'],
   none: ['這次快照裡有觀眾、但沒有每小時紀錄的類別：只看得到現在的人數，不列入建議。'],
 };
@@ -73,7 +74,7 @@ const GROUP_INFO = {
 const GROUP_SUMMARY = {
   pre: { global: '還沒上市、最近 3 天已經有人播：上市當天要不要排，看上市前有多少台在播' },
   hot: { global: `到過全球每天 ${hot} 人，還沒退燒`, zh: `中文區連兩晚有熱度，或一晚很多台一起播` },
-  trial: { global: '小遊戲首日 300 人、最近一天 200 人以上；未滿 3 天的新遊戲也在這', zh: '中文區今晚剛熱起來、幾台在播；只熱一晚的先觀察' },
+  trial: { global: '小遊戲首日 300 人、最近一天 200 人以上；未滿 3 天的新遊戲也在這', zh: '中文區今晚剛熱起來、幾台在播；只熱一晚、或上市一週內全球值得播的先觀察' },
   horse: { global: '小遊戲第 3 天和最近一天都不比首日少' },
   cooled: { global: `連續 3 天低於每天 ${hot} 人，或低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%`,
     zh: `確認有熱度之後，連續 3 晚沒有 ${hours} 個小時 ${zhLine} 人以上` },
@@ -181,6 +182,26 @@ function tag(label, tone) {
   return element;
 }
 
+// A card's name on one line, cut short with its full name on hover (the
+// owner, 2026-12-03 13:41: 「名字部分再優化一下 改短一點 只講重點」): the
+// row beside it keeps the advice chip whole, so nothing leaves the card.
+function cardTitle(text) {
+  const element = node('h3', '', text);
+  element.title = text;
+  return element;
+}
+
+// The line under the name: 今天新進 or 昨天還… (plan-list.js changeMark) before the launch's line.
+function metaLine(text, mark) {
+  const meta = text ? node('span', 'tw-plan-meta', text) : null;
+  if (!mark) return meta;
+  const line = node('div', 'tw-plan-sub'), badge = node('span', 'tw-plan-mark', mark.text);
+  badge.dataset.kind = mark.kind;
+  line.append(badge);
+  if (meta) line.append(meta);
+  return line;
+}
+
 function tile(region, value) {
   const box = node('div', 'tw-plan-tile');
   box.dataset.region = region;
@@ -244,7 +265,7 @@ export function initStreamPlanningPage() {
   $('streamTrendRule').textContent = `比較前後各 ${STREAM_HEAT_DAYS} 個已結束日。最近一天和近 ${STREAM_HEAT_DAYS} 日裡至少 2 天，`
     + `比前 ${STREAM_HEAT_DAYS} 日高 1.5 倍以上（且有全球 ${fmt(STREAM_HEAT_FLOORS.global)} 人或中文區 ${fmt(STREAM_HEAT_FLOORS.zh)} 人），標示「回到高檔」：熱度回來了，但不代表還會繼續漲。`
     + `近 ${STREAM_HEAT_DAYS} 日的跌幅只列數字、不標示：新遊戲本來就會一直掉，跌了也不代表之後掉得更多。`;
-  $('streamDailyRule').textContent = `中文區一晚（早上 8 點到隔天早上 8 點）有 ${hours} 個小時達 ${zhLine} 人為有熱度；連兩晚有熱度，或一晚很多台一起播，才標「值得開」。只熱一晚是「先觀察」，1–${hours - 1} 個小時為「零星有熱度」，0 個小時為「熱度偏低」。缺資料可能改變是否達到 ${hours} 個小時時，先不判斷。`;
+  $('streamDailyRule').textContent = `中文區一晚（早上 8 點到隔天早上 8 點）有 ${hours} 個小時達 ${zhLine} 人為有熱度；連兩晚有熱度，或一晚很多台一起播，才標「值得開」。只熱一晚是「先觀察」，1–${hours - 1} 個小時為「零星有熱度」，0 個小時為「熱度偏低」；但上市（或提前玩開放）一週內、全球值得播的，中文區沒熱度也標「先觀察」。缺資料可能改變是否達到 ${hours} 個小時時，先不判斷。`;
   $('streamGlobalRule').textContent = `全球用每天每小時觀眾的中間值，熱門線 ${hot} 人；`
     + `高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 ${PEAK_COOLDOWN.confirmDays} 個完整日低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%，也算已退燒。`
     + `中文區每晚的數字取一晚裡第 ${hours} 多人的那一小時。每天（每晚）至少要有 12 個小時的紀錄才算數。`;
@@ -406,20 +427,15 @@ export function initStreamPlanningPage() {
     const card = node('article', 'tw-plan-card');
     card.dataset.game = game.game_id; card.dataset.group = main.group; card.dataset.split = String(combined.split);
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
-    const heading = node('div', 'tw-plan-heading'), mark = markOf(entry, region);
-    heading.append(node('h3', '', game.game_name));
-    if (mark) {
-      const badge = node('span', 'tw-plan-mark', mark.text);
-      badge.dataset.kind = mark.kind;
-      heading.append(badge);
-      card.dataset.mark = mark.kind;
-    }
     // One chip for both regions when they agree: its hint gives both.
     const other = REGIONS.find(key => key !== region), both = [hintLine(main, `${REGION_NAMES[region]}・`),
       entry.verdicts[other] ? hintLine(entry.verdicts[other], `${REGION_NAMES[other]}・`) : ''];
-    titleRow.append(heading, combined.split ? node('span', 'tw-split-chip', '兩區不同') : adviceChip(main, both, `tip-${game.game_id}-inline`, 'tw-chip-inline'));
+    titleRow.append(cardTitle(game.game_name), combined.split ? node('span', 'tw-split-chip', '兩區不同') : adviceChip(main, both, `tip-${game.game_id}-inline`, 'tw-chip-inline'));
     name.append(titleRow);
-    if (entry.meta) name.append(node('span', 'tw-plan-meta', entry.meta));
+    const mark = markOf(entry, region);
+    if (mark) card.dataset.mark = mark.kind;
+    const meta = metaLine(entry.meta, mark);
+    if (meta) name.append(meta);
     // Early play open before the launch: which edition plays (as on a 快上市 card).
     const early = entry.plan?.launch?.anchor?.kind === 'early_play' ? earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf) : '';
     if (early) name.append(node('span', 'tw-plan-early', early));
@@ -469,7 +485,7 @@ export function initStreamPlanningPage() {
     const card = node('article', 'tw-plan-card tw-plan-pre');
     card.dataset.game = game.game_id; card.dataset.group = 'pre'; card.dataset.call = call;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
-    titleRow.append(node('h3', '', game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-inline`, 'tw-chip-inline'));
+    titleRow.append(cardTitle(game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-inline`, 'tw-chip-inline'));
     name.append(titleRow);
     const meta = prereleaseMeta(entry.record, entry.date);
     if (meta) name.append(node('span', 'tw-plan-meta', meta));

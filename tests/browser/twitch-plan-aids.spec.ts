@@ -197,15 +197,49 @@ test('cards mark what changed since the list at the end of yesterday, and those 
   await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-mark')).toHaveCount(0);
   await expect(page.locator('.tw-plan-card[data-game="3"] .tw-plan-mark')).toHaveCount(0);
   await expect(page.locator('.tw-plan-mark')).toHaveCount(1);
-  // On a phone the mark stays beside the name.
+  // The mark leads the line under the name (the owner, 2026-12-03 13:41: the name line says only the key point).
+  await expect(small.locator('.tw-plan-sub .tw-plan-mark + .tw-plan-meta')).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   const [name, mark] = await Promise.all([small.locator('h3').boundingBox(), small.locator('.tw-plan-mark').boundingBox()]);
   expect(mark!.x + mark!.width).toBeLessThanOrEqual(390);
-  expect(Math.abs((mark!.y + mark!.height / 2) - (name!.y + name!.height / 2))).toBeLessThan(name!.height);
+  expect(mark!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
   // A past date is not compared with the day before.
   await page.goto('stream-planning.html?stream_date=2026-11-29');
   await expect(page.locator('#streamPlanStatus')).toContainText('的觀測');
   await expect(page.locator('.tw-plan-mark')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone a long name keeps to one line, cut short with the full name on hover, and the chip beside it stays whole', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // Re:Burn The Bonfire of Taiwan's card at 375 wide (2026-12-03): the name wrapped and pushed its chip 19px out of the card.
+  const long: Record<string, string> = { '1': 'Re:Burn The Bonfire of Taiwan Definitive Edition', '2': '勇者鬥惡龍怪物仙境4 枯木國的碧安卡與芙蘿拉' };
+  const files = planningFiles();
+  const live = files['twitch_live.json'] as { candidate_games: { game_id: string, game_name: string, steam_matches?: { display_name: string }[] }[] };
+  for (const game of live.candidate_games.filter(item => long[item.game_id])) {
+    game.game_name = long[game.game_id];
+    for (const match of game.steam_matches ?? []) match.display_name = long[game.game_id];
+  }
+  const index = files['twitch_series/index.json'] as { games: Record<string, object> };
+  for (const [id, name] of Object.entries(long)) Object.assign(index.games[id], { name, display_name: name });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockPlanning(page, { files });
+  await page.goto('stream-planning.html');
+  // Game 1 has one chip for both regions; game 2 has 兩區不同 and 今天新進, which goes under the name.
+  for (const id of ['1', '2']) {
+    const card = page.locator(`.tw-plan-card[data-game="${id}"]`), name = card.locator('.tw-plan-title-row h3');
+    await expect(name).toHaveText(long[id]);
+    await expect(name).toHaveAttribute('title', long[id]);
+    const [box, title, chip] = await Promise.all([card.boundingBox(), name.boundingBox(), card.locator('.tw-plan-title-row > :last-child').boundingBox()]);
+    expect(await name.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(title!.height).toBeLessThan(30);
+    expect(chip!.x + chip!.width).toBeLessThanOrEqual(box!.x + box!.width - 10);
+    expect(chip!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
+  }
+  await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-title-row .tw-chip-inline')).toHaveText('值得開');
+  await expect(page.locator('.tw-plan-card[data-game="2"] .tw-plan-title-row .tw-split-chip')).toHaveText('兩區不同');
+  await expect(page.locator('.tw-plan-card[data-game="2"] .tw-plan-sub .tw-plan-mark')).toHaveText('今天新進');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
 

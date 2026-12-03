@@ -98,10 +98,13 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
   background:var(--violet-39b); color:var(--white); font-size:var(--text-xs); font-weight:700; }
 .tw-plan-name { flex:1; display:flex; flex-direction:column; gap:4px; min-width:0; }
 .tw-plan-title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
-.tw-plan-title-row h3 { margin:0; font-size:var(--text-md); font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
-/* The name and, since yesterday's list, 今天新進 or 昨天還… beside it. */
-.tw-plan-heading { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
-.tw-plan-mark { flex:none; padding:1px 8px; border:1px solid transparent; border-radius:var(--radius-pill);
+/* The name on one line, cut short (its full name on hover); the chip beside it keeps its width (2026-12-03). */
+.tw-plan-title-row h3 { min-width:0; margin:0; font-size:var(--text-md); font-weight:700; line-height:1.35;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tw-plan-title-row > .tw-chip-hint { flex:none; }
+/* Since yesterday's list, 今天新進 or 昨天還… leads the line under the name; the launch's line runs on after it. */
+.tw-plan-sub { font-size:var(--text-xs); line-height:1.5; }
+.tw-plan-mark { display:inline-block; margin-right:6px; padding:0 8px; border:1px solid transparent; border-radius:var(--radius-pill);
   font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
 .tw-plan-mark[data-kind="new"] { background:var(--teal-36); color:var(--white); }
 .tw-plan-mark[data-kind="left"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }

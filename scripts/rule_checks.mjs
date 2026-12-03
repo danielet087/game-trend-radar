@@ -10,7 +10,7 @@ import { quantile } from '../src/features/twitch/statistics-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { prereleaseActivity, prereleaseCall } from '../src/features/twitch/plan-prerelease.js';
 import { planVerdicts } from '../src/features/twitch/plan-game.js';
-import { adviceOf } from '../src/features/twitch/trend-verdict.js';
+import { adviceOf, inFirstWeek } from '../src/features/twitch/trend-verdict.js';
 import { dayStartOf, regionDayOf } from '../src/features/twitch/stream-heat-model.js';
 import { CHINESE_DAILY_HEAT_HITS, cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
 import { dayOf } from '../src/features/twitch/series.js';
@@ -211,4 +211,36 @@ export function chineseOutcome(games, { nights = 14, clocks = [4.5, 14.5] } = {}
     }
   }
   return { nights, from: dayOf(first + 8 * HOUR), to: dayOf(last + 8 * HOUR), hotNights, missed, said };
+}
+
+/**
+ * 中文區's first week (trend-verdict.js FIRST_WEEK) replayed each day at
+ * `clock` (hours after the night's start, 4.5 is 12:30) over the last `asks`
+ * days whose night and the two after it have closed, with the code the pages
+ * run (plan-game.js planVerdicts): the cases the rule made 先觀察, against the
+ * first-week cases left 先不用排 because the worldwide verdict was 先不用排 or
+ * 已退燒. A case reached when a Chinese hour had 100 viewers in those three
+ * nights. `launches` (readLaunches') leaves out the games with no launch near
+ * the span, which cannot be in a first week.
+ */
+export function firstWeekOutcome(games, { asks = 14, clock = 4.5, launches = null } = {}) {
+  const line = cooldownThreshold('zh'), latest = Math.max(...games.map(item => item.now));
+  const last = dayStartOf(regionDayOf(latest, 'zh'), 'zh') - 3 * DAY, first = last - (asks - 1) * DAY;
+  const near = at => at >= first - 15 * DAY && at <= last + 15 * DAY;
+  const launched = launches && new Set(launches.filter(l => near(l.launchAt)).map(l => l.id));
+  const rule = { said: 0, reached: 0 }, control = { said: 0, reached: 0 };
+  for (const { id, game, rows, now: end, releaseTime, earlyAt } of games) {
+    if (launched && !launched.has(id) && !near(earlyAt)) continue;
+    const zhRows = projectRows(rows, 'zh');
+    const busy = zhRows.filter(row => row.status === 'observed' && row.viewer_count >= line).map(row => Date.parse(row.hour));
+    for (let start = first; start <= last && start + 3 * DAY <= end; start += DAY) {
+      const now = start + clock * HOUR, { launch, verdicts } = planVerdicts(game, rows, zhRows, { date: dayOf(now), now, releaseTime, earlyAt });
+      const side = verdicts.zh.firstWeek ? rule : inFirstWeek(launch, now) && ['skip', 'cooled'].includes(verdicts.global.group)
+        && adviceOf(verdicts.zh) === '先不用排' ? control : null;
+      if (!side) continue;
+      side.said++;
+      if (busy.some(at => at >= start && at < start + 3 * DAY)) side.reached++;
+    }
+  }
+  return { asks, from: dayOf(first + 8 * HOUR), to: dayOf(last + 8 * HOUR), rule, control };
 }
