@@ -84,14 +84,19 @@ test('after the first 24 hours the card keeps the hours since the launch until i
   await expect(chinese.locator('strong')).toHaveText('230');
   await expect(chinese.locator('.tw-plan-trend')).toHaveText('最高 4,200 人');
   await expect(card.locator('.tw-spark')).toHaveCount(2);
-  // One hot Chinese night alone is 先觀察 (the owner, 2026-12-02 22:34: 這遊戲中文區 為何是推薦?), in the same group
-  // as the worldwide 值得試播: one chip, both reasons on hover. The worldwide one ends with which way the hours go.
-  const chip = card.locator('.tw-chip-advice');
-  await expect(chip).toHaveText('值得試播');
+  // One hot Chinese night alone is 先觀察 (the owner, 2026-12-02 22:34: 這遊戲中文區 為何是推薦?). Its advice differs from
+  // the worldwide 值得試播, so the card shows both, each with its reason on hover (the owner, 2026-12-03 13:41: 「分開」;
+  // until then one 值得試播 chip stood for both, as they share a group). The worldwide one ends with which way the hours go.
+  await expect(card).toHaveAttribute('data-split', 'true');
+  await expect(card.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  const chip = card.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip');
+  await expect(chip).toHaveText('先觀察');
   await chip.hover();
-  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(
-    '全球・第 3 天後再確認：首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 28 台在播。\n'
-    + '中文區・只熱了一晚：昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人；今晚到現在還沒有一小時過 100 人（最近一小時 35 人）。今晚到 4 小時過 100 人就值得開。');
+  await expect(card.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toBeVisible();
+  await expect(card.locator('.tw-plan-region[data-region="global"] .tw-chip-tip')).toHaveText(
+    '第 3 天後再確認：首日過了第一關，第 3 天還有人看就值得試播。人數下滑中：上市 27 小時，最近 4 小時 255 → 177 → 391 → 286 人，現在 28 台在播。');
+  await expect(card.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText(
+    '只熱了一晚：昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人；今晚到現在還沒有一小時過 100 人（最近一小時 35 人）。今晚到 4 小時過 100 人就值得開。');
   expect(errors).toEqual([]);
 });
 

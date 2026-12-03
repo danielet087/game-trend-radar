@@ -19,12 +19,13 @@ const healthy = {
     noon: { nights: 15, from: '2026-11-17', to: '2026-12-01', hotNights: 105, missed: 37, said: { 值得開: { said: 83, right: 68 }, 先觀察: { said: 51, right: 13 } } },
     evening: { nights: 15, from: '2026-11-17', to: '2026-12-01', hotNights: 105, missed: 27, said: { 值得開: { said: 92, right: 77 } } },
   },
+  firstWeek: { asks: 14, from: '2026-11-17', to: '2026-11-30', rule: { said: 29, reached: 10 }, control: { said: 108, reached: 15 } },
 };
 const byId = checks => Object.fromEntries(checks.map(check => [check.id, check]));
 
 test('the rules as validated on 11-25 all pass, each with a plain summary and what it was validated on', () => {
   const checks = byId(reviewChecks(healthy));
-  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night']);
+  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night', 'chinese_first_week']);
   for (const check of Object.values(checks)) {
     assert.equal(check.status, 'ok', check.id);
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
@@ -35,6 +36,16 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
   assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「值得試播」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
   assert.equal(checks.chinese_night.summary, '重播 2026-11-17～2026-12-01 的 15 晚：中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次、當晚有熱度 77 次（84%）；有熱度的 105 晚裡，中午沒標值得開或值得試播的 37 晚。');
+  assert.equal(checks.chinese_first_week.summary, '重播 2026-11-17～2026-11-30 每天 12:30：改標先觀察的 29 次，3 晚內中文區有一小時過 100 人 10 次（34%）；上市一週內、全球先不用排或已退燒的 108 次裡 15 次（14%）。');
+});
+
+test("中文區's first week needs another look when its 先觀察 finds a Chinese audience no more often than the games left 先不用排", () => {
+  const week = (rule, control) => byId(reviewChecks({ ...healthy, firstWeek: { ...healthy.firstWeek, rule, control } })).chinese_first_week.status;
+  assert.equal(week({ said: 30, reached: 4 }, { said: 100, reached: 14 }), 'watch');
+  assert.equal(week({ said: 30, reached: 5 }, { said: 100, reached: 14 }), 'ok');
+  assert.equal(week({ said: 19, reached: 0 }, { said: 100, reached: 14 }), 'few');
+  assert.equal(week({ said: 30, reached: 0 }, { said: 19, reached: 14 }), 'few');
+  assert.equal(byId(reviewChecks({ ...healthy, firstWeek: undefined })).chinese_first_week.summary, '還沒有上市一週內的重播。');
 });
 
 test('中文區 needs another look when its 值得開 nights at noon end without heat too often', () => {
@@ -91,4 +102,27 @@ test('the Chinese replay asks each night with the pages\' own code and scores it
   assert.deepEqual([result.from, result.to, result.hotNights, result.missed], ['2026-11-06', '2026-11-10', 6, 1]);
   // Every night hot: 值得開 each noon. One hot night: 先不用排 that noon, 先觀察 the next, then 先不用排. Never hot: left out.
   assert.deepEqual(result.said, { 值得開: { said: 5, right: 5 }, 先不用排: { said: 4, right: 1 }, 先觀察: { said: 1, right: 0 } });
+});
+
+test('the first-week replay asks each day with the pages\' own code and counts a Chinese hour of 100 in the three nights after', async () => {
+  const { firstWeekOutcome } = await import('../scripts/rule_checks.mjs');
+  const HOUR = 3600000, DAY = 24 * HOUR, start = Date.parse('2026-11-01T08:00:00+08:00'), end = start + 12 * DAY;
+  const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
+  // Twelve nights from 11-01 08:00 at 400 viewers worldwide, a launch on 11-04 and, in some, a Chinese hour of 150 at 11-07 20:00.
+  const rows = (worldwide, busy) => Array.from({ length: 12 * 24 }, (_, i) => {
+    const at = start + i * HOUR, launched = at >= Date.parse('2026-11-04T00:00:00+08:00');
+    const viewers = !launched ? 0 : busy && at === Date.parse('2026-11-07T20:00:00+08:00') ? 150 : 0;
+    return { hour: iso(at), generated_at: iso(at + 600000), status: 'observed', viewer_count: launched ? worldwide : 0, streamer_count: launched ? 20 : 0,
+      audience_regions: { zh: { viewer_count: viewers, streamer_count: viewers ? 2 : 0, measurement_source: 'helix_language_filter' } } };
+  });
+  const game = { release_reference: { date: '2026-11-04', precision: 'day' } };
+  const games = [rows(400, true), rows(400, false), rows(30, true)].map((data, i) => ({ id: String(i), game, rows: data, now: end }));
+  const result = firstWeekOutcome(games, { asks: 6 });
+  // The asks whose night and the two after it closed by 11-13 08:00.
+  assert.deepEqual([result.from, result.to], ['2026-11-05', '2026-11-10']);
+  // At 400 a day the game is worth a trial worldwide, so 中文區 is 先觀察 every day of its first week; the hour at 150 falls in
+  // the three nights of the 11-05, 11-06 and 11-07 asks. At 30 a day it is 先不用排 in both regions.
+  assert.deepEqual([result.rule, result.control], [{ said: 12, reached: 3 }, { said: 6, reached: 3 }]);
+  // The launches list leaves the games without a launch near the span out.
+  assert.deepEqual(firstWeekOutcome(games, { asks: 6, launches: [] }), { ...result, rule: { said: 0, reached: 0 }, control: { said: 0, reached: 0 } });
 });

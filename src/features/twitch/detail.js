@@ -189,7 +189,7 @@ export function initTwitchDetail() {
       // Streamed before the launch (快上市): the list's conclusion here too.
       if (launch.stage === 'prelaunch') launch.pre = prereleaseActivity(globalRows, zhRows, now);
       heat = { full, days, launch };
-      verdict.update({ days, launch, record: game, now, rows: full });
+      verdict.update({ days, launch, record: game, now, rows: full, zhRows });
       renderRemaining();
       pageStatus('');
     } catch {

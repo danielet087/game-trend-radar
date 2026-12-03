@@ -67,7 +67,10 @@ test('the deploy works out each game once, as the page would, with the places of
   assert.deepEqual(plan.channel, { viewers:60, start:11, end:15 });
   assert.deepEqual(Object.fromEntries(Object.entries(plan.games).map(([id, item]) => [id, item.state])), { '1':'ready', '2':'ready', '4':'none' });
   assert.equal(plan.games['4'].message, '尚無逐時紀錄');
-  assert.deepEqual(plan.groups, { '1':{ global:'hot', zh:'hot' }, '2':{ global:'trial', zh:'skip' }, '4':{ global:'none', zh:'none' } });
+  // The small game is in its first week and worth a trial worldwide, so 中文區, where nobody streams it, says 先觀察 (FIRST_WEEK).
+  assert.deepEqual(plan.groups, { '1':{ global:'hot', zh:'hot' }, '2':{ global:'trial', zh:'trial' }, '4':{ global:'none', zh:'none' } });
+  const zhVerdict = plan.games['2'].plan.verdicts.zh;
+  assert.deepEqual([adviceOf(zhVerdict), zhVerdict.label, zhVerdict.reason], ['先觀察', '還沒人播', '上市一週內、全球值得試播；你開的話會是中文區少數幾台。']);
   // The same analysis and places the page works out from the same hours.
   const index = read('twitch_series/index.json'), snapshot = normalize(read('twitch_live.json'));
   for (const id of ['1', '2']) {

@@ -363,12 +363,67 @@ function chineseRule(day, word = '上市') {
 }
 
 /**
- * How a list shows both regions, grouped by `region`: one verdict when the
- * groups agree (or the other region has no data), otherwise both.
+ * 中文區 in a launch's first week (the owner, 2026-12-03 10:14: 「全球值得播
+ * 但中文區還沒人玩」「如果是剛上市的話 中文區應該可以先觀察吧」「使用者可以成為
+ * 中文區唯一在玩的」; 13:41 「改」): for 7 days from where the launch's days
+ * start (the launch, or early play's opening), while the worldwide verdict is
+ * worth streaming (值得開, 值得試播, 黑馬候選, or the launch day's 先觀察), a
+ * 中文區 its own nights call 先不用排 is 先觀察 instead, saying whether anyone
+ * streams it there: 還沒人播 (nobody since the start), 最近沒人播 (nobody in
+ * the last 24 hours) or 有人播但人不多 (the most channels and the busiest hour
+ * of the last 24 hours). Replayed every day at 12:30 from 11-17 to 12-02, 8 of
+ * 26 such cases had a Chinese hour of 100 viewers within three nights, against
+ * 15 of 108 in the first week with the worldwide verdict 先不用排 or 已退燒, and
+ * 1 of 18 after the first week. A week is a week, not fitted to that replay;
+ * the monthly review reruns it (scripts/rule_checks.mjs firstWeekOutcome).
+ */
+export const FIRST_WEEK = Object.freeze({ days: 7 });
+const WORTH = new Set(['hot', 'trial', 'horse']);
+
+/** Whether `now` falls in the first week of the launch the rules count from (launch-model.js launchAnchor). */
+export function inFirstWeek(launch, now) {
+  const startAt = launch?.anchor?.startAt;
+  return launch?.stage !== 'prelaunch' && Number.isFinite(startAt) && now >= startAt && now - startAt < FIRST_WEEK.days * DAY;
+}
+
+// The Chinese hours from `from` to `now` with their viewers and channels.
+function knownHours(rows, from, now) {
+  return (rows ?? []).flatMap(row => {
+    const at = Date.parse(row?.hour), viewers = row?.status === 'observed' ? count(row.viewer_count) : null, channels = count(row?.streamer_count);
+    return viewers === null || channels === null || !(at >= from && at <= now) || !(Date.parse(row.generated_at) <= now) ? [] : [{ at, viewers, channels }];
+  });
+}
+
+/** The Chinese verdict with the first week's rule (FIRST_WEEK) applied. */
+export function firstWeekChinese(zh, global, launch, zhRows, now) {
+  if (zh?.group !== 'skip' || !WORTH.has(global?.group) || !inFirstWeek(launch, now)) return zh;
+  // The launch day's hours already say 先觀察 (chineseVerdict); they now list with the others.
+  if (zh.pulse) return { ...zh, group: 'trial', firstWeek: true };
+  const startAt = launch.anchor.startAt, fresh = now - startAt < DAY, word = launchWord(launch.anchor) === '提前玩' ? '提前玩開放' : '上市';
+  const hours = knownHours(zhRows, startAt, now), lately = hours.filter(hour => hour.at > now - DAY);
+  const lead = `${word}${fresh ? '當天' : '一週內'}、全球${adviceOf(global)}；`, span = fresh ? `${word}到現在` : '最近 24 小時';
+  const watch = (label, reason) => ({ ...watching(label, `${lead}${reason}`), firstWeek: true });
+  if (!hours.length) return watch(zh.label, zh.reason);
+  if (!hours.some(hour => hour.channels > 0)) return watch('還沒人播', '你開的話會是中文區少數幾台。');
+  if (!lately.some(hour => hour.channels > 0)) return watch('最近沒人播', `${span}沒人播，你開的話會是中文區少數幾台。`);
+  const most = Math.max(...lately.map(hour => hour.channels)), peak = Math.max(...lately.map(hour => hour.viewers));
+  return watch('有人播但人不多', `${span}最多 ${formatCount(most)} 台、最高 ${hourPeople(peak)}。`);
+}
+
+/** Both regions' verdicts, as the list and the game page show them. */
+export function regionVerdicts(days, launch, zhRows, now) {
+  const global = globalVerdict(days?.global, launch);
+  return { global, zh: firstWeekChinese(chineseVerdict(days?.zh, launch), global, launch, zhRows, now) };
+}
+
+/**
+ * How a list shows both regions, grouped by `region`: one verdict when their
+ * advice agrees (or the other region has no data), otherwise both (the owner,
+ * 2026-12-03 13:41: a card said only 值得試播 while 中文區 said 先觀察).
  */
 export function combineVerdicts(verdicts, region = 'global') {
   const other = region === 'zh' ? 'global' : 'zh', main = verdicts[region], second = verdicts[other];
-  const split = main.group !== 'unknown' && second.group !== 'unknown' && main.group !== second.group;
+  const split = main.group !== 'unknown' && second.group !== 'unknown' && adviceOf(main) !== adviceOf(second);
   return { ...verdicts, main, split };
 }
 
@@ -475,7 +530,7 @@ export function extraTags(launch, global) {
 // Within a group: stronger labels first, then the busier games.
 const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 連兩晚有熱度: 0, 很多台一起播: 0, 回到高檔: 1, 又熱起來了: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
   值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 剛熱起來: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
-  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4, 只熱了一晚: 4 };
+  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4, 只熱了一晚: 4, 最近沒人播: 4, 有人播但人不多: 4 };
 
 /** Sort entries ({ verdict, tile }) inside a group by advice, viewers or the recent change. */
 export function sortEntries(entries, sort, region) {

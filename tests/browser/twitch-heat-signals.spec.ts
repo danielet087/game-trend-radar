@@ -122,10 +122,14 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   // The Chinese tile has its line too; twenty viewers a day stays flat at the bottom.
   await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每晚');
   await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+,28\.0 ){6}\S+,28\.0$/);
-  // Grouping by the Chinese region puts every released game in 先不用排.
+  // Grouping by the Chinese region puts the released games in 先不用排, but for the full release in its first week:
+  // worth streaming worldwide, its 中文區 is 先觀察 (FIRST_WEEK), last in 值得試播.
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
-  await expect(page.locator('.tw-plan-group[data-group="skip"] .tw-plan-card')).toHaveCount(4);
+  await expect(page.locator('.tw-plan-group[data-group="skip"] .tw-plan-card')).toHaveCount(3);
+  const full = page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card[data-game="7"]');
+  await expect(full.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
+  await expect(full.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
   await page.locator('#planInfoButton').click();
   await expect(page.locator('#planInfoGrouping')).toContainText('分組照中文區的建議');
   await page.locator('#planInfo .tw-info-more summary').click();

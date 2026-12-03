@@ -60,13 +60,13 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   await page.goto('stream-planning.html');
   const small = page.locator('.tw-plan-card[data-game="1"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
-  // Twenty Chinese viewers: the two regions differ.
+  // Twenty Chinese viewers on one channel in its first week: 中文區 says 先觀察 (FIRST_WEEK), so the two regions differ.
   await expect(small).toHaveAttribute('data-split', 'true');
   const global = small.locator('.tw-plan-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
   // The advice in the chip, the state and why behind it on hover (the owner, 2026-12-01 22:28).
-  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
-  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText('熱度偏低：中文台最近看的人不多。');
+  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
+  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText('有人播但人不多：上市一週內、全球值得試播；最近 24 小時最多 1 台、最高 20 人。');
   // Under six days of records: the busiest hour instead of the three-day trend.
   await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText(/^最高 [\d,]+ 人$/);
   await expect(page.locator('.tw-plan-trend', { hasText: '還不能比較' })).toHaveCount(0);
@@ -92,8 +92,11 @@ test('the game page explains the trial advice and the dark-horse label', async (
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
   await expect(global.locator('strong')).toHaveText('值得試播一場');
   await expect(global.locator('p')).toHaveText('首日過關，到第 3 天觀眾還留著。');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('熱度偏低');
+  // 中文區 in the first week: 先觀察, as on the list.
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('有人播但人不多');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] p')).toHaveText('上市一週內、全球值得試播；最近 24 小時最多 1 台、最高 20 人。');
+  await expect(page.locator('#verdictPanel .tw-split-chip')).toHaveText('兩區建議不同');
   await page.locator('#verdictPanel .tw-info').click();
   await page.locator('#verdictInfo .tw-info-more summary').click();
   await expect(page.locator('#verdictInfo .tw-info-more')).toContainText('兩關都過的 24 款');

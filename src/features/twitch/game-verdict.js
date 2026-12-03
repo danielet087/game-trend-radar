@@ -10,7 +10,7 @@ import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { BUSY_HOUR, adviceOf, busyHour, chineseVerdict, compactCount, dailyValue, globalVerdict, launchHours, launchPath, recentHours, shortDate,
+import { BUSY_HOUR, adviceOf, busyHour, combineVerdicts, compactCount, dailyValue, launchHours, launchPath, recentHours, regionVerdicts, shortDate,
   verdictState } from './trend-verdict.js';
 import { STREAM_HEAT_FLOORS, dayStartOf, regionDayOf } from './stream-heat-model.js';
 
@@ -529,7 +529,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
 
   function renderVerdict() {
     const { days, verdicts } = state;
-    const split = verdicts.global.group !== 'unknown' && verdicts.zh.group !== 'unknown' && verdicts.global.group !== verdicts.zh.group;
+    const split = combineVerdicts(verdicts).split;
     const record = node('button', 'tw-text-link', '看每天的紀錄 →');
     record.type = 'button';
     record.addEventListener('click', onOpenRecord);
@@ -539,7 +539,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     rules.append(node('summary', '', '小遊戲的完整規則'), node('div', '', LAUNCH_RULE_TEXT));
     const { wrap } = infoHeading('h2', '現在還值得播嗎', { id: 'verdictInfo', label: '怎麼判斷值不值得播', className: 'tw-game-card-head', lines: [
       `全球：到過每天 ${globalLine} 人後，連續 3 天低於 ${globalLine} 人就算退燒；高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 3 天低於自己高峰的 ${share}% 也算。`,
-      `中文區：一晚（早上 8 點到隔天早上 8 點）至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。只熱一晚、或一兩台在撐的先觀察；上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷。`, line,
+      `中文區：一晚（早上 8 點到隔天早上 8 點）至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。只熱一晚、或一兩台在撐的先觀察；上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷；上市一週內、全球值得播的，中文區沒熱度也先觀察。`, line,
       '上市後到第一個完整的一天出來之前（最多 2 天），格子放最近一小時的人數和在播台數。上市第一天還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比）；之後走勢接在原因後面。',
       'Steam 高級版可以提前玩的遊戲，從開放那一小時起就當成上市第一天判斷；正式上市那天再判斷一次首日。',
       `還沒上市、但最近 24 小時有一小時到 ${fmt(BUSY_HOUR.global)} 人（中文區 ${fmt(BUSY_HOUR.zh)} 人）時，格子也放最近一小時。其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。`,
@@ -753,7 +753,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
 
   return {
     update(next) {
-      const verdicts = { global: globalVerdict(next.days.global, next.launch), zh: chineseVerdict(next.days.zh, next.launch) };
+      const verdicts = regionVerdicts(next.days, next.launch, next.zhRows ?? projectRows(next.rows ?? [], 'zh'), next.now);
       state = { ...next, verdicts };
       render();
       return verdicts;

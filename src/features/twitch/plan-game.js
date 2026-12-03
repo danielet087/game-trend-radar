@@ -4,7 +4,7 @@ import { projectRows } from './region-views.js';
 import { analyzeStreamHeat } from './stream-heat-model.js';
 import { earlyCall, heatStart, launchAdvice, launchAnchor, launchDays, launchTransition } from './launch-model.js';
 import { launchPeaks } from './launches.js';
-import { chineseVerdict, extraTags, globalVerdict, launchPath, recentHours, regionTile } from './trend-verdict.js';
+import { extraTags, launchPath, recentHours, regionTile, regionVerdicts } from './trend-verdict.js';
 import { prereleaseActivity } from './plan-prerelease.js';
 import { chineseConcentration, chineseGap } from './plan-tags.js';
 
@@ -39,7 +39,7 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime, ear
   // 快上市: streamed before the launch; its conclusion is the worldwide verdict.
   const pre = launch.stage === 'prelaunch' ? prereleaseActivity(rows, zhRows, asOf) : null;
   launch.pre = pre;
-  const verdicts = { global: globalVerdict(days.global, launch), zh: chineseVerdict(days.zh, launch) };
+  const verdicts = regionVerdicts(days, launch, zhRows, asOf);
   return { days, launch, verdicts, asOf, pre };
 }
 

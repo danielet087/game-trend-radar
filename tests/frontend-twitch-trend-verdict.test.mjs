@@ -4,8 +4,8 @@ import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { heatStart, launchAdvice, launchDays, launchAnchor, launchTransition, sinceLaunch } from '../src/features/twitch/launch-model.js';
 import { launchPeaks } from '../src/features/twitch/launches.js';
-import { adviceOf, busyHour, chineseVerdict, combineVerdicts, compactCount, extraTags, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
-  launchPath, launchPulse, recentHours, regionTile, sortEntries, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
+import { adviceOf, busyHour, chineseVerdict, combineVerdicts, compactCount, extraTags, firstWeekChinese, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
+  launchPath, launchPulse, recentHours, regionTile, regionVerdicts, sortEntries, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
 import { busiestSlot, channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 
@@ -324,6 +324,50 @@ test('one verdict shows when both regions agree, both when they differ', () => {
   assert.equal(combineVerdicts({ global: differ.global, zh: differ.zh }, 'zh').main.group, 'hot');
   // No Chinese data: the worldwide verdict alone.
   assert.equal(combineVerdicts({ global: differ.global, zh: chineseVerdict(null) }).split, false);
+  // The advice decides, not the group (2026-12-03): 值得試播 and 先觀察 are both in 值得試播's group.
+  const trial = { group: 'trial', label: '值得試播', reason: '', headline: '值得試播一場' };
+  const watch = { group: 'trial', label: '只熱了一晚', reason: '', headline: '先觀察', pulse: true };
+  assert.equal(combineVerdicts({ global: trial, zh: watch }).split, true);
+  // The launch day's 先觀察 in both regions is one chip, whichever group each sits in.
+  assert.equal(combineVerdicts({ global: watch, zh: { ...watch, group: 'skip', label: '人數上升中' } }).split, false);
+});
+
+test('in a launch\'s first week, 中文區 without heat is 先觀察 while the worldwide verdict is worth streaming', () => {
+  const at = text => Date.parse(`${text}+08:00`), startAt = at('2026-12-01T18:00:00'), now = at('2026-12-03T13:30:00');
+  const launch = { stage: 'wait', anchor: { kind: 'release', startAt } };
+  const trial = { group: 'trial', label: '第 3 天後再確認', reason: '首日過了第一關…', headline: '第 3 天後再確認' };
+  const skip = { group: 'skip', label: '只熱過一晚', reason: '中文區只有 12/01 晚上熱過，之後就沒熱度了。', headline: '中文台先不用排' };
+  const row = (text, viewer_count, streamer_count) => ({ hour: iso(at(text)), generated_at: iso(at(text) + 600000), status: 'observed', viewer_count, streamer_count });
+  const hela = [row('2026-12-01T21:00:00', 4233, 4), row('2026-12-02T22:00:00', 106, 6), row('2026-12-02T23:00:00', 80, 3), row('2026-12-03T10:00:00', 0, 0)];
+  const first = zhRows => firstWeekChinese(skip, trial, launch, zhRows, now);
+  assert.deepEqual(first(hela), { group: 'trial', label: '有人播但人不多', headline: '先觀察', pulse: true, firstWeek: true,
+    reason: '上市一週內、全球值得試播；最近 24 小時最多 6 台、最高 106 人。' });
+  assert.equal(adviceOf(first(hela)), '先觀察');
+  // Nobody since the start, or nobody in the last 24 hours.
+  assert.deepEqual([first(hela.map(item => ({ ...item, viewer_count: 0, streamer_count: 0 }))).label, first(hela.map(item => ({ ...item, viewer_count: 0, streamer_count: 0 }))).reason],
+    ['還沒人播', '上市一週內、全球值得試播；你開的話會是中文區少數幾台。']);
+  assert.deepEqual([first(hela.slice(0, 1)).label, first(hela.slice(0, 1)).reason], ['最近沒人播', '上市一週內、全球值得試播；最近 24 小時沒人播，你開的話會是中文區少數幾台。']);
+  // A later hour, or one not collected yet at `now`, does not count.
+  assert.equal(first([...hela.slice(0, 1), { ...row('2026-12-03T14:00:00', 50, 2) }]).label, '最近沒人播');
+  // Within 24 hours of the start it says 當天, and early play says 提前玩開放.
+  const fresh = { stage: 'first', anchor: { kind: 'early_play', startAt: at('2026-12-03T01:00:00') } };
+  assert.equal(firstWeekChinese(skip, trial, fresh, [row('2026-12-03T09:00:00', 12, 1)], now).reason, '提前玩開放當天、全球值得試播；提前玩開放到現在最多 1 台、最高 12 人。');
+  // The launch day's own 先觀察 joins 值得試播's group; the others keep the base verdict.
+  const pulse = { group: 'skip', label: '人數上升中', reason: '上市 5 小時…', headline: '先觀察', pulse: true };
+  assert.deepEqual(firstWeekChinese(pulse, trial, fresh, [], now), { ...pulse, group: 'trial', firstWeek: true });
+  const unchanged = [
+    [skip, trial, { ...launch, anchor: { kind: 'release', startAt: now - 7 * 24 * HOUR } }],   // a week on
+    [skip, { ...trial, group: 'skip' }, launch], [skip, { ...trial, group: 'cooled' }, launch],   // not worth it worldwide
+    [{ ...skip, group: 'cooled' }, trial, launch], [{ ...skip, group: 'unknown' }, trial, launch], // 中文區 cooled, or unknown
+    [skip, trial, { ...launch, stage: 'prelaunch' }], [skip, trial, { stage: 'wait', anchor: null }],
+    [skip, trial, { ...launch, anchor: { kind: 'release', startAt: now + HOUR } }],             // before the start
+  ];
+  for (const [zh, global, when] of unchanged) assert.equal(firstWeekChinese(zh, global, when, hela, now), zh);
+  // Without any Chinese hour since the start, the rule's own words follow.
+  assert.equal(first([]).reason, '上市一週內、全球值得試播；中文區只有 12/01 晚上熱過，之後就沒熱度了。');
+  // Both pages take their verdicts from regionVerdicts.
+  const page = regionVerdicts({ global: null, zh: null }, null, [], now);
+  assert.deepEqual([page.global.group, page.zh.group], ['unknown', 'unknown']);
 });
 
 test('a list sorts each group by advice, viewers or the recent change', () => {
