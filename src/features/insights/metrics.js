@@ -29,13 +29,16 @@ const ACTIVITY_REASONS = {
   steam_metadata_refresh: "Steam 資料更新",
   steam_catalog_sync: "Steam 清單同步",
   steam_recent_release: "Steam 新上市補入",
+  steam_store: "Steam 商店",
   legacy_unrecorded: "更新來源未記錄",
 };
 function activityEvent(value) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       typeof value.name !== "string" || !value.name.trim() || !day(value.date) || activityTime(value.at) === null) return null;
   const source = value.source === undefined ? "steam" : value.source;
-  if (!["steam", "nintendo"].includes(source) || !["added", "release_date", "platform_added", "delayed"].includes(value.type)) return null;
+  if (!["steam", "nintendo"].includes(source) || !["added", "release_date", "platform_added", "delayed", "demo"].includes(value.type)) return null;
+  // A free Steam demo went up (2026-12-04): its day is the day it went up.
+  if (value.type === "demo" && source !== "steam") return null;
   if (value.type === "release_date" && (!day(value.previous_date) || value.previous_date === value.date)) return null;
   // Steam moved a listed game to a later day, month, quarter or year (or one not known).
   if (value.type === "delayed" && (source !== "steam" || !day(value.previous_date) || value.date <= value.previous_date ||
@@ -76,6 +79,7 @@ function activityChange(value) {
   const label = date => date.replaceAll("-", "/");
   return event.type === "release_date" ? `${label(event.previous_date)} → ${label(event.date)}`
     : event.type === "delayed" ? `${label(event.previous_date)} → ${releaseWindowText(event.date, event.precision)}`
+    : event.type === "demo" ? "免費試玩"
     : `${label(event.date)} 上市`;
 }
 function activityURL(value) {

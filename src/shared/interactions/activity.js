@@ -19,8 +19,8 @@ const { make } = helpers;
     const added = make("time", "activity-added-at", addedDay ? dateLabel(addedDay) : "日期未提供");
     if (addedDay) added.dateTime = addedDay;
     added.title = "這則動態的新增日期（台灣時間）";
-    const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : "is-date"),
-      event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : "日期更新");
+    const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : event.type === "demo" ? "is-demo" : "is-date"),
+      event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : event.type === "demo" ? "Demo 上架" : "日期更新");
     a.append(added, type);
     const reason = make("span", "activity-kind activity-origin", I.activityReason(event));
     reason.title = `更新原因：${I.activityReason(event)}；平台：${I.activityPlatform(event)}`;
@@ -91,7 +91,7 @@ const { make } = helpers;
     const data = await storage.readJSON("./data/activity.json", value => value?.version === 1 && Array.isArray(value.events));
     events = I.activityEvents(data?.events);
     if (!events.length) {
-      track.replaceChildren(make("span", "activity-empty", data ? "近期沒有新收錄、發售日期或平台異動。" : "更新動態暫時無法讀取。"));
+      track.replaceChildren(make("span", "activity-empty", data ? "近期沒有新收錄、發售日期、平台異動或新 Demo。" : "更新動態暫時無法讀取。"));
       open.hidden = true; pause.hidden = true; motion(); return;
     }
     featured = events.slice(0, 8);
