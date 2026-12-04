@@ -37,7 +37,7 @@ export function followerChanges(history, today) {
 export function newsItems({ game, record, history, activity, media, today, number }) {
   const items = [];
   const nintendo = game.source === 'nintendo';
-  const reasons = { added: '收錄', release_date: '發售日', platform_added: '平台', delayed: '延期' };
+  const reasons = { added: '收錄', release_date: '發售日', platform_added: '平台', delayed: '延期', demo: 'Demo' };
   // A game with Steam and console versions keeps the console versions' news too.
   const igdbIds = game.igdbIds || (game.igdbId ? [game.igdbId] : []);
   const events = I.activityEvents(Array.isArray(activity?.events) ? activity.events : []).filter(event =>
@@ -49,8 +49,10 @@ export function newsItems({ game, record, history, activity, media, today, numbe
     const text = event.type === 'added' ? `收錄進雷達（${I.activityReason(event) || '來源未記錄'}）`
       : event.type === 'release_date' ? `發售日從 ${event.previous_date.replaceAll('-', '/')} 改成 ${event.date.replaceAll('-', '/')}`
       : event.type === 'delayed' ? `延期：原定 ${event.previous_date.replaceAll('-', '/')}，Steam 改成 ${releaseWindowText(event.date, event.precision)}`
+      : event.type === 'demo' ? 'Steam 推出免費 Demo，現在就能試玩'
       : `新增平台：${(event.platforms || []).join('／')}`;
-    items.push({ date, kind: event.type === 'added' ? 'added' : 'release', label: reasons[event.type], text, target: event.type === 'added' ? null : 'gameInfo' });
+    items.push({ date, kind: event.type === 'added' ? 'added' : 'release', label: reasons[event.type], text,
+      target: event.type === 'added' || event.type === 'demo' ? null : 'gameInfo' });
   }
   // A console game's first sighting is its arrival on the radar when no event recorded it.
   if (nintendo && !events.some(event => event.type === 'added')) {

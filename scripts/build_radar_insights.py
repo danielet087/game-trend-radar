@@ -55,8 +55,10 @@ PS5_PRODUCT_ID = r"[A-Z]{2}[0-9]{4}-[A-Z0-9]{9}_[A-Z0-9]{2}-[A-Z0-9]{16}"
 ACTIVITY_REASONS = {
     "steam_daily_search", "twitch_rankings", "igdb_update", "taiwan_official",
     "steam_official_verification", "steam_metadata_refresh", "steam_catalog_sync",
-    "steam_recent_release", "legacy_unrecorded",
+    "steam_recent_release", "steam_store", "legacy_unrecorded",
 }
+# A demo is news for the days the activity list shows (projections).
+DEMO_NEWS_DAYS = 14
 
 
 def stamp(value):
@@ -650,6 +652,40 @@ def annotate_activity_origins(state, current, origin_ledger=None, nintendo_catal
             event["update_context"] = {"basis": "missing_publication_receipt"}
 
 
+def demo_news(state, current, store_facts, now, baseline):
+    """A free Steam demo going up is news (2026-12-04, the owner: 「雷達動態 …
+    「Demo 上架」當成一則新消息」): once per demo of a listed game, dated when it
+    went up, while that is within the days the activity list shows. A demo
+    already out longer, or out before the radar's first state, is not news. A
+    game whose demo Steam no longer lists forgets it; a store file from before
+    demos were kept (no `demo` key) changes nothing.
+    """
+    games = store_facts.get("games") if isinstance(store_facts, dict) else None
+    if not isinstance(games, dict):
+        return
+    for aid in current:
+        entry = games.get(aid)
+        if not isinstance(entry, dict) or "demo" not in entry:
+            continue
+        record, demo = state["records"][aid], entry["demo"]
+        appid = demo.get("appid") if isinstance(demo, dict) else None
+        released = stamp(demo.get("released_at")) if isinstance(demo, dict) else None
+        if type(appid) is not int or appid <= 0 or not released:
+            record.pop("demo_appid", None)
+            continue
+        if record.get("demo_appid") == appid or released > now:
+            continue
+        record["demo_appid"] = appid
+        if baseline or now - released > timedelta(days=DEMO_NEWS_DAYS):
+            continue
+        event = {"type": "demo", "appid": int(aid), "name": record["name"], "demo_appid": appid,
+                 "date": released.astimezone(TAIPEI).date().isoformat(),
+                 "at": released.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")}
+        event["id"] = hashlib.sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()[:20]
+        event.update(update_reason="steam_store", update_context={"basis": "steam_demo"})
+        state["events"].append(event)
+
+
 def update(previous, catalog, *, observed_at, measurements=None, nintendo_catalog=None, nintendo_receipt=None,
            origin_ledger=None, store_facts=None):
     now = stamp(observed_at)
@@ -708,6 +744,7 @@ def update(previous, catalog, *, observed_at, measurements=None, nintendo_catalo
                  "at": observed_at}
         event["id"] = hashlib.sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()[:20]
         state["events"].append(event)
+    demo_news(state, current, store_facts, now, baseline)
     for observation in measurements or []:
         aid = str(observation.get("appid"))
         if aid in current and observation.get("source") == "steam_community":

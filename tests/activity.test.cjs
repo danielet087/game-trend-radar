@@ -123,6 +123,16 @@ test('a delay keeps the day it replaced and says the new window at Steam\'s prec
   assert.equal(I.activityChange(steam()), '2026/11/05 上市');
 });
 
+test('a free Steam demo going up is news on the day it went up', () => {
+  // The owner, 2026-12-04: 雷達動態 lists 「Demo 上架」 as news.
+  const demo = steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z', demo_appid: 4517540, update_reason: 'steam_store' });
+  assert.deepEqual([I.activityEvent(demo).type, I.activityEvent(demo).date, I.activityReason(demo), I.activityPlatform(demo), I.activityURL(demo)],
+    ['demo', '2026-12-01', 'Steam 商店', 'Steam', './game.html?appid=42']);
+  assert.equal(I.activityChange(demo), '免費試玩');
+  // Steam's only.
+  assert.equal(I.activityEvent(nintendo({ type: 'demo' })), null);
+});
+
 test('mixed history is chronologically sorted, semantically deduplicated and bounded without mutating input', () => {
   const input = [steam(), nintendo(), nintendo({ at: '2026-10-04T10:30:00+08:00', id: 'different-hash' }),
     nintendo({ platforms: ['NS'], name: 'different platform' }),
@@ -215,6 +225,17 @@ test('the ticker names a delay and links to the game page', async () => {
   assert.equal(row.children[1].textContent, '延期');
   assert.equal(row.children[1].className, 'activity-kind is-delay');
   assert.equal(row.children.at(-1).textContent, '2026/12/08 → 2027 年第一季');
+});
+
+test('the ticker names a demo going up, in the calendar\'s plum', async () => {
+  const { elements: e } = await display([steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z', update_reason: 'steam_store' })]);
+  const row = e.get('activityList').children[0].children[0];
+  assert.equal(row.href, './game.html?appid=42');
+  assert.equal(row.children[0].textContent, '2026/12/01');
+  assert.equal(row.children[1].textContent, 'Demo 上架');
+  assert.equal(row.children[1].className, 'activity-kind is-demo');
+  assert.equal(row.children[2].textContent, 'Steam 商店');
+  assert.equal(row.children.at(-1).textContent, '免費試玩');
 });
 
 test('platform additions show their IGDB trigger and retain native platform context in accessible titles', async () => {

@@ -53,6 +53,11 @@ test('radar news lists dated records newest first and never invents a measuremen
   assert.equal(released[0].text, '收錄進雷達（每日 Steam 搜尋）');
   assert.deepEqual(newsItems({ game, record: null, history: [], activity: null, media: null, today: '2026-11-19', number }), []);
   assert.equal(weekday('2027-02-24'), '三');
+  // A free Steam demo going up is news too (the owner, 2026-12-04), on the day it went up.
+  const demo = newsItems({ game, record: null, history: [], media: null, today: '2026-11-19', number,
+    activity: { events: [{ type: 'demo', appid: 2769570, name: 'Fable', date: '2026-11-18', at: '2026-11-18T01:00:00Z', update_reason: 'steam_store' }] } });
+  assert.deepEqual(demo.map(item => [item.date, item.kind, item.label, item.text, item.target]),
+    [['2026-11-18', 'release', 'Demo', 'Steam 推出免費 Demo，現在就能試玩', null]]);
 });
 
 test('console news uses only that game’s IGDB events', () => {

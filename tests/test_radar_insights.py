@@ -205,6 +205,37 @@ class InsightTests(unittest.TestCase):
         self.assertTrue(back["records"]["9"]["active"])
         self.assertNotIn("delayed", back["records"]["9"])
 
+    def test_a_free_demo_going_up_is_news_once_dated_when_it_went_up(self):
+        # The owner, 2026-12-04: 雷達動態 lists 「Demo 上架」 as news.
+        def facts(appid=4517540, at="2026-12-01T01:00:00Z"):
+            return {"games": {"1": {"demo": {"appid": appid, "released_at": at} if appid else None}}}
+        baseline = M.update(None, catalog(game(release_start="2026-12-10")), observed_at="2026-11-30T00:00:00Z")
+        # A store file from before demos were kept changes nothing.
+        self.assertEqual(M.update(baseline, catalog(game(release_start="2026-12-10")), observed_at="2026-12-04T12:00:00Z",
+                                  store_facts={"games": {"1": {"steam_deck": "verified"}}}), baseline)
+        state = M.update(baseline, catalog(game(release_start="2026-12-10")), observed_at="2026-12-04T12:00:00Z", store_facts=facts())
+        self.assertEqual([(e["type"], e["appid"], e["demo_appid"], e["date"], e["at"], e["update_reason"]) for e in state["events"]],
+                         [("demo", 1, 4517540, "2026-12-01", "2026-12-01T01:00:00Z", "steam_store")])
+        self.assertEqual(state["records"]["1"]["demo_appid"], 4517540)
+        # The next runs add nothing; the news shows for 14 days from the day it went up.
+        again = M.update(state, catalog(game(release_start="2026-12-10")), observed_at="2026-12-04T13:00:00Z", store_facts=facts())
+        self.assertEqual(again["events"], state["events"])
+        activity, _ = M.projections(again, date(2026, 12, 15))
+        self.assertEqual([(e["type"], e["name"]) for e in activity["events"]], [("demo", "Test")])
+        self.assertEqual(M.projections(again, date(2026, 12, 16))[0]["events"], [])
+        # Steam no longer lists it, then a new demo: news again.
+        gone = M.update(again, catalog(game(release_start="2026-12-10")), observed_at="2026-12-05T00:00:00Z", store_facts=facts(None))
+        self.assertNotIn("demo_appid", gone["records"]["1"])
+        new = M.update(gone, catalog(game(release_start="2026-12-10")), observed_at="2026-12-06T00:00:00Z",
+                       store_facts=facts(4517541, "2026-12-05T20:00:00Z"))
+        self.assertEqual([(e["type"], e["demo_appid"], e["date"]) for e in new["events"]][-1], ("demo", 4517541, "2026-12-06"))
+        # Out longer than the news window, or at the radar's first state: known, not news.
+        old = M.update(baseline, catalog(game(release_start="2026-12-10")), observed_at="2026-12-04T12:00:00Z",
+                       store_facts=facts(at="2026-11-19T00:00:00Z"))
+        self.assertEqual((old["events"], old["records"]["1"]["demo_appid"]), ([], 4517540))
+        first = M.update(None, catalog(game(release_start="2026-12-10")), observed_at="2026-12-04T12:00:00Z", store_facts=facts())
+        self.assertEqual((first["events"], first["records"]["1"]["demo_appid"]), ([], 4517540))
+
     def test_store_authority_cannot_be_forged_by_missing_proof_or_bad_date_audit(self):
         for fields in [{"release_date_normalization": None}, {"release_display_provider": "Steam Store cc=US"},
                 {"release_date_verified_at": None}, {"release_date_verified_at": "2026-10-03T13:00:00"},
