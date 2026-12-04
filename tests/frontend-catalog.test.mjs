@@ -11,6 +11,7 @@ import { GameCard } from '../src/features/catalog/GameCard.ts';
 import { normalizeCatalog, catalogEntity, catalogCardDate } from '../src/features/catalog/boundary.ts';
 import { artShape } from '../src/shared/artwork.js';
 import { earlyEvents } from '../src/features/catalog/early-play.ts';
+import { demoEvents, isDemoEvent } from '../src/features/catalog/demo.ts';
 
 const TODAY = '2026-10-08';
 function filters(mode = 'all', search = '') {
@@ -194,6 +195,38 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   assert.match(card,new RegExp(`<span class="card-early-lead" title="${detail}">比正式上市早 1 天</span>`));
   assert.doesNotMatch(card,/class="card-early"|10\/10/);
   assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
+});
+
+// 2026-12-04, the owner's ask: a Steam game whose demo is out also sits on
+// the day the demo went up in 月曆, its list and 每日發售; the launch keeps its
+// day. The demo went up 10/02 09:00; Steam launches 10/10 09:00, PS5 10/18.
+const DEMO_FACTS = {schema_version:1,games:{42:{checked_at:'2026-10-08T00:00:00Z',demo:{appid:4242,released_at:'2026-10-02T01:00:00Z'}}}};
+test('the calendar adds the day a Steam demo went up, tagged Demo, and the launch keeps its day', async () => {
+  const data=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,native());
+  const added=demoEvents(data.games,DEMO_FACTS,D);
+  // The link opens the game page on the listed day.
+  assert.deepEqual(added.map(g=>[g.date,g.releasePlatforms,g.demo,isDemoEvent(g),D.detailURL(g)]),
+    [['2026-10-02',['Steam'],{appid:4242,releasedAt:Date.parse('2026-10-02T01:00:00Z')},true,'./game.html?appid=42&date=2026-10-10']]);
+  assert.equal(data.games.some(isDemoEvent),false);
+  // None without the store file, for a demo that went up on the launch day, or for a console game's day.
+  assert.deepEqual(demoEvents(data.games,null,D),[]);
+  const sameDay={schema_version:1,games:{42:{...DEMO_FACTS.games[42],demo:{appid:4242,released_at:'2026-10-10T00:00:00Z'}}}};
+  assert.deepEqual(demoEvents(data.games,sameDay,D),[]);
+  assert.deepEqual(demoEvents(data.games.filter(g=>!g.releasePlatforms.includes('Steam')),DEMO_FACTS,D),[]);
+  // 月曆 has the demo day besides both launches; 每日發售 picks it by its day.
+  const both=games=>[...earlyEvents(games,DEMO_FACTS,D),...demoEvents(games,DEMO_FACTS,D)];
+  assert.deepEqual(selectCatalog(data,filters('home','month=2026-10'),D,R,new Set(),both).items.map(g=>[g.date,g.releasePlatforms,isDemoEvent(g)]),
+    [['2026-10-02',['Steam'],true],['2026-10-10',['Steam'],false],['2026-10-18',['PS5'],false]]);
+  const day=date=>filters('date',`date=${date}`);
+  assert.deepEqual(selectCatalog(data,day('2026-10-02'),D,R,new Set(),both).items.map(g=>[g.date,isDemoEvent(g)]),[['2026-10-02',true]]);
+  assert.deepEqual(selectCatalog(data,day('2026-10-10'),D,R,new Set(),both).items.map(g=>[g.date,isDemoEvent(g)]),[['2026-10-10',false]]);
+  // The card holds its one date: Demo before the hour it went up, no launch day.
+  const card=await renderCard(added[0],{event:true},'date');
+  const detail='Steam 免費 Demo 這天 09:00 上架，現在就能試玩';
+  assert.match(card,new RegExp(`<span class="card-early-tag card-demo-tag" title="${detail}">Demo</span><time datetime="2026-10-02T01:00:00.000Z" title="Steam 免費 Demo 上架（台灣時間 09:00）">2026/10/02 09:00</time>`));
+  assert.match(card,/<span class="countdown released">Steam 版可以試玩<\/span>/);
+  assert.match(card,new RegExp(`<span class="card-early-lead card-demo-lead" title="${detail}">Steam 免費試玩版</span>`));
+  assert.doesNotMatch(card,/class="card-early"|10\/10|提前玩/);
 });
 
 test('a card on the Steam day says how early, one on a console day only that Steam has it', async () => {

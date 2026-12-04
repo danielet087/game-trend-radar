@@ -4,8 +4,9 @@ import { catalogCardDate, catalogEntity } from './boundary';
 import type { GameEntity } from '../../domain/contracts';
 import type { CatalogAPI, CatalogDomainModel, CatalogGame, CatalogMode, TagFilters } from './types';
 import { artShape } from '../../shared/artwork.js';
-import { earlyChip, earlyChipDetail, earlyDayDetail, earlyDayLead, taipeiClock } from '../detail/store.js';
+import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyDayLead, taipeiClock } from '../detail/store.js';
 import type { EarlyEvent, EarlyPlayInfo } from './early-play';
+import type { DemoEvent } from './demo';
 
 export interface CardOptions { eager?: boolean; priority?: boolean; event?: boolean }
 export interface CardEnvironment {
@@ -63,16 +64,19 @@ export const GameCard = defineComponent({
       // A Steam version the calendar moved to the day its edition opens (early-play.ts):
       // that hour, and the launch it comes before.
       const moved = (game as { early?: EarlyEvent }).early || null;
-      const clock = moved ? { time: taipeiClock(moved.startsAt).slice(6), utc: new Date(moved.startsAt).toISOString(), source: 'early' }
+      // A demo going up (demo.ts): the hour it went up, Demo before the day; no launch.
+      const demo = (game as { demo?: DemoEvent }).demo || null;
+      const clock = demo ? { time: taipeiClock(demo.releasedAt).slice(6), utc: new Date(demo.releasedAt).toISOString(), source: 'demo' }
+        : moved ? { time: taipeiClock(moved.startsAt).slice(6), utc: new Date(moved.startsAt).toISOString(), source: 'early' }
         : days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
-      const dateTitle = moved ? `Steam 提前玩開始（${dateBasis}）`
+      const dateTitle = demo ? `Steam 免費 Demo 上架（${dateBasis}）` : moved ? `Steam 提前玩開始（${dateBasis}）`
         : `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）`;
       // Steam's edition that plays early. A card holds one date, its own: on the
       // Steam day its chip says how early, on a console day only that Steam has it.
       const steamDay = shownPlatforms.length ? shownPlatforms.includes('Steam') : game.source !== 'nintendo';
-      const early = moved ? null : env.earlyPlay?.(game) ?? null;
+      const early = moved || demo ? null : env.earlyPlay?.(game) ?? null;
       const nativePlatforms = (game.releasePlatforms || []).filter(platform => NATIVE_PLATFORMS.includes(platform));
       const nativeEvent = event && nativePlatforms.length > 0 && !game.releasePlatforms?.includes('Steam');
       const nativeLanguages = nativeEvent || game.source === 'nintendo';
@@ -113,10 +117,12 @@ export const GameCard = defineComponent({
         return ['upcoming', 'undated'].includes(entry.state) ? `還沒上市：${phrase}` : phrase;
       };
       const live = !!moved && days < 0 && Date.now() < moved.releaseAt;
-      const word = moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後提前玩` : live ? '提前玩中' : '已上市'
+      const word = demo ? days === 0 ? '今天上架' : days > 0 ? `${days} 天後上架` : '可以試玩'
+        : moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後提前玩` : live ? '提前玩中' : '已上市'
         : days === 0 ? '今日登場' : days > 0 ? `${days} 天後登場` : '已上市';
-      // Phones put the moved card's 提前玩 in front of it: 「提前玩 1 天後」.
-      const shortWord = moved ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : live ? '已開放' : '已上市'
+      // Phones put the moved card's 提前玩 (or Demo) in front of it: 「提前玩 1 天後」.
+      const shortWord = demo ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : '可試玩'
+        : moved ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : live ? '已開放' : '已上市'
         : days === 0 ? '今天' : days > 0 ? `${days} 天後` : '已上市';
       const countdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${word}` : word;
       const shortCountdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${shortWord}` : shortWord;
@@ -142,7 +148,8 @@ export const GameCard = defineComponent({
           h('div', { class: 'card-meta' }, [
             h('div', { class: 'card-release-dates' }, [
               h('div', { class: 'card-release-date' }, [
-                moved ? h('span', { class: 'card-early-tag', title: earlyDayDetail(moved) }, '提前玩') : null,
+                demo ? h('span', { class: 'card-early-tag card-demo-tag', title: demoDayDetail(demo) }, 'Demo')
+                  : moved ? h('span', { class: 'card-early-tag', title: earlyDayDetail(moved) }, '提前玩') : null,
                 h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
                 displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
                 unconfirmed ? h('span', { class: 'card-release-basis', title: unconfirmed.detail }, unconfirmed.chip) : null,
@@ -151,6 +158,7 @@ export const GameCard = defineComponent({
               early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early, !steamDay, env.today.slice(0, 4)) },
                 earlyChip(early, !steamDay)) : null,
               moved ? h('span', { class: 'card-early-lead', title: earlyDayDetail(moved) }, earlyDayLead(moved)) : null,
+              demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, 'Steam 免費試玩版') : null,
             ]),
             h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
               metric.value, h('small', null, metric.unit),

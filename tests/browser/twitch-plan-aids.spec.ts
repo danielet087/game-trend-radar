@@ -345,6 +345,25 @@ test('快上市 lists the games streamed before their release with one conclusio
   expect(errors).toEqual([]);
 });
 
+test('a 快上市 card, and its game page, say the streams may be of a Steam demo out before the launch', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // The owner, 2026-12-04: 有可能是玩DEMO. 上市前大作's demo went up on 11/25 09:00.
+  const files = planningFiles();
+  (files['store_facts.json'] as { games: Record<string, Record<string, unknown>> }).games['88010'].demo = { appid: 88910, released_at: '2026-11-25T01:00:00Z' };
+  for (const plan of [null, publishedPlan(files)]) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await mockPlanning(page, { plan, files });
+    await page.goto('stream-planning.html');
+    const card = page.locator('.tw-plan-group[data-group="pre"] .tw-plan-card[data-game="10"]');
+    await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
+    await expect(card.locator('.tw-plan-demo')).toHaveText('可能是在玩 Demo（11/25 上架）');
+    await expect(page.locator('.tw-plan-demo')).toHaveCount(1);
+  }
+  await page.locator('.tw-plan-card[data-game="10"]').getByRole('link', { name: '詳細分析（上市前大作）', exact: true }).click();
+  await expect(page.locator('#gameMeta')).toContainText('・可能是在玩 Demo（11/25 上架）');
+  expect(errors).toEqual([]);
+});
+
 test('once its early play opens, a game leaves 快上市 and is judged from the opening, on the list and the game page', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   // 上市前大作's deluxe edition opened at 02:00 today, its busiest hour (the owner, 2026-12-02 23:39: 提前開玩的第一天

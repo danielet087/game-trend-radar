@@ -135,7 +135,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-rank-chip[data-kind="seen"] { background:var(--violet-94); color:var(--violet-21); }
 .tw-plan-rank-chip[data-kind="seen"] .tw-plan-rank-note { color:var(--violet-29); }
 /* 快上市: which edition plays before the launch, and the group's note on the games nobody streams yet. */
-.tw-plan-early { color:var(--plan-pre-ink); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
+.tw-plan-early, .tw-plan-demo { color:var(--plan-pre-ink); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
 /* A region's tile: its name and period, the number with the seven-day line
    beside it, and the trend under it. */
 .tw-plan-tile { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"label label" "value spark" "trend trend";

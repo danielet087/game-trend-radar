@@ -10,6 +10,7 @@ import { createTagExplorer } from '../tags/tag-explorer';
 import { createCatalogFavorites } from '../favorites/catalog-favorites';
 import { createCardFactory } from './GameCard';
 import { REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
+import { demoEvents, isDemoEvent } from './demo';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
 import { selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
@@ -107,9 +108,11 @@ export function initCatalogPage(context: CatalogContext = {}) {
     const shown = listed.slice(0, state.limit);
     const nodes: HTMLElement[] = [];
     if (earlier.length) {
+      // Demos that went up (demo.ts) are counted apart from the releases.
+      const demos = earlier.filter(isDemoEvent).length, count = `${earlier.length - demos} 款${demos ? `・${demos} 個 Demo` : ''}`;
       const toggle = node('button', 'schedule-earlier', showEarlier
-        ? `收起本月較早已發售的 ${earlier.length} 款`
-        : `${Number(f.month.slice(5))}/1～${Number(f.month.slice(5))}/${Number(addDays(today, -1).slice(8))} 已發售 ${earlier.length} 款`) as HTMLButtonElement;
+        ? `收起本月較早已發售的 ${count}`
+        : `${Number(f.month.slice(5))}/1～${Number(f.month.slice(5))}/${Number(addDays(today, -1).slice(8))} 已發售 ${count}`) as HTMLButtonElement;
       toggle.type = 'button';
       toggle.setAttribute('aria-expanded', String(showEarlier));
       toggle.addEventListener('click', () => { showEarlier = !showEarlier; render(); $('gamesGrid').querySelector<HTMLElement>('.schedule-earlier')?.focus(); });
@@ -156,8 +159,11 @@ export function initCatalogPage(context: CatalogContext = {}) {
     }
   }
   // 月曆, its list, 每日發售 and 近期新作 put a Steam version whose edition
-  // plays early on the day it opens (early-play.ts).
+  // plays early on the day it opens (early-play.ts); 月曆, its list and 每日發售
+  // add the day a Steam demo went up (demo.ts).
   const shift = () => storeDocument.value ? (games: CatalogGame[]) => earlyEvents(games, storeDocument.value, D) : null;
+  const withDemos = () => storeDocument.value
+    ? (games: CatalogGame[]) => [...earlyEvents(games, storeDocument.value, D), ...demoEvents(games, storeDocument.value, D)] : null;
   function renderHome() {
     if (mode !== 'home' || !state.viewModel) return;
     home?.render(state.viewModel, today, shift()?.(state.viewModel.games));
@@ -208,11 +214,13 @@ export function initCatalogPage(context: CatalogContext = {}) {
       $('monthLabel').setAttribute('aria-label', `${f.month.slice(0, 4)} 年 ${Number(f.month.slice(5))} 月`);
       renderMonthTabs();
     }
-    const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), shift());
+    const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
     if (state.loading) { if (mode === 'home') calendar.render([]); return; }
     const unit = mode === 'home' ? '筆發售' : '款';
-    $('resultCount').textContent = state.viewModel ? `${mode === 'home' ? '本月' : '共'} ${items.length} ${unit}${filters.active ? ` / ${source.length} ${unit}` : ''}${mode === 'home' && !items.length ? ' · 尚無符合條件的遊戲' : ''}` : '資料暫時無法讀取';
+    // Demos going up are counted apart from the releases.
+    const demos = items.filter(isDemoEvent).length, releases = items.length - demos;
+    $('resultCount').textContent = state.viewModel ? `${mode === 'home' ? '本月' : '共'} ${releases} ${unit}${filters.active ? ` / ${source.filter((game: CatalogGame) => !isDemoEvent(game)).length} ${unit}` : ''}${demos ? `・${demos} 個 Demo 上架` : ''}${mode === 'home' && !items.length ? ' · 尚無符合條件的遊戲' : ''}` : '資料暫時無法讀取';
     if (mode === 'home') calendar.render(events);
     const grid = $('gamesGrid'); grid.setAttribute('aria-busy', 'false');
     if (mode === 'home' && view === 'calendar') {

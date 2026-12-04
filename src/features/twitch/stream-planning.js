@@ -1,6 +1,6 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
-import { earlyPlay, storeFacts } from '../detail/store.js';
+import { demoStreamText, earlyPlay, storeFacts } from '../detail/store.js';
 import { earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { archiveGames, selectArchive } from './archive-model.js';
@@ -55,7 +55,8 @@ const GROUP_INFO = {
     `${PRE_CALLS.plan}：最近 3 天最多人的那小時有 ${fmt(pass.viewers)} 人以上、${pass.channels} 台以上（很多台在播）。回測上市前 3 天有追蹤的 27 次上市，這樣的 10 款上市第一天全部到每天 ${hot} 人，8 款一週後還有 1,000 人。`,
     `${PRE_CALLS.wait}：人多但不到 ${pass.channels} 台（多半是一兩台在播），或人還不多。其他上市前有人播的 12 款，第一天到每天 ${hot} 人的只有 3 款；上市或提前玩開放後第一個小時，網站就會先判斷首日。`,
     `中文區也有人播：中文台最近 3 天有一個小時到 ${PRE_RULES.zhViewers} 人。`,
-    '想搶先：Steam 商店的「提前玩」（Advance Access），買指定版本能在上市前先播；主機版沒有這項。'],
+    '想搶先：Steam 商店的「提前玩」（Advance Access），買指定版本能在上市前先播；主機版沒有這項。',
+    '可能是在玩 Demo：Steam 上架了免費試玩版的遊戲，上市前的實況可能是在玩 Demo；卡片寫 Demo 上架的日期。'],
   hot: [`全球：每天 ${hot} 人以上，還沒退燒。`,
     `中文區（早上 8 點到隔天早上 8 點算一晚）：一晚至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷。`],
   trial: [`小遊戲（每天沒到過 ${hot} 人）看全球觀眾：首 24 小時 300 人以上、最近一天還有 200 人以上。`,
@@ -467,11 +468,12 @@ export function initStreamPlanningPage() {
   // Steam Advance Access of a game before its launch, from data/store_facts.json.
   const namesOf = entry => [entry.game.game_name, entry.game.twitch_name, entry.record?.display_name, entry.record?.name,
     ...(entry.record?.aliases ?? []), ...(entry.game.steam_matches ?? []).flatMap(match => [match.display_name, match.name, match.name_en])].filter(Boolean);
-  function accessOf(entry) {
+  function factsOf(entry) {
     if (!facts?.document) return null;
     const appid = steamAppOf(entry.record) ?? steamStoreLinks(entry.game)[0]?.steam_appid;
-    return appid ? storeFacts(facts.document, appid)?.advanceAccess ?? null : null;
+    return appid ? storeFacts(facts.document, appid) : null;
   }
+  const accessOf = entry => factsOf(entry)?.advanceAccess ?? null;
   // The launch's own instant (early play keeps it as releaseAt).
   function launchAtOf(entry) {
     const anchor = entry.plan?.launch?.anchor, at = anchor?.releaseAt ?? anchor?.startAt, launch = upcomingLaunch(entry.record);
@@ -491,6 +493,9 @@ export function initStreamPlanningPage() {
     if (meta) name.append(node('span', 'tw-plan-meta', meta));
     const early = earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf);
     if (early) name.append(node('span', 'tw-plan-early', early));
+    // A Steam demo out before the launch (2026-12-04, the owner: 有可能是玩DEMO).
+    const demo = demoStreamText(factsOf(entry)?.demo, entry.asOf, launchAtOf(entry));
+    if (demo) name.append(node('span', 'tw-plan-demo', demo));
     name.append(nowLine(game, region, { quiet: true }));
     head.append(cover(game), name);
     const advice = node('div', 'tw-plan-advice');

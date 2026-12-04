@@ -15,7 +15,7 @@ import { createGameVerdict } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './trend-verdict.js';
-import { storeFacts } from '../detail/store.js';
+import { demoStreamText, storeFacts } from '../detail/store.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -96,6 +96,13 @@ export function initTwitchDetail() {
     const document = await RadarStorage.loadStoreFacts({ allowStale: false });
     return storeFacts(document, appid)?.advanceAccess?.startsAt ?? null;
   }
+  // A Steam demo (data/store_facts.json): streams before the launch may be of it.
+  async function steamDemo() {
+    const appid = steamAppOf(game);
+    if (!appid) return null;
+    const document = await RadarStorage.loadStoreFacts({ allowStale: false });
+    return storeFacts(document, appid)?.demo ?? null;
+  }
   // The forecast's ratios ride along with the launch curves.
   async function forecastRatios() {
     const data = await RadarStorage.readJSON('./data/twitch-launch-curves.json', validCurves, { allowStale: false });
@@ -165,8 +172,8 @@ export function initTwitchDetail() {
       // viewers. A game no longer tracked replays its last tracked day.
       const last = Date.parse(game.last_hour);
       const now = game.tracking_status === 'ended' && Number.isFinite(last) ? Math.min(Date.now(), last + HOUR) : Date.now();
-      const [full, releaseTimeUtc, model, earlyAt] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
-        forecastRatios().catch(() => null), steamEarlyPlay(now).catch(() => null)]);
+      const [full, releaseTimeUtc, model, earlyAt, demo] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
+        forecastRatios().catch(() => null), steamEarlyPlay(now).catch(() => null), steamDemo().catch(() => null)]);
       if (disposed || token !== summaryRequest || version !== request) return;
       const date = dayOf(now), globalRows = projectRows(full, 'global'), zhRows = projectRows(full, 'zh');
       const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc, earlyAt), startAt = anchor?.startAt ?? null;
@@ -188,6 +195,13 @@ export function initTwitchDetail() {
       launch.transition = launchTransition(launch, { global: globalRows, zh: zhRows }, days, now);
       // Streamed before the launch (快上市): the list's conclusion here too.
       if (launch.stage === 'prelaunch') launch.pre = prereleaseActivity(globalRows, zhRows, now);
+      // Before the launch, the line under the title says the streams may be of a
+      // Steam demo out by now (2026-12-04, the owner: 有可能是玩DEMO).
+      const demoNote = launch.stage === 'prelaunch' ? demoStreamText(demo, now, startAt ?? Infinity) : '';
+      if (demoNote) {
+        metaLine = [metaOf(anchor?.kind === 'early_play' ? anchor : null), demoNote].join('・');
+        $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
+      }
       heat = { full, days, launch };
       verdict.update({ days, launch, record: game, now, rows: full, zhRows });
       renderRemaining();

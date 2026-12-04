@@ -242,6 +242,9 @@
   line-height: 1.6;
   white-space: nowrap;
 }
+/* A demo going up (demo.ts) wears the calendar's Demo color. */
+.card-demo-tag { background: var(--purple-39); }
+.card-demo-lead { color: var(--purple-39); }
 /* A day that is not a Taiwan day says whose it is ("全球日期"). */
 .card-release-basis {
   padding: 0 5px;
