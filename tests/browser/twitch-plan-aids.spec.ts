@@ -329,8 +329,8 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])')).toHaveAttribute('aria-label',
     /^(上市前大作：買豪華版，12\/01（二）00:00 起可以播，比正式上市早 2 天|高級版先玩：買數位豪華版，12\/07（一）09:00 起可以播，比正式上市早 3 天・還沒人播)$/);
   await early.locator('.flip-ticker-more').click();
-  await expect(early.locator('.flip-ticker-dialog-head h2')).toHaveText('想搶先開播：可以買高級版提前玩');
-  await expect(early.locator('.flip-ticker-lead')).toHaveText('2 款・資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項');
+  await expect(early.locator('.flip-ticker-dialog-head h2')).toHaveText('想搶先開播：買高級版提前玩，或播免費 Demo');
+  await expect(early.locator('.flip-ticker-lead')).toHaveText('2 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算');
   expect(await early.locator('dialog .early-row').evaluateAll(rows => rows.map(row => [row.querySelector('.early-row-name')?.textContent,
     row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
     row.querySelector('.early-line')?.textContent]))).toEqual([
@@ -358,6 +358,17 @@ test('a 快上市 card, and its game page, say the streams may be of a Steam dem
     await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
     await expect(card.locator('.tw-plan-demo')).toHaveText('可能是在玩 Demo（11/25 上架）');
     await expect(page.locator('.tw-plan-demo')).toHaveCount(1);
+    // The ticker runs the demo after both editions (the owner: 跑馬燈 多資訊通知有demo版可以玩).
+    const early = page.locator('#planEarlyPlay');
+    await expect(early.locator('.flip-ticker-more')).toHaveText('全部 3 款 ↗');
+    await early.locator('.flip-ticker-more').click();
+    await expect(early.locator('.early-group-title')).toHaveText(['7 天內開放2 款', '有免費 Demo1 款']);
+    const demo = early.locator('dialog .early-row.is-demo');
+    await expect(demo.locator('.early-row-name')).toHaveText('上市前大作');
+    await expect(demo.locator('.early-row-buy')).toHaveText('免費 Demo');
+    await expect(demo.locator('.early-pill')).toHaveText(['現在就能播']);
+    await expect(demo.locator('.early-line')).toHaveText('Demo 11/25（三）上架正式上市 12/03（四）');
+    await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
   }
   await page.locator('.tw-plan-card[data-game="10"]').getByRole('link', { name: '詳細分析（上市前大作）', exact: true }).click();
   await expect(page.locator('#gameMeta')).toContainText('・可能是在玩 Demo（11/25 上架）');

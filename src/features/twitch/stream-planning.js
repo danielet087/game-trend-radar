@@ -1,7 +1,7 @@
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
 import { demoStreamText, earlyPlay, storeFacts } from '../detail/store.js';
-import { earlyList, earlyTickerItem } from '../detail/early-ticker.js';
+import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { archiveGames, selectArchive } from './archive-model.js';
 import { createTwitchArchive } from './archive.js';
@@ -243,8 +243,8 @@ export function initStreamPlanningPage() {
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
   // Steam editions that play early, one at a time above the list (renderEarly).
   const earlyRoot = $('planEarlyPlay');
-  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：可以買高級版提前玩',
-    lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access），主機版沒有這項`, note: '時間都是台灣時間。' }) : null;
+  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：買高級版提前玩，或播免費 Demo',
+    lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' }) : null;
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   let entries = [], loaded = null, data = null, group = 'all', done = 0;
   // previous: yesterday's groups by game ({ global, zh }), for the cards' marks.
@@ -543,22 +543,31 @@ export function initStreamPlanningPage() {
 
   // Above the list (11-30 evening, the owner's asks): every game before its
   // launch whose Steam edition plays early, streamed yet (快上市) or not, in
-  // a ticker of its own that shows one at a time (shared/flip-ticker.js).
+  // a ticker of its own that shows one at a time (shared/flip-ticker.js);
+  // then those with a free Steam demo out (2026-12-04, the owner: 「跑馬燈
+  // 多資訊通知有demo版可以玩」), the soonest launch first.
   function renderEarly() {
     const before = entry => entry.plan?.launch?.stage === 'prelaunch' || entry.plan?.launch?.anchor?.kind === 'early_play';
-    const items = !facts?.document || search.value.trim() ? [] : entries.filter(before).flatMap(entry => {
+    const ahead = !facts?.document || search.value.trim() ? [] : entries.filter(before);
+    const items = ahead.flatMap(entry => {
       const launch = upcomingLaunch(entry.record);
       const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
       return play ? [{ entry, play, launch }] : [];
     }).sort((a, b) => a.play.startsAt - b.play.startsAt);
+    const demos = ahead.flatMap(entry => {
+      const launch = upcomingLaunch(entry.record), demo = factsOf(entry)?.demo, releaseAt = launchAtOf(entry);
+      return launch && demo && demo.releasedAt <= entry.asOf && entry.asOf < releaseAt ? [{ entry, launch, demo: { releasedAt: demo.releasedAt, releaseAt } }] : [];
+    }).sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
     // One date a line in the ticker; the list sets both side by side (early-ticker.js).
-    const now = items[0]?.entry.asOf ?? Date.now();
+    const now = (items[0] ?? demos[0])?.entry.asOf ?? Date.now();
     // 還沒人播: no 快上市 card, or, once early play is open, no card of its own.
     const listed = entry => entry.plan.pre || (entry.plan.launch?.anchor?.kind === 'early_play' && entry.state === 'ready');
     const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
-    earlyTicker?.render(shown.map(item => earlyTickerItem({ ...item, verb: '播', now })),
-      items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`).join('|'),
-      earlyList(shown, { now, verb: '播' }));
+    const shownDemos = demos.map(({ entry, demo, launch }) => ({ name: entry.game.game_name, demo, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
+    earlyTicker?.render([...shown.map(item => earlyTickerItem({ ...item, verb: '播', now })), ...shownDemos.map(item => demoTickerItem({ ...item, verb: '播', now }))],
+      [...items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`),
+        ...demos.map(({ entry, demo }) => `${entry.game.game_id}:demo:${demo.releasedAt}:${!!entry.plan.pre}`)].join('|'),
+      earlyList([...shown, ...shownDemos], { now, verb: '播' }));
   }
 
   function groupSection(key, list, region, sort) {
