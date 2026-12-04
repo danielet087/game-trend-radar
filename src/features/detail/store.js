@@ -1,6 +1,6 @@
-// Taiwan Steam price, CSRR rating, Steam Deck status and Advance Access for one
-// game. data/store_facts.json is checked four times a day by the content
-// backend; each game keeps the time Steam last confirmed its values.
+// Taiwan Steam price, CSRR rating, Steam Deck status, Advance Access and the
+// demo for one game. data/store_facts.json is checked four times a day by the
+// content backend; each game keeps the time Steam last confirmed its values.
 
 const RATINGS = { G: '普遍級', P6: '保護級', C12: '輔12級', C15: '輔15級', R: '限制級' };
 const DECK = { verified: '已驗證', playable: '可遊玩', unsupported: '不支援' };
@@ -47,6 +47,13 @@ function validAdvanceAccess(access) {
   return { startsAt, editions };
 }
 
+// A free demo Steam lists with the game (2026-12-04, the owner's ask): its
+// AppID and when it went up. Steam lists only demos that are out.
+function validDemo(demo) {
+  const releasedAt = isRecord(demo) && Number.isSafeInteger(demo.appid) && demo.appid > 0 ? time(demo.released_at) : null;
+  return releasedAt === null ? null : { appid: demo.appid, releasedAt };
+}
+
 // Steam's display of the release date: the precision it stands for (a month,
 // quarter or year is given by its last day).
 const DISPLAYS = { date_full: 'day', date_month: 'month', date_quarter: 'quarter', date_year: 'year' };
@@ -66,8 +73,9 @@ export function storeFacts(document, appid) {
   const steamDeck = DECK[entry.steam_deck] ? entry.steam_deck : null;
   const advanceAccess = validAdvanceAccess(entry.advance_access);
   const release = validRelease(entry.release);
-  if (!price && !rating && !steamDeck && !advanceAccess && !release) return null;
-  return { price, rating, steamDeck, advanceAccess, release, checkedAt };
+  const demo = validDemo(entry.demo);
+  if (!price && !rating && !steamDeck && !advanceAccess && !release && !demo) return null;
+  return { price, rating, steamDeck, advanceAccess, release, demo, checkedAt };
 }
 
 const DAY = 86400000, HOUR = 3600000;
@@ -252,3 +260,32 @@ export function ratingText(rating) {
 }
 
 export const deckText = value => DECK[value] || '';
+
+// Steam demos (2026-12-04, the owner: 「在月曆上標註是TAG上架日期 遊戲頁也會標註
+// 有DEMO可以試玩 然後如果圖奇那邊可以提前玩 有可能是玩DEMO」): the calendar marks
+// the day one went up, the game page says it can be played, and a stream before
+// the launch may be of it.
+
+/** The demo's Steam page (Steam opens the game's page, where the demo is downloaded). */
+export const demoURL = demo => `https://store.steampowered.com/app/${demo.appid}/`;
+
+// 「12/01」, or 「2025/10/07」 in another year than `year`.
+function demoDay(at, year) {
+  const date = taipeiDate(at);
+  return `${date.slice(0, 4) === String(year) ? '' : `${date.slice(0, 4)}/`}${taipeiDay(at)}`;
+}
+
+/** Under the game page's release day: 「有免費 Demo 可以試玩（12/01 上架）」, 「Steam 版有…」 for a game also on consoles. */
+export const demoHeroText = (demo, year, prefix = '') => `${prefix}有免費 Demo 可以試玩（${demoDay(demo.releasedAt, year)} 上架）`;
+
+/** The calendar's title and the moved card's: 「Steam 免費 Demo 這天 09:00 上架」. */
+export const demoDayDetail = demo => `Steam 免費 Demo 這天 ${taipeiHour(demo.releasedAt)} 上架，現在就能試玩`;
+
+/**
+ * A stream before the launch may be of the demo, when it was out by `now`:
+ * 「可能是在玩 Demo（12/01 上架）」; '' otherwise.
+ */
+export function demoStreamText(demo, now, launchAt = Infinity) {
+  if (!demo || !(demo.releasedAt <= now) || !(demo.releasedAt < launchAt)) return '';
+  return `可能是在玩 Demo（${demoDay(demo.releasedAt, taipeiDate(now).slice(0, 4))} 上架）`;
+}

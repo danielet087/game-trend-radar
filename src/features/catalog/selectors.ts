@@ -13,14 +13,14 @@ export function cardDate(game: CatalogGame, domain: CatalogAPI, event = false): 
 export function releaseEventGames(games: CatalogGame[]): CatalogGame[] {
   const events = new Map<string, CatalogGame>();
   for (const game of games) {
-    // A Steam version moved to its early day (early-play.ts) is its own event.
-    const key = `${game.identityKey || game.appid}@${game.date}${game.early ? '~early' : ''}`;
+    // A Steam version moved to its early day (early-play.ts), and a demo going up (demo.ts), are events of their own.
+    const key = `${game.identityKey || game.appid}@${game.date}${game.early ? '~early' : ''}${game.demo ? '~demo' : ''}`;
     if (!events.has(key)) events.set(key, game);
   }
   return [...events.values()];
 }
 
-/** `shift` moves release events of the calendar and the day page before they are picked by day (early-play.ts). */
+/** `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
   discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null) {
   if (!data) return { source: [], items: [], events: [] };

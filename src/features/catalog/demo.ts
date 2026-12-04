@@ -1,0 +1,36 @@
+import { storeFacts, taipeiDate } from '../detail/store.js';
+import type { CatalogAPI, CatalogGame } from './types';
+
+// Steam demos on the calendar (2026-12-04, the owner: 「在月曆上標註是TAG上架日期」):
+// a Steam game whose free demo is out also sits on the day the demo went up,
+// marked Demo in place of the platform, in 月曆, its list and 每日發售; its
+// launch keeps its own day. 近期新作 lists launches only. Read from
+// data/store_facts.json, which the calendar and the day page wait for.
+
+export interface DemoEvent { appid: number; releasedAt: number }
+
+/** A calendar entry that is a demo going up, not a release. */
+export const isDemoEvent = (game: CatalogGame) => !!(game as { demo?: DemoEvent }).demo;
+
+/**
+ * One more entry per Steam game with a demo, on the Taiwan day the demo went
+ * up (not on the launch day itself). The link opens the game page on its
+ * listed day. A console game's Steam version gets none, as it gets no Steam
+ * calendar day.
+ */
+export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
+  if (!document) return [];
+  const seen = new Set<number>();
+  return games.flatMap(game => {
+    const appid = Number(game.appid);
+    if (game.source === 'nintendo' || !(game.releasePlatforms || []).includes('Steam') || seen.has(appid)) return [];
+    const demo = Number.isSafeInteger(appid) && appid > 0 ? storeFacts(document, appid)?.demo : null;
+    if (!demo) return [];
+    seen.add(appid);
+    const day: string = taipeiDate(demo.releasedAt);
+    if (day === game.date) return [];
+    const rows = ((game.dateReleases || []) as any[]).filter(row => row?.platform === 'Steam');
+    return [{ ...game, key: `${D.gameKey(game)}~demo`, date: day, linkDate: game.date, releasePlatforms: ['Steam'],
+      dateReleases: rows, demo: { appid: demo.appid, releasedAt: demo.releasedAt } as DemoEvent } as CatalogGame];
+  });
+}

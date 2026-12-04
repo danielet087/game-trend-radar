@@ -109,6 +109,8 @@
 }
 /* 提前玩: the Steam version on the day its edition opens (early-play.ts). */
 .day-platform.is-early { background: var(--teal-36); }
+/* Demo: the day a Steam demo went up (demo.ts). */
+.day-platform.is-demo { background: var(--purple-39); }
 /* *: not a Taiwan day yet (an IGDB worldwide day, for instance). */
 .day-platform.is-unconfirmed::after { content: "*"; margin-left: 1px; }
 .game-card[data-source="nintendo"] .cover-link img { object-position: center 35%; }

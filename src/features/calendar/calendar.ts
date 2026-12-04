@@ -2,7 +2,8 @@ import { element as $, node, detailLink } from '../catalog/dom';
 import type { CatalogAPI, CatalogGame, CatalogState } from '../catalog/types';
 import type { FilterState } from '../catalog/filter-state';
 import type { EarlyEvent } from '../catalog/early-play';
-import { earlyDayDetail } from '../detail/store.js';
+import { isDemoEvent, type DemoEvent } from '../catalog/demo';
+import { demoDayDetail, earlyDayDetail } from '../detail/store.js';
 
 export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state: CatalogState, motion: { enabled: boolean }) {
   const today = filters.today;
@@ -43,7 +44,10 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
         link.append(node("b", "", "今天"));
       }
       cell.append(link);
-      D.calendarFeatured(dayGames).forEach((game: CatalogGame, rank: number) => {
+      // Releases come first; a demo going up (demo.ts) takes a place left over.
+      const demos = dayGames.filter(isDemoEvent);
+      const featured = [...D.calendarFeatured(dayGames.filter(game => !isDemoEvent(game))), ...demos].slice(0, 2);
+      featured.forEach((game: CatalogGame, rank: number) => {
         const releasePlatforms = game.releasePlatforms || [game.source === "nintendo" ? game.platformShort : "Steam"];
         const display = D.releaseCardNames?.(game, releasePlatforms) || { name: game.name, nameEn: game.nameEn, edition: "" };
         const tag = detailLink(game, D, "day-game" + (rank ? " second" : ""), display.name);
@@ -60,13 +64,16 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
         const otherText = (D.otherPlatformPhrases?.(others, day) || []).join("；");
         const evidence = D.dayEvidence?.((game.dateReleases || []).filter((row: any) => releasePlatforms.includes(row.platform))) || null;
         // A Steam version on the day its edition opens (early-play.ts) says 提前玩
-        // in place of the platform, which leaves the name its room.
+        // in place of the platform, and a demo going up (demo.ts) Demo, which
+        // leaves the name its room.
         const moved = (game as { early?: EarlyEvent }).early;
-        const platform = moved ? node("span", "day-platform is-early", "提前玩")
+        const demo = (game as { demo?: DemoEvent }).demo;
+        const platform = demo ? node("span", "day-platform is-demo", "Demo") : moved ? node("span", "day-platform is-early", "提前玩")
           : node("span", `day-platform is-${lead.family}${evidence && !evidence.mixed ? " is-unconfirmed" : ""}`,
             released.length > 1 ? `${lead.label} +${released.length - 1}` : lead.label);
-        const flags = !moved && others.some((entry: any) => entry.state === "released") ? [node("span", "day-flag is-new-platform", "新平台")] : [];
-        platform.title = (moved ? `本日開放提前玩：Steam（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
+        const flags = !moved && !demo && others.some((entry: any) => entry.state === "released") ? [node("span", "day-flag is-new-platform", "新平台")] : [];
+        platform.title = demo ? `${demoDayDetail(demo)}。正式上市日在遊戲頁。`
+          : (moved ? `本日開放提前玩：Steam（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
           `${evidence ? `（${evidence.detail}）` : ""}`) + `。${otherText ? `其他平台：${otherText}。` : ""}${platforms.scope}`;
         tag.append(platform, ...flags,
           node("span", "day-game-name", display.name));
@@ -74,13 +81,14 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
         tag.title = `${display.name}${display.nameEn && display.nameEn !== display.name ? ` · ${display.nameEn}` : ""}${display.edition ? ` · ${display.edition}` : ""} · ${platform.title}${interest ? ` · ${interest.text}` : ""}${Number.isFinite(game.followers) ? ` · ${number.format(game.followers)} 人關注` : ""}`;
         cell.append(tag);
       });
-      if (dayGames.length > 2) {
-        const more = node("a", "day-more", `+${dayGames.length - 2} 款新作`) as HTMLAnchorElement;
+      if (dayGames.length > featured.length) {
+        // What is left: new games, then demos going up.
+        const launches = dayGames.length - demos.length - featured.filter(game => !isDemoEvent(game)).length;
+        const left = demos.length - featured.filter(isDemoEvent).length;
+        const text = [launches ? `${launches} 款新作` : "", left ? `${left} 個 Demo` : ""].filter(Boolean).join("・");
+        const more = node("a", "day-more", `+${text}`) as HTMLAnchorElement;
         more.href = link.href;
-        more.setAttribute(
-          "aria-label",
-          `${day} 尚有 ${dayGames.length - 2} 款遊戲，查看全部`,
-        );
+        more.setAttribute("aria-label", `${day} 尚有 ${text}，查看全部`);
         cell.append(more);
       }
       cell.addEventListener("click", (event) => {

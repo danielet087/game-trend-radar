@@ -3,7 +3,7 @@
 import { RadarInsights as I } from '../insights/metrics.js';
 import { dailyFollowerPoints, followerDay } from '../../domain/followers.mjs';
 import { releaseWindowText } from '../../domain/dates.mjs';
-import { leadText, steamReleaseAt, taipeiTime } from './store.js';
+import { demoStreamText, leadText, steamReleaseAt, taipeiTime } from './store.js';
 import { waitingText } from '../twitch/launches.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -21,6 +21,12 @@ export function prelaunchText(entry, releaseAt) {
   if (!Number.isFinite(live) || !Number.isFinite(releaseAt) || live >= releaseAt) return '';
   const lead = leadText(releaseAt - live);
   return live === first ? `開始記錄時（上市前 ${lead}）就已經有人實況。` : `上市前 ${lead}就有人實況（${taipeiTime(live)} 起）。`;
+}
+
+/** After it, a Steam demo out before the launch (2026-12-04, the owner's ask): 「上市前的實況可能是在玩 Demo（12/01 上架）。」 */
+export function prelaunchDemoText(demo, releaseAt, now = Date.now()) {
+  const text = demoStreamText(demo, now, releaseAt);
+  return text ? `上市前的實況${text}。` : '';
 }
 
 export function followerChanges(history, today) {
@@ -114,7 +120,7 @@ function svgNode(document, tag, attributes) {
 
 export function createDetailRadar(ctx) {
   const { $, node, document, window, storage, number, isNativeConsole } = ctx;
-  let twitchIndex, twitchRequest = null, twitchWatcher = null, currentGame = null;
+  let twitchIndex, twitchRequest = null, twitchWatcher = null, currentGame = null, currentStore = null;
 
   function renderNews(game, extras) {
     const items = newsItems({ game, record: extras.record, history: extras.history, activity: extras.activity,
@@ -217,6 +223,10 @@ export function createDetailRadar(ctx) {
       .some(name => names.has(fold(name))));
     return found.length === 1 ? found[0] : null;
   }
+  function prelaunchFull(entry, releaseAt) {
+    const before = prelaunchText(entry, releaseAt);
+    return before ? before + prelaunchDemoText(currentStore?.demo, releaseAt, ctx.now?.() ?? Date.now()) : '';
+  }
   function renderTwitch(game) {
     const match = twitchEntry(game);
     const status = $('gameTwitchStatus'), link = $('gameTwitchLink');
@@ -227,7 +237,7 @@ export function createDetailRadar(ctx) {
       const last = followerDay(entry.last_hour), first = followerDay(entry.first_hour);
       $('gameTwitchText').textContent = (peak
         ? `雷達記錄到的最高觀看是 ${peak} 人${first && last ? `（${first.replaceAll('-', '/')}～${last.replaceAll('-', '/')}，${number.format(entry.sample_count || 0)} 個小時）` : ''}。`
-        : '雷達有這款遊戲的 Twitch 每小時紀錄。') + prelaunchText(entry, isNativeConsole(game) ? null : steamReleaseAt(game));
+        : '雷達有這款遊戲的 Twitch 每小時紀錄。') + prelaunchFull(entry, isNativeConsole(game) ? null : steamReleaseAt(game));
       // A game between two launches waits; it resumes before the next one.
       const waiting = entry.tracking_status === 'active' ? null : waitingText(entry);
       status.textContent = entry.tracking_status === 'active' ? '目前：每小時記錄中' : waiting ? `目前：${waiting}` : '目前：已停止記錄';
@@ -265,6 +275,7 @@ export function createDetailRadar(ctx) {
   return {
     render(game, extras = {}) {
       currentGame = game;
+      currentStore = extras.store || null;
       renderNews(game, extras);
       renderChanges(game, extras.history);
       renderChart(game, extras.history);

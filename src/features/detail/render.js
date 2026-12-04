@@ -1,7 +1,7 @@
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
 import { hasChineseName } from './overview.js';
 import { consoleMedia } from './media.js';
-import { earlyHeroText, earlyPlay, steamReleaseAt } from './store.js';
+import { demoHeroText, demoURL, earlyHeroText, earlyPlay, steamReleaseAt } from './store.js';
 
 // Long descriptions (console summaries) open as four lines with a toggle.
 const CLAMP_CHARS = 180;
@@ -88,6 +88,23 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     line.hidden = !play;
   }
 
+  // Under it (2026-12-04, the owner: 遊戲頁也會標註有DEMO可以試玩): the free
+  // Steam demo, when it went up, and a link to download it.
+  function renderHeroDemo(game, store) {
+    const line = $("gameHeroDemo");
+    if (!line) return;
+    const demo = store?.demo || null;
+    line.hidden = !demo;
+    if (!demo) { line.replaceChildren(); return; }
+    const consoles = (Array.isArray(game.releases) ? game.releases : []).some(row => row?.platform && row.platform !== "Steam");
+    const link = node("a", "game-hero-demo-link", "下載 Demo ↗");
+    link.href = demoURL(demo);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", `在 Steam 下載 ${game.name} 的免費 Demo（另開分頁）`);
+    line.replaceChildren(node("span", "", demoHeroText(demo, today.slice(0, 4), consoles ? "Steam 版" : "")), link);
+  }
+
   function render(game, data, pending = false, extras = {}) {
     const unchangedArt = state.currentGame?.art === game.art && state.currentGame?.art2x === game.art2x;
     state.currentGame = game;
@@ -121,6 +138,7 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     $("gameGenres").hidden = !game.genres.length;
     const hero = renderHeroRelease(game);
     renderHeroEarly(game, extras.store);
+    renderHeroDemo(game, extras.store);
     renderHeroChips(game, hero.days);
     const targets = versions?.render(game, extras.store, hero.date) || [];
     // A Steam version the radar does not measure leads with the console interest it has.
