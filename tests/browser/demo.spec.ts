@@ -73,3 +73,34 @@ test('the game page says a demo can be played, and links to it', async ({ page }
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroDemo')).toBeHidden();
 });
+
+test('the 提前玩 ticker runs every free demo out before its launch, after the editions', async ({ page }) => {
+  // The owner, 2026-12-04 16:38: 「跑馬燈 多資訊通知有demo版可以玩」.
+  await open(page, 'index.html');
+  const ticker = page.locator('#earlyPlay');
+  await expect(ticker).toBeVisible();
+  const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
+  // The soonest launch first: We Were Here Tomorrow at 20:55, Nomad Drive at 23:00, then 戰錘倖存者.
+  await expect(shown).toHaveAttribute('aria-label', '我們曾到此：明日：有免費 Demo，現在就能玩，10/20（二）正式上市');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('Demo 可以玩');
+  await expect(shown.locator('.flip-ticker-when')).toHaveClass(/is-demo/);
+  await expect(shown.locator('.flip-ticker-meta')).toHaveText('免費・10/20（二）正式上市');
+  await expect(shown).toHaveAttribute('href', './game.html?appid=2315050');
+  await expect(ticker.locator('.flip-ticker-more')).toHaveText('全部 3 款 ↗');
+  await ticker.locator('.flip-ticker-more').click();
+  const dialog = ticker.locator('dialog');
+  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('3 款・正式上市前就能先玩：買指定的 Steam 版本，或玩免費 Demo（只看 Steam）');
+  await expect(dialog.locator('.early-group-title')).toHaveText(['有免費 Demo3 款']);
+  expect(await dialog.locator('.early-row').evaluateAll(list => list.map(row => [row.querySelector('.early-row-name')?.textContent,
+    row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
+    row.querySelector('.early-line')?.textContent]))).toEqual([
+    ['我們曾到此：明日', '免費 Demo', '現在就能玩', 'Demo 2025/08/01（五）上架正式上市 10/20（二）'],
+    ['Nomad Drive', '免費 Demo', '現在就能玩', 'Demo 10/11（日）上架正式上市 10/20（二）'],
+    ['戰錘倖存者', '免費 Demo', '現在就能玩', 'Demo 10/14（三）上架正式上市 11/10（二）']]);
+  await dialog.getByRole('button', { name: '關閉提前玩清單' }).click();
+  // 我的收藏: the saved games' only.
+  await page.addInitScript(() => localStorage.setItem('game-trend-radar:saved:v1', JSON.stringify([3669620])));
+  await page.goto('saved.html');
+  await expect(page.locator('#earlyPlay .flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', '戰錘倖存者：有免費 Demo，現在就能玩，11/10（二）正式上市');
+  await expect(page.locator('#earlyPlay .flip-ticker-more')).toHaveText('全部 1 款 ↗');
+});

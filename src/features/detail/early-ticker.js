@@ -4,7 +4,9 @@ import { buyText, earlySoon, launchWord, openingWords, taipeiDate, taipeiDayWeek
 // in their lists (2026-11-30, the owner: "到底是前面日期 還是後面日期").
 // Every date says what it is: a ticker line has one date (the window's
 // opening time, or once open the launch); the list puts the two side by side
-// on a line, 提前玩 first, 早 N 天 between.
+// on a line, 提前玩 first, 早 N 天 between. Free Steam demos out before the
+// launch follow the editions (2026-12-04, the owner: 「跑馬燈 多資訊通知有demo版
+// 可以玩」): 「Demo 可以玩」, the name, 「免費・12/10（四）正式上市」.
 
 const make = (tag, className = '', text = null) => {
   const element = document.createElement(tag);
@@ -55,6 +57,30 @@ export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = 
   };
 }
 
+/**
+ * A free Steam demo before the launch, in words: 「進擊的巨人３：有免費 Demo，現在就能玩，
+ * 12/10（四）正式上市」. `demo`: { releasedAt, releaseAt }.
+ */
+export function demoSentence({ name, demo, verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
+  const text = `${name}：有免費 Demo，現在就能${verb}，${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`;
+  return extra ? `${text}・${extra}` : text;
+}
+
+/** Its ticker line: 「Demo 可以玩」 (開台選題: 可以播), the name, then 「免費・12/10（四）正式上市」. */
+export function demoTickerItem({ name, demo, href = '', verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
+  const sentence = demoSentence({ name, demo, verb, launch, extra, now });
+  return clone => {
+    const item = make(href ? 'a' : 'span', 'flip-ticker-item');
+    if (href) item.href = href;
+    item.append(make('span', 'flip-ticker-when is-demo', `Demo 可以${verb}`), make('span', 'flip-ticker-name', name),
+      make('span', 'flip-ticker-meta', `免費・${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`),
+      ...(extra ? [make('span', 'flip-ticker-flag', extra)] : []));
+    item.title = sentence;
+    if (!clone) item.setAttribute('aria-label', sentence);
+    return item;
+  };
+}
+
 const ARROW = 'M0 0l8 5-8 5z';
 
 function arrow() {
@@ -98,17 +124,45 @@ function earlyRow({ name, play, href = '', extra = '', launch = '上市' }, { no
   return row;
 }
 
-const GROUPS = [['open', verb => `現在就能${verb}`], ['soon', () => '7 天內開放'], ['later', () => '之後']];
+// A demo's row: the name, 「免費 Demo」 and 「現在就能玩」, then
+// 「Demo 12/01（二）上架 ──▶ 正式上市 12/10（四）」.
+function demoRow({ name, demo, href = '', extra = '', launch = '上市' }, { now, verb }) {
+  const row = make('li', 'early-row is-demo');
+  const head = make('div', 'early-row-head');
+  const title = make('p', 'early-row-title');
+  const label = make(href ? 'a' : 'span', 'early-row-name', name);
+  if (href) label.href = href;
+  const kind = make('span', 'early-row-buy');
+  kind.append(make('strong', '', '免費 Demo'));
+  title.append(label, kind);
+  const pills = make('span', 'early-row-pills');
+  pills.append(make('span', 'early-pill is-demo', `現在就能${verb}`), ...(extra ? [make('span', 'early-pill is-flag', extra)] : []));
+  head.append(title, pills);
+  const year = yearOf(now);
+  const line = make('p', 'early-line');
+  const start = make('span', 'early-line-start is-demo');
+  start.append(make('span', 'early-dot'), `Demo ${taipeiDayWeek(demo.releasedAt, year)}上架`);
+  const gap = make('span', 'early-line-gap');
+  gap.append(make('span', 'early-rule'), arrow());
+  const end = make('span', 'early-line-launch');
+  end.append(make('span', 'early-dot'), `${launchWord(launch)} ${taipeiDayWeek(demo.releaseAt, year)}`);
+  line.append(start, gap, end);
+  row.append(head, line);
+  return row;
+}
+
+const GROUPS = [['open', verb => `現在就能${verb}`], ['soon', () => '7 天內開放'], ['later', () => '之後'], ['demo', () => '有免費 Demo']];
 
 /**
  * The list behind 全部 N 款 (the owner picked A on 2026-11-30): 現在就能玩,
  * 7 天內開放 and 之後, soonest first; a line for each year after the
- * current one, so the days can go without it. `entries`: { name, play,
- * href?, extra?, launch? }.
+ * current one, so the days can go without it; then 有免費 Demo, the
+ * soonest launch first. `entries`: { name, play, href?, extra?, launch? },
+ * or { name, demo, … } for a demo.
  */
 export function earlyList(entries, { now = Date.now(), verb = '玩' } = {}) {
   const groups = new Map(GROUPS.map(([key]) => [key, []]));
-  for (const entry of entries) groups.get(entry.play.open ? 'open' : earlySoon(entry.play, now) ? 'soon' : 'later').push(entry);
+  for (const entry of entries) groups.get(entry.demo ? 'demo' : entry.play.open ? 'open' : earlySoon(entry.play, now) ? 'soon' : 'later').push(entry);
   return GROUPS.flatMap(([key, title]) => {
     const list = groups.get(key);
     if (!list.length) return [];
@@ -119,6 +173,11 @@ export function earlyList(entries, { now = Date.now(), verb = '玩' } = {}) {
     section.append(heading);
     let shown = yearOf(now), ol = null;
     for (const entry of list) {
+      if (entry.demo) {
+        if (!ol) section.append(ol = make('ol', 'early-list'));
+        ol.append(demoRow(entry, { now, verb }));
+        continue;
+      }
       const year = yearOf(entry.play.startsAt);
       if (year !== shown) {
         section.append(make('p', 'early-year', `${year} 年`));

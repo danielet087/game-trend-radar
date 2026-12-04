@@ -69,6 +69,11 @@
   background: var(--teal-36);
   color: var(--white);
 }
+/* A free Steam demo wears the calendar's Demo plum. */
+.flip-ticker-when.is-demo {
+  background: var(--purple-39);
+  color: var(--white);
+}
 .flip-ticker-flag {
   background: var(--yellow-92);
   color: var(--orange-42);
@@ -262,9 +267,13 @@ a.early-row-name:hover {
   font-weight: 700;
   white-space: nowrap;
 }
-.early-pill.is-open {
+.early-pill.is-open,
+.early-pill.is-demo {
   background: var(--teal-36);
   color: var(--white);
+}
+.early-pill.is-demo {
+  background: var(--purple-39);
 }
 .early-pill.is-soon,
 .early-pill.is-flag {
@@ -297,6 +306,10 @@ a.early-row-name:hover {
 }
 .early-line-start.is-open {
   background: var(--teal-36);
+  color: var(--white);
+}
+.early-line-start.is-demo {
+  background: var(--purple-39);
   color: var(--white);
 }
 .early-line-launch {
@@ -411,12 +424,19 @@ body[data-page="saved"] .flip-ticker {
   }
   .early-line-start,
   .early-line-start.is-open,
+  .early-line-start.is-demo,
   .early-line-launch {
     position: relative;
     padding: 0;
     border: 0;
     background: none;
     color: var(--teal-36);
+  }
+  .early-line-start.is-demo {
+    color: var(--purple-39);
+  }
+  .early-row.is-demo .early-line::before {
+    background: var(--purple-89);
   }
   .early-line-launch {
     color: var(--blue-27);

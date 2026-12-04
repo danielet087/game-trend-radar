@@ -58,7 +58,7 @@ test('the home page runs every edition a visitor can still use, one date a line,
   const dialog = ticker.locator('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.flip-ticker-dialog-head h2')).toHaveText('可以提前玩的遊戲');
-  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('4 款・買指定的 Steam 版本，正式上市前就能先玩；主機版沒有這項');
+  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('4 款・正式上市前就能先玩：買指定的 Steam 版本，或玩免費 Demo（只看 Steam）');
   await expect(dialog.locator('.early-group-title')).toHaveText(['現在就能玩1 款', '7 天內開放1 款', '之後2 款']);
   await expect(dialog.locator('.early-year')).toHaveText(['2027 年']);
   const rows = dialog.locator('.early-row');

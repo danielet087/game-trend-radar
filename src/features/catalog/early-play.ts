@@ -1,5 +1,5 @@
 import { earlyPlay, earlyWindow, steamReleaseAt, storeFacts, taipeiDate } from '../detail/store.js';
-import { earlyList, earlyTickerItem } from '../detail/early-ticker.js';
+import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
@@ -65,18 +65,34 @@ export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogA
   });
 }
 
+/**
+ * A free Steam demo out before the launch (2026-12-04, the owner: 「跑馬燈
+ * 多資訊通知有demo版可以玩」): { releasedAt, releaseAt } or null. A console
+ * game's Steam version counts, by Steam's own day.
+ */
+export function gameDemo(document: unknown, game: CatalogGame, now: number) {
+  const appid = steamIdOf(game);
+  if (!document || !Number.isSafeInteger(appid) || appid <= 0) return null;
+  const store = storeFacts(document, appid);
+  if (!store?.demo) return null;
+  const steamDay = store.release && [null, 'day'].includes(store.release.precision) ? store.release.at : NaN;
+  const releaseAt: number = (game.source === 'nintendo' ? null : steamReleaseAt(game)) ?? steamDay;
+  return store.demo.releasedAt <= now && now < releaseAt ? { releasedAt: store.demo.releasedAt, releaseAt } : null;
+}
+
 export const REMINDER_TITLES: Partial<Record<string, string>> = {
   home: '可以提前玩的遊戲', saved: '你收藏的遊戲可以提前玩',
 };
-export const REMINDER_LEAD = (count: number) => `${count} 款・買指定的 Steam 版本，正式上市前就能先玩；主機版沒有這項`;
+export const REMINDER_LEAD = (count: number) => `${count} 款・正式上市前就能先玩：買指定的 Steam 版本，或玩免費 Demo（只看 Steam）`;
 export const REMINDER_NOTE = '時間都是台灣時間。點名稱開遊戲頁。';
 
 /**
  * The ticker at the top of the home page and 我的收藏 (the owner, 11-30 22:43:
  * 「能提前玩的都顯示」): every edition a visitor can still use, soonest first,
- * one at a time; its list in three groups (early-ticker.js). One entry per
- * Steam game: its Steam listing, else the console game whose Steam version
- * it is. The link opens the game page on the Steam launch day.
+ * then every free demo out before its launch, the soonest launch first, one
+ * at a time; its list in groups (early-ticker.js). One entry per Steam game
+ * and offer: its Steam listing, else the console game whose Steam version it
+ * is. The link opens the game page on the Steam launch day.
  */
 export function createEarlyPlayReminder(root: HTMLElement, { D, title }: { D: CatalogAPI; title: string }) {
   const ticker = createFlipTicker(root, { label: '提前玩', title, lead: REMINDER_LEAD, note: REMINDER_NOTE });
@@ -94,9 +110,15 @@ export function createEarlyPlayReminder(root: HTMLElement, { D, title }: { D: Ca
         const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(play.releaseAt) });
         return [{ id: steamIdOf(game), name: (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name, play, href }];
       }).sort((a, b) => a.play.startsAt - b.play.startsAt || a.play.releaseAt - b.play.releaseAt);
-      ticker.render(entries.map(entry => earlyTickerItem({ ...entry, now })),
-        `${taipeiDate(now)}|${entries.map(({ id, play }) => `${id}:${play.startsAt}:${play.open}`).join('|')}`,
-        earlyList(entries, { now }));
+      const demos = [...byGame.values()].flatMap(game => {
+        const demo = gameDemo(document, game, now);
+        if (!demo) return [];
+        const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(demo.releaseAt) });
+        return [{ id: steamIdOf(game), name: (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name, demo, href }];
+      }).sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
+      ticker.render([...entries.map(entry => earlyTickerItem({ ...entry, now })), ...demos.map(entry => demoTickerItem({ ...entry, now }))],
+        `${taipeiDate(now)}|${entries.map(({ id, play }) => `${id}:${play.startsAt}:${play.open}`).join('|')}|${demos.map(({ id, demo }) => `${id}:demo:${demo.releasedAt}`).join('|')}`,
+        earlyList([...entries, ...demos], { now }));
     },
     dispose: () => ticker.dispose(),
   };
