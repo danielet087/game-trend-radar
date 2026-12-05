@@ -152,9 +152,17 @@ export const earlySoon = (play, now) => !!play && (play.open || play.startsAt - 
 // Steam version moved to the day its edition opens says 提前玩 before that day
 // and how early under it. The exact time is in the titles.
 
-/** A card's chip: 「可提前 3 天玩」, then 「提前玩中」; on a console day 「Steam 可提前玩」, then 「Steam 提前玩中」. */
-export const earlyChip = (play, consoles = false) =>
-  `${consoles ? 'Steam ' : ''}${play.open ? '提前玩中' : consoles ? '可提前玩' : `可提前 ${play.lead}玩`}`;
+/** The store an early edition or a demo is on: Steam, or a console's (`platform: 'PS5'`, 2026-12-05). */
+export const storeOf = offer => offer?.platform || 'Steam';
+
+/**
+ * A card's chip: 「可提前 3 天玩」, then 「提前玩中」; on a console day 「Steam 可提前玩」, then 「Steam 提前玩中」.
+ * A PS5 edition always names its store (「PS5 可提前 3 天玩」): a card can stand for several platforms.
+ */
+export const earlyChip = (play, consoles = false) => {
+  const store = storeOf(play);
+  return `${consoles || store !== 'Steam' ? `${store} ` : ''}${play.open ? '提前玩中' : consoles ? '可提前玩' : `可提前 ${play.lead}玩`}`;
+};
 
 /**
  * Its title: 「買 Steam 數位豪華版，12/07（一）09:00 起就能玩」, on a console day
@@ -164,7 +172,8 @@ export const earlyChip = (play, consoles = false) =>
  * @param {string} [year]
  */
 export function earlyChipDetail(play, consoles = false, year) {
-  const who = consoles ? `Steam 版${buyText(play.edition)}` : `買 Steam ${play.edition || '高級版'}`;
+  const store = storeOf(play);
+  const who = consoles ? `${store} 版${buyText(play.edition)}` : `買 ${store} ${play.edition || '高級版'}`;
   const from = `${taipeiDayWeek(play.startsAt, year)}${taipeiHour(play.startsAt)}`;
   return play.open ? `${who}，現在就能玩（${from} 起）` : `${who}，${from} 起就能玩`;
 }
@@ -172,9 +181,9 @@ export function earlyChipDetail(play, consoles = false, year) {
 /** Under the moved card's 提前玩 and day: 「比正式上市早 3 天」. */
 export const earlyDayLead = span => `比正式上市早 ${span.lead}`;
 
-/** Its title, and the calendar's: 「買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天」. */
+/** Its title, and the calendar's: 「買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天」 (PS5: 「買 PS5 …」). */
 export const earlyDayDetail = span =>
-  `買 Steam ${span.edition || '高級版'}，這天 ${taipeiHour(span.startsAt)} 起就能玩，比正式上市早 ${span.lead}`;
+  `買 ${storeOf(span)} ${span.edition || '高級版'}，這天 ${taipeiHour(span.startsAt)} 起就能玩，比正式上市早 ${span.lead}`;
 
 // The tickers and their lists (2026-11-30, the owner: two dates in one line
 // left readers guessing which one they can play on). Every date says what it
@@ -278,8 +287,12 @@ function demoDay(at, year) {
 /** Under the game page's release day: 「有免費 Demo 可以試玩（12/01 上架）」, 「Steam 版有…」 for a game also on consoles. */
 export const demoHeroText = (demo, year, prefix = '') => `${prefix}有免費 Demo 可以試玩（${demoDay(demo.releasedAt, year)} 上架）`;
 
-/** The calendar's title and the moved card's: 「Steam 免費 Demo 這天 09:00 上架」. */
-export const demoDayDetail = demo => `Steam 免費 Demo 這天 ${taipeiHour(demo.releasedAt)} 上架，現在就能試玩`;
+/**
+ * The calendar's title and the moved card's: 「Steam 免費 Demo 這天 09:00 上架，現在就能試玩」;
+ * a PS5 demo can be announced for a later day, and is playable only from it.
+ */
+export const demoDayDetail = (demo, now = Date.now()) => `${storeOf(demo)} 免費 Demo 這天 ${taipeiHour(demo.releasedAt)} 上架${
+  storeOf(demo) === 'Steam' || demo.releasedAt <= now ? '，現在就能試玩' : ''}`;
 
 /**
  * A stream before the launch may be of the demo, when it was out by `now`:

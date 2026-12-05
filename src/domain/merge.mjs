@@ -78,6 +78,12 @@ export function mergePlatformGames(steamRows, nintendoRows, steamReference = ste
         const prices = rows.map(row => row.platformPrices?.[code]).filter(Boolean);
         return prices.length && prices.every(price => JSON.stringify(price) === JSON.stringify(prices[0])) ? [[code, prices[0]]] : [];
       })),
+      // A console version's demo and early edition, when its rows agree (offers.mjs).
+      ...Object.fromEntries(['platformDemos', 'platformEarlyAccess'].map(field => [field,
+        Object.fromEntries(nativePlatformOrder.flatMap(code => {
+          const values = rows.map(row => row[field]?.[code]).filter(Boolean);
+          return values.length && values.every(value => JSON.stringify(value) === JSON.stringify(values[0])) ? [[code, values[0]]] : [];
+        }))])),
       hypes: nintendo.hypes, popularityBasis: nintendo.popularityBasis, popscoreTop: nintendo.popscoreTop,
       consoleUpdated: nintendo.updated || null,
       platforms, releases,

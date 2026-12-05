@@ -89,7 +89,7 @@ test('the 提前玩 ticker runs every free demo out before its launch, after the
   await expect(ticker.locator('.flip-ticker-more')).toHaveText('全部 3 款 ↗');
   await ticker.locator('.flip-ticker-more').click();
   const dialog = ticker.locator('dialog');
-  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('3 款・正式上市前就能先玩：買指定的 Steam 版本，或玩免費 Demo（只看 Steam）');
+  await expect(dialog.locator('.flip-ticker-lead')).toHaveText('3 款・正式上市前就能先玩：買指定的 Steam 或 PS5 版本，或玩免費 Demo（Steam、PS5）');
   await expect(dialog.locator('.early-group-title')).toHaveText(['有免費 Demo3 款']);
   expect(await dialog.locator('.early-row').evaluateAll(list => list.map(row => [row.querySelector('.early-row-name')?.textContent,
     row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),

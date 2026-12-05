@@ -2,6 +2,7 @@ import { renderDescriptionSource } from '../../domain/descriptions.mjs';
 import { hasChineseName } from './overview.js';
 import { consoleMedia } from './media.js';
 import { demoHeroText, demoURL, earlyHeroText, earlyPlay, steamReleaseAt } from './store.js';
+import { playstationDemo, playstationEarlyPlay } from './console-offers.js';
 
 // Long descriptions (console summaries) open as four lines with a toggle.
 const CLAMP_CHARS = 180;
@@ -76,33 +77,44 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
   }
 
   // Under the release day (11-30, the owner's ask): the Steam edition that
-  // plays before the launch and from when; 平台版本 keeps the full note.
+  // plays before the launch and from when; 平台版本 keeps the full note. The
+  // PS5 edition that plays early follows (2026-12-05), as 「PS5 數位豪華版…」.
   function renderHeroEarly(game, store) {
     const line = $("gameHeroEarly");
     if (!line) return;
+    const now = ctx.now?.() ?? Date.now();
     const releaseAt = steamReleaseAt(game) ?? store?.release?.at ?? NaN;
     const play = !game.delayed && store?.advanceAccess
-      ? earlyPlay(store.advanceAccess, releaseAt, [game.name, game.nameEn], ctx.now?.() ?? Date.now()) : null;
+      ? earlyPlay(store.advanceAccess, releaseAt, [game.name, game.nameEn], now) : null;
     const consoles = (Array.isArray(game.releases) ? game.releases : []).some(row => row?.platform && row.platform !== "Steam");
-    line.textContent = play ? earlyHeroText(play, consoles ? "Steam " : "") : "";
-    line.hidden = !play;
+    const playstation = playstationEarlyPlay(game, now);
+    line.textContent = [play ? earlyHeroText(play, consoles ? "Steam " : "") : "",
+      playstation ? earlyHeroText(playstation, "PS5 ") : ""].filter(Boolean).join("；");
+    line.hidden = !line.textContent;
   }
 
   // Under it (2026-12-04, the owner: 遊戲頁也會標註有DEMO可以試玩): the free
-  // Steam demo, when it went up, and a link to download it.
+  // Steam demo, when it went up, and a link to download it; then the free PS5
+  // demo on the Taiwan PlayStation Store (2026-12-05), once it is up.
   function renderHeroDemo(game, store) {
     const line = $("gameHeroDemo");
     if (!line) return;
-    const demo = store?.demo || null;
-    line.hidden = !demo;
-    if (!demo) { line.replaceChildren(); return; }
     const consoles = (Array.isArray(game.releases) ? game.releases : []).some(row => row?.platform && row.platform !== "Steam");
-    const link = node("a", "game-hero-demo-link", "下載 Demo ↗");
-    link.href = demoURL(demo);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.setAttribute("aria-label", `在 Steam 下載 ${game.name} 的免費 Demo（另開分頁）`);
-    line.replaceChildren(node("span", "", demoHeroText(demo, today.slice(0, 4), consoles ? "Steam 版" : "")), link);
+    const offers = [
+      ...(store?.demo ? [{ demo: store.demo, url: demoURL(store.demo), prefix: consoles ? "Steam 版" : "", shop: "Steam" }] : []),
+      ...((demo => demo ? [{ demo, url: demo.url, prefix: "PS5 版", shop: "PlayStation Store" }] : [])(
+        playstationDemo(game, ctx.now?.() ?? Date.now()))),
+    ];
+    line.hidden = !offers.length;
+    line.replaceChildren(...offers.flatMap(({ demo, url, prefix, shop }, index) => {
+      const link = node("a", "game-hero-demo-link", "下載 Demo ↗");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", `在 ${shop} 下載 ${game.name} 的免費 Demo（另開分頁）`);
+      return [...(index ? [node("span", "game-hero-demo-gap", "；")] : []),
+        node("span", "", demoHeroText(demo, today.slice(0, 4), prefix)), link];
+    }));
   }
 
   function render(game, data, pending = false, extras = {}) {

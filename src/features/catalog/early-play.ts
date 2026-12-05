@@ -1,4 +1,5 @@
 import { earlyPlay, earlyWindow, steamReleaseAt, storeFacts, taipeiDate } from '../detail/store.js';
+import { playstationDemo, playstationEarlyPlay, playstationEarlyWindow, playstationReleaseAt } from '../detail/console-offers.js';
 import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import type { CatalogAPI, CatalogGame } from './types';
@@ -10,7 +11,8 @@ import type { CatalogAPI, CatalogGame } from './types';
 // visitor can still use. Read from data/store_facts.json (about 10 KB
 // compressed), the file the game page and 開台選題 already read.
 
-export interface EarlyWindow { startsAt: number; releaseAt: number; lead: string; edition: string }
+/** `platform`: the store, Steam unless a console's (PS5, 2026-12-05). */
+export interface EarlyWindow { startsAt: number; releaseAt: number; lead: string; edition: string; platform?: string }
 export interface EarlyPlayInfo extends EarlyWindow { open: boolean }
 /** A Steam version moved to the day its edition opens: the window and the day it left. */
 export interface EarlyEvent extends EarlyWindow { from: string }
@@ -34,10 +36,12 @@ function steamAccess(document: unknown, game: CatalogGame, D: CatalogAPI, consol
 /**
  * A card's game's Steam Advance Access while a visitor can still use it, else
  * null: a Steam game's, or a console game's Steam version's, as the reminder.
+ * Without one, its PS5 edition that plays early (2026-12-05).
  */
 export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAPI, now: number): EarlyPlayInfo | null {
   const found = steamAccess(document, game, D, true);
-  return found ? earlyPlay(found.access, found.releaseAt, found.names, now) : null;
+  const steam = found ? earlyPlay(found.access, found.releaseAt, found.names, now) : null;
+  return steam || ((game.platforms || []).includes('PS5') ? playstationEarlyPlay(game, now) : null);
 }
 
 /**
@@ -49,19 +53,23 @@ export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAP
  */
 export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
   if (!document) return games;
-  return games.flatMap(game => {
+  // One version moved to its early day; the others keep theirs.
+  const move = (game: CatalogGame, code: 'Steam' | 'PS5', span: EarlyWindow | null): CatalogGame[] => {
     const platforms = game.releasePlatforms || [];
-    if (!platforms.includes('Steam')) return [game];
-    const found = steamAccess(document, game, D);
-    const span = found ? earlyWindow(found.access, found.releaseAt, found.names) : null;
     const day: string = span ? D.todayInTaipei(new Date(span.startsAt)) : '';
-    if (!span || !(day < game.date)) return [game];
+    if (!span || !platforms.includes(code) || !(day < game.date)) return [game];
     const rows = (game.dateReleases || []) as any[];
-    const steam: CatalogGame = { ...game, key: `${D.gameKey(game)}~early`, date: day, linkDate: game.date,
-      releasePlatforms: platforms.filter(code => code === 'Steam'),
-      dateReleases: rows.filter(row => row?.platform === 'Steam'), early: { ...span, from: game.date } as EarlyEvent };
-    if (platforms.length === 1) return [steam];
-    return [steam, { ...game, releasePlatforms: platforms.filter(code => code !== 'Steam'), dateReleases: rows.filter(row => row?.platform !== 'Steam') }];
+    const moved: CatalogGame = { ...game, key: `${D.gameKey(game)}~early${code === 'Steam' ? '' : `-${code.toLowerCase()}`}`,
+      date: day, linkDate: game.date, releasePlatforms: [code], dateReleases: rows.filter(row => row?.platform === code),
+      early: { ...span, from: game.date } as EarlyEvent };
+    if (platforms.length === 1) return [moved];
+    return [moved, { ...game, releasePlatforms: platforms.filter(other => other !== code), dateReleases: rows.filter(row => row?.platform !== code) }];
+  };
+  return games.flatMap(game => {
+    const found = (game.releasePlatforms || []).includes('Steam') ? steamAccess(document, game, D) : null;
+    const steam = move(game, 'Steam', found ? earlyWindow(found.access, found.releaseAt, found.names) : null);
+    // The PS5 version of what is left moves to the day its edition opens (2026-12-05).
+    return steam.flatMap(entry => (entry as { early?: EarlyEvent }).early ? [entry] : move(entry, 'PS5', playstationEarlyWindow(entry)));
   });
 }
 
@@ -80,10 +88,17 @@ export function gameDemo(document: unknown, game: CatalogGame, now: number) {
   return store.demo.releasedAt <= now && now < releaseAt ? { releasedAt: store.demo.releasedAt, releaseAt } : null;
 }
 
+/** A free PS5 demo out before the PS5 launch (2026-12-05): { releasedAt, releaseAt, platform } or null. */
+export function gamePlaystationDemo(game: CatalogGame, now: number) {
+  const demo = (game.platforms || []).includes('PS5') ? playstationDemo(game, now) : null;
+  const releaseAt: number = playstationReleaseAt(game);
+  return demo && now < releaseAt ? { releasedAt: demo.releasedAt, releaseAt, platform: 'PS5' } : null;
+}
+
 export const REMINDER_TITLES: Partial<Record<string, string>> = {
   home: '可以提前玩的遊戲', saved: '你收藏的遊戲可以提前玩',
 };
-export const REMINDER_LEAD = (count: number) => `${count} 款・正式上市前就能先玩：買指定的 Steam 版本，或玩免費 Demo（只看 Steam）`;
+export const REMINDER_LEAD = (count: number) => `${count} 款・正式上市前就能先玩：買指定的 Steam 或 PS5 版本，或玩免費 Demo（Steam、PS5）`;
 export const REMINDER_NOTE = '時間都是台灣時間。點名稱開遊戲頁。';
 
 /**
@@ -103,19 +118,36 @@ export function createEarlyPlayReminder(root: HTMLElement, { D, title }: { D: Ca
         const id = steamIdOf(game), known = byGame.get(id);
         if (Number.isSafeInteger(id) && id > 0 && (!known || (known.source === 'nintendo' && game.source !== 'nintendo'))) byGame.set(id, game);
       }
+      const nameOf = (game: CatalogGame) => (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name;
       const entries = [...byGame.values()].flatMap(game => {
         const found = steamAccess(document, game, D, true);
         const play = found ? earlyPlay(found.access, found.releaseAt, found.names, now) as EarlyPlayInfo | null : null;
         if (!play) return [];
         const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(play.releaseAt) });
-        return [{ id: steamIdOf(game), name: (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name, play, href }];
-      }).sort((a, b) => a.play.startsAt - b.play.startsAt || a.play.releaseAt - b.play.releaseAt);
+        return [{ id: String(steamIdOf(game)), name: nameOf(game), play, href }];
+      });
       const demos = [...byGame.values()].flatMap(game => {
         const demo = gameDemo(document, game, now);
         if (!demo) return [];
         const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(demo.releaseAt) });
-        return [{ id: steamIdOf(game), name: (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name, demo, href }];
-      }).sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
+        return [{ id: String(steamIdOf(game)), name: nameOf(game), demo, href }];
+      });
+      // PS5 editions and demos (2026-12-05): one entry per game and offer, the
+      // edition named with its store (「買 PS5 數位豪華版」).
+      const consoles = new Map<string, CatalogGame>();
+      for (const game of games) {
+        const key = String(game.identityKey || game.appid);
+        if ((game.platforms || []).includes('PS5') && !consoles.has(key)) consoles.set(key, game);
+      }
+      for (const [key, game] of consoles) {
+        const play = playstationEarlyPlay(game, now) as EarlyPlayInfo | null;
+        if (play) entries.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game),
+          play: { ...play, edition: `PS5 ${play.edition || '豪華版'}` } });
+        const demo = gamePlaystationDemo(game, now);
+        if (demo) demos.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game), demo } as any);
+      }
+      entries.sort((a, b) => a.play.startsAt - b.play.startsAt || a.play.releaseAt - b.play.releaseAt);
+      demos.sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
       ticker.render([...entries.map(entry => earlyTickerItem({ ...entry, now })), ...demos.map(entry => demoTickerItem({ ...entry, now }))],
         `${taipeiDate(now)}|${entries.map(({ id, play }) => `${id}:${play.startsAt}:${play.open}`).join('|')}|${demos.map(({ id, demo }) => `${id}:demo:${demo.releasedAt}`).join('|')}`,
         earlyList([...entries, ...demos], { now }));

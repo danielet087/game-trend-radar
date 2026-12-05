@@ -57,12 +57,16 @@ export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = 
   };
 }
 
+// A console's demo names its store (「PS5 免費 Demo」, 2026-12-05); Steam's goes without.
+const shopOf = demo => demo.platform && demo.platform !== 'Steam' ? `${demo.platform} ` : '';
+
 /**
  * A free Steam demo before the launch, in words: 「進擊的巨人３：有免費 Demo，現在就能玩，
- * 12/10（四）正式上市」. `demo`: { releasedAt, releaseAt }.
+ * 12/10（四）正式上市」. `demo`: { releasedAt, releaseAt, platform? } (PS5: 「有 PS5 免費 Demo」).
  */
 export function demoSentence({ name, demo, verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
-  const text = `${name}：有免費 Demo，現在就能${verb}，${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`;
+  const shop = shopOf(demo);
+  const text = `${name}：有${shop ? ` ${shop}` : ''}免費 Demo，現在就能${verb}，${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`;
   return extra ? `${text}・${extra}` : text;
 }
 
@@ -73,7 +77,7 @@ export function demoTickerItem({ name, demo, href = '', verb = '玩', launch = '
     const item = make(href ? 'a' : 'span', 'flip-ticker-item');
     if (href) item.href = href;
     item.append(make('span', 'flip-ticker-when is-demo', `Demo 可以${verb}`), make('span', 'flip-ticker-name', name),
-      make('span', 'flip-ticker-meta', `免費・${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`),
+      make('span', 'flip-ticker-meta', `${shopOf(demo)}免費・${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`),
       ...(extra ? [make('span', 'flip-ticker-flag', extra)] : []));
     item.title = sentence;
     if (!clone) item.setAttribute('aria-label', sentence);
@@ -133,7 +137,7 @@ function demoRow({ name, demo, href = '', extra = '', launch = '上市' }, { now
   const label = make(href ? 'a' : 'span', 'early-row-name', name);
   if (href) label.href = href;
   const kind = make('span', 'early-row-buy');
-  kind.append(make('strong', '', '免費 Demo'));
+  kind.append(make('strong', '', `${shopOf(demo)}免費 Demo`));
   title.append(label, kind);
   const pills = make('span', 'early-row-pills');
   pills.append(make('span', 'early-pill is-demo', `現在就能${verb}`), ...(extra ? [make('span', 'early-pill is-flag', extra)] : []));
@@ -141,7 +145,7 @@ function demoRow({ name, demo, href = '', extra = '', launch = '上市' }, { now
   const year = yearOf(now);
   const line = make('p', 'early-line');
   const start = make('span', 'early-line-start is-demo');
-  start.append(make('span', 'early-dot'), `Demo ${taipeiDayWeek(demo.releasedAt, year)}上架`);
+  start.append(make('span', 'early-dot'), `${shopOf(demo)}Demo ${taipeiDayWeek(demo.releasedAt, year)}上架`);
   const gap = make('span', 'early-line-gap');
   gap.append(make('span', 'early-rule'), arrow());
   const end = make('span', 'early-line-launch');
