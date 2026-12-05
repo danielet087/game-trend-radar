@@ -71,12 +71,14 @@ export const GameCard = defineComponent({
         : days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
-      const dateTitle = demo ? `Steam 免費 Demo 上架（${dateBasis}）` : moved ? `Steam 提前玩開始（${dateBasis}）`
+      const dateTitle = demo ? `${demo.platform || 'Steam'} 免費 Demo 上架（${dateBasis}）` : moved ? `${moved.platform || 'Steam'} 提前玩開始（${dateBasis}）`
         : `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）`;
-      // Steam's edition that plays early. A card holds one date, its own: on the
-      // Steam day its chip says how early, on a console day only that Steam has it.
-      const steamDay = shownPlatforms.length ? shownPlatforms.includes('Steam') : game.source !== 'nintendo';
+      // Steam's edition that plays early (or the PS5 one's, 2026-12-05). A card holds
+      // one date, its own: on that store's day its chip says how early, on another
+      // day only that the store has it.
       const early = moved || demo ? null : env.earlyPlay?.(game) ?? null;
+      const store = early?.platform || 'Steam';
+      const steamDay = shownPlatforms.length ? shownPlatforms.includes(store) : store === 'Steam' && game.source !== 'nintendo';
       const nativePlatforms = (game.releasePlatforms || []).filter(platform => NATIVE_PLATFORMS.includes(platform));
       const nativeEvent = event && nativePlatforms.length > 0 && !game.releasePlatforms?.includes('Steam');
       const nativeLanguages = nativeEvent || game.source === 'nintendo';
@@ -158,7 +160,7 @@ export const GameCard = defineComponent({
               early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early, !steamDay, env.today.slice(0, 4)) },
                 earlyChip(early, !steamDay)) : null,
               moved ? h('span', { class: 'card-early-lead', title: earlyDayDetail(moved) }, earlyDayLead(moved)) : null,
-              demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, 'Steam 免費試玩版') : null,
+              demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, `${demo.platform || 'Steam'} 免費試玩版`) : null,
             ]),
             h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
               metric.value, h('small', null, metric.unit),

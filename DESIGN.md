@@ -196,3 +196,11 @@ When Steam moves a listed game to a later day, month, quarter or year (its time 
 ### Links to a day that has changed (2026-12-05)
 
 A game page link carries the day it was made for (`date=`). When the game's day changes after that (a Taiwan official day replacing IGDB's, Steam moving the launch a day), an old link (a favourite, a news item, a shared link) used to say 這款遊戲目前不在公開清單中. Now the page shows the game on its day now: the link's day first, then the same game on another day (its Steam day first, as on a link without a day; a console game's next day, else its first), then a game Steam delayed as before. The title card's note adds 「發售日已更新（原為 2026.12.01）」 and the address becomes the game's link now (`history.replaceState`), so a copy of it is current.
+
+### PS5 demos and editions that play early (2026-12-05)
+
+The owner (15:26, 進擊的巨人３): 「巨人的PS網站 明明有語言 上市時間 DEMO 豪華提前玩 這些你怎麼都漏掉了」; 15:46 approved showing them like Steam's. The IGDB backend reads them from the Taiwan PlayStation Store (`platform_demos.PS5`, `platform_early_access.PS5`: the demo's product page and when it went up; the edition's name, page and when it opens, which is before the PS5 release time). `offers.mjs` checks them (Taiwan product pages only) and `console-offers.js` gives them the shapes Steam's have, with `platform: 'PS5'`, so the same words serve both and name the store:
+- Game page: under the release day 「PS5 數位豪華版 12/7 00:00 起可提前玩（早 3 天）」 after Steam's line, and 「PS5 版有免費 Demo 可以試玩（12/01 上架）」 with 下載 Demo ↗ to the PS Store page, once it is up. 平台版本's PS5 row has the edition's line (as Steam's), the demo's day and link, and both sources in 資料來源與說明.
+- 月曆, its list and 每日發售: the PS5 version sits on the day its edition opens, marked 提前玩 (the title 「本日開放提前玩：PS5（買 PS5 數位豪華版…）」), and the game also sits on the day its PS5 demo goes up, marked Demo (a demo announced for a later day sits on that day; 「現在就能試玩」 only once it is up). A game card's chip is Steam's when it has one, else the PS5 edition's, always named: 「PS5 可提前 3 天玩」.
+- The 提前玩 ticker and its list (home, 我的收藏) add the PS5 editions (「要買 PS5 數位豪華版」) and the PS5 demos out before the PS5 launch (「PS5 免費 Demo」); the lead says 「買指定的 Steam 或 PS5 版本，或玩免費 Demo（Steam、PS5）」.
+- Not yet: 雷達動態 news for a PS5 demo going up, and 開台選題's launch timing (Steam's only).

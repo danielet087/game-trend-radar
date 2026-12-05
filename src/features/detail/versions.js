@@ -68,11 +68,24 @@ export function createDetailVersions(ctx, policy) {
   }
 
   // Steam Advance Access under the Steam date: which editions play early, from when.
-  function earlyLines(game, access) {
-    const text = advanceAccessText(access, steamReleaseAt(game), ctx.now?.() ?? Date.now());
+  // A PS5 edition that opens before the PS5 launch is shown the same way (2026-12-05).
+  function earlyLines(game, access, releaseAt = steamReleaseAt(game)) {
+    const text = advanceAccessText(access, releaseAt, ctx.now?.() ?? Date.now());
     if (!text) return [];
     const line = node('p', 'game-version-early', text);
     return access.editions.length ? [line, node('p', 'game-version-meta', `適用：${access.editions.join('、')}`)] : [line];
+  }
+
+  // The free PS5 demo under the PS5 date, with its store page: 「免費 Demo 12/01 00:00 上架」.
+  function demoLine(demo) {
+    const now = ctx.now?.() ?? Date.now();
+    const line = node('p', 'game-version-early is-demo');
+    const link = node('a', '', demo.releasedAt <= now ? '下載 Demo ↗' : 'Demo 頁面 ↗');
+    link.href = demo.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    line.append(`免費 Demo ${taipeiTime(demo.releasedAt)} ${demo.releasedAt <= now ? '上架' : '上架（預定）'} `, link);
+    return [line];
   }
 
   // Steam moved the day: the new window, and the day it replaced.
@@ -305,6 +318,15 @@ export function createDetailVersions(ctx, policy) {
     if (rowsByPlatform.has('Steam') && advanceAccessText(store?.advanceAccess, steamReleaseAt(game), ctx.now?.() ?? Date.now()))
       add('early', ['Steam'], platforms => [prefix(platforms, '提前玩'),
         '來源 Steam 台灣商店的 Advance Access：買標示的版本可以在正式上市前先玩，開始時間由 Steam 設定，換算成台灣時間（UTC+8）。']);
+    const playstation = game.platformEarlyAccess?.PS5;
+    if (rowsByPlatform.has('PS5') && playstation)
+      add('early-ps5', ['PS5'], platforms => [prefix(platforms, '提前玩'), '來源 ',
+        link('PlayStation Store 台灣的商品頁', playstation.url),
+        `：${playstation.editions[0] || '這個版本'}的發售時間比本體早，買它可以在正式上市前先玩（台灣時間 ${taipeiTime(playstation.startsAt)} 起，本體 ${taipeiTime(playstation.releaseAt)}）。`]);
+    const trial = game.platformDemos?.PS5;
+    if (rowsByPlatform.has('PS5') && trial)
+      add('demo-ps5', ['PS5'], platforms => [prefix(platforms, '免費 Demo'), '來源 ', link('PlayStation Store 台灣的 Demo 頁', trial.url),
+        `：${taipeiTime(trial.releasedAt)}（台灣時間）上架。`]);
     const modes = playModes(game);
     if (modes.length) {
       const sources = [...new Set(modes.map(mode => mode.source === 'Steam' ? 'Steam 遊玩類別' : 'IGDB 遊戲模式'))].join('、');
@@ -337,7 +359,9 @@ export function createDetailVersions(ctx, policy) {
       const { cell, target } = storeCell(game, code, store);
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code);
-      const early = code === 'Steam' ? earlyLines(game, store?.advanceAccess) : [];
+      const early = code === 'Steam' ? earlyLines(game, store?.advanceAccess)
+        : code === 'PS5' ? [...(game.platformEarlyAccess?.PS5 ? earlyLines(game, game.platformEarlyAccess.PS5, game.platformEarlyAccess.PS5.releaseAt) : []),
+          ...(game.platformDemos?.PS5 ? demoLine(game.platformDemos.PS5) : [])] : [];
       line.append(platformCell(game, code, badges.get(code)),
         code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, early),
         languageCell(game, code), modeCell(game, code), cell);

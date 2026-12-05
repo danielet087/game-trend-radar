@@ -6,6 +6,7 @@ import { platformLanguageSupport, nintendoCardLanguages } from '../domain/langua
 import { platformEdition } from '../domain/editions.mjs';
 import { nintendoURL, platformURL, storeLabel } from '../domain/storefronts.mjs';
 import { consolePrices } from '../domain/prices.mjs';
+import { consoleDemos, consoleEarlyAccesses } from '../domain/offers.mjs';
 import { normalizeKnownPlatforms, knownPlatformCompleteness } from '../domain/platforms.mjs';
 import { nativeMultiplayer } from '../domain/multiplayer.mjs';
 import { nintendoReleaseAudited } from '../domain/release-audit.mjs';
@@ -93,6 +94,7 @@ export function nintendoGames(payload) {
         steamAppid, steamLink: steamAppid ? `https://store.steampowered.com/app/${steamAppid}/` : "",
         hasNintendo: true, hasNativePlatforms: true, hasPlayStation: platforms.includes("PS5"),
         sourceProvider: "IGDB", platformLinks, platformPrices: consolePrices(raw, platforms),
+        platformDemos: consoleDemos(raw, platforms), platformEarlyAccess: consoleEarlyAccesses(raw, platforms),
         multiPlatform, knownPlatforms, platformDataComplete: knownPlatformCompleteness(raw),
         name, nameEn, nameTw, nameCn, nameOriginalTw: raw.name_zh_tw || "", nameOriginalCn: raw.name_zh_cn || "",
         nameSearchAliases: [...new Set(Object.values(platformEditions).flatMap(edition => [edition.title, edition.label]))],

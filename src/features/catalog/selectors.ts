@@ -14,7 +14,8 @@ export function releaseEventGames(games: CatalogGame[]): CatalogGame[] {
   const events = new Map<string, CatalogGame>();
   for (const game of games) {
     // A Steam version moved to its early day (early-play.ts), and a demo going up (demo.ts), are events of their own.
-    const key = `${game.identityKey || game.appid}@${game.date}${game.early ? '~early' : ''}${game.demo ? '~demo' : ''}`;
+    const key = `${game.identityKey || game.appid}@${game.date}${game.early ? `~early${game.early.platform ? `-${game.early.platform}` : ''}` : ''}${
+      game.demo ? `~demo${game.demo.platform ? `-${game.demo.platform}` : ''}` : ''}`;
     if (!events.has(key)) events.set(key, game);
   }
   return [...events.values()];

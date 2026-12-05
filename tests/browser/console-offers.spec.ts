@@ -1,0 +1,80 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// The PS5 demo and the edition that plays early (2026-12-05, the owner: 進擊的巨人３'s
+// PlayStation Store page has a DEMO and a Digital Deluxe Edition that plays 72 hours
+// early). At 12/05 12:00 Taiwan time, 白銀之城 (PS5, out 12/14 00:00) has had a demo
+// since 12/02 00:00, and its 數位豪華版 opens 12/12 00:00.
+const DATA = 'tests/fixtures/site-data';
+const now = new Date('2026-12-05T04:00:00Z');
+const page = (id: string) => `https://store.playstation.com/zh-hant-tw/product/${id}`;
+const DEMO = 'JP0000-PPSA00001_00-SILVERDEMO000000', DELUXE = 'JP0000-PPSA00000_00-SILVERDELUXE0000';
+const consoles = JSON.parse(readFileSync(resolve(DATA, 'nintendo_upcoming.json'), 'utf8'));
+const silver = consoles.games.find((row: any) => row.id === 'igdb:343335');
+silver.platform_demos = { PS5: { title: '白銀之城 DEMO', url: page(DEMO), released_at: '2026-12-01T16:00:00Z',
+  source: 'PlayStation Store 台灣', checked_at: '2026-12-05T00:30:00Z' } };
+silver.platform_early_access = { PS5: { edition: '數位豪華版', title: '白銀之城 數位豪華版', url: page(DELUXE),
+  starts_at: '2026-12-11T16:00:00Z', release_time_utc: '2026-12-13T16:00:00Z', source: 'PlayStation Store 台灣',
+  checked_at: '2026-12-05T00:30:00Z' } };
+
+async function open(target: Page, path: string) {
+  await target.clock.install({ time: now });
+  await target.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await target.route('**/data/nintendo_upcoming.json', route => route.fulfill({ json: consoles }));
+  await target.goto(path);
+}
+
+test('the game page says the PS5 edition plays early and the PS5 demo can be played', async ({ page: tab }) => {
+  await open(tab, 'game.html?igdb=343335&date=2026-12-14');
+  await expect(tab.locator('#gameTitle')).toHaveText('白銀之城');
+  await expect(tab.locator('#gameHeroEarly')).toHaveText('PS5 數位豪華版 12/12 00:00 起可提前玩（早 2 天）');
+  const demo = tab.locator('#gameHeroDemo');
+  await expect(demo).toHaveText('PS5 版有免費 Demo 可以試玩（12/02 上架）下載 Demo ↗');
+  await expect(demo.locator('a')).toHaveAttribute('href', page(DEMO));
+  await expect(demo.locator('a')).toHaveAttribute('aria-label', '在 PlayStation Store 下載 白銀之城 的免費 Demo（另開分頁）');
+  const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
+  await expect(row.locator('.game-version-early').first()).toHaveText('豪華版可提前 2 天玩（12/12 00:00 起）');
+  await expect(row.locator('.game-version-meta')).toContainText('適用：數位豪華版');
+  await expect(row.locator('.game-version-early.is-demo')).toHaveText('免費 Demo 12/2 00:00 上架 下載 Demo ↗');
+  await expect(row.locator('.game-version-early.is-demo a')).toHaveAttribute('href', page(DEMO));
+  const notes = tab.locator('#gameVersionSourceList');
+  await expect(notes).toContainText('提前玩：來源 PlayStation Store 台灣的商品頁：數位豪華版的發售時間比本體早');
+  await expect(notes).toContainText('免費 Demo：來源 PlayStation Store 台灣的 Demo 頁：12/2 00:00（台灣時間）上架。');
+});
+
+test('月曆 puts the PS5 version on the day its edition opens and on the day its demo went up', async ({ page: tab }) => {
+  await open(tab, 'index.html?month=2026-12');
+  const cell = (day: string) => tab.locator('.calendar-day').filter({ has: tab.locator(`a.date-link[href="./date.html?date=${day}"]`) });
+  const early = cell('2026-12-12').locator('.day-game').filter({ hasText: '白銀之城' });
+  await expect(early.locator('.day-platform')).toHaveText('提前玩');
+  await expect(early.locator('.day-platform')).toHaveAttribute('title', /^本日開放提前玩：PS5（買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 2 天）/);
+  await expect(early).toHaveAttribute('href', './game.html?igdb=343335&date=2026-12-14');
+  const demo = cell('2026-12-02').locator('.day-game').filter({ hasText: '白銀之城' });
+  await expect(demo.locator('.day-platform')).toHaveText('Demo');
+  await expect(demo.locator('.day-platform')).toHaveAttribute('title', 'PS5 免費 Demo 這天 00:00 上架，現在就能試玩。正式上市日在遊戲頁。');
+  // Its launch day no longer has the PS5 version: it opened early.
+  await expect(cell('2026-12-14').locator('.day-game').filter({ hasText: '白銀之城' })).toHaveCount(0);
+
+  await tab.goto('date.html?date=2026-12-12');
+  const card = tab.locator('#gamesGrid .game-card').filter({ hasText: '白銀之城' });
+  await expect(card.locator('.card-early-tag')).toHaveText('提前玩');
+  await expect(card.locator('time')).toHaveAttribute('title', /^PS5 提前玩開始/);
+  await tab.goto('date.html?date=2026-12-02');
+  const demoCard = tab.locator('#gamesGrid .game-card').filter({ hasText: '白銀之城' });
+  await expect(demoCard.locator('.card-demo-lead')).toHaveText('PS5 免費試玩版');
+});
+
+test('the 提前玩 ticker lists the PS5 edition and the PS5 demo', async ({ page: tab }) => {
+  await open(tab, 'index.html?month=2026-12');
+  const ticker = tab.locator('#earlyPlay');
+  await expect(ticker).toBeVisible();
+  await ticker.locator('.flip-ticker-more').click();
+  const dialog = ticker.locator('dialog');
+  const rows = dialog.locator('.early-row').filter({ hasText: '白銀之城' });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('.early-row-buy')).toHaveText('要買 PS5 數位豪華版');
+  await expect(rows.nth(0).locator('.early-line')).toHaveText('提前玩 12/12（六）00:00早 2 天正式上市 12/14（一）');
+  await expect(rows.nth(1).locator('.early-row-buy')).toHaveText('PS5 免費 Demo');
+  await expect(rows.nth(1).locator('.early-line')).toHaveText('PS5 Demo 12/02（三）上架正式上市 12/14（一）');
+});

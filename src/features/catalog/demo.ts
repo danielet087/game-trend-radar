@@ -7,7 +7,8 @@ import type { CatalogAPI, CatalogGame } from './types';
 // launch keeps its own day. 近期新作 lists launches only. Read from
 // data/store_facts.json, which the calendar and the day page wait for.
 
-export interface DemoEvent { appid: number; releasedAt: number }
+/** `platform`: the store, Steam unless PS5 (2026-12-05); a PS5 demo carries its store page. */
+export interface DemoEvent { appid?: number; releasedAt: number; platform?: string; url?: string }
 
 /** A calendar entry that is a demo going up, not a release. */
 export const isDemoEvent = (game: CatalogGame) => !!(game as { demo?: DemoEvent }).demo;
@@ -21,7 +22,7 @@ export const isDemoEvent = (game: CatalogGame) => !!(game as { demo?: DemoEvent 
 export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
   if (!document) return [];
   const seen = new Set<number>();
-  return games.flatMap(game => {
+  const steam = games.flatMap(game => {
     const appid = Number(game.appid);
     if (game.source === 'nintendo' || !(game.releasePlatforms || []).includes('Steam') || seen.has(appid)) return [];
     const demo = Number.isSafeInteger(appid) && appid > 0 ? storeFacts(document, appid)?.demo : null;
@@ -33,4 +34,19 @@ export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAP
     return [{ ...game, key: `${D.gameKey(game)}~demo`, date: day, linkDate: game.date, releasePlatforms: ['Steam'],
       dateReleases: rows, demo: { appid: demo.appid, releasedAt: demo.releasedAt } as DemoEvent } as CatalogGame];
   });
+  // The day a free PS5 demo goes up (2026-12-05), from the PS5 release event:
+  // a demo the store announces for a later day sits on that day too.
+  const consoles = new Set<string>();
+  const playstation = games.flatMap(game => {
+    const key = String(game.identityKey || game.appid);
+    const demo = (game.releasePlatforms || []).includes('PS5') ? (game as any).platformDemos?.PS5 : null;
+    if (!demo || consoles.has(key)) return [];
+    consoles.add(key);
+    const day: string = taipeiDate(demo.releasedAt);
+    if (day === game.date) return [];
+    const rows = ((game.dateReleases || []) as any[]).filter(row => row?.platform === 'PS5');
+    return [{ ...game, key: `${D.gameKey(game)}~demo-ps5`, date: day, linkDate: game.date, releasePlatforms: ['PS5'],
+      dateReleases: rows, demo: { releasedAt: demo.releasedAt, platform: 'PS5', url: demo.url } as DemoEvent } as CatalogGame];
+  });
+  return [...steam, ...playstation];
 }

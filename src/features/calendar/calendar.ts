@@ -73,7 +73,7 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
             released.length > 1 ? `${lead.label} +${released.length - 1}` : lead.label);
         const flags = !moved && !demo && others.some((entry: any) => entry.state === "released") ? [node("span", "day-flag is-new-platform", "新平台")] : [];
         platform.title = demo ? `${demoDayDetail(demo)}。正式上市日在遊戲頁。`
-          : (moved ? `本日開放提前玩：Steam（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
+          : (moved ? `本日開放提前玩：${moved.platform || 'Steam'}（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
           `${evidence ? `（${evidence.detail}）` : ""}`) + `。${otherText ? `其他平台：${otherText}。` : ""}${platforms.scope}`;
         tag.append(platform, ...flags,
           node("span", "day-game-name", display.name));
