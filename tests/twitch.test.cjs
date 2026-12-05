@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const D = require('../src/features/twitch/data.js').RadarTwitch;
 const { latestHistorySnapshot } = require('../src/features/twitch/history.js');
 const at = '2026-09-29T12:20:00Z';
+// The tracking sources still active (2026-12-05: the list's source filters and the
+// is_twitch_new / is_steam_recent flags are gone; their facts are checked here).
+const steamRecent = g => Object.keys(g.active_tracking_sources).some(key => key.startsWith('steam:'));
+const twitchNew = g => Boolean(g.active_tracking_sources.twitch_new) || !g.tracking?.tracking_sources && g.is_tracked;
 const forecast = (result, overrides = {}) => ({ status:'evaluated', predicted_new:result, evaluated_at:at, release_at:'2026-09-25T00:00:00Z', metadata_observed_at:at, ...overrides });
 const candidate = (overrides = {}) => ({ game_id:'101', game_name:'Test Game', viewer_count:7000, streamer_count:21, median_viewer_count:0, verification:{status:'pending'}, ...overrides });
 const filtered = (overrides = {}) => ({ rule:D.AUDIENCE_RULE, min_followers_exclusive:1000, min_viewers_inclusive:10, followers_max_age_hours:24, status:'complete', median_viewer_count:12.5, eligible_streamer_count:2, eligible_viewer_count:25, excluded_low_viewer_count:15, excluded_low_follower_count:4, unknown_follower_count:0, ...overrides });
@@ -13,7 +17,7 @@ test('uses the complete candidate list, preserving pending and exact-threshold r
   assert.equal(d.games.length,1);
   assert.equal(d.games[0].verification.status,'pending');
   assert.equal(d.games[0].median_viewer_count,0);
-  assert.equal(D.matches(d.games[0],'official'),false);
+  assert.equal((d.games[0].verification.status==='new'),false);
 });
 test('never admits legacy popularity samples to any candidate or new-release view', () => {
   const d = D.normalize({generated_at:at,top_games:[candidate({median_viewer_count:100,verification:{status:'new',observed_at:at},release_experiment:{igdb_first_release_date:forecast(true)}})]});
@@ -30,17 +34,16 @@ test('default new-release view requires positive evidence, not popularity or unk
     candidate({game_id:'104'}),
     candidate({game_id:'105',verification:{status:'not_new',observed_at:at},release_experiment:{igdb_first_release_date:forecast(true)}}),
   ]));
-  assert.equal(D.DEFAULT_FILTER,'signals');
-  assert.deepEqual(D.select(d.games,{filter:D.DEFAULT_FILTER}).map(g=>g.game_id),['102','103']);
+  assert.deepEqual(D.select(d.games,{filter:'signals'}).map(g=>g.game_id),['102','103']);
   assert.equal(D.select(d.games,{filter:'all'}).length,5);
-  assert.ok(D.select(d.games,{filter:'pending'}).some(g=>g.game_id==='21779'));
+  assert.ok(d.games.some(g=>g.verification.status==='pending'&&g.game_id==='21779'));
 });
 test('does not promote IGDB predictions to Twitch metadata or official observations', () => {
   const g = D.normalize(snapshot([candidate({release_experiment:{igdb_first_release_date:forecast(true)}})])).games[0];
-  assert.equal(D.matches(g,'igdb'),true);
-  assert.equal(D.matches(g,'twitch'),false);
-  assert.equal(D.matches(g,'official'),false);
-  assert.equal(D.matches(g,'pending'),true);
+  assert.equal((g.release_experiment[D.SOURCES[1]].predicted_new===true),true);
+  assert.equal((g.release_experiment[D.SOURCES[0]].predicted_new===true),false);
+  assert.equal((g.verification.status==='new'),false);
+  assert.equal((g.verification.status==='pending'),true);
 });
 test('keeps the saved prediction including upcoming releases, rather than recomputing at browser time', () => {
   const d = D.normalize(snapshot([candidate({release_experiment:{twitch_original_release_date:forecast(true,{release_phase:'upcoming',release_at:'2027-01-01T00:00:00Z'})}})]));
@@ -172,8 +175,8 @@ test('enrolled games stay visible below threshold, at zero, and after badge/date
   ]}),state);
   assert.deepEqual(D.select(d.games,{filter:'signals'}).map(g=>g.game_id),['101','102']);
   assert.equal(d.games[1].viewer_count,0);
-  assert.equal(D.matches(d.games[0],'official'),false);
-  assert.equal(D.matches(d.games[0],'twitch'),false);
+  assert.equal((d.games[0].verification.status==='new'),false);
+  assert.equal((d.games[0].release_experiment[D.SOURCES[0]].predicted_new===true),false);
 });
 test('restores registry-only games with last values clearly retained and never ranked as current', () => {
   const past = '2026-09-28T10:05:00Z';
@@ -208,8 +211,8 @@ test('manual legacy recovery stays visible without converting sampled counts int
   assert.equal(game.viewer_count,null);
   assert.equal(game.streamer_count,null);
   assert.equal(game.filtered_audience.median_viewer_count,null);
-  assert.equal(D.matches(game,'official'),false);
-  assert.equal(D.matches(game,'igdb'),false);
+  assert.equal((game.verification.status==='new'),false);
+  assert.equal((game.release_experiment[D.SOURCES[1]].predicted_new===true),false);
   const fresh = D.normalize(snapshot([],{tracked_games:[candidate({game_id:id,game_name:stored.game_name,viewer_count:1200,streamer_count:10,tracking:stored,observation_status:'current',observation_at:at})]}),registry({[id]:stored}));
   assert.equal(fresh.games[0].observation_status,'current');
   assert.equal(fresh.games[0].viewer_count,1200);
@@ -259,10 +262,10 @@ test('dual admission sources share one census while Steam-only releases bypass p
   assert.equal(d.invalidRows,0);
   assert.equal(d.games[0].viewer_count,450);
   assert.deepEqual(D.select(d.games,{filter:'signals'}).map(g=>g.game_id),['101','102']);
-  assert.deepEqual(D.select(d.games,{filter:'twitch_new'}).map(g=>g.game_id),['101']);
-  assert.deepEqual(D.select(d.games,{filter:'steam_recent'}).map(g=>g.game_id),['101','102']);
-  assert.equal(D.matches(d.games[1],'official'),false);
-  assert.equal(D.matches(d.games[1],'igdb'),false);
+  assert.deepEqual(D.select(d.games.filter(twitchNew),{filter:'all'}).map(g=>g.game_id),['101']);
+  assert.deepEqual(D.select(d.games.filter(steamRecent),{filter:'all'}).map(g=>g.game_id),['101','102']);
+  assert.equal((d.games[1].verification.status==='new'),false);
+  assert.equal((d.games[1].release_experiment[D.SOURCES[1]].predicted_new===true),false);
 });
 test('each source expires independently and Steam release dates never replace IGDB first-release predictions', () => {
   const twitchOld = source('twitch_new',{status:'expired',release_at:'2026-08-01T00:00:00Z',expires_at:'2026-08-31T00:00:00Z'});
@@ -270,16 +273,16 @@ test('each source expires independently and Steam release dates never replace IG
   const sources = { twitch_new:twitchOld, 'steam:4358690':steamActive };
   const d = D.normalize(snapshot([],{tracked_games:[candidate({viewer_count:300,tracking:entry('101',{expires_at:'2026-08-31T00:00:00Z',tracking_sources:sources}),steam_matches:[steamGame()],release_experiment:{igdb_first_release_date:forecast(false,{release_at:'2026-08-01T00:00:00Z'})}})]}));
   assert.equal(d.games.length,1);
-  assert.equal(D.matches(d.games[0],'twitch_new'),false);
-  assert.equal(D.matches(d.games[0],'steam_recent'),true);
+  assert.equal(twitchNew(d.games[0]),false);
+  assert.equal(steamRecent(d.games[0]),true);
   assert.equal(d.games[0].release_experiment.igdb_first_release_date.release_at,'2026-08-01T00:00:00Z');
   assert.equal(d.games[0].release_experiment.igdb_first_release_date.predicted_new,false);
   const expiry = D.normalize(snapshot([], {tracked_games:[candidate({tracking:entry('101',{tracking_sources:{twitch_new:twitchOld,'steam:4358690':source('steam_recent',{expires_at:at})}})})]}));
   assert.equal(expiry.games.length,0);
   const unknownTwitch = D.normalize(snapshot([], {tracked_games:[candidate({viewer_count:0,tracking:entry('101',{tracking_sources:{twitch_new:source('twitch_new',{release_at:null,expires_at:null}),'steam:4358690':source('steam_recent',{status:'expired',expires_at:at})}})})]}));
   assert.equal(unknownTwitch.games.length,1);
-  assert.equal(D.matches(unknownTwitch.games[0],'twitch_new'),true);
-  assert.equal(D.matches(unknownTwitch.games[0],'steam_recent'),false);
+  assert.equal(twitchNew(unknownTwitch.games[0]),true);
+  assert.equal(steamRecent(unknownTwitch.games[0]),false);
 });
 test('Steam enrichment preserves Twitch artwork and all searchable names without admitting upcoming Steam-only games', () => {
   const cover = 'https://static-cdn.jtvnw.net/ttv-boxart/101-{width}x{height}.jpg';
@@ -292,7 +295,7 @@ test('Steam enrichment preserves Twitch artwork and all searchable names without
   assert.equal(g.steam_matches[0].followers,52000);
   assert.equal(g.steam_matches[0].tag_labels_zh_tw.Simulation,'模擬');
   for (const query of ['守墓人','Graveyard Keeper II','Graveyard Keeper 2','４３５８６９０','Simulation']) assert.equal(D.select(d.games,{query}).length,1,query);
-  assert.equal(D.matches(g,'steam_recent'),false);
+  assert.equal(steamRecent(g),false);
   const futureOnly = D.normalize(snapshot([], {tracked_games:[candidate({viewer_count:400,tracking:entry('103',{tracking_sources:{'steam:4358690':source('steam_recent',{release_at:'2027-01-01T00:00:00Z'})}})})]}));
   assert.equal(futureOnly.games.length,0);
   assert.equal(D.normalize(snapshot([]),null,steamMap({'4358690':{status:'matched',twitch_game_id:'101',steam:steamGame()}})).games.length,0);
@@ -308,8 +311,9 @@ test('unmatched Steam releases stay pending with no fake Twitch rows or zero met
   assert.equal(d.games.length,1);
   assert.equal(d.games[0].game_name,'Console Game');
   assert.equal(d.games[0].steam_matches.length,0);
-  assert.equal(D.matches(d.games[0],'twitch_new'),true);
-  assert.equal(D.matches(d.games[0],'steam_recent'),false);
+  // Untracked, it is still a signal by IGDB's prediction, as 開台選題's search finds it.
+  assert.equal(D.matches(d.games[0],'signals'),true);
+  assert.equal(steamRecent(d.games[0]),false);
   assert.deepEqual(d.pending_steam.map(e=>e.steam.steam_appid),['4358690','4358691']);
   assert.ok(d.pending_steam.every(e=>!Object.hasOwn(e,'viewer_count')));
 });
@@ -344,8 +348,8 @@ test('verified Onimusha store identity appears on current, tracked and retained 
     assert.deepEqual(g.steam_matches,[]);
     assert.deepEqual(g.steam_store_links,[{steam_appid:'2638890',store_url:'https://store.steampowered.com/app/2638890/',igdb_id:'325602',checked_at:at,source:'twitch_igdb_external_steam_v1'}]);
     assert.deepEqual(D.steamStoreLinks(g),[{steam_appid:'2638890',store_url:'https://store.steampowered.com/app/2638890/'}]);
-    assert.equal(D.matches(g,'steam_recent'),false);
-    assert.deepEqual(D.select(d.games,{filter:'steam_recent'}),[]);
+    assert.equal(steamRecent(g),false);
+    assert.deepEqual(D.select(d.games.filter(steamRecent),{filter:'all'}),[]);
     assert.equal(D.select(d.games,{query:'２６３８８９０'}).length,1);
     assert.deepEqual(d.pending_steam,[]);
   }
@@ -391,7 +395,7 @@ test('public Steam metadata remains preferred and separate from identity-only li
   assert.equal(g.steam_matches[0].followers,12345);
   assert.deepEqual(g.steam_matches[0].tags,['Simulation','Adventure']);
   assert.equal(D.steamStoreLinks(g).length,1);
-  assert.equal(D.matches(g,'steam_recent'),false);
+  assert.equal(steamRecent(g),false);
 });
 
 test('a missing or nonmatched discovery never reuses injected or older identity links', () => {
@@ -417,11 +421,11 @@ test('fresh public catalog enriches a verified reverse identity before forward m
   assert.equal(g.steam_matches[0].followers,812);
   assert.deepEqual(g.steam_matches[0].tags,['Action']);
   assert.equal(g.steam_matches[0].tag_labels_zh_tw.Action,'動作');
-  assert.equal(g.is_steam_recent,false);
+  assert.equal(steamRecent(g),false);
   const originalFields=row=>Object.fromEntries(Object.entries(row).filter(([key])=>!['game_name','steam_matches'].includes(key)));
   assert.deepEqual(originalFields(g),originalFields(before.games[0]));
   for(const query of ['鬼武者','Onimusha: Way of the Sword','2638890','Action'])assert.equal(D.select(after.games,{query}).length,1,query);
-  assert.deepEqual(D.select(after.games,{filter:'steam_recent'}),[]);
+  assert.deepEqual(D.select(after.games.filter(steamRecent),{filter:'all'}),[]);
   assert.equal(after.games.length,before.games.length);
 });
 
@@ -433,7 +437,7 @@ test('released catalog metadata still localizes retained Twitch observations aft
   assert.equal(after.games[0].observation_status,'retained');
   assert.deepEqual(after.games[0].tracking,before.games[0].tracking);
   assert.deepEqual(after.games[0].active_tracking_sources,before.games[0].active_tracking_sources);
-  assert.equal(after.games[0].is_steam_recent,false);
+  assert.equal(steamRecent(after.games[0]),false);
 });
 
 test('catalog joins only confirmed reverse IDs or a matched forward AppID, without name guessing or overriding newer catalog metadata', () => {
@@ -493,7 +497,7 @@ test('catalog name enrichment preserves a verified forward release window and ke
   assert.equal(first.steam_matches[0].expires_at,'2026-10-02T16:00:00.000Z');
   assert.equal(first.steam_matches[0].release_date,'2026-09-03');
   assert.equal(first.steam_matches[0].release_time_utc,'2026-09-04T04:02:14Z');
-  assert.equal(first.is_steam_recent,false);
+  assert.equal(steamRecent(first),false);
 });
 
 test('newer canonical forward decisions cannot be overwritten by an older reverse identity or catalog proof', () => {
@@ -527,11 +531,11 @@ test('official IGDB website identity supplies an old Steam Chinese name and link
   assert.deepEqual(D.steamStoreLinks(g),[{steam_appid:'292030',store_url:'https://store.steampowered.com/app/292030/'}]);
   assert.equal(g.steam_identity_metadata[0].release_store_date,'2015-05-18');
   assert.equal(g.steam_identity_metadata[0].release_date_raw,'2015 年 5 月 18 日');
-  assert.equal(g.is_steam_recent,false);
+  assert.equal(steamRecent(g),false);
   assert.deepEqual(g.active_tracking_sources,before.games[0].active_tracking_sources);
   for(const key of ['game_id','igdb_id','viewer_count','streamer_count','filtered_audience','box_art_url','tracking','release_experiment'])assert.deepEqual(g[key],before.games[0][key],key);
   for(const query of ['巫師','Wild Hunt Remastered','292030'])assert.equal(D.select(after.games,{query,filter:'signals'}).length,1);
-  assert.deepEqual(D.select(after.games,{filter:'steam_recent'}),[]);
+  assert.deepEqual(D.select(after.games.filter(steamRecent),{filter:'all'}),[]);
 });
 
 test('related website identity rejects broken official IDs, unsafe URLs, stale proof and direct-method impersonation', () => {
@@ -547,12 +551,12 @@ test('related website identity rejects broken official IDs, unsafe URLs, stale p
 test('unverified identity-only Steam names cannot bypass type, content, provider or AppID screening', () => {
   const raw=websiteIdentity().steam_identity_metadata;
   const bad=[{steam_type:'dlc'},{sexual_content_screened:false},{content_descriptor_ids:[3]},{content_descriptor_ids:[4]},{content_descriptor_ids:['1']},{content_descriptor_ids:null},{provider:'Steam Store cc=US'},{steam_appid:'292031'},{store_url:'https://store.steampowered.com/app/292031/'},{checked_at:null},{checked_at:'2026-09-29T12:21:00Z'},{release_store_date:'2015-02-30'},{raw_release_date:{coming_soon:false,date:'2026 年 9 月 29 日'}},{display_name:''}];
-  for(const fields of bad){const proof=websiteIdentity({steam_identity_metadata:{...raw,...fields}}),g=D.normalize(snapshot([witcher()],{steam_discovery_state:relatedState(relatedEntry({related_steam_identity:proof}))})).games[0];assert.deepEqual(g.steam_store_links,[],JSON.stringify(fields));assert.equal(g.steam_identity_metadata.length,0,JSON.stringify(fields));assert.equal(g.game_name,'The Witcher 3: Wild Hunt Remastered');assert.deepEqual(g.steam_matches,[]);assert.equal(g.is_steam_recent,false);}
+  for(const fields of bad){const proof=websiteIdentity({steam_identity_metadata:{...raw,...fields}}),g=D.normalize(snapshot([witcher()],{steam_discovery_state:relatedState(relatedEntry({related_steam_identity:proof}))})).games[0];assert.deepEqual(g.steam_store_links,[],JSON.stringify(fields));assert.equal(g.steam_identity_metadata.length,0,JSON.stringify(fields));assert.equal(g.game_name,'The Witcher 3: Wild Hunt Remastered');assert.deepEqual(g.steam_matches,[]);assert.equal(steamRecent(g),false);}
   const ambiguous=websiteIdentity({steam_identity_metadata:{...raw,release_store_date:null,release_date_raw:'待宣布',raw_release_date:{coming_soon:true,date:'待宣布'}}});
   const g=D.normalize(snapshot([witcher()],{steam_discovery_state:relatedState(relatedEntry({related_steam_identity:ambiguous}))})).games[0];
   assert.equal(g.game_name,'巫師 3：狂獵');
   assert.equal(g.steam_identity_metadata[0].release_store_date,null);
-  assert.equal(g.is_steam_recent,false);
+  assert.equal(steamRecent(g),false);
 });
 
 test('missing Helix IGDB ID requires an exact official Twitch UID proof before direct Steam identity can be recovered', () => {
@@ -605,7 +609,7 @@ test('identity store date must be the exact parsed official literal and supports
   const metadata={...raw,content_descriptor_ids:[0,1,5],release_store_date:'2015-09-18',release_date_raw:'18 Sept. 2015',raw_release_date:{coming_soon:false,date:'18 Sept. 2015'}};
   const g=D.normalize(snapshot([witcher()],{steam_discovery_state:relatedState(relatedEntry({related_steam_identity:websiteIdentity({steam_identity_metadata:metadata})}))})).games[0];
   assert.equal(g.steam_identity_metadata[0].release_store_date,'2015-09-18');
-  assert.equal(g.is_steam_recent,false);
+  assert.equal(steamRecent(g),false);
 });
 
 test('related identity-only names and store links respect canonical forward conflicts and newer negative decisions', () => {
@@ -615,7 +619,7 @@ test('related identity-only names and store links respect canonical forward conf
     assert.deepEqual(g.steam_store_links,[],JSON.stringify(decision));
     assert.deepEqual(g.steam_identity_metadata,[]);
     assert.notEqual(g.game_name,'巫師 3：狂獵');
-    assert.equal(g.is_steam_recent,false);
+    assert.equal(steamRecent(g),false);
   }
   const g=D.normalize(payload,null,steamMap({'292030':{status:'unmatched',checked_at:'2026-09-29T12:19:00Z',steam}})).games[0];
   assert.equal(g.game_name,'巫師 3：狂獵');
@@ -633,5 +637,5 @@ test('a newer metadata-only identity refresh localizes the unchanged census with
   assert.equal(after.generated_at,before.generated_at);
   assert.equal(after.tracking_registry.updated_at,before.tracking_registry.updated_at);
   for(const key of ['viewer_count','streamer_count','filtered_audience','measurement_started_at','measurement_finished_at','tracking','active_tracking_sources','is_tracked','is_twitch_new','is_steam_recent','release_experiment'])assert.deepEqual(g[key],before.games[0][key],key);
-  assert.equal(g.is_steam_recent,false);
+  assert.equal(steamRecent(g),false);
 });

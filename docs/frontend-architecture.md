@@ -45,7 +45,7 @@ npm run test:browser
 
 build 執行型別檢查後產生 dist。publish:static 僅同步13個根目錄 HTML、assets/app 及 .nojekyll，不複製或覆寫根目錄 data；保留最近兩版 hashed assets 供已開啟頁面載入。將 source 及 generated files 一併提交。
 
-frontend-build.yml 對原始碼變更執行建置、來源規則與瀏覽器測試；PR檢查生成檔一致，main原始碼變更可自動提交新發布檔。資料收集器直接更新 data/** 時沿用目前 Pages 發布，不必重新編譯前端；既有 radar-insights 的 Pages rebuild 請求保持有效。
+frontend-build.yml 對原始碼變更執行建置、來源規則與瀏覽器測試；PR檢查生成檔一致，main原始碼變更可自動提交新發布檔。資料收集器直接更新 data/** 時沿用目前 Pages 發布，不必重新編譯前端；radar-insights 寫進資料庫，由每小時第 30 分的 Pages 發布帶上網站。
 
 測試同時保留原行為基準，直接對新的來源規則、FilterState、收藏狀態、storage 與詳情合併執行測試，並透過 built preview 檢查真實頁面。變更資料資格與日期政策需要更新對應來源規則測試；修改元件需要檢查手機布局、鍵盤操作與舊網址。
 

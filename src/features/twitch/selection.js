@@ -1,12 +1,7 @@
 import { SOURCES, DEFAULT_SORT, VIEWER_PRIORITY_THRESHOLD, VIEWER_SECONDARY_THRESHOLD, STREAMER_PRIORITY_THRESHOLD, count } from "./metrics.js";
+// 開台選題's search: "signals" (a game the radar tracks or that looks new), else every game.
 function matches(game, filter) {
   if (filter === "signals") return game.is_tracked || game.verification.status !== "not_new" && (game.verification.status === "new" || SOURCES.some(source => game.release_experiment[source].predicted_new === true));
-  if (filter === "twitch_new") return game.is_twitch_new || !game.tracking && game.verification.status !== "not_new" && (game.verification.status === "new" || SOURCES.some(source => game.release_experiment[source].predicted_new === true));
-  if (filter === "steam_recent") return game.is_steam_recent;
-  if (filter === "official") return game.verification.status === "new";
-  if (filter === "twitch") return game.release_experiment[SOURCES[0]].predicted_new === true;
-  if (filter === "igdb") return game.release_experiment[SOURCES[1]].predicted_new === true;
-  if (filter === "pending") return game.verification.status === "pending";
   return true;
 }
 function select(games, { query = "", filter = "all", sort = DEFAULT_SORT } = {}) {
