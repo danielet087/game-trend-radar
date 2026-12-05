@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consoleDemo, consoleDemos, consoleEarlyAccess, consoleEarlyAccesses } from '../src/domain/offers.mjs';
 import { playstationDemo, playstationEarlyPlay, playstationEarlyWindow, playstationReleaseAt } from '../src/features/detail/console-offers.js';
-import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyHeroText } from '../src/features/detail/store.js';
+import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyHeroText, earlyStartTitle, earlyStoreNames } from '../src/features/detail/store.js';
 import { demoSentence } from '../src/features/detail/early-ticker.js';
 
 // 進擊的巨人３ on the Taiwan PlayStation Store (2026-12-05, the owner): its DEMO went
@@ -61,4 +61,17 @@ test('the PS5 edition and demo speak as Steam\'s do, naming their store', () => 
     '進擊的巨人３：有 PS5 免費 Demo，現在就能玩，12/10（四）正式上市');
   assert.equal(playstationReleaseAt(game), releaseAt);
   assert.equal(playstationReleaseAt({ releases: [{ platform: 'PS5', official_release_time_utc: '2026-12-09T16:00:00Z' }] }), releaseAt);
+});
+
+test('one day of several stores names each, the earliest first', () => {
+  const ps5 = { startsAt, releaseAt, lead: '3 天', edition: '數位豪華版', platform: 'PS5' };
+  const steam = { startsAt: Date.parse('2026-12-07T01:00:00Z'), releaseAt: Date.parse('2026-12-10T01:00:00Z'), lead: '3 天',
+    edition: '數位豪華版', platform: 'Steam' };
+  const both = { ...ps5, from: '2026-12-10', stores: [ps5, steam] };
+  assert.equal(earlyStoreNames(both), 'Steam、PS5');
+  assert.equal(earlyDayDetail(both), '買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 3 天；買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天');
+  assert.equal(earlyStartTitle(both, '台灣時間 00:00'), '提前玩開始（台灣時間 PS5 00:00、Steam 09:00）');
+  // One store: as before.
+  assert.equal(earlyStoreNames(steam), 'Steam');
+  assert.equal(earlyStartTitle({ ...steam, platform: undefined }, '台灣時間 09:00'), 'Steam 提前玩開始（台灣時間 09:00）');
 });

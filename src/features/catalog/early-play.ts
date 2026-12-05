@@ -14,8 +14,11 @@ import type { CatalogAPI, CatalogGame } from './types';
 /** `platform`: the store, Steam unless a console's (PS5, 2026-12-05). */
 export interface EarlyWindow { startsAt: number; releaseAt: number; lead: string; edition: string; platform?: string }
 export interface EarlyPlayInfo extends EarlyWindow { open: boolean }
-/** A Steam version moved to the day its edition opens: the window and the day it left. */
-export interface EarlyEvent extends EarlyWindow { from: string }
+/**
+ * A version moved to the day its edition opens: the window (the earliest store's)
+ * and the day it left; `stores`, when several stores open early that day.
+ */
+export interface EarlyEvent extends EarlyWindow { from: string; stores?: EarlyWindow[] }
 
 /** The Steam game a catalog entry is: its own appid, or a console game's Steam version. */
 const steamIdOf = (game: CatalogGame) => Number(game.source === 'nintendo' ? game.steamAppid : game.appid);
@@ -53,23 +56,35 @@ export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAP
  */
 export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
   if (!document) return games;
-  // One version moved to its early day; the others keep theirs.
-  const move = (game: CatalogGame, code: 'Steam' | 'PS5', span: EarlyWindow | null): CatalogGame[] => {
-    const platforms = game.releasePlatforms || [];
-    const day: string = span ? D.todayInTaipei(new Date(span.startsAt)) : '';
-    if (!span || !platforms.includes(code) || !(day < game.date)) return [game];
-    const rows = (game.dateReleases || []) as any[];
-    const moved: CatalogGame = { ...game, key: `${D.gameKey(game)}~early${code === 'Steam' ? '' : `-${code.toLowerCase()}`}`,
-      date: day, linkDate: game.date, releasePlatforms: [code], dateReleases: rows.filter(row => row?.platform === code),
-      early: { ...span, from: game.date } as EarlyEvent };
-    if (platforms.length === 1) return [moved];
-    return [moved, { ...game, releasePlatforms: platforms.filter(other => other !== code), dateReleases: rows.filter(row => row?.platform !== code) }];
-  };
   return games.flatMap(game => {
-    const found = (game.releasePlatforms || []).includes('Steam') ? steamAccess(document, game, D) : null;
-    const steam = move(game, 'Steam', found ? earlyWindow(found.access, found.releaseAt, found.names) : null);
-    // The PS5 version of what is left moves to the day its edition opens (2026-12-05).
-    return steam.flatMap(entry => (entry as { early?: EarlyEvent }).early ? [entry] : move(entry, 'PS5', playstationEarlyWindow(entry)));
+    const platforms = game.releasePlatforms || [];
+    const found = platforms.includes('Steam') ? steamAccess(document, game, D) : null;
+    // Each store's edition that opens before this day: Steam's, and the PS5 one's (2026-12-05).
+    const windows: EarlyWindow[] = ([
+      ['Steam', found ? earlyWindow(found.access, found.releaseAt, found.names) as EarlyWindow | null : null],
+      ['PS5', platforms.includes('PS5') ? playstationEarlyWindow(game) as EarlyWindow | null : null],
+    ] as const).flatMap(([code, span]) => span && platforms.includes(code) && D.todayInTaipei(new Date(span.startsAt)) < game.date
+      ? [{ ...span, platform: code }] : []);
+    if (!windows.length) return [game];
+    // Stores opening the same Taiwan day are one event there (the owner, 12-05: 進擊的巨人３
+    // was two cards on 12/07), at the earliest store's hour; the other versions keep their day.
+    const rows = (game.dateReleases || []) as any[];
+    const days = new Map<string, EarlyWindow[]>();
+    for (const span of windows) {
+      const day: string = D.todayInTaipei(new Date(span.startsAt));
+      days.set(day, [...(days.get(day) || []), span]);
+    }
+    const moved = [...days].map(([day, spans]) => {
+      const codes = spans.map(span => span.platform as string);
+      const opening = [...spans].sort((a, b) => a.startsAt - b.startsAt);
+      const suffix = codes.length === 1 && codes[0] === 'Steam' ? '' : `-${codes.join('-').toLowerCase()}`;
+      return { ...game, key: `${D.gameKey(game)}~early${suffix}`, date: day, linkDate: game.date,
+        releasePlatforms: codes, dateReleases: rows.filter(row => codes.includes(row?.platform)),
+        early: { ...opening[0], from: game.date, ...(opening.length > 1 ? { stores: opening } : {}) } as EarlyEvent } as CatalogGame;
+    });
+    const rest = platforms.filter(code => !windows.some(span => span.platform === code));
+    return rest.length
+      ? [...moved, { ...game, releasePlatforms: rest, dateReleases: rows.filter(row => rest.includes(row?.platform)) }] : moved;
   });
 }
 
