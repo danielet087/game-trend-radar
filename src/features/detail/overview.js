@@ -3,12 +3,16 @@ import { deckText, ratingText } from './store.js';
 
 const PLAY_MODE_TAGS = new Set(['singleplayer', 'multiplayer']);
 
+// 遊玩方式 in three words (the owner, 2026-12-06): 大型多人 on every platform when any
+// source calls the game an MMO; otherwise the platform's 單人 or 多人, written
+// 「單人、多人」 when any source lists a single-player mode too.
 export function playModes(game) {
+  const known = Object.values(game.platformMultiplayer || {}).filter(Boolean);
+  const mmo = known.some(mode => mode.mmo), alone = known.some(mode => mode.singleMode);
   return (game.platforms || []).flatMap(platform => {
     const mode = game.platformMultiplayer?.[platform];
-    if (!mode || mode.status === 'unknown') return [];
-    const text = mode.status === 'single' ? '單人'
-      : mode.modes?.length && (mode.source === 'Steam' || mode.scope === 'game') ? mode.modes.join('、') : '多人';
+    if (!mode || (mode.status === 'unknown' && !mmo)) return [];
+    const text = mmo ? '大型多人' : mode.status === 'single' ? '單人' : alone ? '單人、多人' : '多人';
     // A store's own counts carry its product page (storeMultiplayer).
     return [{ platform, text, source: mode.source, ...(mode.url && mode.players ? { url: mode.url, players: mode.players } : {}) }];
   });

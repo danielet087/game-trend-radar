@@ -107,7 +107,38 @@ test('overview highlights TAGs beyond genres and reports verified play modes', (
   assert.deepEqual(playModes({ platforms: ['NS2', 'PS5'], platformMultiplayer: {
     NS2: { status: 'multiplayer', source: 'IGDB', scope: 'game', modes: ['多人', '合作'] },
     PS5: { status: 'unknown', source: 'IGDB', scope: 'game', modes: [] } } }),
-  [{ platform: 'NS2', text: '多人、合作', source: 'IGDB' }]);
+  [{ platform: 'NS2', text: '多人', source: 'IGDB' }]);
+});
+
+// 2026-12-06, the owner: three words only — 單人, 多人 (「單人、多人」 when the game
+// also plays alone) and 大型多人 — with the game's traits from any source.
+test('play modes are 單人, 多人 or 單人、多人, and 大型多人 on every platform of an MMO', () => {
+  const words = platformMultiplayer => playModes({ platforms: Object.keys(platformMultiplayer), platformMultiplayer })
+    .map(mode => `${mode.platform}=${mode.text}`);
+  // A single-player mode from Steam's category 2 makes the consoles' 多人 「單人、多人」 too.
+  assert.deepEqual(words({ Steam: { status: 'multiplayer', source: 'Steam', modes: ['多人', '合作'], singleMode: true },
+    NS2: { status: 'multiplayer', source: 'Nintendo 日本 eShop', modes: [] },
+    PS5: { status: 'single', source: 'PlayStation Store 台灣', modes: [] },
+    NS: { status: 'unknown', source: 'IGDB', modes: [] } }), ['Steam=單人、多人', 'NS2=單人、多人', 'PS5=單人']);
+  assert.deepEqual(words({ NS2: { status: 'multiplayer', source: 'IGDB', modes: ['多人'] } }), ['NS2=多人']);
+  // Any source calling it an MMO: every platform, even one with no other answer.
+  assert.deepEqual(words({ Steam: { status: 'multiplayer', source: 'Steam', modes: ['大型多人'], mmo: true, singleMode: true },
+    NS: { status: 'single', source: 'IGDB', modes: [] }, NS2: { status: 'unknown', source: 'IGDB', modes: [] } }),
+  ['Steam=大型多人', 'NS=大型多人', 'NS2=大型多人']);
+});
+
+test("Steam's and IGDB's traits ride on each platform and survive merging", async () => {
+  const { steamMultiplayer, nativeMultiplayer, mergeMultiplayerEvidence } = await import('../src/domain/multiplayer.mjs');
+  const steam = steamMultiplayer({ categories_source: 'Steam Store appdetails cc=TW categories',
+    categories_checked_at: '2026-12-05T00:00:00Z', categories: [{ id: 2 }, { id: 1 }, { id: 20 }] });
+  assert.deepEqual([steam.status, steam.mmo, steam.singleMode, steam.modes], ['multiplayer', true, true, ['多人', '大型多人']]);
+  const native = nativeMultiplayer({ game_modes: [{ id: 1, name: 'Single player' }, { id: 5, name: 'Massively Multiplayer Online (MMO)' }],
+    multiplayer_modes: [] }, ['NS2']);
+  assert.deepEqual([native.NS2.mmo, native.NS2.singleMode, native.NS2.modes], [true, true, ['大型多人']]);
+  // Rows that disagree leave the platform unknown, but the game's traits stay.
+  const merged = mergeMultiplayerEvidence([{ platformMultiplayer: { NS: { status: 'single', singleMode: true } } },
+    { platformMultiplayer: { NS: { status: 'multiplayer', modes: ['多人'], mmo: true } } }], 'NS');
+  assert.deepEqual([merged.status, merged.mmo, merged.singleMode], ['unknown', true, true]);
 });
 
 test('store facts keep only valid price, CSRR rating and Steam Deck values for the requested game', () => {

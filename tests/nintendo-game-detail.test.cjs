@@ -677,7 +677,8 @@ test('a store-listed play mode names its store and counts; the language column i
       source: 'Nintendo 日本 eShop', source_url: japan, checked_at: '2026-10-04T05:00:00Z' } } });
   const { elements: e } = await display('?appid=632950', payload, steamCatalog());
   const ns2 = versionRow(e, 'NS2');
-  assert.equal(versionCell(ns2, 'modes').textContent, '多人');
+  // IGDB lists a single-player mode too (2026-12-06: 「單人、多人」).
+  assert.equal(versionCell(ns2, 'modes').textContent, '單人、多人');
   assert.equal(versionCell(ns2, 'languages').dataset.label, '語言');
   assert.equal(sourceNote(e, 'Nintendo Switch 2 版遊玩方式：').textContent,
     'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
@@ -713,7 +714,8 @@ test('a version names Chinese and English only and calls any other list 其他�
     languages: { tchinese: true, schinese: true, english: true, chinese: true },
     supported_languages: [{ code: 'ja', name: '日文' }, { code: 'en', name: '英文' }, { code: 'ko', name: '韓文' },
       { code: 'zh-Hans', name: '簡體中文' }, { code: 'zh-Hant', name: '繁體中文' }] });
-  for (const [row, chips] of [[complete, ['其他語言']], [partial, ['其他語言（中文待確認）']], [scripts, ['繁中', '簡中']]]) {
+  // Complete or partial, a list without Chinese or English is 「其他語言」 (2026-12-06).
+  for (const [row, chips] of [[complete, ['其他語言']], [partial, ['其他語言']], [scripts, ['繁中', '簡中']]]) {
     const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
     assert.deepEqual(languageChips(versionRow(e, 'NS2')), chips);
     assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /種語言|日文|韓文/);
@@ -723,6 +725,24 @@ test('a version names Chinese and English only and calls any other list 其他�
   const { elements: steam } = await display('?appid=632950', null, catalog);
   assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['其他語言']);
   assert.match(sourceText(steam), /Steam 版語言：Steam 商店未標示支援繁中、簡中或英文/);
+});
+
+// 2026-12-06, the owner (SOMBRAS): no Chinese but English is 「英文」, from a complete or a partial list.
+test('a version without Chinese but with English says 英文 whether its list is complete or partial', async () => {
+  const english = [{ code: 'en', name: '英文' }, { code: 'ja', name: '日文' }];
+  const complete = languageSupport({ supported_languages: english,
+    languages: { tchinese: false, schinese: false, english: true, chinese: false } });
+  const partial = languageSupport({ status: 'partial', complete: false, supported_languages: english,
+    languages: { tchinese: null, schinese: null, english: true, chinese: null } });
+  for (const row of [complete, partial]) {
+    const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
+    assert.deepEqual(languageChips(versionRow(e, 'NS2')), ['英文']);
+  }
+  const catalog = steamCatalog();
+  catalog.games[0].language_support = { tchinese: false, schinese: false, english: true };
+  const { elements: steam } = await display('?appid=632950', null, catalog);
+  assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['英文']);
+  assert.match(sourceText(steam), /Steam 版語言：Steam 商店未標示支援繁中或簡中，但有支援英文。/);
 });
 
 test('separate NS and NS2 versions retain platform-specific official language sources', async () => {
