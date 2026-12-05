@@ -1,6 +1,7 @@
 // Verified player-mode evidence, scoped to the actual platform or game.
 import { awareTime } from './dates.mjs';
 import { nativePlatformIDs } from './constants.mjs';
+import { playstationProduct } from './storefronts.mjs';
 
 export const steamMultiplayerCategories = new Map([
   [1, "多人"], [9, "合作"], [20, "大型多人線上"], [24, "共用／分割螢幕"],
@@ -31,6 +32,20 @@ export function steamMultiplayer(record) {
     source: "Steam", scope: "platform", modes };
 }
 
+// The PS5 version's play mode as its Taiwan PlayStation Store product lists it
+// (players on the console and online; the owner, 2026-12-05: Coral Island's PS5
+// version shows 「多人」 though IGDB lists single player only). It comes first.
+export function storeMultiplayer(raw, platform) {
+  const row = raw?.platform_play_modes?.[platform];
+  const count = value => value === null || (Number.isSafeInteger(value) && value >= 1 && value <= 99);
+  if (platform !== "PS5" || !row || !["multiplayer", "single"].includes(row.status) ||
+    row.source !== "PlayStation Store 台灣" || !playstationProduct(row.source_url, "taiwan") ||
+    awareTime(row.checked_at) === null || !count(row.local_players) || !count(row.online_players)) return null;
+  const many = (row.local_players || 0) > 1 || (row.online_players || 0) > 1;
+  if ((row.status === "multiplayer") !== many || (row.status === "single" && row.local_players !== 1)) return null;
+  return { status: row.status, source: row.source, scope: "platform", modes: [] };
+}
+
 export function nativeMultiplayer(raw, platforms) {
   const rows = (Array.isArray(raw.game_modes) ? raw.game_modes : [])
     .filter(row => Number.isSafeInteger(row?.id) && row.id > 0);
@@ -39,6 +54,8 @@ export function nativeMultiplayer(raw, platforms) {
   const general = { status: modes.length ? "multiplayer" : single ? "single" : "unknown",
     source: "IGDB", scope: "game", modes };
   return Object.fromEntries(platforms.map(platform => {
+    const store = storeMultiplayer(raw, platform);
+    if (store) return [platform, store];
     const rows = (Array.isArray(raw.multiplayer_modes) ? raw.multiplayer_modes : [])
       .filter(row => Number.isSafeInteger(row?.platform?.id) && row.platform.id === nativePlatformIDs[platform]);
     if (!rows.length) return [platform, { ...general }];

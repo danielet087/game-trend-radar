@@ -47,12 +47,15 @@ export function platformURL(value, platform, region = null) {
 }
 
 // The store a console version's link opens: the Taiwan PlayStation Store, the
-// Hong Kong Nintendo eShop (Taiwan has no eShop of its own), or an official site.
+// Hong Kong Nintendo eShop (Taiwan has no eShop of its own), Nintendo Japan's
+// eShop when neither Taiwan nor Hong Kong sells it (2026-12-05), or an official site.
 export function storeLabel(url, platform) {
   let parsed;
   try { parsed = new URL(url); } catch { return ""; }
   if (platform === "PS5") return parsed.hostname === "store.playstation.com" ? "PlayStation 商店" : "PlayStation 官網";
   if (!["NS", "NS2"].includes(platform)) return "";
+  if (parsed.hostname === "store-jp.nintendo.com" && /^\/item\/software\/D7001\d{10}$/.test(parsed.pathname))
+    return "任天堂 eShop（日本）";
   return parsed.hostname === "ec.nintendo.com" && parsed.pathname.startsWith("/HK/") ? "任天堂 eShop（香港）" : "Nintendo 官網";
 }
 

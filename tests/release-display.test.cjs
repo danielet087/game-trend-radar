@@ -194,3 +194,24 @@ test("Nintendo Japan's eShop page is a language source for Japan only", () => {
   assert.equal(support.status, 'confirmed');
   assert.deepEqual(support.languageBadges.map(badge => badge.label), ['支援簡中']);
 });
+
+// 2026-12-05, the owner (Coral Island): 「任天堂 eShop（日本）」 and a PS5 「多人」 from the Taiwan store.
+test("a Japan eShop link is labelled Japan's, and the PS5 store's play mode comes first", () => {
+  const { nativeMultiplayer } = require('../src/domain/multiplayer.mjs');
+  assert.equal(D.storeLabel('https://store-jp.nintendo.com/item/software/D70010000128617', 'NS2'), '任天堂 eShop（日本）');
+  assert.equal(D.storeLabel('https://store-jp.nintendo.com/list/software/', 'NS2'), 'Nintendo 官網');
+  assert.equal(D.storeLabel('https://ec.nintendo.com/HK/zh/titles/70010000112022', 'NS'), '任天堂 eShop（香港）');
+  const url = 'https://store.playstation.com/zh-hant-tw/product/UP3864-PPSA17225_00-CORALISLANDPS5NA';
+  const raw = { game_modes: [{ id: 1, name: 'Single player' }], multiplayer_modes: [],
+    platform_play_modes: { PS5: { status: 'multiplayer', local_players: 1, online_players: 4,
+      source: 'PlayStation Store 台灣', source_url: url, checked_at: '2026-12-05T15:20:00Z' } } };
+  assert.deepEqual(nativeMultiplayer(raw, ['PS5', 'NS2']), {
+    PS5: { status: 'multiplayer', source: 'PlayStation Store 台灣', scope: 'platform', modes: [] },
+    NS2: { status: 'single', source: 'IGDB', scope: 'game', modes: [] } });
+  // A row that does not add up, or not from the Taiwan store: IGDB's.
+  for (const change of [{ status: 'single' }, { local_players: 0 }, { source_url: url.replace('zh-hant-tw', 'en-us') },
+    { source: 'IGDB' }, { checked_at: 'yesterday' }]) {
+    const odd = { ...raw, platform_play_modes: { PS5: { ...raw.platform_play_modes.PS5, ...change } } };
+    assert.equal(nativeMultiplayer(odd, ['PS5']).PS5.source, 'IGDB', JSON.stringify(change));
+  }
+});
