@@ -78,6 +78,22 @@ export function nintendoLanguageURL(value, region = null) {
   } catch { return ""; }
 }
 
+// Nintendo Japan's own release day (2026-12-05): the product's Japan eShop
+// page, or Nintendo Japan's schedule for a game the eShop does not list yet.
+export function nintendoJapanDateURL(value) {
+  if (typeof value !== "string" || value.length > 2000) return "";
+  try {
+    const url = new URL(value);
+    const rawPath = /^https:\/\/[^/?#]+([^?#]*)/i.exec(value)?.[1] || "";
+    const decodedPath = decodeURIComponent(rawPath);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash || url.search ||
+      /^https:\/\/[^/?#]+:[0-9]+(?:[/?#]|$)/i.test(value) || decodedPath.includes("\\") ||
+      decodedPath.split("/").some(part => [".", ".."].includes(part))) return "";
+    return (url.hostname === "store-jp.nintendo.com" && /^\/item\/software\/D7001\d{10}$/.test(url.pathname) ||
+      url.hostname === "www.nintendo.com" && url.pathname === "/jp/schedule/") ? url.href : "";
+  } catch { return ""; }
+}
+
 export function nintendoHongKongDateURL(value) {
   if (typeof value !== "string" || value.length > 2000) return "";
   try {

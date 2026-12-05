@@ -28,10 +28,14 @@ export function createReleasePolicy({ D, isNativeConsole }) {
     row?.source === "official_registry" && row.region === "hong_kong" &&
     row.timezone_status === "hong_kong_official_date" && D.nativeReleaseAudited?.(row) === true;
   const nativeOfficialRelease = (row) => taiwanOfficialRelease(row) || hongKongOfficialRelease(row);
+  // Nintendo Japan's day while Taiwan's is unknown: Japan's calendar day, no clock.
+  const japanOfficialRelease = (row) => ["NS", "NS2"].includes(row?.platform) &&
+    row?.source === "official_registry" && row.region === "japan" &&
+    row.timezone_status === "japan_official_date" && D.nativeReleaseAudited?.(row) === true;
   const unifiedIGDBRelease = (row) => row?.source === "IGDB" &&
     ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(row.date_basis) && D.nativeReleaseAudited?.(row) === true;
   const officialReleasePriority = (row) => unifiedIGDBRelease(row) ? 3
-    : taiwanOfficialRelease(row) ? 2 : hongKongOfficialRelease(row) ? 1 : 0;
+    : taiwanOfficialRelease(row) ? 2 : hongKongOfficialRelease(row) || japanOfficialRelease(row) ? 1 : 0;
   function officialReleaseClock(row) {
     if (!nativeOfficialRelease(row)) return null;
     const instant = D.officialTaiwanReleaseTime?.(row);
@@ -43,6 +47,7 @@ export function createReleasePolicy({ D, isNativeConsole }) {
   }
   function releaseSourceName(row) {
     if (unifiedIGDBRelease(row)) return "IGDB 平台發售資料";
+    if (japanOfficialRelease(row)) return String(row.official_source_name).slice(0, 120);
     if (nativeOfficialRelease(row)) return String(row.official_source_name ||
       (hongKongOfficialRelease(row) ? "Nintendo 香港" : "台灣官方發售資料")).slice(0, 120);
     const sourceURL = publicSourceURL(row?.source);
@@ -56,6 +61,11 @@ export function createReleasePolicy({ D, isNativeConsole }) {
       const original = row.source_date !== row.date
         ? `原始 IGDB 日期為 ${row.source_date.replaceAll("-", "/")}，換算後為 ${row.date.replaceAll("-", "/")}。` : "";
       return `依 IGDB ${regionLabel(row.region)}發售資料換算為台灣時區（Asia/Taipei／UTC+8）的日期。${original}此處只顯示日期；IGDB 時間戳不視為實際解鎖時間，也不表示台灣官方已確認上市日。`;
+    }
+    if (japanOfficialRelease(row)) {
+      const original = D.validDate(row.source_date) && row.source_date !== row.date
+        ? `原始 IGDB 日期為 ${row.source_date.replaceAll("-", "/")}，已依日本官方日期修正。` : "";
+      return `依任天堂日本公布的發售日（日本的日期）顯示；台灣官方上市日尚未確認，公布後會改用台灣日期。日本的開賣時間不換算成台灣時間。${original}`;
     }
     if (hongKongOfficialRelease(row)) {
       const original = D.validDate(row.source_date) && row.source_date !== row.date
@@ -99,7 +109,7 @@ export function createReleasePolicy({ D, isNativeConsole }) {
       source: game.dateSource || (platform === "Steam" ? "Steam" : "IGDB") }] : [];
   }
   return { nativePlatforms, releasePlatformOrder, regionLabel, regionDateLabel, publicSourceURL,
-    taiwanOfficialRelease, hongKongOfficialRelease, nativeOfficialRelease,
+    taiwanOfficialRelease, hongKongOfficialRelease, nativeOfficialRelease, japanOfficialRelease,
     unifiedIGDBRelease, officialReleasePriority, officialReleaseClock,
     releaseSourceName, releaseDateNote, detailReleaseRows };
 }

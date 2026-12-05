@@ -180,6 +180,49 @@ test('Hong Kong proof accepts only official regional Nintendo paths and a comple
   assert.deepEqual(D.nintendoGames(ps5), []);
 });
 
+const japanRelease = (changes = {}) => ({ ...auditedIGDB, date: '2026-10-09', region: 'japan',
+  source: 'official_registry', date_basis: 'japan_official_calendar_day',
+  timezone_status: 'japan_official_date', taiwan_release_confirmed: false,
+  official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770',
+  official_source_name: 'Nintendo 日本 eShop', official_verified_at: '2026-10-04T15:00:00Z', ...changes });
+
+test('Nintendo Japan days need their own complete proof and keep Japan as their region', () => {
+  for (const platform of ['NS', 'NS2']) for (const official_source_url of [
+    'https://store-jp.nintendo.com/item/software/D70010000101770', 'https://www.nintendo.com/jp/schedule/']) {
+    const native = payload(japanRelease({ platform, official_source_url }));
+    native.games[0].platforms = [{ id: platform === 'NS' ? 130 : 508, code: platform }];
+    const [game] = D.nintendoGames(native);
+    assert.equal(game.date, '2026-10-09');
+    assert.equal(game.dateRegion, 'japan');
+    assert.equal(game.releases[0].taiwan_release_confirmed, false);
+  }
+  for (const changes of [{ region: 'taiwan' }, { region: 'hong_kong' }, { taiwan_release_confirmed: true },
+    { taiwan_release_confirmed: undefined }, { official_verified_at: null },
+    { official_verified_at: '2026-10-04T15:00:00' }, { official_source_name: '' },
+    { date_basis: 'hong_kong_official_calendar_day' }, { source: 'IGDB' }, { timezone_status: undefined },
+    { time_zone: 'Asia/Tokyo' }, { official_release_time_utc: '2026-10-08T15:00:00Z' },
+    { official_product_id: '70010000101770' }, { official_concept_id: '10015979' },
+    { source_timestamp: true }, { source_timestamp: 1791493200 },
+    ...['https://store-jp.nintendo.com/item/software/D70050000075707',
+      'https://store-jp.nintendo.com/item/software/D7001000010177',
+      'https://store-jp.nintendo.com/item/software/70010000101770',
+      'https://store-jp.nintendo.com/item/software/D70010000101770?x=1',
+      'https://store-jp.nintendo.com/item/software/D70010000101770#top',
+      'https://store-jp.nintendo.com:8443/item/software/D70010000101770',
+      'https://store-jp.nintendo.com:443/item/software/D70010000101770',
+      'http://store-jp.nintendo.com/item/software/D70010000101770',
+      'https://user:pass@store-jp.nintendo.com/item/software/D70010000101770',
+      'https://store-jp.nintendo.com.evil.example/item/software/D70010000101770',
+      'https://www.nintendo.com/jp/', 'https://www.nintendo.com/jp/schedule/index.html',
+      'https://www.nintendo.com/jp/../tw/schedule/', 'https://www.nintendo.com/jp/%2e%2e/tw/schedule/',
+      'https://www.nintendo.com/hk/schedule', 'https://www.nintendo.com/tw/schedule/',
+      'https://ec.nintendo.com/JP/ja/titles/70010000101770'].map(official_source_url => ({ official_source_url }))])
+    assert.deepEqual(D.nintendoGames(payload(japanRelease(changes))), [], JSON.stringify(changes));
+  const ps5 = payload(japanRelease({ platform: 'PS5' }));
+  ps5.games[0].platforms = [{ id: 167, code: 'PS5' }];
+  assert.deepEqual(D.nintendoGames(ps5), []);
+});
+
 test('Nintendo regional official preference chooses Taiwan before Hong Kong before IGDB', () => {
   const native = payload(hongKongRelease());
   native.games[0].releases.push({ date: '2026-10-08', platform: 'NS2', precision: 'day', region: 'worldwide',
@@ -192,6 +235,19 @@ test('Nintendo regional official preference chooses Taiwan before Hong Kong befo
   assert.equal(game.date, '2026-10-10');
   assert.equal(game.releases.length, 1);
   assert.equal(game.releases[0].source_date, '2026-10-08');
+});
+
+test('Nintendo Japan days come before IGDB days and after a Taiwan day', () => {
+  const native = payload(japanRelease());
+  native.games[0].releases.push({ date: '2026-10-08', platform: 'NS2', precision: 'day', region: 'worldwide',
+    source: 'IGDB', ...auditedIGDB });
+  assert.deepEqual(D.nintendoGames(native).map(game => game.date), ['2026-10-09']);
+  native.games[0].releases.push({ ...japanRelease(), platform: 'NS2', precision: 'day', date: '2026-10-10', region: 'taiwan',
+    date_basis: 'taiwan_official_calendar_day', timezone_status: 'taiwan_official_date', taiwan_release_confirmed: true,
+    official_source_url: 'https://www.nintendo.com/tw/schedule/', official_source_name: 'Nintendo 台灣' });
+  const [game] = D.nintendoGames(native);
+  assert.equal(game.date, '2026-10-10');
+  assert.equal(game.releases.length, 1);
 });
 
 test('Hong Kong actual release timestamps must agree with the Taipei day while date-only evidence has no clock', () => {

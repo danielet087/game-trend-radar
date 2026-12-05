@@ -44,7 +44,7 @@ const checkedDay = value => {
 export function createDetailVersions(ctx, policy) {
   const { $, node, D, today } = ctx;
   const { nativePlatforms, regionLabel, regionDateLabel, publicSourceURL, officialReleaseClock, unifiedIGDBRelease,
-    taiwanOfficialRelease, hongKongOfficialRelease, nativeOfficialRelease, releaseSourceName,
+    taiwanOfficialRelease, hongKongOfficialRelease, japanOfficialRelease, nativeOfficialRelease, releaseSourceName,
     releaseDateNote, detailReleaseRows } = policy;
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
@@ -63,6 +63,7 @@ export function createDetailVersions(ctx, policy) {
     if (unifiedIGDBRelease(row)) return `${regionDateLabel(row.region)}・台灣待確認`;
     if (taiwanOfficialRelease(row)) return '台灣官方';
     if (hongKongOfficialRelease(row)) return '香港官方';
+    if (japanOfficialRelease(row)) return '日本官方・台灣待確認';
     return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
   }
 
@@ -252,7 +253,8 @@ export function createDetailVersions(ctx, policy) {
         continue;
       }
       for (const row of rows) {
-        const sourceURL = nativeOfficialRelease(row) ? publicSourceURL(row.official_source_url) : publicSourceURL(row.source);
+        const sourceURL = nativeOfficialRelease(row) || japanOfficialRelease(row)
+          ? publicSourceURL(row.official_source_url) : publicSourceURL(row.source);
         const name = releaseSourceName(row), note = releaseDateNote(row);
         add(`date:${name}|${sourceURL}|${note}`, [code], platforms => [prefix(platforms, '發售日'), '來源 ',
           sourceURL ? link(name, sourceURL) : name, `。${note}`]);

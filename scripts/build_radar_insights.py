@@ -53,7 +53,7 @@ NINTENDO_OFFICIAL_DATE_DOMAINS = {"nintendo.com", "nintendo.com.hk", "nintendo.c
                                   "sega.com", "konami.com", "playtombraider.com"}
 PS5_PRODUCT_ID = r"[A-Z]{2}[0-9]{4}-[A-Z0-9]{9}_[A-Z0-9]{2}-[A-Z0-9]{16}"
 ACTIVITY_REASONS = {
-    "steam_daily_search", "twitch_rankings", "igdb_update", "taiwan_official",
+    "steam_daily_search", "twitch_rankings", "igdb_update", "taiwan_official", "japan_official",
     "steam_official_verification", "steam_metadata_refresh", "steam_catalog_sync",
     "steam_recent_release", "steam_store", "legacy_unrecorded",
 }
@@ -216,6 +216,24 @@ def hong_kong_official_nintendo_date_url(value):
         return False
 
 
+def japan_official_nintendo_date_url(value):
+    """Nintendo Japan's day (2026-12-05): its Japan eShop product page, or its schedule."""
+    if not isinstance(value, str) or not 0 < len(value) <= 2000:
+        return False
+    try:
+        url = urlsplit(value)
+        decoded_path = unquote(url.path)
+        if (url.scheme != "https" or url.username or url.password or url.port is not None
+                or url.query or url.fragment or "\\" in decoded_path
+                or any(part in {".", ".."} for part in decoded_path.split("/"))):
+            return False
+        return ((url.hostname == "store-jp.nintendo.com"
+                 and re.fullmatch(r"/item/software/D7001[0-9]{10}", url.path) is not None)
+                or (url.hostname == "www.nintendo.com" and url.path == "/jp/schedule/"))
+    except ValueError:
+        return False
+
+
 def accepted_nintendo_release_source(release):
     """Validate a displayed Taipei date; IGDB timestamps are not unlock-time proof."""
     source, status = release.get("source"), release.get("timezone_status")
@@ -262,6 +280,18 @@ def accepted_nintendo_release_source(release):
                 and source_day == release["date"])
     if source == "official_registry":
         name = release.get("official_source_name")
+        if status == "japan_official_date":
+            # Nintendo Japan's calendar day while Taiwan's is unknown; its
+            # midnight opening is not converted to a Taiwan time.
+            return (release.get("platform") in NINTENDO_PLATFORMS and day(release.get("date"))
+                    and release.get("region") == "japan"
+                    and release.get("date_basis") == "japan_official_calendar_day"
+                    and release.get("taiwan_release_confirmed") is False
+                    and isinstance(name, str) and bool(name.strip())
+                    and bool(stamp(release.get("official_verified_at")))
+                    and japan_official_nintendo_date_url(release.get("official_source_url"))
+                    and all(release.get(field) is None for field in
+                            ("official_release_time_utc", "official_product_id", "official_concept_id")))
         if status == "hong_kong_official_date":
             official_time = release.get("official_release_time_utc")
             instant = stamp(official_time) if official_time is not None else None
@@ -512,6 +542,7 @@ def merge_nintendo(state, catalog, now, receipt=None):
             raise ValueError("Conflicting IGDB catalogs share a source timestamp")
     at = nintendo_event_time(instant, receipt, now, source=catalog["source"]).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     records = state.setdefault("nintendo_records", {})
+    switched = japan_switches(catalog)
     observed_on = instant.astimezone(TAIPEI).date()
     observed_stamp = instant.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     for record in records.values():
@@ -529,6 +560,10 @@ def merge_nintendo(state, catalog, now, receipt=None):
         for platform, release in row["releases"].items():
             old = prior["release_dates"].get(platform)
             kind = "added" if first else "platform_added" if old is None else "release_date" if old != release else None
+            # A version moving from IGDB's day to Nintendo Japan's (2026-12-05)
+            # has a better source for the same day, not news.
+            if kind == "release_date" and switched.get((key, platform)) == old:
+                kind = None
             if kind:
                 changes.setdefault((kind, release, old), []).append(platform)
         prior.update(name=row["name"], active=True, current_releases=row["releases"])
@@ -555,8 +590,23 @@ def merge_nintendo(state, catalog, now, receipt=None):
     state["nintendo_hypes_source_digest"] = hypes_digest
 
 
-def taiwan_official_change(event, nintendo_catalog):
-    """A console date change whose new day every named platform has from a Taiwan official source."""
+def japan_switches(catalog):
+    """{(game id, platform): IGDB's day} for the versions now showing Nintendo Japan's day instead."""
+    result = {}
+    for row in (catalog or {}).get("games") or []:
+        if not isinstance(row, dict):
+            continue
+        for release in row.get("releases") or []:
+            if (isinstance(release, dict) and release.get("source") == "official_registry"
+                    and release.get("timezone_status") == "japan_official_date"):
+                igdb = release.get("timestamp_taipei_date") or release.get("source_date")
+                if day(igdb) and igdb != release.get("date"):
+                    result[(row.get("id"), release.get("platform"))] = igdb
+    return result
+
+
+def official_change(event, nintendo_catalog, region, confirmed):
+    """The source names when every named platform has the event's new day from that region's official source."""
     if event.get("type") not in {"release_date", "platform_added"} or not isinstance(nintendo_catalog, dict):
         return None
     rows = nintendo_catalog.get("games") if isinstance(nintendo_catalog.get("games"), list) else []
@@ -566,11 +616,21 @@ def taiwan_official_change(event, nintendo_catalog):
     platforms = event.get("platforms") if isinstance(event.get("platforms"), list) else []
     found = [releases.get(platform) for platform in platforms]
     if (not platforms or any(not release or release.get("date") != event.get("date")
-                             or release.get("source") != "official_registry" or release.get("region") != "taiwan"
-                             or release.get("taiwan_release_confirmed") is not True
+                             or release.get("source") != "official_registry" or release.get("region") != region
+                             or release.get("taiwan_release_confirmed") is not confirmed
                              or not accepted_nintendo_release_source(release) for release in found)):
         return None
     return sorted({release.get("official_source_name") for release in found})
+
+
+def taiwan_official_change(event, nintendo_catalog):
+    """A console date change whose new day every named platform has from a Taiwan official source."""
+    return official_change(event, nintendo_catalog, "taiwan", True)
+
+
+def japan_official_change(event, nintendo_catalog):
+    """A console date change whose new day every named platform has from Nintendo Japan."""
+    return official_change(event, nintendo_catalog, "japan", False)
 
 
 def annotate_activity_origins(state, current, origin_ledger=None, nintendo_catalog=None):
@@ -604,10 +664,13 @@ def annotate_activity_origins(state, current, origin_ledger=None, nintendo_catal
             continue
         if event.get("source") == "nintendo":
             # A new console day from a Taiwan official source (the Taiwan
-            # PlayStation Store) is that source's update, not IGDB's.
+            # PlayStation Store) or from Nintendo Japan is that source's update,
+            # not IGDB's.
             sources = taiwan_official_change(event, nintendo_catalog)
-            event["update_reason"] = "taiwan_official" if sources else "igdb_update"
+            japan = None if sources else japan_official_change(event, nintendo_catalog)
+            event["update_reason"] = "taiwan_official" if sources else "japan_official" if japan else "igdb_update"
             event["update_context"] = ({"basis": "taiwan_official_release", "sources": sources} if sources
+                                       else {"basis": "japan_official_release", "sources": japan} if japan
                                        else {"basis": "igdb_catalog"})
             if (isinstance(nintendo_catalog, dict) and stamp(nintendo_catalog.get("generated_at"))
                     and stamp(nintendo_catalog["generated_at"]) <= at):

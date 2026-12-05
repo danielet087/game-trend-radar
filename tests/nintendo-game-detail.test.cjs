@@ -495,6 +495,26 @@ test('Hong Kong official Nintendo dates show their real region and source withou
   assert.match(sourceText(timed), /已確認香港官方發售日.*台灣時間 2027\/01\/16 02:00（UTC\+8），依官方發售時間換算/);
 });
 
+test('Nintendo Japan days show Japan as their source, keep Taiwan pending and add no clock', async () => {
+  const jp = officialRelease({ date: '2027-01-14', region: 'japan', source_date: '2027-01-15', source_timestamp: 1799971200,
+    timestamp_taipei_date: '2027-01-15', date_basis: 'japan_official_calendar_day', timezone_status: 'japan_official_date',
+    taiwan_release_confirmed: false, official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770',
+    official_source_name: 'Nintendo 日本 eShop', official_verified_at: '2026-12-05T00:30:00Z',
+    official_release_time_utc: null, official_product_id: null, official_concept_id: null });
+  const { elements: e } = await display('?igdb=366896', sample({ releases: [jp] }));
+  assert.equal(e.get('gameHeroDate').textContent, '2027.01.14');
+  assert.equal(e.get('gameHeroLabel').textContent, '預定發售・日本官方日期');
+  assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/14（四）日本官方・台灣待確認');
+  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 Nintendo 日本 eShop。依任天堂日本公布的發售日（日本的日期）顯示；台灣官方上市日尚未確認，公布後會改用台灣日期。/);
+  assert.match(sourceText(e), /原始 IGDB 日期為 2027\/01\/15，已依日本官方日期修正。/);
+  assert.doesNotMatch(pageText(e), /已確認台灣上市日|23:00|00:00/);
+  const [source] = sourceLinks(e);
+  assert.equal(source.tagName, 'a');
+  assert.equal(source.textContent, 'Nintendo 日本 eShop');
+  assert.equal(source.href, jp.official_source_url);
+});
+
 test('audited IGDB dates show unconfirmed Taiwan provenance without inventing an unlock time', async () => {
   const release = { date: '2027-01-15', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB',
     source_date: '2027-01-15', source_timestamp: 1800057600, source_region: 'worldwide',

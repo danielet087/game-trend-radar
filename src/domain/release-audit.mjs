@@ -1,7 +1,7 @@
 // Reproducible release-date audits retain dates, timestamps and source claims separately.
 import { nativePlatformOrder } from './constants.mjs';
 import { validDate, todayInTaipei, awareTime } from './dates.mjs';
-import { platformURL, playstationProduct, nintendoHongKongDateURL } from './storefronts.mjs';
+import { platformURL, playstationProduct, nintendoHongKongDateURL, nintendoJapanDateURL } from './storefronts.mjs';
 
 export function nintendoReleaseAudited(release) {
   // The unified IGDB policy converts only the calendar date. A source
@@ -26,10 +26,12 @@ export function nintendoReleaseAudited(release) {
   if (release.timezone_status == null) return release.platform !== "PS5" &&
     release.source !== "official_registry" && release.taiwan_release_confirmed !== true;
   if (release.time_zone !== "Asia/Taipei" ||
-    !["same_calendar_day", "date_only", "taiwan_official_date", "hong_kong_official_date"].includes(release.timezone_status)) return false;
+    !["same_calendar_day", "date_only", "taiwan_official_date", "hong_kong_official_date",
+      "japan_official_date"].includes(release.timezone_status)) return false;
   if (release.source_date != null && !validDate(release.source_date)) return false;
   if (release.timestamp_taipei_date != null && !validDate(release.timestamp_taipei_date)) return false;
-  if ((release.platform === "PS5" || release.timezone_status === "hong_kong_official_date") && release.source_timestamp != null) {
+  if ((release.platform === "PS5" || ["hong_kong_official_date", "japan_official_date"].includes(release.timezone_status)) &&
+    release.source_timestamp != null) {
     if (!Number.isSafeInteger(release.source_timestamp) || release.source_timestamp < 0) return false;
     const instant = new Date(release.source_timestamp * 1000);
     if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== release.source_date ||
@@ -43,6 +45,17 @@ export function nintendoReleaseAudited(release) {
       typeof release.official_source_name === "string" && !!release.official_source_name.trim() &&
       !!nintendoHongKongDateURL(release.official_source_url) &&
       (release.official_release_time_utc == null || officialTaiwanReleaseTime(release) !== null);
+  }
+  // Nintendo Japan's release day (Japan's calendar day; its midnight opening is
+  // not converted), shown until Taiwan's official day is known.
+  if (release.timezone_status === "japan_official_date") {
+    return ["NS", "NS2"].includes(release.platform) && validDate(release.date) &&
+      release.source === "official_registry" && release.region === "japan" &&
+      release.date_basis === "japan_official_calendar_day" && release.taiwan_release_confirmed === false &&
+      awareTime(release.official_verified_at) !== null &&
+      typeof release.official_source_name === "string" && !!release.official_source_name.trim() &&
+      !!nintendoJapanDateURL(release.official_source_url) && release.official_release_time_utc == null &&
+      release.official_product_id == null && release.official_concept_id == null;
   }
   if (release.timezone_status === "taiwan_official_date") {
     if (!(release.source === "official_registry" && release.region === "taiwan" &&
