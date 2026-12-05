@@ -176,10 +176,11 @@ test('Steam Advance Access says how many days early, from when, and in the past 
   assert.equal(steamReleaseAt({ releases: [{ platform: 'Steam', date: '2026-12-05' }] }), Date.parse('2026-12-05T00:00:00+08:00'));
   assert.equal(steamReleaseAt({ releases: [{ platform: 'NS2', date: '2026-12-05' }] }), null);
   const at = value => Date.parse(value);
-  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-11-25T00:00:00Z')), '豪華版可提前 3 天玩（12/2 01:00 起）');
-  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-02T00:00:00Z')), '豪華版已開放提前玩（12/2 01:00 起，比正式上市早 3 天）');
-  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-05T00:00:00Z')), '豪華版曾提前 3 天開放（12/2 01:00 起）');
-  assert.equal(advanceAccessText({ startsAt: at('2026-12-04T12:00:00Z'), editions: [] }, release, at('2026-11-25T00:00:00Z')), '豪華版可提前 5 小時玩（12/4 20:00 起）');
+  // The day first, like the release day (2026-12-06); open or not yet, the same words; nothing once out.
+  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-11-25T00:00:00Z')), '2026/12/02（三） 01:00 豪華版 提前 3 天開放');
+  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-02T00:00:00Z')), '2026/12/02（三） 01:00 豪華版 提前 3 天開放');
+  assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-05T00:00:00Z')), '');
+  assert.equal(advanceAccessText({ startsAt: at('2026-12-04T12:00:00Z'), editions: [] }, release, at('2026-11-25T00:00:00Z')), '2026/12/04（五） 20:00 豪華版 提前 5 小時開放');
   assert.equal(advanceAccessText({ startsAt: release, editions: [] }, release), '');
   assert.equal(advanceAccessText(store.advanceAccess, null), '');
   assert.equal(storeFacts({ ...doc, games: { 7: { ...doc.games[7], advance_access: { starts_at: 'soon', editions: [] } } } }, 7), null);

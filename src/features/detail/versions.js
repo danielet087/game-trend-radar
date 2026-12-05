@@ -4,7 +4,7 @@
 // a single collapsed "資料來源與說明" list, each distinct note only once.
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
-import { advanceAccessText, priceText, discountText, steamReleaseAt, taipeiTime } from './store.js';
+import { advanceAccessParts, advanceAccessText, demoURL, priceText, discountText, steamReleaseAt, taipeiTime } from './store.js';
 
 const VERSION_NAMES = { Steam: 'Steam 版', NS: 'Nintendo Switch 版', NS2: 'Nintendo Switch 2 版', PS5: 'PlayStation 5 版' };
 const PLATFORM_ORDER = ['Steam', 'NS', 'NS2', 'PS5'];
@@ -54,6 +54,10 @@ export function createDetailVersions(ctx, policy) {
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
+  // The store column is narrow: a time stays on one line with the words that go
+  // with it ("11/21 08:31 確認", "特價到 1/7 23:59"), so 確認 or 23:59 is never left alone.
+  const keep = text => node('span', 'game-version-keep', text);
+
   function link(text, url, className = '') {
     const anchor = node('a', className, text);
     anchor.href = url;
@@ -72,24 +76,38 @@ export function createDetailVersions(ctx, policy) {
     return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
   }
 
-  // Steam Advance Access under the Steam date: which editions play early, from when.
-  // A PS5 edition that opens before the PS5 launch is shown the same way (2026-12-05).
+  // Steam Advance Access under the Steam date: which editions play early, from when
+  // (2026-12-06: 「2026/12/01（二） 00:00 豪華版 提前 2 天開放」, gone once the version is
+  // out). A PS5 edition that opens before the PS5 launch is shown the same way.
   function earlyLines(game, access, releaseAt = steamReleaseAt(game)) {
-    const text = advanceAccessText(access, releaseAt, ctx.now?.() ?? Date.now());
-    if (!text) return [];
-    const line = node('p', 'game-version-early', text);
-    return access.editions.length ? [line, node('p', 'game-version-meta', `適用：${access.editions.join('、')}`)] : [line];
+    const parts = advanceAccessParts(access, releaseAt, ctx.now?.() ?? Date.now());
+    if (!parts) return [];
+    const line = node('p', 'game-version-early');
+    line.append(keep(parts.when), ' 豪華版 ', keep(parts.lead));
+    return access.editions.length ? [line, appliesLine(`適用：${access.editions.join('、')}`)] : [line];
   }
 
-  // The free PS5 demo under the PS5 date, with its store page: 「免費 Demo 12/01 00:00 上架」.
-  function demoLine(demo) {
-    const now = ctx.now?.() ?? Date.now();
+  // 「適用：…」 on one line, cut with …; the whole text on hover, or a tap on a
+  // phone (the owner, 2026-12-06: FINAL FANTASY VII REVELATION's two editions).
+  function appliesLine(text) {
+    const line = node('p', 'game-version-meta game-version-applies', text);
+    line.title = text;
+    line.tabIndex = 0;
+    const toggle = () => line.classList.toggle('is-open');
+    line.addEventListener?.('click', toggle);
+    line.addEventListener?.('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault?.(); toggle(); } });
+    return line;
+  }
+
+  // A free demo under the date, once it is up (2026-12-06, the owner: just
+  // 「Demo試玩 ↗」, the whole line the link): the PS5 demo on the Taiwan
+  // PlayStation Store, Steam's on its store page.
+  function demoLine(demo, shop) {
+    if (!demo || demo.releasedAt > (ctx.now?.() ?? Date.now())) return [];
     const line = node('p', 'game-version-early is-demo');
-    const link = node('a', '', demo.releasedAt <= now ? '下載 Demo ↗' : 'Demo 頁面 ↗');
-    link.href = demo.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    line.append(`免費 Demo ${taipeiTime(demo.releasedAt)} ${demo.releasedAt <= now ? '上架' : '上架（預定）'} `, link);
+    const anchor = link('Demo試玩 ↗', demo.url);
+    anchor.setAttribute('aria-label', `在 ${shop} 試玩 Demo（另開分頁）`);
+    line.append(anchor);
     return [line];
   }
 
@@ -145,7 +163,7 @@ export function createDetailVersions(ctx, policy) {
     // partial (the owner, 2026-12-06); 資料來源與說明 says which.
     chips.append(...(info.languageBadges || []).map(badge => {
       const text = badge.status === 'traditional' ? '繁中' : badge.status === 'simplified' ? '簡中'
-        : badge.status === 'chinese' ? '中文（字體待確認）'
+        : badge.status === 'chinese' ? '中文（繁簡待確認）'
           : badge.status === 'unknown' ? '語言待確認'
             : badge.status === 'english' ? '英文' : '其他語言';
       return node('span', `game-version-lang is-${badge.status}`, text);
@@ -174,9 +192,6 @@ export function createDetailVersions(ctx, policy) {
     return { code, url, label: D.storeLabel?.(url, code) || (code === 'PS5' ? 'PlayStation 官網' : 'Nintendo 官網') };
   }
 
-  // The store column is narrow: a time stays on one line with the words that go
-  // with it ("11/21 08:31 確認", "特價到 1/7 23:59"), so 確認 or 23:59 is never left alone.
-  const keep = text => node('span', 'game-version-keep', text);
 
   function discount(price) {
     const text = discountText(price);
@@ -380,9 +395,10 @@ export function createDetailVersions(ctx, policy) {
       const { cell, target } = storeCell(game, code, store);
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code);
-      const early = code === 'Steam' ? earlyLines(game, store?.advanceAccess)
+      const early = code === 'Steam' ? [...earlyLines(game, store?.advanceAccess),
+          ...demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')]
         : code === 'PS5' ? [...(game.platformEarlyAccess?.PS5 ? earlyLines(game, game.platformEarlyAccess.PS5, game.platformEarlyAccess.PS5.releaseAt) : []),
-          ...(game.platformDemos?.PS5 ? demoLine(game.platformDemos.PS5) : [])] : [];
+          ...demoLine(game.platformDemos?.PS5, 'PlayStation Store')] : [];
       line.append(platformCell(game, code, badges.get(code)),
         code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, early),
         languageCell(game, code), modeCell(game, code), cell);

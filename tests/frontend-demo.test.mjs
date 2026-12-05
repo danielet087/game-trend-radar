@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoDayDetail, demoHeroText, demoStreamText, demoURL, storeFacts } from '../src/features/detail/store.js';
+import { demoDayDetail, demoStreamText, demoURL, storeFacts } from '../src/features/detail/store.js';
 import { prelaunchDemoText } from '../src/features/detail/radar.js';
 
 // Steam demos (2026-12-04, the owner: 「在月曆上標註是TAG上架日期 遊戲頁也會標註有DEMO
@@ -21,10 +21,7 @@ test('store_facts.json gives a game its demo, or none', () => {
   assert.equal(storeFacts({ schema_version: 1, games: { 1: priced } }, 1).demo, null);
 });
 
-test('the game page says a demo can be played, and when it went up', () => {
-  assert.equal(demoHeroText(demo, '2026'), '有免費 Demo 可以試玩（12/01 上架）');
-  assert.equal(demoHeroText(demo, '2026', 'Steam 版'), 'Steam 版有免費 Demo 可以試玩（12/01 上架）');
-  assert.equal(demoHeroText(demo, '2027'), '有免費 Demo 可以試玩（2026/12/01 上架）');
+test('a demo opens on its Steam page, and the calendar says when it went up', () => {
   assert.equal(demoURL(demo), 'https://store.steampowered.com/app/4517540/');
   assert.equal(demoDayDetail(demo), 'Steam 免費 Demo 這天 09:00 上架，現在就能試玩');
 });

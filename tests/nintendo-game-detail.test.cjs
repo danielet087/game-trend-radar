@@ -696,7 +696,7 @@ test('partial generic Chinese never invents a script or unsupported language cla
     supported_languages: [{ code: 'zh', name: '中文' }], evidence_type: 'official_chinese_unspecified' });
   const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
   assert.deepEqual(versionDates(e), [['NS2', '2027-01-15']]);
-  assert.deepEqual(languageChips(versionRow(e, 'NS2')), ['中文（字體待確認）']);
+  assert.deepEqual(languageChips(versionRow(e, 'NS2')), ['中文（繁簡待確認）']);
   assert.match(sourceText(e), /Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：中文。官方僅標示中文，尚未區分繁體／簡體字體。/);
   assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /繁中|簡中|無中文/);
   assert.doesNotMatch(sourceText(e), /未列繁體|未列簡體|繁中|簡中/);
