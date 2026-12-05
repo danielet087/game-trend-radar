@@ -3,6 +3,12 @@ import { withLatestFollowers, followerHistory } from '../../domain/followers.mjs
 import { steamMedia } from './media.js';
 import { storeFacts } from './store.js';
 const validActivity = value => !!value && typeof value === 'object' && Array.isArray(value.events);
+// A link keeps the day it was made with. When that game's day has changed since
+// (2026-12-05, the owner: an old link said 「不在公開清單中」), the page shows the
+// game on its day now, says the day changed, and the address follows.
+function movedLink(window, url) {
+  try { window?.history?.replaceState?.(window.history.state, '', url); } catch { /* The page stays. */ }
+}
 // catalog.json leaves out descriptions; a Steam game's own file brings them.
 // Until it arrives the page holds the description's place.
 const awaitsDescription = (catalog, appid) => {
@@ -66,12 +72,13 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       const data = D.datasets(catalog, preview, nintendo, references, followers);
       if (!data) return;
       const enriched = R.enrich(data, catalog, preview, references);
-      const matches = [...enriched.games, ...enriched.recent].filter(entry =>
-        (entry.igdbId === igdbId || entry.igdbIds?.includes(igdbId)) &&
-        (!requestedDate || entry.date === requestedDate),
-      );
-      const game = matches.find(entry => entry.date >= today) || matches[0];
+      const same = [...enriched.games, ...enriched.recent].filter(entry =>
+        entry.igdbId === igdbId || entry.igdbIds?.includes(igdbId));
+      const matches = same.filter(entry => !requestedDate || entry.date === requestedDate);
+      const pick = list => list.find(entry => entry.date >= today) || list[0];
+      const game = pick(matches) || pick(same);
       if (!game) return;
+      const movedFrom = !matches.length && requestedDate ? requestedDate : '';
       // A console game with a Steam version has one page, the Steam link kept on
       // this release's day: both links then show the same Followers, news and dates.
       if (game.source !== 'nintendo' && game.appid && typeof location?.replace === 'function') {
@@ -81,7 +88,8 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       }
       // Its Steam version can still arrive with the Steam catalog; wait for it.
       if (game.steamAppid && !sourcesDone) return;
-      render(game, enriched, !sourcesDone, { activity });
+      if (movedFrom) movedLink(window, D.detailURL(game));
+      render(game, enriched, !sourcesDone, { activity, movedFrom });
       shown = true;
     }
     try {
@@ -157,11 +165,12 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       const official = detailCatalog(catalog, rawGame, appid);
       const data = R.enrich(D.datasets(official, preview, nintendo, references, followers), official, preview, references);
       if (!data) return;
-      const matches = [...data.games, ...data.recent].filter(entry =>
-        entry.appid === appid && (!requestedDate || entry.date === requestedDate),
-      );
-      const game = matches.find(entry => entry.dateReleases?.some(row => row.platform === "Steam")) || matches[0] ||
-        delayedGame(official);
+      const same = [...data.games, ...data.recent].filter(entry => entry.appid === appid);
+      const matches = same.filter(entry => !requestedDate || entry.date === requestedDate);
+      const pick = list => list.find(entry => entry.dateReleases?.some(row => row.platform === "Steam")) || list[0];
+      // The link's day first; then the game on its day now; then a game Steam delayed.
+      const game = pick(matches) || pick(same) || delayedGame(official);
+      const movedFrom = !matches.length && requestedDate && game && !game.delayed ? requestedDate : '';
       if (!game) {
         // The late catalog may remove an initially displayed old direct record.
         // Published recent/console references still pass through datasets above.
@@ -177,9 +186,10 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       }
       const record = official?.games?.find(row => Number(row.appid) === appid);
       const history = growth?.games?.find(row => row?.appid === appid)?.history;
+      if (movedFrom) movedLink(window, D.detailURL(game));
       render(withLatestFollowers(game, record, history, today), data, !catalogDone, {
         media, mediaDone, activity, store, record: rawGame || record, history: followerHistory(record, history),
-        descriptionPending: !gameDone && awaitsDescription(catalog, appid),
+        descriptionPending: !gameDone && awaitsDescription(catalog, appid), movedFrom,
       });
       shown = true;
       if (catalogDone && !catalog && !preview) {

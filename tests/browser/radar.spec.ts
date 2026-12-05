@@ -101,6 +101,24 @@ for (const scenario of [
   });
 }
 
+// A link made before the game's day changed still opens the game on its day now (2026-12-05).
+for (const [label, game, route] of [
+  ['Steam', steam, `game.html?appid=${steam.appid}&date=2020-01-02`],
+  ['console', native, `game.html?igdb=${native.igdbId}&date=2020-01-02`],
+] as const) {
+  test(`a ${label} link with a day that has changed shows the game on its day now`, async ({ page }) => {
+    await page.clock.install({ time: frozenAt });
+    await page.goto(route);
+    await expect(page.locator('#detailPage')).toBeVisible();
+    await expect(page.locator('#detailStatus')).toBeHidden();
+    await expect(page.locator('#gameTitle')).toHaveText(game.name);
+    await expect(page.locator('#gameHeroNote')).toContainText('發售日已更新（原為 2020.01.02）');
+    // The address follows the game's day now.
+    await expect(page).toHaveURL(new RegExp(game.source === 'nintendo' ? `igdb=${game.igdbId}&date=${game.date}$` : `appid=${game.appid}`));
+    expect(page.url()).not.toContain('2020-01-02');
+  });
+}
+
 const routes = [
   `index.html?month=${month}`, 'games.html', 'upcoming.html', 'released.html',
   'saved.html', `date.html?date=${dataset.games[0].date}`, 'explore.html',
