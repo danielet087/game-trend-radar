@@ -335,7 +335,7 @@ test('platforms on different days each say where they stand, and the big date na
   assert.deepEqual(e.get('gamePlatforms').children.slice(0, 2).map(chip => chip.className),
     ['game-title-chip is-state is-released', 'game-title-chip is-state is-upcoming']);
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
-  assert.equal(e.get('gameHeroCountdown').textContent, '已發售 14 天');
+  assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
     ['NS2 版2027.03.19（五）還有 166 天日本日期・台灣待確認']);
 });
@@ -1057,7 +1057,7 @@ test('a released game says so in the title card and never calls its date overdue
   assert.equal(e.get('detailPage').hidden, false);
   assert.deepEqual(titleChips(e), ['已發售', 'NS2 獨佔']);
   assert.equal(e.get('gameHeroLabel').textContent, '發售日・全球日期（IGDB）');
-  assert.equal(e.get('gameHeroCountdown').textContent, '已發售 14 天');
+  assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.equal(e.get('gameHeroCountdown').dataset.state, 'released');
   assert.doesNotMatch(pageText(e), /原定日期已過/);
 });

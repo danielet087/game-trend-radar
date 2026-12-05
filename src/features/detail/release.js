@@ -1,5 +1,5 @@
 import { weekday } from './radar.js';
-import { releaseDayText, versionName } from './versions.js';
+import { releaseDayText, versionDayText, versionName } from './versions.js';
 
 const COUNT_WORDS = ['', '一', '兩', '三', '四'];
 
@@ -51,7 +51,7 @@ export function createReleasePresenter(ctx, policy) {
     const clock = days !== null && days >= 0 ? dayRows.map(D.releaseClock).find(Boolean) : null;
     $("gameHeroDate").dateTime = clock?.utc || (valid ? date : "");
     $("gameHeroWeekday").textContent = valid ? `（${weekday(date)}）` : "";
-    $("gameHeroCountdown").textContent = releaseDayText(days);
+    $("gameHeroCountdown").textContent = versionDayText(days);
     $("gameHeroCountdown").dataset.state = days === null ? "unknown" : days > 0 ? "upcoming" : days === 0 ? "today" : "released";
     $("gameHeroNote").textContent = [
       clock ? `${clock.time}（台灣時間）${clock.source === "steam" ? "・Steam 預定" : ""}` : "",
