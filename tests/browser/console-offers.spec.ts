@@ -144,7 +144,7 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   await tab.goto('game.html?igdb=343335&date=2026-12-14');
   const ns2 = tab.locator('#gameVersionRows tr[data-platform="NS2"]');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
-  await expect(ns2.locator('.game-version-countdown')).toContainText('已發售');
+  await expect(ns2.locator('.game-version-countdown')).toHaveText('已發售');
   await expect(ns2.locator('.game-version-languages')).toContainText('簡中');
   await expect(tab.locator('#gameHeroOthers')).toContainText('NS2 版2025.06.05（四）已發售');
   await expect(tab.locator('#gameVersionRows')).not.toContainText('日期未收錄');

@@ -33,6 +33,11 @@ export function releaseDayText(days) {
   return days === null ? '日期待確認' : days > 0 ? `還有 ${days} 天` : days === 0 ? '今天發售' : `已發售 ${-days} 天`;
 }
 
+/** The game page's words for a day: a released version is just 已發售 (the owner, 2026-12-05). */
+export function versionDayText(days) {
+  return days !== null && days < 0 ? '已發售' : releaseDayText(days);
+}
+
 // "11/20 確認": when a source was last checked, in Taiwan time.
 const checkedDay = value => {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -117,7 +122,7 @@ export function createDetailVersions(ctx, policy) {
       const badge = dateBadge(row);
       if (badge) line.append(node('span', 'game-version-badge', badge));
       // The title card already counts down to its own date.
-      if (row.date !== heroDate) line.append(node('span', 'game-version-countdown', releaseDayText(days(row.date))));
+      if (row.date !== heroDate) line.append(node('span', 'game-version-countdown', versionDayText(days(row.date))));
       cell.append(line);
     }
     cell.append(...early);
