@@ -63,6 +63,11 @@ export function nintendoLanguageURL(value, region = null) {
   if (typeof value !== "string") return "";
   try {
     const url = new URL(value);
+    // Nintendo Japan's eShop page lists a product's languages (2026-12-05), for a
+    // version nothing else gives: a Japan source only.
+    if (url.hostname === "store-jp.nintendo.com")
+      return url.protocol === "https:" && !url.username && !url.password && !url.port && !url.hash && !url.search &&
+        /^\/item\/software\/D7001\d{10}$/.test(url.pathname) && (!region || region === "japan") ? url.href : "";
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash ||
       !officialLanguageHosts.has(url.hostname)) return "";
     if (region) {

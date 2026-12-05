@@ -56,6 +56,11 @@ export function nintendoGames(payload) {
       const rows = grouped.get(release.date);
       if (!rows.some(row => row.platform === release.platform && row.region === release.region)) rows.push(release);
     }
+    // A version out before the calendar's first day: the game page says when,
+    // the calendar never shows it (earlier_releases, 2026-12-05: Coral Island's PS5 version).
+    const earlierReleases = (Array.isArray(raw.earlier_releases) ? raw.earlier_releases : []).filter(release =>
+      release?.precision === "day" && validDate(release.date) && platforms.includes(release.platform) &&
+      !admittedReleases.some(other => other.platform === release.platform) && nintendoReleaseAudited(release));
     for (const [date, releases] of grouped) {
       const releasePlatforms = platforms.filter(code => releases.some(release => release.platform === code));
       const exclusive = raw.exclusivity || {};
@@ -98,7 +103,7 @@ export function nintendoGames(payload) {
         multiPlatform, knownPlatforms, platformDataComplete: knownPlatformCompleteness(raw),
         name, nameEn, nameTw, nameCn, nameOriginalTw: raw.name_zh_tw || "", nameOriginalCn: raw.name_zh_cn || "",
         nameSearchAliases: [...new Set(Object.values(platformEditions).flatMap(edition => [edition.title, edition.label]))],
-        date, releases: [...grouped.values()].flat(), dateReleases: releases, dateRegion: releases[0]?.region || "",
+        date, releases: [...grouped.values()].flat(), earlierReleases, dateReleases: releases, dateRegion: releases[0]?.region || "",
         dateSource: releases[0]?.source || "IGDB", releasePlatforms, platforms,
         platformShort, platformLabel, platformBadges: [
           ...platforms.map(code => ({ label: confirmed ? `${code} 獨佔` : code,

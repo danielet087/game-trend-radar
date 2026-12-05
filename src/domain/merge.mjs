@@ -87,6 +87,12 @@ export function mergePlatformGames(steamRows, nintendoRows, steamReference = ste
       hypes: nintendo.hypes, popularityBasis: nintendo.popularityBasis, popscoreTop: nintendo.popscoreTop,
       consoleUpdated: nintendo.updated || null,
       platforms, releases,
+      // Each console version out before the calendar, when its rows agree (native.mjs).
+      earlierReleases: nativePlatformOrder.flatMap(code => {
+        const found = rows.map(row => (row.earlierReleases || []).find(release => release.platform === code)).filter(Boolean);
+        return found.length && !releases.some(release => release.platform === code) &&
+          found.every(release => JSON.stringify(release) === JSON.stringify(found[0])) ? [found[0]] : [];
+      }),
       platformMultiplayer: Object.fromEntries(platforms.map(code => [code,
         code === "Steam" ? steam.platformMultiplayer?.Steam || unknownMultiplayer("Steam")
           : mergeMultiplayerEvidence(rows.filter(row => row.platforms.includes(code)), code)])),

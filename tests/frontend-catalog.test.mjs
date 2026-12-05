@@ -328,3 +328,20 @@ test('card art keeps its whole picture when its shape is not a Steam capsule', (
   assert.deepEqual(art(0, 0), { whole: false, backdrop: '' });
   assert.deepEqual(artShape(null), { whole: false, backdrop: '' });
 });
+
+// 2026-12-05, the owner (Coral Island): a console version out before the calendar keeps its day for the game page.
+test('a console version out before the calendar keeps its day, merged with Steam or not', () => {
+  const ps5 = {date:'2023-11-14',platform:'PS5',precision:'day',source:'IGDB',date_basis:'igdb_calendar_day',time_zone:'Asia/Taipei',
+    timezone_status:'date_only',source_date:'2023-11-14',region:'worldwide',source_region:'worldwide',taiwan_release_confirmed:false};
+  const ns2 = {...native().games[0].releases[0],platform:'NS2',date:'2026-12-08',source_date:'2026-12-08'};
+  const rows = native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ns2],earlier_releases:[ps5]});
+  const merged = D.datasets({games:[raw({release_time_utc:'2023-11-14T01:00:00Z',release_start:'2023-11-14'})]},null,rows).games;
+  const game = merged.find(row => row.releasePlatforms?.includes('NS2'));
+  assert.deepEqual(game.earlierReleases.map(row => [row.platform,row.date]), [['PS5','2023-11-14']]);
+  assert.equal(merged.some(row => row.date === '2023-11-14' && row.releasePlatforms?.includes('PS5')), false);
+  // Not one that fails the audit, or that the version's calendar day already gives.
+  const forged = native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ns2],earlier_releases:[{...ps5,source:'Steam'}]});
+  assert.deepEqual(D.datasets({games:[]},null,forged).games[0].earlierReleases, []);
+  const dated = native({releases:[native().games[0].releases[0]],earlier_releases:[ps5]});
+  assert.deepEqual(D.datasets({games:[]},null,dated).games[0].earlierReleases, []);
+});

@@ -121,3 +121,31 @@ test('the 提前玩 ticker lists the PS5 edition and the PS5 demo', async ({ pag
   await expect(rows.nth(1).locator('.early-row-buy')).toHaveText('PS5 免費 Demo');
   await expect(rows.nth(1).locator('.early-line')).toHaveText('PS5 Demo 12/02（三）上架正式上市 12/14（一）');
 });
+
+// 2026-12-05, the owner (Coral Island): a version out before the calendar says
+// when it came out, and a Switch version with nothing else uses Nintendo Japan's languages.
+test('the game page shows a version out before the calendar and Nintendo Japan languages', async ({ page: tab }) => {
+  const older = structuredClone(consoles);
+  const row = older.games.find((game: any) => game.id === 'igdb:343335');
+  row.platforms = [...row.platforms, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }];
+  row.earlier_releases = [{ date: '2025-06-05', platform: 'NS2', precision: 'day', source: 'IGDB', date_basis: 'igdb_calendar_day',
+    time_zone: 'Asia/Taipei', timezone_status: 'date_only', source_date: '2025-06-05', region: 'worldwide',
+    source_region: 'worldwide', taiwan_release_confirmed: false, source_timestamp: null, timestamp_taipei_date: null,
+    official_source_url: null, official_source_name: null, official_verified_at: null, official_product_id: null,
+    official_concept_id: null, official_release_time_utc: null }];
+  row.platform_language_support = { ...row.platform_language_support, NS2: { status: 'confirmed', region: 'japan',
+    languages: { tchinese: false, schinese: true, english: true, chinese: true },
+    supported_languages: [{ code: 'ja', name: '日文' }, { code: 'en', name: '英文' }, { code: 'zh-Hans', name: '簡體中文' }],
+    complete: true, source: 'Nintendo 日本 eShop', source_url: 'https://store-jp.nintendo.com/item/software/D70010000128617',
+    checked_at: '2026-12-05T13:10:00Z', evidence_type: 'official_product_languages' } };
+  await tab.clock.install({ time: now });
+  await tab.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await tab.route('**/data/nintendo_upcoming.json', route => route.fulfill({ json: older }));
+  await tab.goto('game.html?igdb=343335&date=2026-12-14');
+  const ns2 = tab.locator('#gameVersionRows tr[data-platform="NS2"]');
+  await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
+  await expect(ns2.locator('.game-version-countdown')).toContainText('已發售');
+  await expect(ns2.locator('.game-version-languages')).toContainText('簡中');
+  await expect(tab.locator('#gameHeroOthers')).toContainText('NS2 版2025.06.05（四）已發售');
+  await expect(tab.locator('#gameVersionRows')).not.toContainText('日期未收錄');
+});

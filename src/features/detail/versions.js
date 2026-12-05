@@ -345,8 +345,13 @@ export function createDetailVersions(ctx, policy) {
   function render(game, store = null, heroDate = '') {
     const platforms = PLATFORM_ORDER.filter(code => game.platforms?.includes(code));
     const rows = detailReleaseRows(game);
-    const rowsByPlatform = new Map(platforms.map(code => [code,
-      rows.filter(row => row.platform === code).sort((a, b) => a.date.localeCompare(b.date))]));
+    // A version out before the calendar's first day shows that day (earlierReleases, 2026-12-05).
+    const earlier = code => (game.earlierReleases || []).filter(row => row?.platform === code &&
+      row.precision === 'day' && D.validDate(row.date));
+    const rowsByPlatform = new Map(platforms.map(code => {
+      const own = rows.filter(row => row.platform === code).sort((a, b) => a.date.localeCompare(b.date));
+      return [code, own.length ? own : earlier(code)];
+    }));
     const badges = new Map((game.platformBadges || []).map(badge => [badge.label.replace(/\s*獨佔$/, ''), badge]));
     const selected = rows[0];
     const targets = [];
