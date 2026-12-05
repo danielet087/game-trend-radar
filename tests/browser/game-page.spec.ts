@@ -119,8 +119,12 @@ test('平台版本 is a table on wide screens and labelled cards on phones, with
   await expect(head).toBeVisible();
   // The column says 語言 (the owner, 2026-12-05; its cells still name Chinese and English only).
   await expect(head.locator('th').nth(2)).toHaveText('語言');
-  // Both title-card columns start at the top (the owner, 2026-12-05).
-  await expect(page.locator('.game-title-card')).toHaveCSS('align-items', 'flex-start');
+  // Both title-card columns start at the top (the owner, 2026-12-05): the name
+  // no longer sinks to the bottom of a taller release column.
+  const tops = await page.evaluate(() => ['.game-headline', '.game-hero-release']
+    .map(selector => document.querySelector(selector)!.getBoundingClientRect()));
+  expect(Math.abs(tops[0].top - tops[1].top)).toBeLessThan(1);
+  expect(Math.abs(tops[0].height - tops[1].height)).toBeGreaterThan(8);
   await expect(page.locator('#gameVersionSources')).not.toHaveAttribute('open', '');
   await expect(page.locator('#gameVersionSourceList')).toBeHidden();
   await page.locator('#gameVersionSources summary').click();
