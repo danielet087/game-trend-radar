@@ -153,8 +153,9 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   const ns2 = tab.locator('#gameVersionRows tr[data-platform="NS2"]');
   await expect(ns2.locator('.game-version-shop')).toHaveText('任天堂 eShop（日本） ↗');
   await expect(ns2.locator('.game-version-shop')).toHaveAttribute('href', 'https://store-jp.nintendo.com/item/software/D70010000128617');
-  await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('多人');
-  await expect(ns2.locator('.game-version-modes')).toHaveText('多人');
+  // The game also plays alone (2026-12-06: 「單人、多人」).
+  await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('單人、多人');
+  await expect(ns2.locator('.game-version-modes')).toHaveText('單人、多人');
   await expect(tab.locator('#gameVersionSourceList')).toContainText(
     'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');

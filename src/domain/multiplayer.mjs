@@ -4,7 +4,7 @@ import { nativePlatformIDs } from './constants.mjs';
 import { nintendoJapanProduct, playstationProduct } from './storefronts.mjs';
 
 export const steamMultiplayerCategories = new Map([
-  [1, "多人"], [9, "合作"], [20, "大型多人線上"], [24, "共用／分割螢幕"],
+  [1, "多人"], [9, "合作"], [20, "大型多人"], [24, "共用／分割螢幕"],
   [27, "跨平台多人"], [36, "線上 PvP"], [37, "共用／分割螢幕 PvP"],
   [38, "線上合作"], [39, "共用／分割螢幕合作"], [47, "區域網路 PvP"],
   [48, "區域網路合作"], [49, "PvP"],
@@ -13,8 +13,13 @@ export const steamMultiplayerCategories = new Map([
 export const igdbMultiplayerNames = new Map([
   // The same words as Steam's categories, so both sources read alike.
   ["Multiplayer", "多人"], ["Co-operative", "合作"], ["Split screen", "共用／分割螢幕"],
-  ["Massively Multiplayer Online (MMO)", "大型多人線上"], ["Battle Royale", "大逃殺"],
+  ["Massively Multiplayer Online (MMO)", "大型多人"], ["Battle Royale", "大逃殺"],
 ]);
+
+// The game's own traits behind 單人／多人／大型多人 (the owner, 2026-12-06): an MMO
+// (Steam category 20, IGDB's MMO game mode) and a single-player mode (Steam
+// category 2, IGDB's Single player), from whichever source says so.
+const playTraits = (mmo, singleMode) => ({ ...(mmo ? { mmo: true } : {}), ...(singleMode ? { singleMode: true } : {}) });
 
 export const multiplayerFlags = ["campaigncoop", "dropin", "lancoop", "offlinecoop", "onlinecoop", "splitscreen", "splitscreenonline"];
 
@@ -29,7 +34,7 @@ export function steamMultiplayer(record) {
     ? record.categories.filter(row => Number.isSafeInteger(row?.id)) : [];
   const modes = [...new Set(rows.map(row => steamMultiplayerCategories.get(row.id)).filter(Boolean))];
   return { status: modes.length ? "multiplayer" : rows.some(row => row.id === 2) ? "single" : "unknown",
-    source: "Steam", scope: "platform", modes };
+    source: "Steam", scope: "platform", modes, ...playTraits(rows.some(row => row.id === 20), rows.some(row => row.id === 2)) };
 }
 
 // A console version's play mode as its store lists the players: the PS5
@@ -64,11 +69,12 @@ export function nativeMultiplayer(raw, platforms) {
     .filter(row => Number.isSafeInteger(row?.id) && row.id > 0);
   const modes = [...new Set(rows.map(row => igdbMultiplayerNames.get(row.name)).filter(Boolean))];
   const single = rows.some(row => row.name === "Single player");
+  const traits = playTraits(rows.some(row => row.name === "Massively Multiplayer Online (MMO)"), single);
   const general = { status: modes.length ? "multiplayer" : single ? "single" : "unknown",
-    source: "IGDB", scope: "game", modes };
+    source: "IGDB", scope: "game", modes, ...traits };
   return Object.fromEntries(platforms.map(platform => {
     const store = storeMultiplayer(raw, platform);
-    if (store) return [platform, store];
+    if (store) return [platform, { ...store, ...traits }];
     const rows = (Array.isArray(raw.multiplayer_modes) ? raw.multiplayer_modes : [])
       .filter(row => Number.isSafeInteger(row?.platform?.id) && row.platform.id === nativePlatformIDs[platform]);
     if (!rows.length) return [platform, { ...general }];
@@ -79,16 +85,18 @@ export function nativeMultiplayer(raw, platforms) {
     const completeSingle = rows.every(row => multiplayerFlags.every(field => row[field] === false) &&
       multiplayerCounts.every(field => Number.isSafeInteger(row[field]) && row[field] >= 0 && row[field] <= 1));
     return [platform, { status: evidence.length ? "multiplayer" : completeSingle ? "single" : "unknown",
-      source: "IGDB", scope: "platform", modes: evidence }];
+      source: "IGDB", scope: "platform", modes: evidence, ...traits }];
   }));
 }
 
 export function mergeMultiplayerEvidence(sources, platform) {
   const rows = sources.map(game => game.platformMultiplayer?.[platform]).filter(Boolean);
+  // The game's traits hold whichever row they come from, even where the rows disagree.
+  const traits = playTraits(rows.some(row => row.mmo), rows.some(row => row.singleMode));
   if (!rows.length || rows.some(row => row.status !== rows[0].status))
-    return unknownMultiplayer(platform === "Steam" ? "Steam" : "IGDB");
+    return { ...unknownMultiplayer(platform === "Steam" ? "Steam" : "IGDB"), ...traits };
   return { ...rows[0], scope: rows.every(row => row.scope === "platform") ? "platform" : "game",
-    modes: [...new Set(rows.flatMap(row => row.modes || []))] };
+    modes: [...new Set(rows.flatMap(row => row.modes || []))], ...traits };
 }
 
 export function cardMultiplayerBadge(game, event = false) {

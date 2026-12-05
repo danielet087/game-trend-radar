@@ -97,7 +97,8 @@ for (const scenario of [
     await expect(original).toHaveAttribute('href', `https://store.steampowered.com/app/${steam.appid}/`);
     await expect(original).toHaveAttribute('target', '_blank');
     await expect(original).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-lang')).toHaveText('無中文（有英文）');
+    // No Chinese, English listed: just 「英文」 (2026-12-06).
+    await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-lang')).toHaveText('英文');
   });
 }
 
