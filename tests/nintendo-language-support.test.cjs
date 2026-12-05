@@ -41,7 +41,7 @@ test('generic Chinese stays ambiguous for both complete and partial official evi
       evidence_type: complete ? 'official_product_languages' : 'official_chinese_unspecified' });
     const normalized = D.nintendoLanguageSupport(row);
     assert.equal(normalized.status, row.status);
-    assert.deepEqual(normalized.languageBadges.map(row => row.label), ['中文（字體待確認）']);
+    assert.deepEqual(normalized.languageBadges.map(row => row.label), ['中文（繁簡待確認）']);
     assert.equal(normalized.languages.tchinese, null);
     assert.equal(normalized.languages.schinese, null);
   }

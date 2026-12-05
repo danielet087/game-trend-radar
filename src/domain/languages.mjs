@@ -45,7 +45,7 @@ export function platformLanguageSupport(raw, platform = "NS") {
   const badges = [];
   if (expected.tchinese === true) badges.push({ label: "支援繁中", status: "traditional" });
   if (expected.schinese === true) badges.push({ label: "支援簡中", status: "simplified" });
-  if (expected.chinese === true && !badges.length) badges.push({ label: "中文（字體待確認）", status: "chinese" });
+  if (expected.chinese === true && !badges.length) badges.push({ label: "中文（繁簡待確認）", status: "chinese" });
   if (!badges.length && expected.english === true) badges.push({ label: "支援英文", status: "english" });
   if (!badges.length && rows.length) badges.push({ label: "其他語言", status: "other" });
   return { status: raw.status, region: raw.region, languages: expected, supported_languages: rows, complete,

@@ -374,6 +374,7 @@ body[data-game-hero]::after {
 /* The free Steam demo, and a link to download it. */
 .game-hero-demo {
   display: flex;
+  flex-direction: column;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
@@ -386,6 +387,9 @@ body[data-game-hero]::after {
   color: var(--game-accent);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+.game-hero-demo-row {
+  display: block;
 }
 .game-hero-demo-link {
   color: inherit;
@@ -884,12 +888,34 @@ body.motion-on .game-description.is-pending {
   background: transparent;
   color: var(--muted);
 }
-/* Steam Advance Access under the Steam date. */
+/* Steam Advance Access under the Steam date. Early play and a demo keep their
+   own colors in every theme (the owner, 2026-12-06): orange and green. */
 .game-version-early {
   margin-top: 6px;
-  color: var(--game-accent);
+  color: var(--orange-48b);
   font-size: var(--text-sm);
   font-weight: 750;
+}
+.game-version-early.is-demo {
+  color: var(--green-40b);
+}
+.game-version-early.is-demo a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* 「適用：…」 on one line, cut with …; the whole text on hover or a tap. Its
+   width does not widen the column (width 0, at least the cell's). */
+.game-version-applies {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.game-version-applies.is-open {
+  white-space: normal;
 }
 .game-version-chips {
   display: flex;

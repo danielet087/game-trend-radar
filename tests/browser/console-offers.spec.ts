@@ -30,14 +30,20 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(tab.locator('#gameTitle')).toHaveText('白銀之城');
   await expect(tab.locator('#gameHeroEarly')).toHaveText('PS5 數位豪華版 12/12 00:00 起可提前玩（早 2 天）');
   const demo = tab.locator('#gameHeroDemo');
-  await expect(demo).toHaveText('PS5 版有免費 Demo 可以試玩（12/02 上架）下載 Demo ↗');
+  // 2026-12-06, the owner: one line per platform, 「PS5 Demo試玩 ↗」.
+  await expect(demo).toHaveText('PS5 Demo試玩 ↗');
   await expect(demo.locator('a')).toHaveAttribute('href', page(DEMO));
-  await expect(demo.locator('a')).toHaveAttribute('aria-label', '在 PlayStation Store 下載 白銀之城 的免費 Demo（另開分頁）');
+  await expect(demo.locator('a')).toHaveAttribute('aria-label', '在 PlayStation Store 試玩 白銀之城 的 Demo（另開分頁）');
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
-  await expect(row.locator('.game-version-early').first()).toHaveText('豪華版可提前 2 天玩（12/12 00:00 起）');
+  // The day first, like the release day; the demo just 「Demo試玩 ↗」; orange and green in every theme.
+  const early = row.locator('.game-version-early:not(.is-demo)');
+  await expect(early).toHaveText('2026/12/12（六） 00:00 豪華版 提前 2 天開放');
+  await expect(early.locator('.game-version-keep').last()).toHaveText('提前 2 天開放');
   await expect(row.locator('.game-version-meta')).toContainText('適用：數位豪華版');
-  await expect(row.locator('.game-version-early.is-demo')).toHaveText('免費 Demo 12/2 00:00 上架 下載 Demo ↗');
+  await expect(row.locator('.game-version-early.is-demo')).toHaveText('Demo試玩 ↗');
   await expect(row.locator('.game-version-early.is-demo a')).toHaveAttribute('href', page(DEMO));
+  await expect(early).toHaveCSS('color', 'rgb(173, 91, 53)');
+  await expect(row.locator('.game-version-early.is-demo a')).toHaveCSS('color', 'rgb(43, 106, 46)');
   const notes = tab.locator('#gameVersionSourceList');
   await expect(notes).toContainText('提前玩：來源 PlayStation Store 台灣的商品頁：數位豪華版的發售時間比本體早');
   await expect(notes).toContainText('免費 Demo：來源 PlayStation Store 台灣的 Demo 頁：12/2 00:00（台灣時間）上架。');

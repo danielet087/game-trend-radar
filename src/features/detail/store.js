@@ -242,13 +242,19 @@ export function earlyHeroText(play, prefix = '') {
 }
 
 // 「豪華版可提前 3 天玩（12/2 01:00 起）」 before the release, a past tense after it.
+// 平台版本's early line (the owner, 2026-12-06): the day first, written like the
+// release day above it — 「2026/12/01（二） 00:00」 — then 「豪華版 提前 2 天開放」,
+// before and after the window opens alike; nothing once the version is out.
+export function advanceAccessParts(access, releaseAt, now = Date.now()) {
+  if (!access || !Number.isFinite(releaseAt) || access.startsAt >= releaseAt || now >= releaseAt) return null;
+  const date = taipeiDate(access.startsAt);
+  return { when: `${date.replaceAll('-', '/')}（${taipeiWeekday(access.startsAt)}） ${taipeiHour(access.startsAt)}`,
+    lead: `提前 ${leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR)}開放` };
+}
+
 export function advanceAccessText(access, releaseAt, now = Date.now()) {
-  if (!access || !Number.isFinite(releaseAt) || access.startsAt >= releaseAt) return '';
-  const lead = leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR);
-  const from = `${taipeiTime(access.startsAt)} 起`;
-  if (now >= releaseAt) return `豪華版曾提前 ${lead}開放（${from}）`;
-  if (now >= access.startsAt) return `豪華版已開放提前玩（${from}，比正式上市早 ${lead}）`;
-  return `豪華版可提前 ${lead}玩（${from}）`;
+  const parts = advanceAccessParts(access, releaseAt, now);
+  return parts ? `${parts.when} 豪華版 ${parts.lead}` : '';
 }
 
 const parts = (value, options) => Object.fromEntries(
@@ -302,8 +308,6 @@ function demoDay(at, year) {
   return `${date.slice(0, 4) === String(year) ? '' : `${date.slice(0, 4)}/`}${taipeiDay(at)}`;
 }
 
-/** Under the game page's release day: 「有免費 Demo 可以試玩（12/01 上架）」, 「Steam 版有…」 for a game also on consoles. */
-export const demoHeroText = (demo, year, prefix = '') => `${prefix}有免費 Demo 可以試玩（${demoDay(demo.releasedAt, year)} 上架）`;
 
 /**
  * The calendar's title and the moved card's: 「Steam 免費 Demo 這天 09:00 上架，現在就能試玩」;

@@ -60,15 +60,18 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   await expect(page.locator('#resultCount')).toHaveText('共 0 款・1 個 Demo 上架');
 });
 
+// 2026-12-06, the owner: 「Steam Demo試玩 ↗」 under the title, and 「Demo試玩 ↗」 in the Steam row.
 test('the game page says a demo can be played, and links to it', async ({ page }) => {
   await open(page, 'game.html?appid=2223980');
   const line = page.locator('#gameHeroDemo');
-  await expect(line).toHaveText('有免費 Demo 可以試玩（10/11 上架）下載 Demo ↗');
+  await expect(line).toHaveText('Steam Demo試玩 ↗');
   await expect(line.locator('a')).toHaveAttribute('href', 'https://store.steampowered.com/app/4517540/');
   await expect(line.locator('a')).toHaveAttribute('target', '_blank');
-  // Another year's day carries its year.
+  const row = page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-early.is-demo');
+  await expect(row).toHaveText('Demo試玩 ↗');
+  await expect(row.locator('a')).toHaveAttribute('href', 'https://store.steampowered.com/app/4517540/');
   await page.goto('game.html?appid=2315050');
-  await expect(page.locator('#gameHeroDemo')).toContainText('有免費 Demo 可以試玩（2025/08/01 上架）');
+  await expect(page.locator('#gameHeroDemo')).toHaveText('Steam Demo試玩 ↗');
   await page.goto('game.html?appid=3469910');
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroDemo')).toBeHidden();

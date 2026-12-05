@@ -322,13 +322,38 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
       last_hour: '2026-11-18T09:00:00Z', sample_count: 528, peak_viewer_count: 4321 } } } }));
   await page.goto(`game.html?appid=${appid}`);
   const steam = page.locator('#gameVersionRows tr[data-platform="Steam"]');
-  await expect(steam.locator('.game-version-early')).toHaveText('豪華版曾提前 3 天開放（11/7 17:51 起）');
-  await expect(steam.locator('.game-version-dates .game-version-meta')).toHaveText('適用：Warhammer Survivors - Deluxe Edition');
-  await expect(page.locator('#gameVersionSourceList')).toContainText('Steam 版提前玩：來源 Steam 台灣商店的 Advance Access');
+  // Out already: no early line, no 適用 and no note for it (2026-12-06).
+  await expect(steam.locator('.game-version-early:not(.is-demo)')).toHaveCount(0);
+  await expect(steam.locator('.game-version-dates .game-version-meta')).toHaveCount(0);
+  await expect(page.locator('#gameVersionSourceList')).not.toContainText('Steam 版提前玩');
   // Released already: nothing left to play early, so no line under the date.
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
   await page.locator('#gameHeat').scrollIntoViewIfNeeded();
   await expect(page.locator('#gameTwitchText')).toHaveText(
     '雷達記錄到的最高觀看是 4,321 人（2026/10/27～2026/11/18，528 個小時）。上市前 3 天就有人實況（11/6 21:00 起）。');
   await expect(page.locator('#gameTwitchStatus')).toHaveText('目前：每小時記錄中');
+});
+
+// 2026-12-06, the owner (FINAL FANTASY VII REVELATION): a long 「適用：…」 is one line
+// cut with …, the whole text on hover; a tap opens it on a phone.
+test('a long 適用 line stays on one line, cut with …, and opens on a tap', async ({ page }) => {
+  const appid = 3669620;
+  const facts = readData('store_facts.json');
+  const editions = ['Warhammer Survivors - Deluxe Edition With A Very Long Name', 'Warhammer Survivors - Ultimate Edition With An Even Longer Name'];
+  facts.games[String(appid)].advance_access = { starts_at: '2026-11-07T09:51:02Z', editions };
+  await page.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
+  await page.clock.setFixedTime(new Date('2026-11-06T00:00:00Z'));
+  await page.goto(`game.html?appid=${appid}`);
+  const applies = page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-applies');
+  const text = `適用：${editions.join('、')}`;
+  await expect(applies).toHaveText(text);
+  await expect(applies).toHaveAttribute('title', text);
+  const cut = async () => applies.evaluate(element => element.scrollWidth > element.clientWidth + 1);
+  expect(await cut()).toBe(true);
+  expect(await applies.evaluate(element => getComputedStyle(element).textOverflow)).toBe('ellipsis');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await cut()).toBe(true);
+  await applies.click();
+  await expect(applies).toHaveClass(/is-open/);
+  expect(await cut()).toBe(false);
 });
