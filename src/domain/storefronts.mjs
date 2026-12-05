@@ -59,6 +59,16 @@ export function storeLabel(url, platform) {
   return parsed.hostname === "ec.nintendo.com" && parsed.pathname.startsWith("/HK/") ? "任天堂 eShop（香港）" : "Nintendo 官網";
 }
 
+// A product page on Nintendo Japan's eShop (D and its nsuid), and nothing else.
+export function nintendoJapanProduct(value) {
+  if (typeof value !== "string") return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "store-jp.nintendo.com" && !url.username && !url.password &&
+      !url.port && !url.hash && !url.search && /^\/item\/software\/D7001\d{10}$/.test(url.pathname) ? url.href : "";
+  } catch { return ""; }
+}
+
 export const officialLanguageHosts = new Set(["www.nintendo.com", "www.nintendo.co.jp", "www.nintendo.com.hk",
   "ec.nintendo.com", "asia.sega.com", "www.konami.com", "www.playtombraider.com", "www.layton.jp"]);
 

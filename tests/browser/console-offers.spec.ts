@@ -142,7 +142,10 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   row.platform_urls = { ...row.platform_urls, NS2: 'https://store-jp.nintendo.com/item/software/D70010000128617' };
   row.platform_play_modes = { PS5: { status: 'multiplayer', local_players: 1, online_players: 4, source: 'PlayStation Store 台灣',
     source_url: row.platform_urls.PS5 || 'https://store.playstation.com/zh-hant-tw/product/HP0001-PPSA12345_00-BASEGAME00000000',
-    checked_at: '2026-12-05T15:20:00Z' } };
+    checked_at: '2026-12-05T15:20:00Z' },
+  // The Japan eShop lists one player and one to four online (the owner, 23:44).
+  NS2: { status: 'multiplayer', local_players: 1, wireless_players: null, online_players: 4, source: 'Nintendo 日本 eShop',
+    source_url: 'https://store-jp.nintendo.com/item/software/D70010000128617', checked_at: '2026-12-05T16:20:00Z' } };
   await tab.clock.install({ time: now });
   await tab.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await tab.route('**/data/nintendo_upcoming.json', route => route.fulfill({ json: older }));
@@ -151,6 +154,9 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   await expect(ns2.locator('.game-version-shop')).toHaveText('任天堂 eShop（日本） ↗');
   await expect(ns2.locator('.game-version-shop')).toHaveAttribute('href', 'https://store-jp.nintendo.com/item/software/D70010000128617');
   await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('多人');
+  await expect(ns2.locator('.game-version-modes')).toHaveText('多人');
+  await expect(tab.locator('#gameVersionSourceList')).toContainText(
+    'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
   await expect(ns2.locator('.game-version-countdown')).toHaveText('已發售');
   await expect(ns2.locator('.game-version-languages')).toContainText('簡中');

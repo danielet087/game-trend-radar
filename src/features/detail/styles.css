@@ -197,7 +197,9 @@ body[data-game-hero]::after {
   margin-top: -132px;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* Both columns start at the top (the owner, 2026-12-05): the release column
+     grows with early play, demos and other platforms' days. */
+  align-items: flex-start;
   gap: 28px 48px;
   padding: 40px 44px;
   border: 1px solid var(--game-edge);

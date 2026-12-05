@@ -206,7 +206,8 @@ test("a Japan eShop link is labelled Japan's, and the PS5 store's play mode come
     platform_play_modes: { PS5: { status: 'multiplayer', local_players: 1, online_players: 4,
       source: 'PlayStation Store 台灣', source_url: url, checked_at: '2026-12-05T15:20:00Z' } } };
   assert.deepEqual(nativeMultiplayer(raw, ['PS5', 'NS2']), {
-    PS5: { status: 'multiplayer', source: 'PlayStation Store 台灣', scope: 'platform', modes: [] },
+    PS5: { status: 'multiplayer', source: 'PlayStation Store 台灣', scope: 'platform', modes: [], url,
+      players: { local: 1, online: 4 } },
     NS2: { status: 'single', source: 'IGDB', scope: 'game', modes: [] } });
   // A row that does not add up, or not from the Taiwan store: IGDB's.
   for (const change of [{ status: 'single' }, { local_players: 0 }, { source_url: url.replace('zh-hant-tw', 'en-us') },
@@ -214,4 +215,27 @@ test("a Japan eShop link is labelled Japan's, and the PS5 store's play mode come
     const odd = { ...raw, platform_play_modes: { PS5: { ...raw.platform_play_modes.PS5, ...change } } };
     assert.equal(nativeMultiplayer(odd, ['PS5']).PS5.source, 'IGDB', JSON.stringify(change));
   }
+});
+
+// The owner, 23:44 the same night: a Switch version's 遊玩方式 follows its Nintendo Japan eShop player counts.
+test("a Switch version's play mode comes from its Japan eShop player counts", () => {
+  const { nativeMultiplayer } = require('../src/domain/multiplayer.mjs');
+  const japan = 'https://store-jp.nintendo.com/item/software/D70010000128617';
+  const together = { status: 'multiplayer', local_players: 1, wireless_players: null, online_players: 4,
+    source: 'Nintendo 日本 eShop', source_url: japan, checked_at: '2026-12-05T16:20:00Z' };
+  const raw = { game_modes: [{ id: 1, name: 'Single player' }], multiplayer_modes: [], platform_play_modes: { NS2: together } };
+  assert.deepEqual(nativeMultiplayer(raw, ['NS2']).NS2, { status: 'multiplayer', source: 'Nintendo 日本 eShop',
+    scope: 'platform', modes: [], url: japan, players: { local: 1, wireless: null, online: 4 } });
+  const alone = { ...together, status: 'single', online_players: 1 };
+  assert.equal(nativeMultiplayer({ ...raw, platform_play_modes: { NS: alone } }, ['NS']).NS.status, 'single');
+  const wireless = { ...together, online_players: null, wireless_players: 8 };
+  assert.equal(nativeMultiplayer({ ...raw, platform_play_modes: { NS2: wireless } }, ['NS2']).NS2.status, 'multiplayer');
+  // Not the Japan eShop's product, counts that do not add up, or another store's row: IGDB's.
+  for (const change of [{ wireless_players: undefined }, { source_url: 'https://ec.nintendo.com/HK/zh/titles/70010000112022' },
+    { source_url: japan + '?x=1' }, { source: 'PlayStation Store 台灣' }, { status: 'single' }, { online_players: 1 },
+    { local_players: 100 }]) {
+    const odd = { ...raw, platform_play_modes: { NS2: { ...together, ...change } } };
+    assert.equal(nativeMultiplayer(odd, ['NS2']).NS2.source, 'IGDB', JSON.stringify(change));
+  }
+  assert.equal(nativeMultiplayer({ ...raw, platform_play_modes: { PS5: together } }, ['PS5']).PS5.source, 'IGDB');
 });

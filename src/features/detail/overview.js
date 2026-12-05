@@ -9,7 +9,8 @@ export function playModes(game) {
     if (!mode || mode.status === 'unknown') return [];
     const text = mode.status === 'single' ? '單人'
       : mode.modes?.length && (mode.source === 'Steam' || mode.scope === 'game') ? mode.modes.join('、') : '多人';
-    return [{ platform, text, source: mode.source }];
+    // A store's own counts carry its product page (storeMultiplayer).
+    return [{ platform, text, source: mode.source, ...(mode.url && mode.players ? { url: mode.url, players: mode.players } : {}) }];
   });
 }
 

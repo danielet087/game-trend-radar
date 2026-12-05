@@ -137,7 +137,7 @@ export function createDetailVersions(ctx, policy) {
 
   function languageCell(game, code) {
     const cell = node('td', 'game-version-languages');
-    cell.dataset.label = '中文';
+    cell.dataset.label = '語言';
     const info = support(game, code);
     // A complete official list (or Steam's own flags) can say "no Chinese"; a
     // partial list only says Chinese is unconfirmed.
@@ -249,6 +249,13 @@ export function createDetailVersions(ctx, policy) {
     return cell;
   }
 
+  // 「本機 1 人、線上最多 4 人」: the most players each way a store lists.
+  function playerCounts(players) {
+    const count = (label, value) => value ? `${label}${value === 1 ? ' 1 人' : `最多 ${value} 人`}` : '';
+    return [count('本機', players.local), count('本地通訊', players.wireless), count('線上', players.online)]
+      .filter(Boolean).join('、');
+  }
+
   // Provenance: each distinct sentence once, with the platforms it covers.
   function sourceNotes(game, rowsByPlatform, store = null) {
     const notes = new Map();
@@ -287,12 +294,12 @@ export function createDetailVersions(ctx, policy) {
               : game.languageStatus === 'english' ? 'Steam 商店未標示支援繁中或簡中，但有支援英文。'
                 : game.languageStatus === 'other' ? 'Steam 商店未標示支援繁中、簡中或英文，請至商店查看其他支援語言。'
                   : 'Steam 尚未提供足以確認的語言資訊，請以官方商店語言表為準。';
-        add(`lang:steam:${text}`, [code], platforms => [prefix(platforms, '中文'), text]);
+        add(`lang:steam:${text}`, [code], platforms => [prefix(platforms, '語言'), text]);
         continue;
       }
       const info = support(game, code);
       if (info.status === 'unknown') {
-        add('lang:unknown', [code], platforms => [prefix(platforms, '中文'), '尚無可確認的官方語言資料。']);
+        add('lang:unknown', [code], platforms => [prefix(platforms, '語言'), '尚無可確認的官方語言資料。']);
         continue;
       }
       const facts = [];
@@ -305,7 +312,7 @@ export function createDetailVersions(ctx, policy) {
       const listed = `已公布語言：${info.supported_languages.map(row => row.name).join('、')}。`;
       const checked = checkedDay(info.checked_at);
       add(`lang:${info.source}|${info.source_url}|${region}|${listed}|${facts.join('')}|${checked}`, [code], platforms => [
-        prefix(platforms, '中文'), `${region}，來源 `, link(info.source, info.source_url),
+        prefix(platforms, '語言'), `${region}，來源 `, link(info.source, info.source_url),
         `${checked ? `（${checked}）` : ''}。${listed}${facts.join('')}`]);
     }
     for (const code of rowsByPlatform.keys()) {
@@ -332,10 +339,16 @@ export function createDetailVersions(ctx, policy) {
     if (rowsByPlatform.has('PS5') && trial)
       add('demo-ps5', ['PS5'], platforms => [prefix(platforms, '免費 Demo'), '來源 ', link('PlayStation Store 台灣的 Demo 頁', trial.url),
         `：${taipeiTime(trial.releasedAt)}（台灣時間）上架。`]);
-    const modes = playModes(game);
-    if (modes.length) {
-      const sources = [...new Set(modes.map(mode => mode.source === 'Steam' ? 'Steam 遊玩類別' : 'IGDB 遊戲模式'))].join('、');
-      add('modes', [], () => ['遊玩方式：', `${sources}。`]);
+    // Each version's play mode names where it comes from: Steam's categories,
+    // IGDB's game modes, or its store's player counts (2026-12-05: the PS5
+    // version's Taiwan store, a Switch version's Nintendo Japan eShop).
+    for (const mode of playModes(game)) {
+      const store = Boolean(mode.url && mode.players);
+      const name = mode.source === 'Steam' ? 'Steam 遊玩類別'
+        : store ? `${mode.source}${/[A-Za-z]$/.test(mode.source) ? ' ' : ''}的商品頁` : 'IGDB 遊戲模式';
+      const counts = store ? playerCounts(mode.players) : '';
+      add(`modes:${name}|${store ? mode.url : ''}|${counts}`, [mode.platform], platforms => [prefix(platforms, '遊玩方式'),
+        '來源 ', store ? link(name, mode.url) : name, counts ? `（${counts}）。` : '。']);
     }
     if ([...rowsByPlatform.keys()].some(code => nativePlatforms.includes(code)))
       add('policy', [], () => ['各平台、地區版本的語言分開確認；中文名稱不代表遊戲支援中文。']);
