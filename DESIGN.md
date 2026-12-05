@@ -192,3 +192,7 @@ The owner (22:05, a card with 全球「首日大概過關」 and 中文區「人
 ### Delayed games (2026-11-27)
 
 When Steam moves a listed game to a later day, month, quarter or year (its time falls more than one day after the listed day; one day is a Taiwan-day move), the game leaves the calendar, the lists and the growth cohort, but keeps its page: the title card shows Steam's new window at Steam's own precision (from `store_facts.json`, e.g. 2027 年第一季) and the day it replaced. The insights record one 延期 event per move for the ticker and the page's news, kept while the game is off the calendar. When a later day is listed it returns as an ordinary date change.
+
+### Links to a day that has changed (2026-12-05)
+
+A game page link carries the day it was made for (`date=`). When the game's day changes after that (a Taiwan official day replacing IGDB's, Steam moving the launch a day), an old link (a favourite, a news item, a shared link) used to say 這款遊戲目前不在公開清單中. Now the page shows the game on its day now: the link's day first, then the same game on another day (its Steam day first, as on a link without a day; a console game's next day, else its first), then a game Steam delayed as before. The title card's note adds 「發售日已更新（原為 2026.12.01）」 and the address becomes the game's link now (`history.replaceState`), so a copy of it is current.

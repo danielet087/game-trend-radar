@@ -137,6 +137,12 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     );
     $("gameGenres").hidden = !game.genres.length;
     const hero = renderHeroRelease(game);
+    if (extras.movedFrom) {
+      // The link was made for another day: the day above is the game's day now.
+      const note = $("gameHeroNote");
+      note.textContent = [note.textContent, `發售日已更新（原為 ${extras.movedFrom.replaceAll("-", ".")}）`].filter(Boolean).join("・");
+      note.hidden = false;
+    }
     renderHeroEarly(game, extras.store);
     renderHeroDemo(game, extras.store);
     renderHeroChips(game, hero.days);
