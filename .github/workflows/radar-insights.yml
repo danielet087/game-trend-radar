@@ -14,23 +14,11 @@ on:
         required: false
         type: string
         default: manual
-  push:
-    branches: [main]
-    paths:
-      - 'requirements-core.txt'
-      - 'data/catalog.json'
-      - 'data/nintendo_upcoming.json'
-      - 'data/publication/activity_origins.json'
-      - 'scripts/build_radar_insights.py'
-      - 'scripts/build_twitch_launch_curves.py'
-      - 'scripts/publish_radar_insights.py'
-      - 'tests/test_radar_insights.py'
-      - 'scripts/sync_scheduler_queue_status.py'
-      - 'tests/test_scheduler_queue_sync.py'
-      - '.github/workflows/radar-insights.yml'
+# The Cloudflare scheduler dispatches it every hour at :17; a code change waits
+# for that run (or Run workflow). 2026-12-05: no push trigger.
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: radar-insights-publication
@@ -40,7 +28,6 @@ jobs:
   snapshot:
     # Keep the real job/step failures; the notification job owns the email threshold.
     continue-on-error: true
-    if: vars.RADAR_DATABASE_MIGRATION_PAUSE != '1'
     runs-on: ubuntu-latest
     # Two lease retries can add about nine minutes to a contended run.
     timeout-minutes: 25
@@ -59,21 +46,22 @@ jobs:
         run: python -m unittest discover -s tests -p test_radar_insights.py
       - name: Test queue backup validation and preservation
         run: python -m unittest discover -s tests -p test_scheduler_queue_sync.py
+      # Reads the frontend source from the database into a temporary directory
+      # apart from this checkout and commits the projections back; no Git push.
       - name: Derive current activity without calling Steam
         id: publish
         env:
-          RADAR_DATABASE_PRIMARY: ${{ vars.RADAR_DATABASE_PRIMARY || '0' }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
           set -euo pipefail
           python -m scripts.publish_radar_insights
-      # The data commit reaches the site with the hourly Pages deploy
+      # The database commit reaches the site with the hourly Pages deploy
       # (pages-deploy.yml, dispatched by the Cloudflare scheduler at :30).
 
   notification:
     needs: [snapshot]
-    if: always() && !cancelled() && vars.RADAR_DATABASE_MIGRATION_PAUSE != '1'
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

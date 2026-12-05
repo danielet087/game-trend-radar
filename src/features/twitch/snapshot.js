@@ -72,8 +72,6 @@ function normalize(payload, supplementalRegistry = null, supplementalMapping = n
     g.steam_matches = [...new Map([...g.steam_matches,...freshMetadata].map(s => [s.steam_appid,s])).values()];
     g.twitch_name = g.game_name;
     g.game_name = g.steam_matches[0]?.display_name || g.steam_identity_metadata[0]?.display_name || g.twitch_name;
-    g.is_twitch_new = Boolean(g.active_tracking_sources.twitch_new) || !g.tracking?.tracking_sources && g.is_tracked;
-    g.is_steam_recent = Object.keys(g.active_tracking_sources).some(key => key.startsWith("steam:"));
     g.observation_status = retained || value.observation_status === "retained" || value.observation_status === "stale" || value.observation_freshness === "stale" ? "retained" : "current";
     g.observation_at = timestamp(value.observation_at) || g.measurement_finished_at || (g.observation_status === "current" ? payload.generated_at : null);
     // Kept apart from the list (開台選題 shows them while they are streamed before the release).

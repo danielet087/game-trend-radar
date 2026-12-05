@@ -14,7 +14,7 @@ from scripts import live_site_data, site_twitch_views as views
 SOURCE = views.REPOSITORY + "@" + views.BRANCH
 DATABASE = {
     "data/twitch_history/2026-11-17.json": b'{"hours": [1, 2]}',
-    "data/twitch_history_compact/2026-11-17.json": b'{"games": {"1": 2}}',
+    "data/twitch_history_close/2026-11-17.json": b'{"games": {"1": 2}}',
     "data/twitch_series/index.json": b'{"games": {}}',
 }
 
@@ -56,7 +56,7 @@ class SiteTwitchViewsTests(unittest.TestCase):
     def test_verify_reports_every_difference_and_changes_nothing(self):
         root = site(self.tmp / "site", {
             "data/twitch_history/2026-11-17.json": b'{"hours": [1]}',          # older than the database
-            "data/twitch_history_compact/2026-11-17.json": DATABASE["data/twitch_history_compact/2026-11-17.json"],
+            "data/twitch_history_close/2026-11-17.json": DATABASE["data/twitch_history_close/2026-11-17.json"],
             "data/twitch_history_close/2026-11-16.json": b'{"close": 1}',      # only in Git
         })
         before = views.site_views(root)

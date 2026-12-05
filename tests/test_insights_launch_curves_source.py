@@ -3,7 +3,6 @@ import contextlib
 from datetime import datetime, timezone
 import io
 import json
-import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -59,7 +58,6 @@ class LaunchCurvesSourceTests(unittest.TestCase):
         primary_store.bootstrap_primary(database, f"{insights.VIEWS_REPOSITORY}@{insights.VIEWS_BRANCH}", SERIES, "seed")
         calls = []
         with patch.object(primary, "client", lambda: database), \
-                patch.dict(os.environ, {"RADAR_DATABASE_PRIMARY": "1"}), \
                 patch.object(insights.subprocess, "run", fake_builder(calls)):
             insights._launch_curves(self.checkout)
         self.assertEqual(calls[0]["series"], ["twitch_series/42/2026-11.json", "twitch_series/index.json"])
@@ -79,7 +77,6 @@ class LaunchCurvesSourceTests(unittest.TestCase):
         primary_store.bootstrap_primary(database, f"{insights.VIEWS_REPOSITORY}@{insights.VIEWS_BRANCH}", SERIES, "seed")
         calls = []
         with patch.object(primary, "client", lambda: database), \
-                patch.dict(os.environ, {"RADAR_DATABASE_PRIMARY": "1"}), \
                 patch.object(insights.subprocess, "run", fake_builder(calls)):
             insights._launch_curves(self.checkout)
         self.assertNotEqual(calls[0]["data"], self.checkout / "data")
@@ -92,8 +89,7 @@ class LaunchCurvesSourceTests(unittest.TestCase):
             raise StorageError("SQL_UNAVAILABLE", "down")
 
         errors = io.StringIO()
-        with patch.dict(os.environ, {"RADAR_DATABASE_PRIMARY": "1"}), \
-                patch.object(insights.primary, "read_files", down), contextlib.redirect_stderr(errors):
+        with patch.object(insights.primary, "read_files", down), contextlib.redirect_stderr(errors):
             insights._launch_curves(self.checkout)
         self.assertEqual(json.loads((self.checkout / "data/twitch-launch-curves.json").read_text()), {"previous": True})
         self.assertIn("preserving the existing projection", errors.getvalue())
@@ -134,10 +130,16 @@ class RuleReviewTests(unittest.TestCase):
         return json.loads((self.checkout / insights.REVIEW).read_text())
 
     def test_the_first_projection_of_a_month_writes_the_review_after_the_curves(self):
-        calls = []
-        with patch.object(insights.subprocess, "run", fake_review(calls)):
-            insights._launch_curves(self.checkout, datetime(2026, 11, 30, 16, 17, tzinfo=timezone.utc))
+        calls, scripts = [], []
+        review = fake_review(calls)
+        def run(argv, **kwargs):
+            scripts.append(argv[1] if argv[0] == "node" else argv[2])
+            return review(argv, **kwargs)
+        with patch.object(insights.subprocess, "run", run):
+            insights._launch_curves(self.checkout, datetime(2026, 11, 30, 16, 17, tzinfo=timezone.utc), code=Path("/code"))
         self.assertEqual(calls[1], {"review": self.checkout / "data", "at": "2026-11-30T16:17:00Z", "curves": True})
+        # Both run from the code checkout, apart from the data.
+        self.assertEqual(scripts, ["/code/scripts/build_twitch_launch_curves.py", "/code/scripts/rule_review.mjs"])
         self.assertEqual(self.review()["generated_at"], "2026-11-30T16:17:00Z")
         self.assertIn(insights.REVIEW, insights.PATHS)
 

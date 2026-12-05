@@ -49,8 +49,7 @@ REPOSITORY = "danielet087/game-trend-radar"
 BRANCH = "main"
 DOCUMENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 # The Twitch views come from their own database-only source.
-VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_compact/", "data/twitch_history_close/",
-                 "data/twitch_series/")
+VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twitch_series/")
 # An overlay without these is not the site's data and must not replace it.
 REQUIRED = ("data/catalog.json", "data/twitch_collection_status.json")
 BUILD_RECORD = "site-build.json"

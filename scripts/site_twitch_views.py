@@ -2,9 +2,9 @@
 
 usage: python scripts/site_twitch_views.py SITE_DIR --mode auto|verify|overlay
 
-The raw day files, 24-hour compact views, closing views and per-game series
-live in the storage source danielet087/game-trend-radar@twitch-views, which is
-never projected to Git.
+The raw day files, closing views and per-game series live in the storage
+source danielet087/game-trend-radar@twitch-views, which is never projected to
+Git. (The 24-hour compact views ended 2026-12-04.)
 
 auto     overlay once data/publication/twitch_views.json in SITE_DIR says the
          views moved to the database ("home": "database"), else verify; an
@@ -37,8 +37,7 @@ except ModuleNotFoundError:
 
 REPOSITORY = "danielet087/game-trend-radar"
 BRANCH = "twitch-views"
-PREFIXES = ("data/twitch_history/", "data/twitch_history_compact/", "data/twitch_history_close/",
-            "data/twitch_series/")
+PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twitch_series/")
 FLAG = "data/publication/twitch_views.json"
 INDEX = "data/twitch_series/index.json"
 
