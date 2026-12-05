@@ -1,7 +1,7 @@
 // Verified player-mode evidence, scoped to the actual platform or game.
 import { awareTime } from './dates.mjs';
 import { nativePlatformIDs } from './constants.mjs';
-import { playstationProduct } from './storefronts.mjs';
+import { nintendoJapanProduct, playstationProduct } from './storefronts.mjs';
 
 export const steamMultiplayerCategories = new Map([
   [1, "多人"], [9, "合作"], [20, "大型多人線上"], [24, "共用／分割螢幕"],
@@ -32,18 +32,31 @@ export function steamMultiplayer(record) {
     source: "Steam", scope: "platform", modes };
 }
 
-// The PS5 version's play mode as its Taiwan PlayStation Store product lists it
-// (players on the console and online; the owner, 2026-12-05: Coral Island's PS5
-// version shows 「多人」 though IGDB lists single player only). It comes first.
+// A console version's play mode as its store lists the players: the PS5
+// version's Taiwan PlayStation Store product (on the console and online; the
+// owner, 2026-12-05: Coral Island's PS5 version shows 「多人」 though IGDB lists
+// single player only), a Switch version's Nintendo Japan eShop product (on one
+// console, by local wireless and online; the owner, 23:44 the same night). It
+// comes first.
+const storePlayModes = {
+  PS5: { source: "PlayStation Store 台灣", url: value => playstationProduct(value, "taiwan")?.url || "",
+    counts: ["local_players", "online_players"] },
+  NS: { source: "Nintendo 日本 eShop", url: nintendoJapanProduct,
+    counts: ["local_players", "wireless_players", "online_players"] },
+};
+storePlayModes.NS2 = storePlayModes.NS;
+
 export function storeMultiplayer(raw, platform) {
   const row = raw?.platform_play_modes?.[platform];
+  const kind = Object.hasOwn(storePlayModes, platform) ? storePlayModes[platform] : null;
   const count = value => value === null || (Number.isSafeInteger(value) && value >= 1 && value <= 99);
-  if (platform !== "PS5" || !row || !["multiplayer", "single"].includes(row.status) ||
-    row.source !== "PlayStation Store 台灣" || !playstationProduct(row.source_url, "taiwan") ||
-    awareTime(row.checked_at) === null || !count(row.local_players) || !count(row.online_players)) return null;
-  const many = (row.local_players || 0) > 1 || (row.online_players || 0) > 1;
+  const url = kind && row ? kind.url(row.source_url) : "";
+  if (!url || !["multiplayer", "single"].includes(row.status) || row.source !== kind.source ||
+    awareTime(row.checked_at) === null || !kind.counts.every(field => count(row[field]))) return null;
+  const many = kind.counts.some(field => (row[field] || 0) > 1);
   if ((row.status === "multiplayer") !== many || (row.status === "single" && row.local_players !== 1)) return null;
-  return { status: row.status, source: row.source, scope: "platform", modes: [] };
+  return { status: row.status, source: row.source, scope: "platform", modes: [], url,
+    players: Object.fromEntries(kind.counts.map(field => [field.replace("_players", ""), row[field]])) };
 }
 
 export function nativeMultiplayer(raw, platforms) {

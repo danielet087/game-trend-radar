@@ -122,7 +122,7 @@ test('Nintendo detail uses its own public source, hypes and verified native excl
   assert.equal(versionCell(ns2, 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
   assert.deepEqual(languageChips(ns2), ['語言待確認']);
   assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 IGDB。依全球發售資料顯示；來源僅提供日期，尚未另行確認台灣上市日/);
-  assert.match(sourceText(e), /Nintendo Switch 2 版中文：尚無可確認的官方語言資料。/);
+  assert.match(sourceText(e), /Nintendo Switch 2 版語言：尚無可確認的官方語言資料。/);
   assert.match(e.get('gameSteam').href, /^https:\/\/www\.nintendo\.com\//);
   assert.doesNotMatch(e.get('gameSteam').textContent, /Steam/);
   assert.equal(document.body.dataset.gameSource, 'nintendo');
@@ -661,10 +661,32 @@ test('merged language detail shows Steam and NS2 support separately, including c
   // The cell names Chinese and English only; the list is in 資料來源與說明.
   assert.equal(ns2.children.length, 1);
   assert.doesNotMatch(ns2.textContent, /繁中|種語言/);
-  assert.match(sourceText(e), /Steam 版中文：Steam 商店標示同時支援繁中與簡中/);
-  assert.match(sourceText(e), /Nintendo Switch 2 版中文：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
+  assert.match(sourceText(e), /Steam 版語言：Steam 商店標示同時支援繁中與簡中/);
+  assert.match(sourceText(e), /Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
   assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 台灣').href, 'https://www.nintendo.com/tw/games/switch2/example/');
   assert.match(sourceText(e), /各平台、地區版本的語言分開確認；中文名稱不代表遊戲支援中文。/);
+});
+
+// 2026-12-05, the owner: a Switch version's 遊玩方式 follows its Nintendo Japan eShop
+// player counts like the PS5 version's, and the language column is called 語言.
+test('a store-listed play mode names its store and counts; the language column is 語言', async () => {
+  const japan = 'https://store-jp.nintendo.com/item/software/D70010000128617';
+  const payload = crossPlatformSample();
+  Object.assign(payload.games[0], { game_modes: [{ id: 1, name: 'Single player' }],
+    platform_play_modes: { NS2: { status: 'multiplayer', local_players: 1, wireless_players: null, online_players: 4,
+      source: 'Nintendo 日本 eShop', source_url: japan, checked_at: '2026-10-04T05:00:00Z' } } });
+  const { elements: e } = await display('?appid=632950', payload, steamCatalog());
+  const ns2 = versionRow(e, 'NS2');
+  assert.equal(versionCell(ns2, 'modes').textContent, '多人');
+  assert.equal(versionCell(ns2, 'languages').dataset.label, '語言');
+  assert.equal(sourceNote(e, 'Nintendo Switch 2 版遊玩方式：').textContent,
+    'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
+  assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 日本 eShop 的商品頁').href, japan);
+  // Without the store's counts: IGDB's single player, named as IGDB's.
+  delete payload.games[0].platform_play_modes;
+  const { elements: igdb } = await display('?appid=632950', payload, steamCatalog());
+  assert.equal(versionCell(versionRow(igdb, 'NS2'), 'modes').textContent, '單人');
+  assert.equal(sourceNote(igdb, 'Nintendo Switch 2 版遊玩方式：').textContent, 'Nintendo Switch 2 版遊玩方式：來源 IGDB 遊戲模式。');
 });
 
 test('partial generic Chinese never invents a script or unsupported language claim', async () => {
@@ -674,7 +696,7 @@ test('partial generic Chinese never invents a script or unsupported language cla
   const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
   assert.deepEqual(versionDates(e), [['NS2', '2027-01-15']]);
   assert.deepEqual(languageChips(versionRow(e, 'NS2')), ['中文（字體待確認）']);
-  assert.match(sourceText(e), /Nintendo Switch 2 版中文：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：中文。官方僅標示中文，尚未區分繁體／簡體字體。/);
+  assert.match(sourceText(e), /Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：中文。官方僅標示中文，尚未區分繁體／簡體字體。/);
   assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /繁中|簡中|無中文/);
   assert.doesNotMatch(sourceText(e), /未列繁體|未列簡體|繁中|簡中/);
 });
@@ -700,7 +722,7 @@ test('a version names Chinese and English only and calls any other list 其他�
   catalog.games[0].language_support = { tchinese: false, schinese: false, english: false, other_languages: ['日文'] };
   const { elements: steam } = await display('?appid=632950', null, catalog);
   assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['其他語言']);
-  assert.match(sourceText(steam), /Steam 版中文：Steam 商店未標示支援繁中、簡中或英文/);
+  assert.match(sourceText(steam), /Steam 版語言：Steam 商店未標示支援繁中、簡中或英文/);
 });
 
 test('separate NS and NS2 versions retain platform-specific official language sources', async () => {
@@ -711,9 +733,9 @@ test('separate NS and NS2 versions retain platform-specific official language so
       source_url: 'https://www.nintendo.com/us/store/products/example/' }), NS2: languageSupport() } });
   const { elements: e } = await display('?igdb=366896', payload);
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-01-15']]);
-  assert.match(sourceNote(e, 'Nintendo Switch 版中文：').textContent, /北美版本，來源 Nintendo 北美（10\/04 確認）。.*台灣販售版本的語言是否相同仍待確認/);
-  assert.match(sourceNote(e, 'Nintendo Switch 2 版中文：').textContent, /台灣版本，來源 Nintendo 台灣/);
-  assert.doesNotMatch(sourceNote(e, 'Nintendo Switch 2 版中文：').textContent, /台灣販售版本.*待確認/);
+  assert.match(sourceNote(e, 'Nintendo Switch 版語言：').textContent, /北美版本，來源 Nintendo 北美（10\/04 確認）。.*台灣販售版本的語言是否相同仍待確認/);
+  assert.match(sourceNote(e, 'Nintendo Switch 2 版語言：').textContent, /台灣版本，來源 Nintendo 台灣/);
+  assert.doesNotMatch(sourceNote(e, 'Nintendo Switch 2 版語言：').textContent, /台灣販售版本.*待確認/);
   assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 北美').href, 'https://www.nintendo.com/us/store/products/example/');
   // IGDB rows that name no region say so instead of inventing one.
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・地區未確認的日期（IGDB）');
@@ -726,7 +748,7 @@ test('pure Steam detail keeps only the Steam version and its language source', a
   const { elements: e } = await display('?appid=632950', null, steamCatalog());
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
   assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['語言待確認']);
-  assert.match(sourceText(e), /Steam 版中文：Steam 尚未提供足以確認的語言資訊/);
+  assert.match(sourceText(e), /Steam 版語言：Steam 尚未提供足以確認的語言資訊/);
   assert.doesNotMatch(sourceText(e), /Nintendo|PlayStation|各平台、地區版本的語言分開確認/);
   assert.equal(e.get('gameVersionsAlso').hidden, true);
 });
@@ -767,7 +789,7 @@ test('every merged game entry point keeps the game title and shows the edition, 
     assert.equal(link.href, 'https://ec.nintendo.com/HK/zh/titles/70010000117242');
     assert.equal(link.rel, 'noopener noreferrer');
     assert.equal(link.target, '_blank');
-    for (const item of sourceItems(e).filter(item => item.textContent.includes('中文：')))
+    for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
       assert.doesNotMatch(item.textContent, /Re Mind|官方商品名稱/);
   }
 });
@@ -810,7 +832,7 @@ test('a NS2 content bundle does not become a label on an ordinary NS release or 
   assert.match(versionCell(versionRow(e, 'NS2'), 'platform').textContent, /本體＋Re Mind DLC/);
   assert.deepEqual(sourceItems(e).filter(item => item.textContent.includes('販售版本：'))
     .map(item => item.textContent.split('販售版本：')[0]), ['Nintendo Switch 2 版']);
-  for (const item of sourceItems(e).filter(item => item.textContent.includes('中文：')))
+  for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
     assert.doesNotMatch(item.textContent, /本體|Re Mind|DLC/);
 });
 
@@ -875,7 +897,7 @@ test('PS5 native detail uses its PlayStation shop and confirmed Taiwan release w
   assert.equal(shopLink(e, 'PS5').textContent, 'PlayStation 商店 ↗');
   assert.equal(shopLink(e, 'PS5').href, ps5StoreURL);
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版中文：尚無可確認的官方語言資料。/);
+  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
   assert.doesNotMatch(e.get('gameFootnote').textContent + pageText(e), /任天堂|Nintendo/);
   assert.equal(document.body.dataset.gameSource, 'nintendo');
   e.get('gameSave').listeners.click({ currentTarget: e.get('gameSave') });
@@ -923,7 +945,7 @@ test('merged Steam and PS5 detail keeps both versions and official shops with in
     assert.equal(e.get('gameVersionsAlso').hidden, true);
     assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['繁中', '簡中']);
     assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['簡中']);
-    assert.match(sourceText(e), /PlayStation 5 版中文：台灣版本，來源 PlayStation 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
+    assert.match(sourceText(e), /PlayStation 5 版語言：台灣版本，來源 PlayStation 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
     assert.doesNotMatch(sourceText(e), /Nintendo/);
   }
 });
@@ -935,7 +957,7 @@ test('unconfirmed PS5 language stays unknown even when Steam supports Chinese', 
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['繁中', '簡中']);
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版中文：尚無可確認的官方語言資料。/);
+  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
 });
 
 test('PS5 evidence rejects lookalike hosts, foreign Taiwan claims and mismatched language product identity', async () => {
@@ -959,7 +981,7 @@ test('PS5 evidence rejects lookalike hosts, foreign Taiwan claims and mismatched
     platform_language_support: { PS5: ps5LanguageSupport({ product_id: '10008888' }) },
   }));
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版中文：尚無可確認的官方語言資料。/);
+  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
 });
 
 test('PS5 Deluxe edition title and product evidence stay distinct from the Steam base version', async () => {
@@ -979,7 +1001,7 @@ test('PS5 Deluxe edition title and product evidence stay distinct from the Steam
     const note = sourceNote(e, 'PlayStation 5 版販售版本：');
     assert.match(note.textContent, /官方商品名稱「PS5 Future Game Deluxe Edition」，台灣版本，來源 PlayStation 官方商品頁。此平台發售的是上述 Deluxe 版本。.*版本內容依台灣官方商品頁確認。/);
     assert.equal(note.children[0].href, source_url);
-    for (const item of sourceItems(e).filter(item => item.textContent.includes('中文：')))
+    for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
       assert.doesNotMatch(item.textContent, /Deluxe|DLC/);
   }
 });
@@ -1007,8 +1029,8 @@ test('one source note covers every version it applies to, so the same sentence n
   const notes = sourceItems(e).map(item => item.textContent);
   assert.deepEqual(notes.filter(text => text.includes('發售日：')).map(text => text.split('：')[0]),
     ['Nintendo Switch 版、Nintendo Switch 2 版發售日']);
-  assert.match(notes.find(text => text.includes('中文：')), /^Nintendo Switch 版、Nintendo Switch 2 版中文：台灣版本，來源 Nintendo 台灣（10\/04 確認）。/);
-  assert.equal(notes.filter(text => text.includes('中文：')).length, 1);
+  assert.match(notes.find(text => text.includes('語言：')), /^Nintendo Switch 版、Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。/);
+  assert.equal(notes.filter(text => text.includes('語言：')).length, 1);
   assert.equal(sourceLinks(e).filter(link => link.textContent === 'Nintendo 台灣').length, 1);
   assert.equal(notes.filter(text => text.startsWith('各平台、地區版本的語言分開確認')).length, 1);
   // Each row still shows its own date and languages.

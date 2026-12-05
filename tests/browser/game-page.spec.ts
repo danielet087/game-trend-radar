@@ -117,6 +117,10 @@ test('平台版本 is a table on wide screens and labelled cards on phones, with
   await expect(page.locator('#gameVersions')).toBeVisible();
   const head = page.locator('#gameVersionTable thead');
   await expect(head).toBeVisible();
+  // The column says 語言 (the owner, 2026-12-05; its cells still name Chinese and English only).
+  await expect(head.locator('th').nth(2)).toHaveText('語言');
+  // Both title-card columns start at the top (the owner, 2026-12-05).
+  await expect(page.locator('.game-title-card')).toHaveCSS('align-items', 'flex-start');
   await expect(page.locator('#gameVersionSources')).not.toHaveAttribute('open', '');
   await expect(page.locator('#gameVersionSourceList')).toBeHidden();
   await page.locator('#gameVersionSources summary').click();
@@ -126,6 +130,7 @@ test('平台版本 is a table on wide screens and labelled cards on phones, with
   const row = page.locator('#gameVersionRows tr').first();
   expect(await row.evaluate(element => getComputedStyle(element).display)).toBe('block');
   await expect(row.locator('td.game-version-dates')).toHaveAttribute('data-label', '發售日（台灣）');
+  await expect(row.locator('td.game-version-languages')).toHaveAttribute('data-label', '語言');
   // Each card line is label | content (the store button spans the card): nothing drops into the label column.
   const misplaced = await page.evaluate(() => [...document.querySelectorAll('#gameVersionRows td[data-label]:not(.game-version-store) > *')]
     .map(child => [child.getBoundingClientRect(), child.parentElement!.getBoundingClientRect()])
