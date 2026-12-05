@@ -197,6 +197,32 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售（全球日期）">PS5<\/span>/);
 });
 
+// 2026-12-05, the owner: 進擊的巨人３ was two cards on 12/07, Steam's edition at 09:00
+// and the PS5 one at 00:00. Stores opening the same day are one event there.
+const PS5_EARLY = (startsAt, releaseAt = '2026-10-09T16:00:00Z') => ({PS5:{edition:'數位豪華版',title:'遊戲範例 數位豪華版',
+  url:'https://store.playstation.com/zh-hant-tw/product/JP0000-PPSA00000_00-EXAMPLEDELUXE000',starts_at:startsAt,
+  release_time_utc:releaseAt,source:'PlayStation Store 台灣',checked_at:'2026-10-08T00:00:00Z'}});
+test('stores whose editions open the same day are one event there, at the earliest hour', async () => {
+  const day=native().games[0].releases[0];
+  const both=startsAt=>D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,
+    native({releases:[{...day,date:'2026-10-10',source_date:'2026-10-10'}],platform_early_access:PS5_EARLY(startsAt)}));
+  // Steam 10/09 09:00 and PS5 10/09 00:00: one event on 10/09, both stores, PS5's hour first.
+  const [moved,...rest]=earlyEvents(both('2026-10-08T16:00:00Z').games,EARLY_FACTS,D);
+  assert.equal(rest.length,0);
+  assert.deepEqual([moved.date,moved.releasePlatforms,moved.early.from,moved.early.platform,moved.early.stores.map(s=>s.platform)],
+    ['2026-10-09',['Steam','PS5'],'2026-10-10','PS5',['PS5','Steam']]);
+  assert.equal(moved.early.startsAt,Date.parse('2026-10-08T16:00:00Z'));
+  assert.deepEqual(selectCatalog(both('2026-10-08T16:00:00Z'),filters('date','date=2026-10-09'),D,R,new Set(),
+    games=>earlyEvents(games,EARLY_FACTS,D)).items.length,1);
+  const card=await renderCard(moved,{event:true},'date');
+  const detail='買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 1 天；買 Steam 豪華版，這天 09:00 起就能玩，比正式上市早 1 天';
+  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-08T16:00:00.000Z" title="提前玩開始（台灣時間 PS5 00:00、Steam 09:00）">2026/10/09 00:00</time>`));
+  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
+  // On different days each store keeps its own day.
+  const apart=earlyEvents(both('2026-10-07T16:00:00Z').games,EARLY_FACTS,D);
+  assert.deepEqual(apart.map(g=>[g.date,g.releasePlatforms,g.early?.stores??null]),[['2026-10-09',['Steam'],null],['2026-10-08',['PS5'],null]]);
+});
+
 // 2026-12-04, the owner's ask: a Steam game whose demo is out also sits on
 // the day the demo went up in 月曆, its list and 每日發售; the launch keeps its
 // day. The demo went up 10/02 09:00; Steam launches 10/10 09:00, PS5 10/18.

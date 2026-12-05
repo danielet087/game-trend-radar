@@ -65,6 +65,49 @@ test('月曆 puts the PS5 version on the day its edition opens and on the day it
   await expect(demoCard.locator('.card-demo-lead')).toHaveText('PS5 免費試玩版');
 });
 
+// On Steam and NS2 too, like 進擊的巨人３ (2026-12-05, the owner: it was two cards on
+// 12/07): Steam's edition and the PS5 one both open 12/12, PS5's at 00:00 and Steam's
+// at 09:00, so that day has one entry; NS2 stays on its 12/14 launch.
+test('月曆 and 每日發售 hold one 提前玩 entry when Steam and PS5 open early the same day', async ({ page: tab }) => {
+  const both = structuredClone(consoles);
+  const row = both.games.find((game: any) => game.id === 'igdb:343335');
+  row.websites = [...(row.websites || []), { url: 'https://store.steampowered.com/app/99001/' }];
+  row.platforms = [...row.platforms, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }];
+  row.releases = [...row.releases, { ...row.releases[0], platform: 'NS2' }];
+  const catalog = JSON.parse(readFileSync(resolve(DATA, 'catalog.json'), 'utf8'));
+  catalog.games.push({ appid: 99001, name: 'Silver Palace', name_en: 'Silver Palace', display_name: '白銀之城', name_zh_tw: '白銀之城',
+    language_support: { tchinese: true, english: true }, release_start: '2026-12-14', release_end: '2026-12-14', release_precision: 'day',
+    release_display_precision: 'date_full', release_date_timezone: 'Asia/Taipei', release_time_utc: '2026-12-14T01:00:00Z',
+    followers: 30000, steam_type: 'game', sexual_content_screened: true });
+  catalog.count += 1;
+  const facts = JSON.parse(readFileSync(resolve(DATA, 'store_facts.json'), 'utf8'));
+  facts.games['99001'] = { checked_at: '2026-12-05T00:30:00Z',
+    advance_access: { starts_at: '2026-12-12T01:00:00Z', editions: ['白銀之城 數位豪華版 with Pre-purchase Bonus'] } };
+  await tab.clock.install({ time: now });
+  await tab.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await tab.route('**/data/nintendo_upcoming.json', route => route.fulfill({ json: both }));
+  await tab.route('**/data/catalog.json', route => route.fulfill({ json: catalog }));
+  await tab.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
+  await tab.goto('index.html?month=2026-12');
+  const cell = (day: string) => tab.locator('.calendar-day').filter({ has: tab.locator(`a.date-link[href="./date.html?date=${day}"]`) });
+  const early = cell('2026-12-12').locator('.day-game').filter({ hasText: '白銀之城' });
+  await expect(early).toHaveCount(1);
+  await expect(early.locator('.day-platform')).toHaveAttribute('title', new RegExp('^本日開放提前玩：Steam、PS5（買 PS5 數位豪華版，這天 00:00 起就能玩，' +
+    '比正式上市早 2 天；買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 2 天）'));
+  const launch = cell('2026-12-14').locator('.day-game').filter({ hasText: '白銀之城' });
+  await expect(launch).toHaveCount(1);
+  await expect(launch.locator('.day-platform')).toHaveAttribute('title', /^本日發售：NS2/);
+
+  await tab.goto('date.html?date=2026-12-12');
+  const card = tab.locator('#gamesGrid .game-card').filter({ hasText: '白銀之城' });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('time')).toHaveText('2026/12/12 00:00');
+  await expect(card.locator('time')).toHaveAttribute('title', '提前玩開始（台灣時間 PS5 00:00、Steam 09:00）');
+  await expect(card.locator('.countdown')).toHaveText('Steam、PS5 版 7 天後提前玩');
+  await expect(card.locator('.platform-chip.is-released')).toHaveText(['Steam', 'PS5']);
+  await expect(card.locator('.platform-chip.is-elsewhere').first()).toHaveText('NS2');
+});
+
 test('the 提前玩 ticker lists the PS5 edition and the PS5 demo', async ({ page: tab }) => {
   await open(tab, 'index.html?month=2026-12');
   const ticker = tab.locator('#earlyPlay');

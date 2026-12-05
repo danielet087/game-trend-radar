@@ -4,7 +4,7 @@ import { catalogCardDate, catalogEntity } from './boundary';
 import type { GameEntity } from '../../domain/contracts';
 import type { CatalogAPI, CatalogDomainModel, CatalogGame, CatalogMode, TagFilters } from './types';
 import { artShape } from '../../shared/artwork.js';
-import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyDayLead, taipeiClock } from '../detail/store.js';
+import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyDayLead, earlyStartTitle, taipeiClock } from '../detail/store.js';
 import type { EarlyEvent, EarlyPlayInfo } from './early-play';
 import type { DemoEvent } from './demo';
 
@@ -71,7 +71,7 @@ export const GameCard = defineComponent({
         : days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
-      const dateTitle = demo ? `${demo.platform || 'Steam'} 免費 Demo 上架（${dateBasis}）` : moved ? `${moved.platform || 'Steam'} 提前玩開始（${dateBasis}）`
+      const dateTitle = demo ? `${demo.platform || 'Steam'} 免費 Demo 上架（${dateBasis}）` : moved ? earlyStartTitle(moved, dateBasis)
         : `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）`;
       // Steam's edition that plays early (or the PS5 one's, 2026-12-05). A card holds
       // one date, its own: on that store's day its chip says how early, on another

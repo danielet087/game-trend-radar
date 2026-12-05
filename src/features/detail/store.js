@@ -181,9 +181,27 @@ export function earlyChipDetail(play, consoles = false, year) {
 /** Under the moved card's 提前玩 and day: 「比正式上市早 3 天」. */
 export const earlyDayLead = span => `比正式上市早 ${span.lead}`;
 
-/** Its title, and the calendar's: 「買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天」 (PS5: 「買 PS5 …」). */
-export const earlyDayDetail = span =>
-  `買 ${storeOf(span)} ${span.edition || '高級版'}，這天 ${taipeiHour(span.startsAt)} 起就能玩，比正式上市早 ${span.lead}`;
+// A version moved to the day its edition opens can stand for several stores
+// opening that day (2026-12-05, the owner: 進擊的巨人３ was two cards on 12/07,
+// Steam's 09:00 and PS5's 00:00): `stores` lists them, the earliest first.
+const storesOf = span => span.stores?.length ? span.stores : [span];
+const STORE_ORDER = ['Steam', 'NS', 'NS2', 'PS5'];
+
+/** The stores that open early that day, in the platforms' order: 「Steam」, 「Steam、PS5」. */
+export const earlyStoreNames = span => storesOf(span).map(storeOf)
+  .sort((a, b) => STORE_ORDER.indexOf(a) - STORE_ORDER.indexOf(b)).join('、');
+
+/**
+ * Its title, and the calendar's: 「買 Steam 數位豪華版，這天 09:00 起就能玩，比正式上市早 3 天」 (PS5: 「買 PS5 …」);
+ * stores opening the same day, the earliest first, each in its own words.
+ */
+export const earlyDayDetail = span => storesOf(span).map(store =>
+  `買 ${storeOf(store)} ${store.edition || '高級版'}，這天 ${taipeiHour(store.startsAt)} 起就能玩，比正式上市早 ${store.lead}`).join('；');
+
+/** The moved card's date title: 「Steam 提前玩開始（台灣時間 09:00）」, or 「提前玩開始（台灣時間 PS5 00:00、Steam 09:00）」. */
+export const earlyStartTitle = (span, basis) => storesOf(span).length > 1
+  ? `提前玩開始（台灣時間 ${storesOf(span).map(store => `${storeOf(store)} ${taipeiHour(store.startsAt)}`).join('、')}）`
+  : `${storeOf(span)} 提前玩開始（${basis}）`;
 
 // The tickers and their lists (2026-11-30, the owner: two dates in one line
 // left readers guessing which one they can play on). Every date says what it
