@@ -47,7 +47,7 @@ export function nintendoGames(payload) {
       validDate(release.date) && platforms.includes(release.platform) && nintendoReleaseAudited(release));
     const officialPriority = release => ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(release.date_basis) ? 3
       : release.timezone_status === "taiwan_official_date" ? 2
-      : release.timezone_status === "hong_kong_official_date" ? 1 : 0;
+      : ["hong_kong_official_date", "japan_official_date"].includes(release.timezone_status) ? 1 : 0;
     for (const release of admittedReleases) {
       if (admittedReleases.some(other => other.platform === release.platform &&
         officialPriority(other) > officialPriority(release))) continue;

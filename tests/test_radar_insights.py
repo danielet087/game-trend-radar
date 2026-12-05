@@ -876,6 +876,75 @@ class NintendoInsightTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(M.accepted_nintendo_release_source({**release, **changes}))
 
+    def japan_release(self, **fields):
+        """Nintendo Japan's day for NS2 (2026-12-05), replacing IGDB's 2026-10-08."""
+        return {**audited_nintendo_release(), "date": "2026-10-09", "region": "japan", "source": "official_registry",
+                "date_basis": "japan_official_calendar_day", "timezone_status": "japan_official_date",
+                "official_source_name": "Nintendo 日本 eShop",
+                "official_source_url": "https://store-jp.nintendo.com/item/software/D70010000101770",
+                "official_verified_at": "2026-10-04T02:00:00Z", "official_product_id": None,
+                "official_concept_id": None, "official_release_time_utc": None, **fields}
+
+    def test_nintendo_japan_days_are_accepted_only_with_their_own_complete_proof(self):
+        release = self.japan_release()
+        for platform in ["NS", "NS2"]:
+            for url in ["https://store-jp.nintendo.com/item/software/D70010000101770",
+                        "https://www.nintendo.com/jp/schedule/"]:
+                self.assertTrue(M.accepted_nintendo_release_source({**release, "platform": platform,
+                                                                   "official_source_url": url}))
+        mutations = [{"platform": "PS5"}, {"region": "taiwan"}, {"region": "hong_kong"},
+                     {"taiwan_release_confirmed": True}, {"taiwan_release_confirmed": None},
+                     {"official_source_name": ""}, {"official_verified_at": None},
+                     {"official_verified_at": "2026-10-04T02:00:00"}, {"time_zone": "Asia/Tokyo"},
+                     {"date_basis": "hong_kong_official_calendar_day"}, {"source": "IGDB"},
+                     {"timezone_status": "hong_kong_official_date"},
+                     {"official_release_time_utc": "2026-10-08T15:00:00Z"}, {"official_product_id": "70010000101770"},
+                     {"official_concept_id": "10015979"}, {"source_timestamp": True}, {"source_timestamp": 1791493200}]
+        invalid_urls = ["https://store-jp.nintendo.com/item/software/D70050000075707",
+                        "https://store-jp.nintendo.com/item/software/D7001000010177",
+                        "https://store-jp.nintendo.com/item/software/70010000101770",
+                        "https://store-jp.nintendo.com/item/software/D70010000101770?x=1",
+                        "https://store-jp.nintendo.com/item/software/D70010000101770#top",
+                        "https://store-jp.nintendo.com:8443/item/software/D70010000101770",
+                        "http://store-jp.nintendo.com/item/software/D70010000101770",
+                        "https://user:pass@store-jp.nintendo.com/item/software/D70010000101770",
+                        "https://store-jp.nintendo.com.evil.example/item/software/D70010000101770",
+                        "https://www.nintendo.com/jp/", "https://www.nintendo.com/jp/schedule/index.html",
+                        "https://www.nintendo.com/jp/../tw/schedule/", "https://www.nintendo.com/hk/schedule",
+                        "https://www.nintendo.com/tw/schedule/", "https://ec.nintendo.com/JP/ja/titles/70010000101770"]
+        for changes in [*mutations, *[{"official_source_url": url} for url in invalid_urls]]:
+            with self.subTest(changes=changes):
+                self.assertFalse(M.accepted_nintendo_release_source({**release, **changes}))
+
+    def test_moving_to_nintendo_japans_day_is_not_news_but_its_later_changes_are_its_own(self):
+        igdb = audited_nintendo_release()
+        first = self.update(document=igdb_catalog(nintendo_game(releases=[igdb])))
+        # IGDB's 10/08 becomes Nintendo Japan's 10/09: the version only has a better source.
+        japan = self.japan_release()
+        switched = self.update(first, igdb_catalog(nintendo_game(releases=[japan]), at="2026-10-04T03:00:00Z"))
+        self.assertEqual([event["type"] for event in switched["events"]], ["added"])
+        self.assertEqual(switched["nintendo_records"]["igdb:1"]["release_dates"], {"NS2": "2026-10-09"})
+        # The same catalog again changes nothing.
+        self.assertEqual(self.update(switched, igdb_catalog(nintendo_game(releases=[japan]), at="2026-10-04T03:00:00Z")),
+                         switched)
+        # Nintendo Japan then moves the day: that is news, and Nintendo Japan's.
+        moved = self.update(switched, igdb_catalog(nintendo_game(releases=[{**japan, "date": "2026-10-15"}]),
+                                                   at="2026-10-04T03:20:00Z"))
+        [change] = [event for event in moved["events"] if event["type"] == "release_date"]
+        self.assertEqual((change["previous_date"], change["date"]), ("2026-10-09", "2026-10-15"))
+        self.assertEqual(change["update_reason"], "japan_official")
+        self.assertEqual(change["update_context"], {"basis": "japan_official_release", "sources": ["Nintendo 日本 eShop"],
+                                                    "catalog_at": "2026-10-04T03:20:00Z"})
+        # Taiwan's day replacing Japan's is Taiwan's update.
+        taiwan = {**official_nintendo_release(), "date": "2026-10-16"}
+        confirmed = self.update(moved, igdb_catalog(nintendo_game(releases=[taiwan]), at="2026-10-04T03:40:00Z"))
+        self.assertEqual(confirmed["events"][-1]["update_reason"], "taiwan_official")
+        self.assertEqual((confirmed["events"][-1]["previous_date"], confirmed["events"][-1]["date"]),
+                         ("2026-10-15", "2026-10-16"))
+        # A Japan day for a version first seen with it is an ordinary first sighting.
+        fresh = self.update(document=igdb_catalog(nintendo_game(releases=[japan])))
+        self.assertEqual([event["type"] for event in fresh["events"]], ["added"])
+
     def test_first_public_snapshot_uses_source_time_and_namespaced_identity_without_steam_growth(self):
         first = self.update(document=nintendo_catalog(nintendo_game()))
         event = first["events"][0]

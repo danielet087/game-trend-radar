@@ -46,13 +46,16 @@ export function releaseEvidence(row) {
     return { taiwan: true, label: '台灣官方', badge: '台灣官方', short: '', source: 'official', title: '台灣官方公布的上市日' };
   const hongKong = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'hong_kong' &&
     row.timezone_status === 'hong_kong_official_date' && nintendoReleaseAudited(row);
-  const source = hongKong ? 'official' : row?.source === 'IGDB' ? 'IGDB' : 'other';
+  // Nintendo Japan's own day comes before IGDB's while Taiwan's is unknown (2026-12-05).
+  const japan = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'japan' &&
+    row.timezone_status === 'japan_official_date' && nintendoReleaseAudited(row);
+  const source = hongKong || japan ? 'official' : row?.source === 'IGDB' ? 'IGDB' : 'other';
   // A Taiwan day without a verified official source is still only a claim.
   if (!hongKong && row?.region === 'taiwan')
     return { taiwan: false, label: '台灣日期待確認', badge: '台灣日期待確認', short: '待確認', source,
       title: '台灣日期尚無可核對的官方來源，台灣上市日待確認' };
-  const region = hongKong ? '香港' : REGION_NAMES[row?.region] || '';
-  const label = hongKong ? '香港官方日期' : region ? `${region}日期` : '地區未確認的日期';
+  const region = hongKong ? '香港' : japan ? '日本' : REGION_NAMES[row?.region] || '';
+  const label = hongKong ? '香港官方日期' : japan ? '日本官方日期' : region ? `${region}日期` : '地區未確認的日期';
   const origin = source === 'IGDB' ? `IGDB ${label}` : label;
   return { taiwan: false, label, badge: `${label}・台灣待確認`, short: region || '他區', source,
     title: `${origin}，台灣上市日待確認` };

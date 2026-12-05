@@ -19,6 +19,11 @@ const hongKongOfficial = (extra = {}) => ({ platform: 'NS2', date: '2027-01-16',
   timezone_status: 'hong_kong_official_date', taiwan_release_confirmed: false,
   official_source_url: 'https://www.nintendo.com/hk/schedule', official_source_name: 'Nintendo 香港',
   official_verified_at: '2026-10-04T15:00:00Z', ...extra });
+const japanOfficial = (extra = {}) => ({ platform: 'NS2', date: '2027-01-14', precision: 'day', region: 'japan',
+  source: 'official_registry', date_basis: 'japan_official_calendar_day', time_zone: 'Asia/Taipei',
+  timezone_status: 'japan_official_date', taiwan_release_confirmed: false,
+  official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770',
+  official_source_name: 'Nintendo 日本 eShop', official_verified_at: '2026-12-05T00:30:00Z', ...extra });
 const summary = evidence => [evidence.taiwan, evidence.label, evidence.badge, evidence.short, evidence.source];
 
 test('only Steam days and verified Taiwan official days are called Taiwan days', () => {
@@ -29,6 +34,13 @@ test('only Steam days and verified Taiwan official days are called Taiwan days',
   assert.deepEqual(summary(unsafe), [false, '台灣日期待確認', '台灣日期待確認', '待確認', 'other']);
   assert.deepEqual(summary(D.releaseEvidence(hongKongOfficial())),
     [false, '香港官方日期', '香港官方日期・台灣待確認', '香港', 'official']);
+  // Nintendo Japan's day (2026-12-05) names Japan and leaves Taiwan pending.
+  assert.deepEqual(summary(D.releaseEvidence(japanOfficial())),
+    [false, '日本官方日期', '日本官方日期・台灣待確認', '日本', 'official']);
+  assert.equal(D.releaseEvidence(japanOfficial()).title, '日本官方日期，台灣上市日待確認');
+  // Without its proof it is not called official.
+  assert.deepEqual(summary(D.releaseEvidence(japanOfficial({ official_source_url: 'https://example.com/' }))),
+    [false, '日本日期', '日本日期・台灣待確認', '日本', 'other']);
   for (const [region, label, short] of [['worldwide', '全球日期', '全球'], ['japan', '日本日期', '日本'],
     ['north_america', '北美日期', '北美'], [null, '地區未確認的日期', '他區']]) {
     const evidence = D.releaseEvidence(igdbRow('PS5', TODAY, region));
