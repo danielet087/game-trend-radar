@@ -163,3 +163,34 @@ test('the Store page day rides along only when it is one day off the Taiwan day'
   assert.equal(Object.hasOwn(release(2), 'store_date'), false);
   assert.equal(Object.hasOwn(release(3), 'store_date'), false);
 });
+
+// 2026-12-05, the owner (Coral Island): a version out before the calendar's
+// first day says when it came out, not 「日期未收錄」.
+test('a version out before the calendar is released, with its day', () => {
+  const game = { platforms: ['Steam', 'NS2', 'PS5'], releases: [steamRow('2023-11-14'), japanOfficial({ date: '2026-12-08' })],
+    earlierReleases: [taiwanOfficial('PS5', '2023-11-14', { official_source_url: 'https://store.playstation.com/zh-hant-tw/product/UP3864-PPSA17225_00-CORALISLANDPS5NA' })] };
+  const ps5 = D.otherPlatformReleases(game, ['NS2'], TODAY).find(entry => entry.platform === 'PS5');
+  assert.deepEqual([ps5.state, ps5.date], ['released', '2023-11-14']);
+  assert.deepEqual(D.releaseStatusGroups(game, TODAY), [{ state: 'released', platforms: ['Steam', 'PS5'] },
+    { state: 'upcoming', platforms: ['NS2'] }]);
+  assert.deepEqual(D.otherPlatformPhrases(D.otherPlatformReleases(game, ['NS2'], TODAY), TODAY),
+    ['Steam、PS5 2023/11/14 已上市']);
+  // A calendar day of the version comes first.
+  const both = { ...game, releases: [...game.releases, taiwanOfficial('PS5', '2026-12-20')] };
+  assert.equal(D.otherPlatformReleases(both, ['NS2'], TODAY).find(entry => entry.platform === 'PS5').date, '2026-12-20');
+});
+
+test("Nintendo Japan's eShop page is a language source for Japan only", () => {
+  const url = 'https://store-jp.nintendo.com/item/software/D70010000128617';
+  assert.equal(D.nintendoLanguageURL(url, 'japan'), url);
+  assert.equal(D.nintendoLanguageURL(url), url);
+  for (const [value, region] of [[url, 'taiwan'], [url + '?x=1', 'japan'], [url.replace('D7001', 'D7005'), 'japan'],
+    ['https://store-jp.nintendo.com/list/software/', 'japan']]) assert.equal(D.nintendoLanguageURL(value, region), '', value);
+  const support = D.platformLanguageSupport({ status: 'confirmed', region: 'japan',
+    languages: { tchinese: false, schinese: true, english: true, chinese: true },
+    supported_languages: [{ code: 'ja', name: '日文' }, { code: 'zh-Hans', name: '簡體中文' }, { code: 'en', name: '英文' }],
+    complete: true, source: 'Nintendo 日本 eShop', source_url: url, checked_at: '2026-12-05T13:10:00Z',
+    evidence_type: 'official_product_languages' }, 'NS2');
+  assert.equal(support.status, 'confirmed');
+  assert.deepEqual(support.languageBadges.map(badge => badge.label), ['支援簡中']);
+});

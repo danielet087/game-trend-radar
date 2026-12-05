@@ -117,6 +117,13 @@ export function platformFirstReleases(game) {
     if (!prior || row.date < prior.date ||
       (row.date === prior.date && releaseEvidence(row).taiwan && !releaseEvidence(prior).taiwan)) first.set(row.platform, row);
   }
+  // A version out before the calendar's first day (earlierReleases, 2026-12-05): released, with its day.
+  for (const row of Array.isArray(game?.earlierReleases) ? game.earlierReleases : []) {
+    if (!row || !tracked.includes(row.platform) || listed.has(row.platform) ||
+      row.precision !== 'day' || !validDate(row.date)) continue;
+    listed.add(row.platform);
+    first.set(row.platform, row);
+  }
   return tracked.map(platform => ({ platform, row: first.get(platform) || null, listed: listed.has(platform) }));
 }
 
