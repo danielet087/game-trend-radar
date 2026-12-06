@@ -40,7 +40,7 @@ test('a game Steam moved to a later window keeps its page, leaves the calendar a
   // A delayed version has no day: its row is gray, and there is no legend (the owner, 2026-12-06 17:21).
   await expect(page.locator('#gameVersionRows .game-version[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'unknown');
   await expect(page.locator('#gameVersionRows .game-version[data-platform="Steam"] td').first())
-    .toHaveCSS('background-color', 'rgb(245, 243, 238)');
+    .toHaveCSS('background-color', 'rgb(243, 242, 238)');
   await expect(page.locator('.game-version-key')).toHaveCount(0);
   await expect(page.locator('#gameNews')).toContainText('延期：原定 2026/12/08，Steam 改成 2027 年第一季');
 
