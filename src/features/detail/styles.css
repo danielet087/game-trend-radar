@@ -985,6 +985,34 @@ body.motion-on .game-description.is-pending {
   color: var(--game-ink);
   font-weight: 800;
 }
+/* A sale's cut beside the price (2026-12-06: 兩行). */
+.game-version-cut {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--game-edge);
+  border-radius: var(--radius-sm);
+  background: var(--game-light);
+  color: var(--game-accent);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+.game-version-note {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+/* The struck regular price and when the sale ends: one line, also on phones. */
+.game-version-was {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: nowrap;
+}
 .game-versions-also {
   margin: 12px 14px 0;
   color: var(--muted);

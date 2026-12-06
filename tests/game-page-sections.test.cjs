@@ -137,18 +137,19 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(facts['開發商'], 'EmilJoes Games');
   // Platforms and the price belong to 平台版本, not the info card.
   assert.ok(!('平台' in facts) && !('售價' in facts));
-  // The Steam row carries the Taiwan price, with when Steam confirmed it.
+  // The Steam row carries the Taiwan price in two lines; when Steam confirmed it is in the sources.
   assert.ok(requests.includes('store_facts'));
   const steam = e.get('gameVersionRows').children.find(row => row.dataset.platform === 'Steam');
   const store = steam.children.find(cell => cell.classList.contains('game-version-store'));
   assert.equal(store.children[0].textContent, 'Steam 商店 ↗');
   assert.equal(store.children[0].href, 'https://store.steampowered.com/app/3926930/');
-  const price = store.children.find(child => child.className === 'game-version-price');
-  assert.match(price.textContent, /^NT\$ 448/);
-  assert.deepEqual(price.children.map(note => note.textContent), ['-20%，原價 NT$ 561，特價到 12/1 02:00']);
-  assert.equal(store.children.at(-1).textContent, 'Steam 台灣商店 11/18 19:30 確認');
-  assert.equal(store.children.at(-1).children[0].className, 'game-version-keep');
-  assert.equal(store.children.at(-1).children[0].textContent, '11/18 19:30 確認');
+  const [, price, regular] = store.children;
+  assert.equal(price.textContent, 'NT$ 448-20%');
+  assert.equal(regular.textContent, '原價 NT$ 561・特價到 12/1 02:00');
+  assert.equal(regular.children.at(-1).className, 'game-version-keep');
+  assert.equal(store.children.length, 3);
+  const sources = e.get('gameVersionSourceList').children.map(item => item.textContent);
+  assert.ok(sources.includes('Steam 版價格：Steam 台灣商店，11/18 19:30 確認。'));
   // Rating and Steam Deck stay game facts.
   assert.equal(facts['分級'], '輔15級（暴力、不當言語）');
   assert.equal(facts['Steam Deck'], '已驗證');

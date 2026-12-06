@@ -4,13 +4,18 @@
 // a single collapsed "資料來源與說明" list, each distinct note only once.
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
-import { advanceAccessParts, advanceAccessText, demoURL, priceText, discountText, steamReleaseAt, taipeiTime } from './store.js';
+import { advanceAccessParts, advanceAccessText, demoURL, priceText, saleParts, steamReleaseAt, taipeiTime } from './store.js';
 
 const VERSION_NAMES = { Steam: 'Steam 版', NS: 'Nintendo Switch 版', NS2: 'Nintendo Switch 2 版', PS5: 'PlayStation 5 版' };
 const PLATFORM_ORDER = ['Steam', 'NS', 'NS2', 'PS5'];
 // Known platforms the radar does not follow, by IGDB platform ID.
 const OTHER_PLATFORM_NAMES = { 6: 'PC', 14: 'Mac', 3: 'Linux', 48: 'PS4', 49: 'Xbox', 169: 'Xbox', 39: 'iOS', 34: 'Android' };
 const PC_PLATFORM_IDS = new Set([6, 14, 3]);
+// Prices are shown for all versions together until this many days after the
+// latest version's day (2026-12-06, the owner: 「以最新平台一個月後 就刪掉遊戲價格」):
+// a new version can be compared with the others around its launch, and nobody
+// is shown a price the radar stopped following.
+const PRICE_DAYS_AFTER_RELEASE = 30;
 
 export const versionName = code => VERSION_NAMES[code] || `${code} 版`;
 export const platformTone = code => code === 'Steam' ? 'steam' : code === 'PS5' ? 'playstation' : 'nintendo';
@@ -55,7 +60,7 @@ export function createDetailVersions(ctx, policy) {
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
   // The store column is narrow: a time stays on one line with the words that go
-  // with it ("11/21 08:31 確認", "特價到 1/7 23:59"), so 確認 or 23:59 is never left alone.
+  // with it ("特價到 1/7 23:59"), so 23:59 is never left alone.
   const keep = text => node('span', 'game-version-keep', text);
 
   function link(text, url, className = '') {
@@ -193,33 +198,28 @@ export function createDetailVersions(ctx, policy) {
   }
 
 
-  function discount(price) {
-    const text = discountText(price);
-    if (!text) return null;
-    const line = node('span', 'game-version-meta', text);
-    const ends = price.discountEndsAt ? `特價到 ${taipeiTime(price.discountEndsAt)}` : '';
-    if (ends && text.endsWith(ends)) line.replaceChildren(text.slice(0, -ends.length), keep(ends));
-    return line;
-  }
-
-  function checked(source, at) {
-    const line = node('p', 'game-version-meta', `${source} `);
-    line.append(keep(`${taipeiTime(at)} 確認`));
-    return line;
-  }
-
-  // A console price: its store's own check time, like the Steam price.
-  function consolePrice(game, code) {
-    const price = game.platformPrices?.[code];
-    if (!price) return [];
+  // A price in at most two lines (2026-12-06, the owner: 「盡量縮減到兩行」): the
+  // price with its sale's cut and 預購; then the struck regular price and when
+  // the sale ends. Where and when it was read is in 資料來源與說明.
+  function priceLines(price) {
     const row = node('p', 'game-version-price', priceText(price));
-    if (price.preorder) row.append(node('span', 'game-version-meta', '預購'));
-    const sale = discount(price);
-    if (sale) row.append(sale);
-    return [row, checked(price.source, price.checkedAt)];
+    const sale = saleParts(price);
+    if (sale) row.append(node('span', 'game-version-cut', sale.cut));
+    if (price.preorder) row.append(node('span', 'game-version-note', '預購'));
+    if (!sale) return [row];
+    const regular = node('p', 'game-version-was');
+    regular.append(node('span', 'sr-only', '原價 '), node('s', '', sale.regular));
+    if (sale.ends) regular.append('・', keep(sale.ends));
+    return [row, regular];
   }
 
-  function storeCell(game, code, store) {
+  // Steam's price from its Taiwan store, a console's from its own store (platformPrices).
+  function versionPrice(game, code, store) {
+    if (code !== 'Steam') return game.platformPrices?.[code] || null;
+    return store?.price ? { ...store.price, source: 'Steam 台灣商店', checkedAt: store.checkedAt } : null;
+  }
+
+  function storeCell(game, code, store, priced) {
     const cell = node('td', 'game-version-store');
     cell.dataset.label = '商店';
     const target = storeLink(game, code);
@@ -228,14 +228,8 @@ export function createDetailVersions(ctx, policy) {
       button.setAttribute('aria-label', `在 ${target.label}開啟 ${game.name}（另開分頁）`);
       cell.append(button);
     }
-    if (code === 'Steam' && store?.price) {
-      const price = node('p', 'game-version-price', priceText(store.price));
-      const sale = discount(store.price);
-      if (sale) price.append(sale);
-      cell.append(price, checked('Steam 台灣商店', store.checkedAt));
-    } else if (code !== 'Steam') {
-      cell.append(...consolePrice(game, code));
-    }
+    const price = priced && versionPrice(game, code, store);
+    if (price) cell.append(...priceLines(price));
     if (!cell.children.length) cell.classList.add('is-empty');
     return { cell, target };
   }
@@ -270,7 +264,7 @@ export function createDetailVersions(ctx, policy) {
   }
 
   // Provenance: each distinct sentence once, with the platforms it covers.
-  function sourceNotes(game, rowsByPlatform, store = null) {
+  function sourceNotes(game, rowsByPlatform, store = null, priced = false) {
     const notes = new Map();
     const add = (key, platforms, build) => {
       if (!notes.has(key)) notes.set(key, { platforms: [], build });
@@ -363,6 +357,14 @@ export function createDetailVersions(ctx, policy) {
       add(`modes:${name}|${store ? mode.url : ''}|${counts}`, [mode.platform], platforms => [prefix(platforms, '遊玩方式'),
         '來源 ', store ? link(name, mode.url) : name, counts ? `（${counts}）。` : '。']);
     }
+    // Each version's price: its store and when it was read (2026-12-06: 「Steam 版價格：
+    // Steam 台灣商店，12/5 17:07 確認。」), only while prices are shown.
+    for (const code of priced ? rowsByPlatform.keys() : []) {
+      const price = versionPrice(game, code, store);
+      if (!price) continue;
+      const text = `${price.source}，${taipeiTime(price.checkedAt)} 確認。`;
+      add(`price:${text}`, [code], platforms => [prefix(platforms, '價格'), text]);
+    }
     if ([...rowsByPlatform.keys()].some(code => nativePlatforms.includes(code)))
       add('policy', [], () => ['各平台、地區版本的語言分開確認；中文名稱不代表遊戲支援中文。']);
     return [...notes.values()].map(({ platforms, build }) => {
@@ -384,6 +386,10 @@ export function createDetailVersions(ctx, policy) {
       return [code, own.length ? own : earlier(code)];
     }));
     const badges = new Map((game.platformBadges || []).map(badge => [badge.label.replace(/\s*獨佔$/, ''), badge]));
+    // Prices from a version's coming day until 30 days after the latest one's, all versions together.
+    const latest = [...rowsByPlatform.values()].flat().map(row => row.date).sort().at(-1);
+    const since = latest ? days(latest) : null;
+    const priced = since !== null && since >= -PRICE_DAYS_AFTER_RELEASE;
     const selected = rows[0];
     const targets = [];
     $('gameVersionRows').replaceChildren(...platforms.map(code => {
@@ -392,7 +398,7 @@ export function createDetailVersions(ctx, policy) {
       const dates = rowsByPlatform.get(code);
       if (dates[0]) line.dataset.date = dates[0].date;
       if (selected?.platform === code) line.dataset.selected = 'true';
-      const { cell, target } = storeCell(game, code, store);
+      const { cell, target } = storeCell(game, code, store, priced);
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code);
       const early = code === 'Steam' ? [...earlyLines(game, store?.advanceAccess),
@@ -408,7 +414,7 @@ export function createDetailVersions(ctx, policy) {
     $('gameVersionsAlso').hidden = !others.length;
     $('gameVersionsAlso').textContent = others.length
       ? `也在 ${others.join('、')} 推出；本站沒有追蹤${others.length > 1 ? '這些' : '這個'}平台的日期與語言。` : '';
-    $('gameVersionSourceList').replaceChildren(...sourceNotes(game, rowsByPlatform, store));
+    $('gameVersionSourceList').replaceChildren(...sourceNotes(game, rowsByPlatform, store, priced));
     $('gameVersions').hidden = !platforms.length;
     return targets;
   }

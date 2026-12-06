@@ -53,15 +53,17 @@ test('game page opens on the key art, title card and the sections that have cont
   expect(failures).toEqual([]);
 });
 
-test('the Steam version shows its Taiwan price and check time; the info card keeps the CSRR rating and Steam Deck status', async ({ page }) => {
+test('a game out over 30 days on every version shows no price; the info card keeps the CSRR rating and Steam Deck status', async ({ page }) => {
   const facts = readData('store_facts.json').games['2638890'];
   expect(facts.rating.code).toBe('R');
+  expect(facts.price.final_cents).toBe(199000);
   await page.goto('game.html?appid=2638890');
   await expect(page.locator('#detailPage')).toBeVisible();
+  // Onimusha, on Steam since 9/3 and nowhere else: its price went 30 days later (2026-12-06, the owner).
   const steam = page.locator('#gameVersionRows tr[data-platform="Steam"]');
-  await expect(steam.locator('.game-version-price')).toContainText('NT$ 1,990');
-  await expect(steam.locator('.game-version-store > .game-version-meta')).toHaveText('Steam 台灣商店 11/18 19:30 確認');
   await expect(steam.locator('.game-version-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2638890/');
+  await expect(steam.locator('.game-version-price')).toHaveCount(0);
+  await expect(page.locator('#gameVersionSourceList')).not.toContainText('價格');
   const row = (label: string) => page.locator('#gameFacts .game-fact').filter({ has: page.locator('dt', { hasText: label }) });
   await expect(row('售價')).toHaveCount(0);
   await expect(row('分級').locator('dd')).toHaveText('限制級（暴力）');
@@ -281,31 +283,51 @@ test('a Steam game without media yet shows its Store capsule, blurred as the her
   expect(failures).toEqual([]);
 });
 
-test('a console version opens the Hong Kong eShop and shows its price and check time, also on the Steam version page', async ({ page }) => {
+test('while a console version is coming every version shows its price, a sale in two lines at 1440px and 390px', async ({ page }) => {
   const failures: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
-  // Monster Hunter Wilds' NS2 version: its eShop page and a running sale, as the console backend publishes them.
+  // Monster Hunter Wilds' NS2 version (12/4): its eShop page and a running sale, as the console backend publishes them;
+  // its Steam version, out since 2025, shows its price again while NS2 is coming (2026-12-06, the owner).
   const eshop = 'https://ec.nintendo.com/HK/zh/titles/70010000102605';
   const nintendo = readData('nintendo_upcoming.json');
   const wilds = nintendo.games.find((row: any) => row.igdb_id === 279661);
   Object.assign(wilds, { platform_urls: { ...wilds.platform_urls, NS2: eshop }, platform_prices: { NS2: {
     currency: 'HKD', free: false, final_cents: 22300, original_cents: 29800, discount_pct: 25,
     discount_ends_at: '2027-01-07T15:59:59Z', status: 'preorder', source: '任天堂 eShop 香港', source_url: eshop,
-    checked_at: '2026-11-20T00:30:00Z' } } });
+    checked_at: '2026-11-18T00:30:00Z' } } });
+  const facts = readData('store_facts.json');
+  Object.assign(facts.games['2246340'], { checked_at: '2026-11-18T09:07:00Z', price: { free: false, final_cents: 95200,
+    original_cents: 119000, discount_pct: 20, discount_ends_at: '2026-12-18T18:00:00Z' } });
   await page.route('**/data/nintendo_upcoming.json*', route => route.fulfill({ json: nintendo }));
-  await page.goto('game.html?appid=2246340&date=2026-12-04');
-  await expect(page.locator('#detailPage')).toBeVisible();
-  const row = page.locator('#gameVersionRows tr[data-platform="NS2"]');
-  await expect(row.locator('.game-version-shop')).toHaveText('任天堂 eShop（香港） ↗');
-  await expect(row.locator('.game-version-shop')).toHaveAttribute('href', eshop);
-  await expect(row.locator('.game-version-price')).toContainText('HK$ 223');
-  await expect(row.locator('.game-version-price')).toContainText('預購');
-  await expect(row.locator('.game-version-price')).toContainText('-25%，原價 HK$ 298，特價到 1/7 23:59');
-  await expect(row.locator('.game-version-store > .game-version-meta')).toHaveText('任天堂 eShop 香港 11/20 08:30 確認');
-  // The narrow store column keeps the sale's end date with its time, and the check time with 確認.
-  const kept = row.locator('.game-version-keep');
-  await expect(kept).toHaveText(['特價到 1/7 23:59', '11/20 08:30 確認']);
-  for (const lines of await kept.evaluateAll(spans => spans.map(span => span.getClientRects().length))) expect(lines).toBe(1);
+  await page.route('**/data/store_facts.json*', route => route.fulfill({ json: facts }));
+  // Each of the price's lines is one line: its words sit at one height.
+  const oneLine = (cell: any) => cell.locator('.game-version-price, .game-version-was').evaluateAll((lines: Element[]) => lines.map(line => {
+    const range = document.createRange();
+    const tops = [...line.querySelectorAll('*'), line].flatMap(part => [...part.childNodes]
+      .filter(child => child.nodeType === Node.TEXT_NODE && child.textContent!.trim() && !child.parentElement!.closest('.sr-only'))
+      .flatMap(child => { range.selectNodeContents(child); return [...range.getClientRects()].map(rect => rect.top); }));
+    return Math.max(...tops) - Math.min(...tops) < 10 && line.scrollWidth <= line.clientWidth + 1;
+  }));
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('game.html?appid=2246340&date=2026-12-04');
+    await expect(page.locator('#detailPage')).toBeVisible();
+    const row = page.locator('#gameVersionRows tr[data-platform="NS2"]');
+    await expect(row.locator('.game-version-shop')).toHaveText('任天堂 eShop（香港） ↗');
+    await expect(row.locator('.game-version-shop')).toHaveAttribute('href', eshop);
+    await expect(row.locator('.game-version-price')).toHaveText('HK$ 223-25%預購');
+    await expect(row.locator('.game-version-cut')).toHaveText('-25%');
+    await expect(row.locator('.game-version-was')).toHaveText('原價 HK$ 298・特價到 1/7 23:59');
+    await expect(row.locator('.game-version-was s')).toHaveText('HK$ 298');
+    await expect(row.locator('.game-version-store > .game-version-meta')).toHaveCount(0);
+    const steam = page.locator('#gameVersionRows tr[data-platform="Steam"]');
+    await expect(steam.locator('.game-version-price')).toHaveText('NT$ 952-20%');
+    await expect(steam.locator('.game-version-was')).toHaveText('原價 NT$ 1,190・特價到 12/19 02:00');
+    for (const cell of [row, steam]) expect(await oneLine(cell)).toEqual([true, true]);
+    const sources = page.locator('#gameVersionSourceList li');
+    await expect(sources.filter({ hasText: '版價格' })).toHaveText([
+      'Steam 版價格：Steam 台灣商店，11/18 17:07 確認。', 'Nintendo Switch 2 版價格：任天堂 eShop 香港，11/18 08:30 確認。']);
+  }
   expect(failures).toEqual([]);
 });
 

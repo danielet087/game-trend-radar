@@ -281,10 +281,12 @@ export function priceText(price) {
   return money(price.final, price.currency);
 }
 
-export function discountText(price) {
-  if (!price?.discountPct) return '';
-  const ends = price.discountEndsAt ? `，特價到 ${taipeiTime(price.discountEndsAt)}` : '';
-  return `-${price.discountPct}%，原價 ${money(price.original, price.currency)}${ends}`;
+// A sale in two lines (2026-12-06, the owner: 「盡量縮減到兩行」): its cut beside
+// the price, then the struck regular price and when the sale ends.
+export function saleParts(price) {
+  if (!price?.discountPct) return null;
+  return { cut: `-${price.discountPct}%`, regular: money(price.original, price.currency),
+    ends: price.discountEndsAt ? `特價到 ${taipeiTime(price.discountEndsAt)}` : '' };
 }
 
 export function ratingText(rating) {
