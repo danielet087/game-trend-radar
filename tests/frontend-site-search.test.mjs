@@ -129,3 +129,30 @@ test('recent searches stay on the device: newest first, no repeats, at most five
   const locked = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} };
   assert.deepEqual(rememberSearch('王國', locked), ['王國']);
 });
+
+test('a name wrapped whole in 《》 shows without them and is found with or without them', async () => {
+  // 2026-12-06, the owner: 「為什麼這款遊戲的標題 短短的就換行?」, 01:46 「好」.
+  const { unwrapTitle } = await import('../src/domain/names.mjs');
+  assert.equal(unwrapTitle(' 《古墓奇兵：亞特蘭提斯遺跡》 '), '古墓奇兵：亞特蘭提斯遺跡');
+  for (const kept of ['薩爾達傳說《王國之淚》', '《A》與《B》', '《》', '「動物園之星 2」', 'Tomb Raider']) assert.equal(unwrapTitle(kept), kept);
+  const wrapped = [steam(3558670, 'Tomb Raider: Legacy of Atlantis', '《古墓奇兵：亞特蘭提斯遺跡》', '2026-10-20', 9000, ['Action'])];
+  const console = { ...native, games: [{ ...native.games[0], id: 'igdb:11492', igdb_id: 11492, name_en: 'Mafia III: Definitive Edition',
+    name_zh_tw: '《四海兄弟III：決定版》' }] };
+  const both = R.enrich(D.datasets({ games: wrapped }, null, console), { games: wrapped }, null);
+  const found = buildIndex(both, D, R, TODAY, game => cardDate(game, D));
+  assert.deepEqual(names(searchIndex(found, '古墓奇兵')), ['古墓奇兵：亞特蘭提斯遺跡']);
+  assert.deepEqual(names(searchIndex(found, '《古墓奇兵')), ['古墓奇兵：亞特蘭提斯遺跡']);
+  assert.deepEqual(names(searchIndex(found, '《四海兄弟')), ['四海兄弟III：決定版']);
+  const count = term => {
+    const filters = new FilterState('all', TODAY, D, R, new URLSearchParams());
+    filters.configure({ minimum: ['0', '5000'], sort: ['date', 'followers', 'name', 'newest'], period: ['', 'future', 'past'], language: ['', 'tchinese'] });
+    filters.state.term = term;
+    return selectCatalog(both, filters, D, R, new Set()).items.length;
+  };
+  assert.deepEqual(['古墓奇兵', '《古墓奇兵', '四海兄弟', '《四海兄弟'].map(count), [1, 1, 1, 1]);
+  // 雷達動態's ticker too.
+  const { default: Insights } = await import('../src/features/insights/metrics.js').then(module => ({ default: module.RadarInsights || module.default }));
+  const event = Insights.activityEvent({ source: 'steam', type: 'added', appid: 3558670, name: '《古墓奇兵：亞特蘭提斯遺跡》',
+    date: '2026-10-20', at: '2026-10-08T01:00:00Z', update_reason: 'steam_metadata_refresh' });
+  assert.equal(event.name, '古墓奇兵：亞特蘭提斯遺跡');
+});
