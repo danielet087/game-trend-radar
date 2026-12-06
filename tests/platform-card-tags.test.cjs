@@ -133,9 +133,11 @@ test('platform chips name each known platform in a fixed order and gain a chip w
   const after = native({ known_platforms: [platform(508), platform(167), platform(169), platform(49)] });
   assert.deepEqual(labels(D.cardPlatformChips(after)), ['NS2', 'PS5', 'Xbox']);
   assert.equal(D.gameKey(before), D.gameKey(after));
+  // PS4 is not shown at all (2026-12-06, the owner: 「PS4 不額外追蹤 相關字樣標籤都拿掉」).
   const everywhere = native({ known_platforms: [platform(39), platform(130), platform(508), platform(48), platform(6), platform(14)] });
-  assert.deepEqual(labels(D.cardPlatformChips(everywhere)), ['PC', 'NS2', 'NS', 'PS4', '手機']);
-  assert.deepEqual(D.cardPlatformChips(everywhere).chips.map(chip => chip.family), ['other', 'nintendo', 'nintendo', 'playstation', 'other']);
+  assert.deepEqual(labels(D.cardPlatformChips(everywhere)), ['PC', 'NS2', 'NS', '手機']);
+  assert.deepEqual(D.cardPlatformChips(everywhere).chips.map(chip => chip.family), ['other', 'nintendo', 'nintendo', 'other']);
+  assert.doesNotMatch(D.cardPlatformChips(everywhere).title, /PS4/);
 });
 
 test('a release event marks only the platforms releasing that day and a verified Steam product replaces PC', () => {

@@ -44,9 +44,8 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(row.locator('.game-version-early.is-demo a')).toHaveAttribute('href', page(DEMO));
   await expect(early).toHaveCSS('color', 'rgb(173, 91, 53)');
   await expect(row.locator('.game-version-early.is-demo a')).toHaveCSS('color', 'rgb(43, 106, 46)');
-  const notes = tab.locator('#gameVersionSourceList');
-  await expect(notes).toContainText('提前玩：來源 PlayStation Store 台灣的商品頁：數位豪華版的發售時間比本體早');
-  await expect(notes).toContainText('免費 Demo：來源 PlayStation Store 台灣的 Demo 頁：12/2 00:00（台灣時間）上架。');
+  // No 資料來源與說明 under the table any more (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
+  await expect(tab.locator('#gameVersionSourceList')).toHaveCount(0);
 });
 
 test('月曆 puts the PS5 version on the day its edition opens and on the day its demo went up', async ({ page: tab }) => {
@@ -162,8 +161,6 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   // The game also plays alone (2026-12-06: 「單人、多人」).
   await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('單人、多人');
   await expect(ns2.locator('.game-version-modes')).toHaveText('單人、多人');
-  await expect(tab.locator('#gameVersionSourceList')).toContainText(
-    'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
   await expect(ns2.locator('.game-version-countdown')).toHaveText('已發售');
   await expect(ns2.locator('.game-version-languages')).toContainText('簡中');

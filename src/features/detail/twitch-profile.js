@@ -4,7 +4,7 @@
 // Twitch collection) and the radar's Twitch record. Only what these two hold
 // is shown; the sections they cannot fill stay hidden.
 import { RadarArtwork } from '../../shared/artwork.js';
-import { cardPlatformNames } from '../../domain/constants.mjs';
+import { cardPlatformNames, hiddenPlatformIDs } from '../../domain/constants.mjs';
 import { consoleProfile, igdbImage } from '../../domain/console-profile.mjs';
 import { releaseWindowText } from '../../domain/dates.mjs';
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
@@ -46,7 +46,8 @@ const platformLabel = platform => cardPlatformNames[platform.id]?.label || text(
 
 /** The release the title card shows: the earliest exact day, else the nearest window. */
 function releaseOf(releases, record) {
-  const rows = (Array.isArray(releases) ? releases : []).filter(row => isRecord(row) && Number.isSafeInteger(row.platform_id))
+  const rows = (Array.isArray(releases) ? releases : []).filter(row => isRecord(row) && Number.isSafeInteger(row.platform_id)
+    && !hiddenPlatformIDs.has(row.platform_id))
     .map(row => ({ platformId: row.platform_id, date: DAY.test(row.date || '') ? row.date : '',
       precision: PRECISIONS.has(row.precision) && DAY.test(row.date || '') ? row.precision : 'unknown' }));
   const dated = rows.filter(row => row.precision !== 'unknown')
@@ -66,7 +67,8 @@ export function twitchProfileView(profile, record, twitchId) {
   const english = text(source.name) || text(record?.name) || text(record?.display_name);
   const chinese = hasChineseName(source.name_zh_tw) ? text(source.name_zh_tw) : '';
   const platforms = (Array.isArray(source.platforms) ? source.platforms : [])
-    .filter(platform => isRecord(platform) && Number.isSafeInteger(platform.id) && platformLabel(platform));
+    .filter(platform => isRecord(platform) && Number.isSafeInteger(platform.id) && !hiddenPlatformIDs.has(platform.id)
+      && platformLabel(platform));
   const withheld = source.content_withheld === true;
   const cover = withheld ? '' : igdbImage(source.cover_image_id, 't_cover_big');
   const box = boxArt(record?.box_art_url, 285, 380), box2x = boxArt(record?.box_art_url, 570, 760);

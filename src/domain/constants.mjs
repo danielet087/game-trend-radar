@@ -4,6 +4,10 @@ export const nativePlatformIDs = Object.freeze({ NS: 130, NS2: 508, PS5: 167 });
 
 export const nativePlatformOrder = Object.freeze(Object.keys(nativePlatformIDs));
 
+// Platforms the site does not show at all, though IGDB lists them: PS4 (2026-12-06,
+// the owner: 「PS4 不額外追蹤 相關字樣標籤都拿掉」; Xbox and the rest stay).
+export const hiddenPlatformIDs = Object.freeze(new Set([48]));
+
 export const cardPlatformNames = {
   6: { label: "PC（Windows）", type: "pc" }, 14: { label: "Mac", type: "pc" }, 3: { label: "Linux", type: "pc" },
   130: { label: "NS", type: "console" }, 508: { label: "NS2", type: "console" },
