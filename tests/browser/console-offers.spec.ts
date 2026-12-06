@@ -32,7 +32,7 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   // two lines of tags that link nowhere; 「選擇平台購買 ↓」 leads to 平台版本.
   const early = tab.locator('#gameHeroEarly');
   await expect(early.locator('.game-hero-offer-label')).toHaveText('豪華版先玩');
-  await expect(early.locator('.game-hero-early-tag')).toHaveText('還有 6 天');
+  await expect(early.locator('.game-hero-early-tag')).toHaveText('PS5 還有 6 天');
   const demo = tab.locator('#gameHeroDemo');
   await expect(demo.locator('.game-hero-offer-label')).toHaveText('Demo 試玩');
   await expect(demo.locator('.game-hero-demo-tag')).toHaveText(['PS5']);

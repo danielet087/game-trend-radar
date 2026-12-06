@@ -198,7 +198,7 @@ test('我的收藏 lists only the saved games, and follows the hearts', async ({
 test('the game page shows 豪華版先玩 as a tag and a gold bar under the Steam version', async ({ page }) => {
   await open(page, 'game.html?appid=2223980');
   await expect(page.locator('#gameHeroEarly .game-hero-offer-label')).toHaveText('豪華版先玩');
-  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('還有 1 天 11 小時');
+  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('Steam 還有 1 天 11 小時');
   const bar = page.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
   await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版 10/17（六）23:00 起可以先玩 3 天');
   await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：Nomad Drive Deluxe Edition');
@@ -206,7 +206,7 @@ test('the game page shows 豪華版先玩 as a tag and a gold bar under the Stea
   await expect(bar.locator('.game-version-promo-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2223980/');
   await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'bud');
   await page.goto('game.html?appid=2315050');
-  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('開放中・剩 4 天');
+  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('Steam 開放中・剩 4 天');
   await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版提前玩開放中');
   await expect(bar.locator('.game-version-promo-count')).toHaveText('提前玩剩 4 天');
   await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'new');

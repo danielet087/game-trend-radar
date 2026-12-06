@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consoleDemo, consoleDemos, consoleEarlyAccess, consoleEarlyAccesses } from '../src/domain/offers.mjs';
 import { playstationDemo, playstationEarlyPlay, playstationEarlyWindow, playstationReleaseAt } from '../src/features/detail/console-offers.js';
-import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyHeroText, earlyStartTitle, earlyStoreNames } from '../src/features/detail/store.js';
+import { demoDayDetail, earlyChip, earlyChipDetail, earlyDayDetail, earlyHeroText, earlyPlay, earlyStartTitle, earlyStoreNames, earlyTags } from '../src/features/detail/store.js';
 import { demoSentence } from '../src/features/detail/early-ticker.js';
 
 // 進擊的巨人３ on the Taiwan PlayStation Store (2026-12-05, the owner): its DEMO went
@@ -74,4 +74,29 @@ test('one day of several stores names each, the earliest first', () => {
   // One store: as before.
   assert.equal(earlyStoreNames(steam), 'Steam');
   assert.equal(earlyStartTitle({ ...steam, platform: undefined }, '台灣時間 09:00'), 'Steam 提前玩開始（台灣時間 09:00）');
+});
+
+test('the title card names each platform whose edition plays early, open ones first, then the first to open', () => {
+  // 進擊的巨人３ (2026-12-06): the PS5 edition opens 12/7 00:00, Steam's 12/7 09:00; both launch 12/10.
+  const game = { platformEarlyAccess: { PS5: consoleEarlyAccess(earlyRow, 'PS5') } };
+  const steam = { startsAt: Date.parse('2026-12-07T01:00:00Z'), editions: [] }, steamRelease = Date.parse('2026-12-10T01:00:00Z');
+  const tags = at => {
+    const now = Date.parse(at);
+    return earlyTags([{ platform: 'Steam', play: earlyPlay(steam, steamRelease, [], now) },
+      { platform: 'PS5', play: playstationEarlyPlay(game, now) }], now);
+  };
+  // The owner, 19:39: 「PS5 還有 7 小時 STEAM 還有 16 小時」 (opened 17:00 Taiwan time).
+  assert.deepEqual(tags('2026-12-06T17:00:00+08:00'), ['PS5 還有 7 小時', 'Steam 還有 16 小時']);
+  assert.deepEqual(tags('2026-12-06T19:40:00+08:00'), ['PS5 還有 4 小時', 'Steam 還有 13 小時']);
+  // The owner, 19:42: one open, one counting down — the open one first.
+  assert.deepEqual(tags('2026-12-07T05:00:00+08:00'), ['PS5 開放中・剩 2 天', 'Steam 還有 4 小時']);
+  assert.deepEqual(tags('2026-12-07T08:40:00+08:00'), ['PS5 開放中・剩 2 天', 'Steam 快開放了']);
+  // Both open: the one that closes first first; at the same time in the order given.
+  assert.deepEqual(tags('2026-12-08T10:00:00+08:00'), ['PS5 開放中・剩 1 天 14 小時', 'Steam 開放中・剩 1 天 23 小時']);
+  const same = Date.parse('2026-12-01T00:00:00+08:00');
+  assert.deepEqual(earlyTags([{ platform: 'Steam', play: earlyPlay({ startsAt, editions: [] }, releaseAt, [], same) },
+    { platform: 'PS5', play: playstationEarlyPlay(game, same) }], same), ['Steam 還有 6 天', 'PS5 還有 6 天']);
+  // A platform without an early edition, or once the game is out: no tag.
+  assert.deepEqual(earlyTags([{ platform: 'Steam', play: null }, { platform: 'PS5', play: playstationEarlyPlay(game, same) }], same), ['PS5 還有 6 天']);
+  assert.deepEqual(tags('2026-12-10T12:00:00+08:00'), []);
 });
