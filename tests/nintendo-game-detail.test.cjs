@@ -1280,6 +1280,73 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
   assert.deepEqual(versionDates(dated), [['NS2', '2027-04-22'], ['PS5', '2027-05-20']]);
 });
 
+// 2026-12-06, the owner: 「HK$ 398 後面加上小字寫 約NT 多少錢 無條件進位到整數」.
+const rates = (overrides = {}) => ({
+  HKD: { twd: 4.22094919, date: '2026-10-03', source: 'fawazahmed0/currency-api', source_url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/hkd.json', checked_at: '2026-10-03T00:30:00Z' },
+  JPY: { twd: 0.2057, date: '2026-10-03', source: 'fawazahmed0/currency-api', source_url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json', checked_at: '2026-10-03T00:30:00Z' },
+  ...overrides });
+const withRates = (payload, value = rates()) => ({ ...payload, exchange_rates: value });
+
+test('a HK$ or yen price says about how much it is in Taiwan dollars, rounded up', async () => {
+  const approx = e => versionCell(versionRow(e, 'NS2'), 'store').children.find(child => child.className === 'game-version-price')
+    ?.children.find(part => part.className === 'game-version-approx');
+  // HK$ 398 × 4.2209 = 1,679.9… → 約 NT$ 1,680, last on the price's line, with the rate in its title.
+  let { elements: e } = await display('?igdb=366896', withRates(sample({ platform_urls: { NS2: eshopURL },
+    platform_prices: { NS2: consolePrice({ final_cents: 39800 }) } })));
+  assert.equal(approx(e).textContent, '約 NT$ 1,680');
+  assert.equal(approx(e).title, '依 2026/10/03 匯率 1 港幣 ≈ 4.22 新台幣換算，實際金額以付款時為準');
+  // A sale: after its cut on the first line; the struck line stays as it is.
+  ({ elements: e } = await display('?igdb=366896', withRates(sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({
+    final_cents: 31800, original_cents: 39800, discount_pct: 20, discount_ends_at: '2026-10-10T15:59:59Z' }) } }))));
+  const [, price, regular] = versionCell(versionRow(e, 'NS2'), 'store').children;
+  assert.deepEqual(price.children.map(part => part.className), ['game-version-cut', 'game-version-approx']);
+  assert.equal(price.textContent, 'HK$ 318-20%約 NT$ 1,343');
+  assert.equal(regular.textContent, '原價 HK$ 398・特價到 10/10 23:59');
+  // Yen: ¥2,970 × 0.2057 = 610.9 → 約 NT$ 611.
+  const japan = 'https://store-jp.nintendo.com/item/software/D70010000128617';
+  ({ elements: e } = await display('?igdb=366896', withRates(sample({ platform_urls: { NS2: japan }, platform_prices: { NS2: consolePrice({
+    currency: 'JPY', final_cents: 297000, status: 'unreleased', source: '任天堂 eShop 日本', source_url: japan }) } }))));
+  assert.equal(approx(e).textContent, '約 NT$ 611');
+  assert.equal(approx(e).title, '依 2026/10/03 匯率 1 日圓 ≈ 0.206 新台幣換算，實際金額以付款時為準');
+  // Free, a rate over a week old, a rate that does not hold up, or none: no 約 NT$.
+  for (const [payload, value] of [
+    [sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({ final_cents: 0, free: true }) } }), rates()],
+    [sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice() } }), rates({ HKD: { ...rates().HKD, date: '2026-09-26' } })],
+    [sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice() } }), rates({ HKD: { ...rates().HKD, twd: 42.2 } })],
+    [sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice() } }), null]]) {
+    ({ elements: e } = await display('?igdb=366896', withRates(payload, value)));
+    assert.equal(approx(e), undefined);
+  }
+  // A week old still counts.
+  ({ elements: e } = await display('?igdb=366896', withRates(sample({ platform_urls: { NS2: eshopURL },
+    platform_prices: { NS2: consolePrice() } }), rates({ HKD: { ...rates().HKD, date: '2026-09-27' } }))));
+  assert.equal(approx(e).textContent, '約 NT$ 790');
+  // A Taiwan dollar price has none.
+  const product = 'https://store.playstation.com/zh-hant-tw/product/JP0005-PPSA23593_00-APPLICATION00000';
+  ({ elements: e } = await display('?igdb=366896&date=2027-01-16', withRates(ps5Sample({ playstation_url: product, platform_urls: { PS5: product },
+    platform_prices: { PS5: { currency: 'TWD', free: false, final_cents: 179000, status: 'onsale', source: 'PlayStation Store 台灣',
+      source_url: product, checked_at: '2026-10-04T13:00:00Z' } } }))));
+  assert.ok(!versionCell(versionRow(e, 'PS5'), 'store').children[1].children.some(part => part.className === 'game-version-approx'));
+});
+
+// 2026-12-06, the owner: 「沒有明確時間的地方 幫我對齊下面有時間的 這樣排版比較統一」.
+test('a dated row without a clock time keeps an empty time box when another row has one', async () => {
+  const boxes = e => versionRows(e).map(row => versionCell(row, 'dates').children[0].children
+    .filter(part => part.className.startsWith('game-version-clock')).map(part => [part.className, part.textContent, part.getAttribute?.('aria-hidden') ?? null]));
+  const ns2 = { date: '2027-01-16', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' };
+  const both = sample({ platforms: [{ id: 508, code: 'NS2' }, { id: 167, code: 'PS5' }], known_platforms: [{ id: 508, code: 'NS2' }, { id: 167, code: 'PS5' }],
+    exclusivity: { status: 'multi_platform' }, playstation_url: ps5StoreURL,
+    releases: [ns2, officialRelease({ platform: 'PS5', source_timestamp: 1799971200, official_source_url: ps5StoreURL,
+      official_source_name: 'PlayStation 台灣', official_concept_id: '10009999', official_product_id: null,
+      official_release_time_utc: '2027-01-15T16:00:00Z', official_verified_at: '2026-10-04T13:00:00Z' })] });
+  let { elements: e } = await display('?igdb=366896&date=2027-01-16', both);
+  assert.deepEqual(boxes(e), [[['game-version-clock is-blank', '', 'true']], [['game-version-clock', ' 00:00', null]]]);
+  assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').children[0].children[0].textContent, '2027/01/16（六）');
+  // No row with a time: no boxes.
+  ({ elements: e } = await display('?igdb=366896&date=2027-01-16', sample({ releases: [ns2] })));
+  assert.deepEqual(boxes(e), [[]]);
+});
+
 test('a Switch version only the Japan eShop sells shows its price in yen', async () => {
   // 2026-12-06, the owner: 「用日圓」 (Coral Island's Switch 2 version, sold in neither Taiwan nor Hong Kong).
   const japan = 'https://store-jp.nintendo.com/item/software/D70010000128617';

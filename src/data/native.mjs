@@ -5,7 +5,7 @@ import { validDate } from '../domain/dates.mjs';
 import { platformLanguageSupport, nintendoCardLanguages } from '../domain/languages.mjs';
 import { platformEdition } from '../domain/editions.mjs';
 import { nintendoURL, platformURL, storeLabel } from '../domain/storefronts.mjs';
-import { consolePrices } from '../domain/prices.mjs';
+import { consolePrices, exchangeRates } from '../domain/prices.mjs';
 import { consoleDemos, consoleEarlyAccesses } from '../domain/offers.mjs';
 import { normalizeKnownPlatforms, knownPlatformCompleteness } from '../domain/platforms.mjs';
 import { nativeMultiplayer } from '../domain/multiplayer.mjs';
@@ -19,6 +19,8 @@ import { unwrapTitle } from '../domain/names.mjs';
 export function nintendoGames(payload) {
   if (!payload || payload.schema_version !== 1 || !Array.isArray(payload.games)) return [];
   const games = [];
+  // The day's exchange rates for the HK$ and yen prices (one set for every game).
+  const rates = exchangeRates(payload.exchange_rates);
   for (const raw of payload.games) {
     const id = decimalID(raw?.igdb_id);
     if (!id || !Number.isSafeInteger(Number(id)) || raw.id !== `igdb:${id}` || raw.sexual_content_screened !== true ||
@@ -108,7 +110,7 @@ export function nintendoGames(payload) {
         savedAliases: [`igdb:${id}`, ...(steamAppid ? [steamAppid] : [])],
         steamAppid, steamLink: steamAppid ? `https://store.steampowered.com/app/${steamAppid}/` : "",
         hasNintendo: true, hasNativePlatforms: true, hasPlayStation: platforms.includes("PS5"),
-        sourceProvider: "IGDB", platformLinks, platformPrices: consolePrices(raw, platforms),
+        sourceProvider: "IGDB", platformLinks, platformPrices: consolePrices(raw, platforms), exchangeRates: rates,
         platformDemos: consoleDemos(raw, platforms), platformEarlyAccess: consoleEarlyAccesses(raw, platforms),
         multiPlatform, knownPlatforms, platformDataComplete: knownPlatformCompleteness(raw),
         name, nameEn, nameTw, nameCn, nameOriginalTw: raw.name_zh_tw || "", nameOriginalCn: raw.name_zh_cn || "",

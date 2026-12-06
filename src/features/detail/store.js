@@ -277,6 +277,20 @@ export function priceText(price) {
   return money(price.final, price.currency);
 }
 
+// About how much a Hong Kong dollar or yen price is in Taiwan dollars, rounded up
+// (2026-12-06, the owner: 「約NT 多少錢 無條件進位到整數」), with the rate behind it;
+// none for a free price, a Taiwan dollar one, or a rate over a week old.
+const RATE_NAMES = { HKD: '港幣', JPY: '日圓' };
+export const RATE_DAYS = 7;
+export function approxTWD(price, rate) {
+  if (!rate || !price || price.free || !RATE_NAMES[price.currency]) return null;
+  // Rounded up; a hair of floating-point noise (420.99999999999994) does not add a dollar.
+  const amount = Math.ceil(price.final * rate.twd / 100 - 1e-9);
+  const digits = rate.twd >= 1 ? 2 : 3;
+  return { text: `約 NT$ ${amount.toLocaleString('en-US')}`,
+    title: `依 ${rate.date.replaceAll('-', '/')} 匯率 1 ${RATE_NAMES[price.currency]} ≈ ${rate.twd.toFixed(digits)} 新台幣換算，實際金額以付款時為準` };
+}
+
 // A sale in two lines (2026-12-06, the owner: 「盡量縮減到兩行」): its cut beside
 // the price, then the struck regular price and when the sale ends.
 export function saleParts(price) {

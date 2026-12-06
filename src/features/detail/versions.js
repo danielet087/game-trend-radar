@@ -4,7 +4,7 @@
 // data; the page no longer lists them (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
-import { advanceAccessParts, demoURL, priceText, saleParts, steamReleaseAt } from './store.js';
+import { RATE_DAYS, advanceAccessParts, approxTWD, demoURL, priceText, saleParts, steamReleaseAt } from './store.js';
 import { hiddenPlatformIDs } from '../../domain/constants.mjs';
 
 const VERSION_NAMES = { Steam: 'Steam 版', NS: 'Nintendo Switch 版', NS2: 'Nintendo Switch 2 版', PS5: 'PlayStation 5 版' };
@@ -117,7 +117,12 @@ export function createDetailVersions(ctx, policy) {
     return cell;
   }
 
-  function dateCell(rows, heroDate, listed, early = []) {
+  // A version's clock time in its own box, as wide on every row of the table that
+  // has one (2026-12-06, the owner: 「沒有明確時間的地方 幫我對齊下面有時間的」): a row
+  // without one keeps the empty box, so the badges after it line up (desktop).
+  const rowClock = row => row.platform !== 'Steam' ? officialReleaseClock(row) : days(row.date) >= 0 ? D.releaseClock?.(row) : null;
+
+  function dateCell(rows, heroDate, listed, early = [], aligned = false) {
     const cell = node('td', 'game-version-dates');
     cell.dataset.label = '發售日（台灣）';
     if (!rows.length) {
@@ -130,10 +135,17 @@ export function createDetailVersions(ctx, policy) {
     for (const row of rows) {
       const line = node('p', 'game-version-date');
       // Steam's planned time is shown until launch; an official console time always.
-      const clock = row.platform !== 'Steam' ? officialReleaseClock(row) : days(row.date) >= 0 ? D.releaseClock?.(row) : null;
-      const time = node('time', '', `${row.date.replaceAll('-', '/')}（${weekday(row.date)}）${clock ? ` ${clock.time}` : ''}`);
+      const clock = rowClock(row);
+      const time = node('time', '', `${row.date.replaceAll('-', '/')}（${weekday(row.date)}）`);
       time.dateTime = clock?.utc || row.date;
       line.append(time);
+      // The leading space keeps the text 「2027/01/15（五） 01:00」; the box's start drops it on screen.
+      if (clock) line.append(node('span', 'game-version-clock', ` ${clock.time}`));
+      else if (aligned) {
+        const blank = node('span', 'game-version-clock is-blank');
+        blank.setAttribute('aria-hidden', 'true');
+        line.append(blank);
+      }
       const badge = dateBadge(row);
       if (badge) line.append(node('span', 'game-version-badge', badge));
       // The title card already counts down to its own date.
@@ -193,11 +205,20 @@ export function createDetailVersions(ctx, policy) {
   // A price in at most two lines (2026-12-06, the owner: 「盡量縮減到兩行」): the
   // price with its sale's cut and 預購; then the struck regular price and when
   // the sale ends.
-  function priceLines(price) {
+  function priceLines(price, rates) {
     const row = node('p', 'game-version-price', priceText(price));
     const sale = saleParts(price);
     if (sale) row.append(node('span', 'game-version-cut', sale.cut));
     if (price.preorder) row.append(node('span', 'game-version-note', '預購'));
+    // HK$ and yen: about how much in Taiwan dollars, last on the first line; not
+    // from a rate over a week old.
+    const rate = rates?.[price.currency];
+    const approx = rate && -days(rate.date) <= RATE_DAYS ? approxTWD(price, rate) : null;
+    if (approx) {
+      const note = node('span', 'game-version-approx', approx.text);
+      note.title = approx.title;
+      row.append(note);
+    }
     if (!sale) return [row];
     const regular = node('p', 'game-version-was');
     regular.append(node('span', 'sr-only', '原價 '), node('s', '', sale.regular));
@@ -218,7 +239,7 @@ export function createDetailVersions(ctx, policy) {
       cell.append(button);
     }
     const price = priced && versionPrice(game, code, store);
-    if (price) cell.append(...priceLines(price));
+    if (price) cell.append(...priceLines(price, game.exchangeRates));
     // In the price window without a price (2026-12-06, the owner: 「沒標價格 就幫我標暫無價格」);
     // Steam's only once its store facts are in, so it does not flash before them.
     else if (priced && (code !== 'Steam' || store)) cell.append(node('p', 'game-version-noprice', '暫無價格'));
@@ -266,6 +287,8 @@ export function createDetailVersions(ctx, policy) {
     const priced = since !== null && since >= -PRICE_DAYS_AFTER_RELEASE;
     const selected = rows[0];
     const targets = [];
+    // Any row with a clock time keeps the time's box on every dated row.
+    const aligned = [...rowsByPlatform.values()].flat().some(row => rowClock(row));
     $('gameVersionRows').replaceChildren(...platforms.map(code => {
       const line = node('tr', 'game-version');
       line.dataset.platform = code;
@@ -280,7 +303,7 @@ export function createDetailVersions(ctx, policy) {
         : code === 'PS5' ? [...(game.platformEarlyAccess?.PS5 ? earlyLines(game, game.platformEarlyAccess.PS5, game.platformEarlyAccess.PS5.releaseAt) : []),
           ...demoLine(game.platformDemos?.PS5, 'PlayStation Store')] : [];
       line.append(platformCell(game, code, badges.get(code)),
-        code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, early),
+        code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, early, aligned),
         languageCell(game, code), modeCell(game, code), cell);
       return line;
     }));

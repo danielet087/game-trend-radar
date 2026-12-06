@@ -31,6 +31,20 @@ export function consolePrice(value, platform) {
   return result;
 }
 
+// Exchange rates to Taiwan dollars for the Hong Kong dollar and yen prices (the
+// console backend's exchange_rates, 2026-12-06, the owner: 「HK$ 398 後面加上小字寫
+// 約NT 多少錢 無條件進位到整數」): a believable rate, its day and the check.
+const RATE_BOUNDS = { HKD: [1, 10], JPY: [0.05, 1] };
+export function exchangeRates(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(RATE_BOUNDS).flatMap(([currency, [low, high]]) => {
+    const row = value[currency], checkedAt = awareTime(row?.checked_at);
+    if (!row || !Number.isFinite(row.twd) || row.twd < low || row.twd > high || !/^\d{4}-\d{2}-\d{2}$/.test(row.date ?? '') ||
+      !Number.isFinite(Date.parse(`${row.date}T00:00:00Z`)) || checkedAt === null) return [];
+    return [[currency, { twd: row.twd, date: row.date, checkedAt }]];
+  }));
+}
+
 export function consolePrices(raw, platforms) {
   return Object.fromEntries(platforms.flatMap(code => {
     const price = consolePrice(raw?.platform_prices?.[code], code);
