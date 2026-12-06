@@ -87,13 +87,19 @@ export function steamAppOf(record) {
 /**
  * Release instant: Steam's release time (to the hour) when it falls within 36
  * hours of the release reference's Taiwan date, otherwise 00:00 Taiwan time.
+ * Several times (Steam's and a console version's, plan-list.js launchTimes):
+ * the earliest of those within the 36 hours, where the game can first be
+ * played (2026-12-06, the owner: 開台選題用最早能玩的平台 「改」).
  */
 export function launchInstant(reference, releaseTimeUtc) {
   if (reference?.precision !== 'day') return null;
   const midnight = dateStart(reference.date);
   if (!Number.isFinite(midnight)) return null;
-  const exact = Date.parse(releaseTimeUtc);
-  return Number.isFinite(exact) && Math.abs(exact - midnight) <= 36 * HOUR ? exact - exact % HOUR : midnight;
+  const near = [releaseTimeUtc].flat().map(value => Date.parse(value))
+    .filter(exact => Number.isFinite(exact) && Math.abs(exact - midnight) <= 36 * HOUR);
+  if (!near.length) return midnight;
+  const exact = Math.min(...near);
+  return exact - exact % HOUR;
 }
 
 // Where a launch's days start (scripts/build_twitch_launch_curves.py keeps the

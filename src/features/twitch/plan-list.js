@@ -6,6 +6,9 @@ import { combineVerdicts } from './trend-verdict.js';
 import { planGame } from './plan-game.js';
 import { prereleaseActivity } from './plan-prerelease.js';
 import { storeFacts } from '../detail/store.js';
+import { nintendoSteamIdentity } from '../../domain/identity.mjs';
+import { nintendoReleaseAudited, officialTaiwanReleaseTime } from '../../domain/release-audit.mjs';
+import { consoleEarlyAccess } from '../../domain/offers.mjs';
 
 // 開台選題's list, worked out once each hour: scripts/build_twitch_plan.mjs
 // runs this in the deploy (pages-deploy.yml) and publishes
@@ -15,8 +18,7 @@ import { storeFacts } from '../detail/store.js';
 // The page runs the same code itself for other dates, or while today's file
 // is missing or from another snapshot than the one it shows.
 
-export const PLAN_SCHEMA = 1;
-export const PLAN_PATH = './data/twitch_plan.json';
+export { PLAN_SCHEMA, PLAN_PATH, validPlan } from './plan-file.js';
 const REGIONS = ['global', 'zh'];
 
 // The groups worth streaming. A card that moved into one since the list at
@@ -41,6 +43,41 @@ export function listedIds(latest) {
 /** Steam release times by AppID, from the snapshot's catalog. */
 export function releaseTimes(snapshot) {
   return new Map((snapshot?.public_catalog?.games || []).map(raw => [String(raw.appid), raw.release_time_utc]));
+}
+
+/**
+ * Where a console version can be played before Steam's (2026-12-06, the owner:
+ * 開台選題用最早能玩的平台 「改」; 進擊的巨人３: PS5 at 00:00, Steam at 09:00
+ * Taiwan time, and its PS5 deluxe edition at 00:00 three days before): by Steam
+ * AppID, from data/nintendo_upcoming.json, the PS5 release time the Taiwan
+ * PlayStation Store lists and when a PS5 edition plays early.
+ * { appid: { release_at, early_at } } (ISO times or null), only games with one.
+ */
+export function consoleOpenings(document) {
+  const result = {};
+  for (const raw of Array.isArray(document?.games) ? document.games : []) {
+    const appid = nintendoSteamIdentity(raw);
+    if (!appid || !Array.isArray(raw.releases)) continue;
+    const release = raw.releases.filter(row => row?.platform === 'PS5' && row.precision === 'day' &&
+      row.timezone_status === 'taiwan_official_date' && nintendoReleaseAudited(row))
+      .map(officialTaiwanReleaseTime).filter(Number.isFinite);
+    const early = consoleEarlyAccess(raw.platform_early_access?.PS5, 'PS5')?.startsAt;
+    const iso = at => Number.isFinite(at) ? new Date(at).toISOString().replace('.000Z', 'Z') : null;
+    if (release.length || Number.isFinite(early)) result[String(appid)] = { release_at: iso(release.length ? Math.min(...release) : NaN), early_at: iso(early) };
+  }
+  return result;
+}
+
+/** Release times (lists: Steam's, then a console version's) and early-play openings by AppID, together. */
+export function launchTimes(times, early, openings) {
+  const release = new Map(times || []), opening = early ? new Map(early) : null;
+  for (const [appid, value] of Object.entries(openings && typeof openings === 'object' ? openings : {})) {
+    const at = Date.parse(value?.release_at);
+    if (Number.isFinite(at)) release.set(appid, [release.get(appid), value.release_at].filter(Boolean));
+    const starts = Date.parse(value?.early_at);
+    if (opening && Number.isFinite(starts)) opening.set(appid, Math.min(opening.get(appid) ?? Infinity, starts));
+  }
+  return { times: release, early: opening };
 }
 
 /** Early play's openings (Steam Advance Access) by AppID, from data/store_facts.json. */
@@ -106,12 +143,3 @@ export function storedPlan(plan) {
     launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
 }
 
-const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-
-/** Whether a file is a published list this page can use. */
-export function validPlan(value) {
-  return object(value) && value.schema_version === PLAN_SCHEMA && /^\d{4}-\d{2}-\d{2}$/.test(value.date ?? '')
-    && typeof value.snapshot_generated_at === 'string' && object(value.games) && object(value.groups)
-    && object(value.channel) && [value.channel.viewers, value.channel.start, value.channel.end].every(Number.isSafeInteger)
-    && (value.previous === null || (object(value.previous) && object(value.previous.groups)));
-}
