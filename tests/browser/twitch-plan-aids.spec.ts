@@ -438,3 +438,59 @@ test('the Chinese tags and the share of the biggest channel', async ({ page }) =
   await expect(page.locator('#planInfoChannel')).toContainText('遊戲頁「什麼時候開」也用同一組');
   expect(errors).toEqual([]);
 });
+
+// 2026-12-06 (交接單「再看不跳頂」; the owner: 「開台選題 下面那個展開按鈕 點下去都會直接轉移到網頁上方」):
+// 再看 puts the rest of its group where the button was and the page stays; a
+// re-render while the list has the focus leaves the page and the focus where they are.
+test('再看 opens the rest of its group in place, by mouse or keyboard, and a re-render keeps the page where it is', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const files = planningFiles();
+  // Eight more games without hourly records: 沒有每小時紀錄 shows six, then 再看 3 款.
+  (files['twitch_live.json'] as { candidate_games: object[] }).candidate_games.push(...Array.from({ length: 8 }, (_, i) => ({
+    game_id: String(20 + i), game_name: `新進遊戲 ${i + 1}`, viewer_count: 7100 - i, streamer_count: 30,
+    verification: { status: 'new', observed_at: generated } })));
+  await mockPlanning(page, { files });
+  for (const [width, height] of [[1440, 700], [390, 844]]) {
+    for (const input of ['mouse', 'keyboard']) {
+      await page.setViewportSize({ width, height });
+      await page.goto('stream-planning.html');
+      await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+      const group = page.locator('.tw-plan-group[data-group="none"]'), more = group.locator('.tw-plan-show');
+      await expect(more).toHaveText('再看 3 款沒有每小時紀錄 ↓');
+      await expect(group.locator('.tw-plan-card')).toHaveCount(6);
+      const before = await group.locator('.tw-plan-card').evaluateAll(cards => cards.map(card => (card as HTMLElement).dataset.game));
+      await more.scrollIntoViewIfNeeded();
+      const place = (await more.boundingBox())!.y, scrolled = await page.evaluate(() => scrollY);
+      expect(scrolled).toBeGreaterThan(300);
+      if (input === 'mouse') await more.click();
+      else { await more.focus(); await page.keyboard.press('Enter'); }
+      await expect(group.locator('.tw-plan-card')).toHaveCount(9);
+      await expect(more).toHaveCount(0);
+      // The page did not move; the first of the three is where the button was, with the focus.
+      expect(await page.evaluate(() => scrollY), `${width}px ${input}`).toBe(scrolled);
+      const first = group.locator('.tw-plan-card').nth(6);
+      expect(before).not.toContain(await first.getAttribute('data-game'));
+      expect(Math.abs((await first.boundingBox())!.y - place)).toBeLessThan(24);
+      await expect(first).toBeFocused();
+    }
+  }
+  // 我的台 changed in another tab re-renders the list while a card's link has the focus.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('stream-planning.html');
+  const small = page.locator('.tw-plan-card[data-game="2"]');
+  await expect(small.locator('.tw-plan-rank-chip').first()).toHaveText('全球 第 2 名・這段約 300 人在看');
+  // The lowest card with a link: the page is well down.
+  const link = page.locator('.tw-plan-card:has(a[href])').last().locator('a[href]').first();
+  await link.scrollIntoViewIfNeeded();
+  await link.focus();
+  const scrolled = await page.evaluate(() => scrollY);
+  expect(scrolled).toBeGreaterThan(300);
+  await page.evaluate(key => {
+    localStorage.setItem(key, JSON.stringify({ viewers: 100, start: 11, end: 15 }));
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+  }, 'game-trend-radar:my-channel:v1');
+  await expect(small.locator('.tw-plan-rank-chip').first()).toHaveText('全球 第 1 名・這段約 300 人在看');
+  await expect(link).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  expect(errors).toEqual([]);
+});

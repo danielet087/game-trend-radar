@@ -587,7 +587,17 @@ export function initStreamPlanningPage() {
     if (shown.length < list.length) {
       const more = node('button', 'tw-plan-show', `再看 ${list.length - shown.length} 款${title} ↓`);
       more.type = 'button';
-      more.addEventListener('click', () => { expanded.add(key); render(); });
+      // The rest of the group takes the button's place and the page stays where
+      // it is (2026-12-06, the owner: 「點下去都會直接轉移到網頁上方」): no rebuild
+      // of the list, and the keyboard carries on from the first new card.
+      more.addEventListener('click', () => {
+        expanded.add(key);
+        const rest = list.slice(shown.length).map(entry => key === 'none' ? plainRow(entry, region) : cardFor(entry, region));
+        more.blur();
+        more.replaceWith(...rest);
+        rest[0].tabIndex = -1;
+        rest[0].focus({ preventScroll: true });
+      });
       section.append(more);
     }
     return section;
@@ -642,8 +652,34 @@ export function initStreamPlanningPage() {
     return entry.plan.pre ? 'pre' : combineVerdicts(entry.verdicts, region).main.group;
   }
 
+  // The list is rebuilt on every render, and a focused element in it leaves
+  // the page: Chrome then scrolls away (2026-12-06, 交接單「再看不跳頂」). Focus
+  // steps out first and comes back after, to the same element (a card is kept
+  // per region and only moves) or to the one in its place, without scrolling.
+  const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
+  const ownFocusables = box => [...box.querySelectorAll(FOCUSABLE)].filter(el => el.closest('[data-game], .tw-plan-group') === box);
+  function holdFocus() {
+    const active = document.activeElement;
+    if (!active || active === document.body || !results.contains(active)) return null;
+    const box = active.closest('[data-game]') ?? active.closest('.tw-plan-group');
+    const place = box && { game: box.dataset.game, group: box.dataset.group, self: active === box,
+      index: ownFocusables(box).indexOf(active) };
+    active.blur();
+    return () => {
+      if (results.contains(active)) return active.focus({ preventScroll: true });
+      if (!place) return;
+      const again = [...results.querySelectorAll(place.game ? '[data-game]' : '.tw-plan-group')]
+        .find(el => place.game ? el.dataset.game === place.game : el.dataset.group === place.group);
+      if (!again) return;
+      if (place.self) again.tabIndex = -1;
+      (place.self ? again : ownFocusables(again)[place.index])?.focus({ preventScroll: true });
+    };
+  }
+
   function render() {
     frame = 0;
+    // Before any card moves: a kept card goes into a new group at once.
+    const refocus = holdFocus();
     const region = regionSelect.value, sort = sortSelect.value, ids = visibleIds();
     const buckets = Object.fromEntries([...LIST_ORDER, 'loading'].map(key => [key, []]));
     const shown = [];
@@ -677,6 +713,7 @@ export function initStreamPlanningPage() {
     }
     if (data && !shown.length) parts.push(node('p', 'tw-plan-empty', search.value.trim() ? '找不到遊戲，試試英文名稱或遊戲 ID。' : '這個條件下沒有符合的遊戲。'));
     results.replaceChildren(...parts);
+    refocus?.();
     renderArchive(new Set(shown.map(entry => entry.game.game_id)));
     $('planInfoGrouping').textContent = `依現在還值不值得播分組；分組照${REGION_NAMES[region]}的建議，篩選裡可改成照${REGION_NAMES[region === 'zh' ? 'global' : 'zh']}。`;
     const counts = { all: shown.length, ...Object.fromEntries(CHIP_GROUPS.map(key => [key, buckets[key].length])) };
