@@ -153,7 +153,7 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     renderHeroEarly(game, extras.store);
     renderHeroDemo(game, extras.store);
     renderHeroChips(game, hero.days);
-    const targets = versions?.render(game, extras.store, hero.date) || [];
+    const targets = versions?.render(game, extras.store) || [];
     // A Steam version the radar does not measure leads with the console interest it has.
     const consoleInterest = !nintendo ? D.consoleInterest(game) : null;
     const leadConsole = !nintendo && !Number.isFinite(game.followers) && !!consoleInterest;

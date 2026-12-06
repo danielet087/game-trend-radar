@@ -5,7 +5,7 @@
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
 import { RATE_DAYS, approxTWD, demoURL, earlyPlay, priceText, saleParts, spanText, steamReleaseAt,
-  taipeiDate, taipeiDay, taipeiHour, taipeiWeekday } from './store.js';
+  taipeiDay, taipeiHour, taipeiWeekday } from './store.js';
 import { clockIcon, crownIcon } from './icons.js';
 import { hiddenPlatformIDs } from '../../domain/constants.mjs';
 
@@ -19,8 +19,11 @@ const PC_PLATFORM_IDS = new Set([6, 14, 3]);
 // a new version can be compared with the others around its launch, and nobody
 // is shown a price the radar stopped following.
 const PRICE_DAYS_AFTER_RELEASE = 30;
-// An early edition opening within this many days colors its row like a launch that close.
-const LEAF_SOON_DAYS = 7;
+// A row's tag counts down in hours within this many days of its day (2026-12-06 21:43, the owner).
+const HOURS_DAYS = 3;
+// 新上市 for this many days after the launch day, then 已發售 (21:28).
+const NEW_DAYS = 7;
+const HOUR = 3600000;
 
 export const versionName = code => VERSION_NAMES[code] || `${code} 版`;
 export const platformTone = code => code === 'Steam' ? 'steam' : code === 'PS5' ? 'playstation' : 'nintendo';
@@ -76,10 +79,33 @@ export function createDetailVersions(ctx, policy) {
     // (2026-12-06 21:01, the owner: 「如果已發售 "台灣官方" 這個TAG就可以拿掉」).
     if (taiwanOfficialRelease(row)) return left < 0 ? '' : '台灣官方';
     if (hongKongOfficialRelease(row)) return left < 0 ? '' : '香港官方';
-    // Japan's day alone, from its launch day (21:05: 「"日本官方・台灣待確認" 如果到了發售日
+    // Japan's day alone: its countdown tag says 日本平台 before the launch (21:48: 「"日本官方・
+    // 台灣待確認" 併到 "還有 26 小時"」), and nothing from its launch day (21:05: 「如果到了發售日
     // 都還沒有台灣、香港商店頁 就先拿掉」).
-    if (japanOfficialRelease(row)) return left <= 0 ? '' : '日本官方・台灣待確認';
+    if (japanOfficialRelease(row)) return '';
     return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
+  }
+
+  const tag = (kind, text) => node('span', `game-version-tag is-${kind}`, text);
+
+  // Every row's tag, in the color its row had (2026-12-06 21:36, the owner: 「底色我要拿掉 是把
+  // 底色的色號拿去給TAG用」), by the row's own day in Taiwan days: 還有 N 天 淡綠; within 3 days
+  // 還有 N 小時 新芽綠, to its time or the day's 00:00 in Taiwan (21:43); 今天發售, then 7 days
+  // of 新上市, 暖杏 (21:28, 21:33); 已發售 淡麥 for 30 days, then 近白. Japan's day alone
+  // leads with 日本平台 until its launch (21:48).
+  function dayTag(row) {
+    const left = days(row.date);
+    if (left === 0) return tag('new', '今天發售');
+    if (left < 0) return -left <= NEW_DAYS ? tag('new', '新上市') : tag(-left <= PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen', '已發售');
+    let text = `還有 ${left} 天`;
+    if (left <= HOURS_DAYS) {
+      const ms = Date.parse(rowClock(row)?.utc || `${row.date}T00:00:00+08:00`) - (ctx.now?.() ?? Date.now());
+      text = ms >= HOUR ? `還有 ${Math.round(ms / HOUR)} 小時` : '還有不到 1 小時';
+    }
+    const japan = japanOfficialRelease(row);
+    const span = tag(left > HOURS_DAYS ? 'sprout' : 'bud', japan ? `日本平台 ${text}` : text);
+    if (japan) span.title = '日本官方日期，台灣上市日待確認';
+    return span;
   }
 
   // A version's early edition while it can still be bought before the launch:
@@ -90,20 +116,6 @@ export function createDetailVersions(ctx, policy) {
     const releaseAt = code === 'Steam' ? steamReleaseAt(game) : access?.releaseAt;
     const play = access ? earlyPlay(access, releaseAt, [], now) : null;
     return play ? { access, play, now } : null;
-  }
-
-  // 平台版本's leaf colors (2026-12-06, the owner: 17:48 方向一, 新芽最鮮、枯葉最淡), by
-  // the version's first day in Taiwan days: 淡綠 more than 7 days ahead; 新芽綠 within
-  // 7 days, or an early edition opening within 7; 暖杏 out 0–7 days, or an early
-  // edition open; 淡麥 out 8–30 days; 近白 longer. Without a day (日期未定, a delay,
-  // 日期未收錄) gray (the owner, 17:21: 「日期未定 不是該用灰色表示嗎」).
-  function leafOf(first, early) {
-    if (early?.play.open) return 'new';
-    if (early && days(taipeiDate(early.play.startsAt)) <= LEAF_SOON_DAYS) return 'bud';
-    if (!first) return 'unknown';
-    const left = days(first.date);
-    return left > LEAF_SOON_DAYS ? 'sprout' : left > 0 ? 'bud' : left >= -LEAF_SOON_DAYS ? 'new'
-      : left >= -PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen';
   }
 
   // 豪華版提前玩's gold bar (2026-12-06, 交接單「提醒條定案」): under the version's row
@@ -172,11 +184,18 @@ export function createDetailVersions(ctx, policy) {
     return [line];
   }
 
-  // Steam moved the day: the new window, and the day it replaced.
+  // A gray tag alone on its line: a version without a day.
+  function undatedLine(text) {
+    const line = node('p', 'game-version-date');
+    line.append(tag('unknown', text));
+    return line;
+  }
+
+  // Steam moved the day: the new window in a gray tag, and the day it replaced.
   function delayedCell(delay) {
     const cell = node('td', 'game-version-dates');
     cell.dataset.label = '發售日（台灣）';
-    cell.append(node('p', 'game-version-date is-unknown', `${D.releaseWindowText(delay.to, delay.precision)}（延期）`),
+    cell.append(undatedLine(`${D.releaseWindowText(delay.to, delay.precision)}（延期）`),
       node('p', 'game-version-meta', `原定 ${delay.from.replaceAll('-', '/')}`));
     return cell;
   }
@@ -186,12 +205,12 @@ export function createDetailVersions(ctx, policy) {
   // without one keeps the empty box, so the badges after it line up (desktop).
   const rowClock = row => row.platform !== 'Steam' ? officialReleaseClock(row) : days(row.date) >= 0 ? D.releaseClock?.(row) : null;
 
-  function dateCell(rows, heroDate, listed, early = [], aligned = false) {
+  function dateCell(rows, listed, early = [], aligned = false) {
     const cell = node('td', 'game-version-dates');
     cell.dataset.label = '發售日（台灣）';
     if (!rows.length) {
       // No release at all for this version is unknown here, not "to be announced".
-      const line = node('p', 'game-version-date is-unknown', listed ? '日期未定' : D.releaseStateText?.unlisted || '日期未收錄');
+      const line = undatedLine(listed ? '日期未定' : D.releaseStateText?.unlisted || '日期未收錄');
       if (!listed) line.title = D.unlistedReleaseNote || '';
       cell.append(line);
       return cell;
@@ -212,12 +231,8 @@ export function createDetailVersions(ctx, policy) {
       }
       const badge = dateBadge(row);
       if (badge) line.append(node('span', 'game-version-badge', badge));
-      // The title card already counts down to its own date. A version already out says so by
-      // its date and color, aloud only (2026-12-06 20:10, the owner: 「已發售 這三個字可以拿掉了／用顏色表示」).
-      if (row.date !== heroDate) {
-        const left = days(row.date);
-        line.append(node('span', left < 0 ? 'sr-only' : 'game-version-countdown', versionDayText(left)));
-      }
+      // Every row, the title card's day too (21:36).
+      line.append(dayTag(row));
       cell.append(line);
     }
     cell.append(...early);
@@ -353,7 +368,7 @@ export function createDetailVersions(ctx, policy) {
   }
 
   /** Renders the section and returns the store targets for the page's buy buttons. */
-  function render(game, store = null, heroDate = '') {
+  function render(game, store = null) {
     const platforms = PLATFORM_ORDER.filter(code => game.platforms?.includes(code));
     const rows = detailReleaseRows(game);
     // A version out before the calendar's first day shows that day (earlierReleases, 2026-12-05).
@@ -386,10 +401,9 @@ export function createDetailVersions(ctx, policy) {
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
       const early = versionEarly(game, code, store);
-      line.dataset.leaf = leafOf(code === 'Steam' && game.delayed ? null : dates[0], early);
       const demo = code === 'Steam' ? demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')
         : code === 'PS5' ? demoLine(game.platformDemos?.PS5, 'PlayStation Store') : [];
-      const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, demo, aligned);
+      const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, listed, demo, aligned);
       // On a phone the bar stays in the version's card, under its date (the table row below is a desktop one).
       if (early) dateColumn.append(promoBar(game, code, early, true));
       line.append(platformCell(game, code, badges.get(code)), dateColumn, languageCell(game, code), modeCell(game, code), cell);

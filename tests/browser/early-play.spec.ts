@@ -204,12 +204,13 @@ test('the game page shows 豪華版先玩 as a tag and a gold bar under the Stea
   await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：Nomad Drive Deluxe Edition');
   await expect(bar.locator('.game-version-promo-count')).toHaveText('還有 1 天 11 小時開放');
   await expect(bar.locator('.game-version-promo-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2223980/');
-  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'bud');
+  // The row's tag counts to its own day; the edition does not color it (2026-12-06 21:43).
+  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-tag')).toHaveText('還有 4 天');
   await page.goto('game.html?appid=2315050');
   await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('Steam 開放中・剩 4 天');
   await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版提前玩開放中');
   await expect(bar.locator('.game-version-promo-count')).toHaveText('提前玩剩 4 天');
-  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'new');
+  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-tag')).toHaveText('還有 4 天');
   await page.goto('game.html?appid=3469910');
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
