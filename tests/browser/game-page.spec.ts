@@ -143,6 +143,26 @@ test('平台版本 is a table on wide screens and labelled cards on phones, with
   expect(misplaced).toBe(0);
 });
 
+test('the trailer waits for a click: nothing plays and no hls.js loads before it', async ({ page }) => {
+  // 2026-12-06, the owner: 「影音 影片的部分 網頁沒辦法決定是否要撥放以及聲音」, 01:43 「B」.
+  const scripts: string[] = [];
+  page.on('request', request => { if (/\/hls\.light-[\w-]+\.js$/.test(new URL(request.url()).pathname)) scripts.push(request.url()); });
+  await page.goto(`game.html?appid=${game.appid}`);
+  const trailer = page.locator('#gameMediaStage .game-trailer');
+  await trailer.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await expect(trailer.locator('video')).toHaveCount(0);
+  await expect(trailer.locator('.game-trailer-play')).toHaveAttribute('aria-label', /^播放預告：.+（有聲）$/);
+  await expect(trailer.locator('.game-trailer-caption span')).toHaveText('完整預告・有聲・按下播放');
+  expect(scripts).toEqual([]);
+  await trailer.locator('.game-trailer-play').click();
+  const video = trailer.locator('video');
+  await expect(video).toHaveAttribute('controls', '');
+  await expect(video).not.toHaveAttribute('muted', '');
+  // Steam's video host is unreachable here, so the browser's own HLS fails and hls.js is loaded, only now.
+  await expect.poll(() => scripts.length).toBe(1);
+});
+
 test('the desktop dock appears once the title card scrolls away; phones always show it', async ({ page }) => {
   await page.goto(`game.html?appid=${game.appid}`);
   await expect(page.locator('#detailPage')).toBeVisible();

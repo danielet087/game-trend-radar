@@ -19,17 +19,21 @@ test('Steam media keeps only Steam CDN addresses for the requested game', () => 
   assert.equal(media.trailers.length, 1);
   assert.match(media.hero, /^https:\/\/shared\.akamai\.steamstatic\.com\/store_item_assets\//);
   assert.match(media.trailers[0].mp4, /^https:\/\/video\.akamai\.steamstatic\.com\/store_trailers\//);
+  // The full trailer's HLS playlist, played on a click (2026-12-06).
+  assert.match(media.trailers[0].hls, /^https:\/\/video\.akamai\.steamstatic\.com\/store_trailers\/.+\.m3u8$/);
   assert.deepEqual(media.developers, ['EmilJoes Games']);
   assert.equal(steamMedia(doc, 42), null);
   assert.equal(steamMedia({ ...doc, schema_version: 2 }, 3926930), null);
   const hostile = steamMedia({ ...doc, hero_image: 'javascript:alert(1)', developers: ['', 7, ' A '],
     screenshots: [{ thumbnail: 'https://evil.test/a.jpg', full: doc.screenshots[0].full }, ...Array(20).fill(doc.screenshots[0])],
-    trailers: [{ ...doc.trailers[0], microtrailer_mp4: 'https://evil.test/a.mp4', microtrailer_webm: null }] }, 3926930);
+    trailers: [{ ...doc.trailers[0], microtrailer_mp4: 'https://evil.test/a.mp4', microtrailer_webm: null, hls: 'https://evil.test/a.m3u8' }] }, 3926930);
   assert.equal(hostile.hero, null);
   assert.deepEqual(hostile.developers, ['A']);
   assert.equal(hostile.screenshots.length, 12);
   assert.ok(hostile.screenshots.every(shot => shot.thumb.startsWith('https://shared.akamai.steamstatic.com/')));
   assert.equal(hostile.trailers.length, 0);
+  const full = steamMedia({ ...doc, trailers: [{ ...doc.trailers[0], microtrailer_mp4: null, microtrailer_webm: null }] }, 3926930);
+  assert.equal(full.trailers.length, 1);
 });
 
 test('radar news lists dated records newest first and never invents a measurement', () => {
