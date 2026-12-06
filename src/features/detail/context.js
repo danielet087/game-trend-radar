@@ -34,6 +34,8 @@ export function createDetailContext(options = {}) {
     $: id => document.getElementById(id), D, R: options.discovery || RadarDiscovery,
     storage: options.storage || RadarStorage, number, isNativeConsole,
     today: options.today || D.todayInTaipei(),
+    // The page's clock (tests pin it): countdowns and early play are read against it.
+    ...(typeof options.now === 'function' ? { now: options.now } : {}),
     enhancements: options.enhancements || window.RadarEnhancements,
     motion: options.motion || window.RadarMotion,
     ...parseDetailRoute((options.location || window.location).search),

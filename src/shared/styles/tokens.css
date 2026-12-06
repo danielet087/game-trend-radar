@@ -16,6 +16,32 @@
   --mint: #e3f3eb;
   --lavender: #ece9fa;
   --line: #e2dfd6;
+  /* 平台版本's leaf colors (2026-12-06, the owner's 配色方案二): each version's
+     row by how far it is from its launch, and the legend's leaf outlines. */
+  --leaf-sprout: #f4f9ec;
+  --leaf-bud: #e8f2d9;
+  --leaf-new: #fdf5e4;
+  --leaf-turning: #fce9d5;
+  --leaf-fallen: #fadecb;
+  --leaf-unknown: #f5f3ee;
+  --leaf-sprout-edge: #788e52;
+  --leaf-bud-edge: #6e873e;
+  --leaf-new-edge: #9e7f3b;
+  --leaf-turning-edge: #a3702d;
+  --leaf-fallen-edge: #a4602d;
+  /* Quiet text on a leaf row (readable on 深橘 too), and the legend's words. */
+  --leaf-text: #4a5366;
+  --leaf-key: #4a5468;
+  /* A phone card's outline on its leaf color. */
+  --leaf-card-edge: var(--ink-a12);
+  /* 豪華版提前玩's gold bar and tag (2026-12-06). */
+  --gold-edge: #e3bf62;
+  --gold-light: #fff1c9;
+  --gold-crown: #f4cf62;
+  --gold-ink: #5a3a00;
+  --gold-text: #6b4a10;
+  --gold-dark: #7a4a00;
+  --gold-pale: #fff8e6;
   /* Platform colors: Steam navy, Nintendo red, PlayStation blue, Xbox green. */
   --platform-steam: #2f4a7f;
   --platform-nintendo: #c8202f;
@@ -367,6 +393,7 @@
   --paper-a85: #fffaf0d9;
   --paper-a90: #fffaf0e6;
   --paper-a95: #fffaf0f2;
+  --ink-a12: #202c461f;
   --sand-81-a30: #cfc9bb4c;
   --sand-85-a15: #d9d4c826;
   --sand-85-a30: #d9d4c84c;
@@ -383,6 +410,7 @@
   --white-a40: #ffffff66;
   --white-a50: #ffffff80;
   --white-a70: #ffffffb2;
+  --white-a75: #ffffffbf;
   --white-a80: #ffffffcc;
   --white-a85: #ffffffd9;
   --white-a95: #fffffff2;

@@ -359,46 +359,45 @@ body[data-game-hero]::after {
   font-size: var(--text-sm);
   color: var(--muted);
 }
-/* A Steam edition that plays before the launch, under the day. */
-.game-hero-early {
-  width: fit-content;
-  margin-top: 6px;
-  padding: 4px 10px;
+/* 豪華版先玩, then Demo 試玩 (2026-12-06, the owner: 「改成TAG就好 沒有點擊效果」):
+   a label in an 84px column, so both lines' tags start at the same place, and
+   tags that link nowhere; a tag that does not fit moves to the next line whole. */
+.game-hero-early,
+.game-hero-demo {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.game-hero-offer-label {
+  color: var(--muted);
+}
+.game-hero-offer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.game-hero-early-tag,
+.game-hero-demo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
   border: 1px solid var(--game-edge);
   border-radius: var(--radius-sm);
   background: var(--game-light);
   color: var(--game-accent);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-/* The free demos in one line (2026-12-06): 「Demo 試玩」, then a small button
-   per platform; a button that does not fit moves to the next line whole. */
-.game-hero-demo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.game-hero-demo-label {
-  color: var(--muted);
-}
-.game-hero-demo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 12px;
-  border: 1px solid var(--game-edge);
-  border-radius: var(--radius-pill);
-  background: var(--game-light);
-  color: var(--game-accent);
-  text-decoration: none;
+  font-size: var(--text-xs);
+  font-weight: 800;
   white-space: nowrap;
 }
-.game-hero-demo-link:hover {
-  border-color: var(--game-accent);
+.game-hero-early-tag {
+  border-color: var(--gold-edge);
+  background: var(--gold-light);
+  color: var(--gold-ink);
 }
 /* Other platforms' days under the big date: never read as the same day. */
 .game-hero-others {
@@ -784,19 +783,21 @@ body.motion-on .game-description.is-pending {
 
 /* Platform versions: one row per platform, one place for provenance */
 .game-versions-card {
-  padding: 6px 10px 16px;
+  padding: 4px 10px 10px;
   border: 1px solid var(--sand-85);
   border-radius: var(--radius-lg);
   background: var(--white);
   box-shadow: 0 var(--depth-2) 0 var(--line);
   overflow-x: auto;
 }
+/* Each row a rounded strip in its leaf color, with 6px of white between rows. */
 .game-versions {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 6px;
 }
 .game-versions thead th {
-  padding: 12px 14px;
+  padding: 8px 14px 0;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 750;
@@ -805,8 +806,8 @@ body.motion-on .game-description.is-pending {
 }
 .game-version > th,
 .game-version > td {
-  padding: 16px 14px;
-  border-top: 1px dashed var(--sand-85);
+  padding: 14px;
+  background: var(--leaf, transparent);
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -814,8 +815,79 @@ body.motion-on .game-description.is-pending {
   text-align: left;
   vertical-align: top;
 }
-.game-version[data-selected="true"] > * {
-  background: var(--game-light);
+.game-version > :first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+.game-version > :last-child {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+/* 平台版本's leaf colors (2026-12-06, the owner's 配色方案二; versions.js leafOf). */
+.game-version[data-leaf="sprout"] {
+  --leaf: var(--leaf-sprout);
+}
+.game-version[data-leaf="bud"] {
+  --leaf: var(--leaf-bud);
+}
+.game-version[data-leaf="new"] {
+  --leaf: var(--leaf-new);
+}
+.game-version[data-leaf="turning"] {
+  --leaf: var(--leaf-turning);
+}
+.game-version[data-leaf="fallen"] {
+  --leaf: var(--leaf-fallen);
+}
+.game-version[data-leaf="unknown"] {
+  --leaf: var(--leaf-unknown);
+}
+/* The legend beside the heading: five leaves, each its row's color. */
+.game-version-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 18px;
+  max-width: 860px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-version-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--leaf-key);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.game-version-leaf {
+  flex: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-version-leaf.is-sprout {
+  fill: var(--leaf-sprout);
+  stroke: var(--leaf-sprout-edge);
+}
+.game-version-leaf.is-bud {
+  fill: var(--leaf-bud);
+  stroke: var(--leaf-bud-edge);
+}
+.game-version-leaf.is-new {
+  fill: var(--leaf-new);
+  stroke: var(--leaf-new-edge);
+}
+.game-version-leaf.is-turning {
+  fill: var(--leaf-turning);
+  stroke: var(--leaf-turning-edge);
+}
+.game-version-leaf.is-fallen {
+  fill: var(--leaf-fallen);
+  stroke: var(--leaf-fallen-edge);
+}
+.game-version-leaf .game-version-leaf-vein {
+  fill: none;
 }
 .game-version-platform {
   width: 210px;
@@ -882,7 +954,7 @@ body.motion-on .game-description.is-pending {
 /* 約 NT$ after a HK$ or yen price: small and quiet (2026-12-06). */
 .game-version-approx {
   margin-left: 6px;
-  color: var(--muted);
+  color: var(--leaf-text);
   font-size: var(--text-xs);
   font-weight: 400;
   white-space: nowrap;
@@ -893,8 +965,8 @@ body.motion-on .game-description.is-pending {
   margin-left: 6px;
   padding: 0 6px;
   border-radius: var(--radius-sm);
-  background: var(--gray-95b);
-  color: var(--blue-41);
+  background: var(--white-a75);
+  color: var(--leaf-text);
   font-size: var(--text-xs);
   font-weight: 650;
 }
@@ -907,7 +979,7 @@ body.motion-on .game-description.is-pending {
 }
 .game-version-countdown {
   background: transparent;
-  color: var(--muted);
+  color: var(--leaf-text);
 }
 /* Steam Advance Access under the Steam date. Early play and a demo keep their
    own colors in every theme (the owner, 2026-12-06): orange and green. */
@@ -925,18 +997,125 @@ body.motion-on .game-description.is-pending {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* 「適用：…」 on one line, cut with …; the whole text on hover or a tap. Its
-   width does not widen the column (width 0, at least the cell's). */
-.game-version-applies {
-  width: 0;
-  min-width: 100%;
+/* 豪華版提前玩's gold bar under the version's row (2026-12-06, 交接單「提醒條定案」):
+   the crown, the big line and 「適用：…」, then the countdown and 「看豪華版 ↗」
+   with the edition's price under them. A phone shows it in the version's card
+   (is-inline), a desktop in the table row below. */
+.game-version-promo-line > td {
+  padding: 0 0 4px;
+}
+.game-version-promo {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--gold-edge);
+  border-radius: var(--radius-lg);
+  background: var(--gold-light);
+  color: var(--gold-ink);
+  text-align: left;
+}
+.game-version-promo.is-inline {
+  display: none;
+}
+.game-version-promo-crown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--gold-crown);
+}
+.game-version-promo-text {
+  flex: 1;
+  min-width: 0;
+}
+.game-version-promo-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 900;
+  line-height: 1.6;
+}
+/* 「適用：…」 on one line, cut with …; the whole text on hover or a tap. */
+.game-version-promo-sub {
+  margin: 2px 0 0;
   overflow: hidden;
+  color: var(--gold-text);
+  font-size: var(--text-xs);
+  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
-.game-version-applies.is-open {
+.game-version-promo-sub.is-open {
   white-space: normal;
+}
+.game-version-promo-buy {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.game-version-promo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.game-version-promo-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--gold-dark);
+  color: var(--gold-pale);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.game-version-promo-shop {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--gold-ink);
+  color: var(--white);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  white-space: nowrap;
+}
+.game-version-promo-shop:hover {
+  background: var(--gold-dark);
+  color: var(--white);
+}
+.game-version-promo-price {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.game-version-promo-cut {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--gold-edge);
+  border-radius: var(--radius-sm);
+  background: var(--white-a75);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+.game-version-promo-note {
+  margin-left: 6px;
+  color: var(--gold-text);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 .game-version-chips {
   display: flex;
@@ -972,7 +1151,7 @@ body.motion-on .game-description.is-pending {
 .game-version-meta {
   display: block;
   margin-top: 4px;
-  color: var(--muted);
+  color: var(--leaf-text);
   font-size: var(--text-xs);
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -1008,7 +1187,7 @@ body.motion-on .game-description.is-pending {
 }
 /* No price in the price window (2026-12-06): quieter than a price. */
 .game-version-noprice {
-  color: var(--muted);
+  color: var(--leaf-text);
   font-weight: 400;
 }
 .game-version-shop + .game-version-noprice {
@@ -1030,14 +1209,14 @@ body.motion-on .game-description.is-pending {
 }
 .game-version-note {
   margin-left: 6px;
-  color: var(--muted);
+  color: var(--leaf-text);
   font-size: var(--text-xs);
   font-weight: 700;
 }
 /* The struck regular price and when the sale ends: one line, also on phones. */
 .game-version-was {
   margin-top: 2px;
-  color: var(--muted);
+  color: var(--leaf-text);
   font-size: var(--text-xs);
   line-height: 1.6;
   white-space: nowrap;
@@ -2363,16 +2542,14 @@ body.motion-on .art-dialog[open] {
   .game-version {
     display: block;
   }
+  /* A card per version, the card itself in the row's leaf color. */
   .game-version {
     margin-bottom: 10px;
     padding: 14px 16px;
-    border: 1px solid var(--sand-85);
+    border: 1px solid var(--leaf-card-edge);
     border-radius: var(--radius-lg);
-    background: var(--white);
+    background: var(--leaf, var(--white));
     box-shadow: 0 var(--depth-1) 0 var(--line);
-  }
-  .game-version[data-selected="true"] > * {
-    background: none;
   }
   .game-version > th,
   .game-version > td {
@@ -2383,7 +2560,40 @@ body.motion-on .art-dialog[open] {
     width: auto;
     padding: 6px 0;
     border: 0;
+    border-radius: 0;
+    background: none;
     text-align: left;
+  }
+  /* The gold bar in the card, the card's full width under the date; it wraps. */
+  .game-version-promo-line {
+    display: none;
+  }
+  .game-version > td[data-label] > .game-version-promo {
+    grid-column: 1 / -1;
+  }
+  .game-version-promo.is-inline {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .game-version-promo-text {
+    flex: 1 1 180px;
+  }
+  .game-version-promo-buy {
+    flex: 1 1 100%;
+    align-items: flex-start;
+  }
+  .game-version-promo-row {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+  .game-version-key {
+    justify-content: flex-start;
+    gap: 6px 12px;
+  }
+  .game-version-key svg {
+    width: 16px;
+    height: 16px;
   }
   .game-version > th {
     display: flex;
@@ -2406,7 +2616,7 @@ body.motion-on .art-dialog[open] {
   .game-version > td[data-label]::before {
     content: attr(data-label);
     padding-top: 1px;
-    color: var(--muted);
+    color: var(--leaf-text);
     font-size: var(--text-xs);
     font-weight: 700;
   }

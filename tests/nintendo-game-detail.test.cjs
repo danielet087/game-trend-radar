@@ -117,8 +117,11 @@ test('Nintendo detail uses its own public source, hypes and verified native excl
   assert.equal(versionCell(ns2, 'platform').textContent, 'NS2 獨佔Nintendo Switch 2 版');
   assert.equal(versionCell(ns2, 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
   assert.deepEqual(languageChips(ns2), ['語言待確認']);
-  assert.match(e.get('gameSteam').href, /^https:\/\/www\.nintendo\.com\//);
-  assert.doesNotMatch(e.get('gameSteam').textContent, /Steam/);
+  // One store too: the buy button scrolls to 平台版本 (2026-12-06, the owner:
+  // 「只有單一平台的這個按鈕都改成 選擇平台購買」); its row opens the shop.
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
+  assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
+  assert.match(shopLink(e, 'NS2').href, /^https:\/\/www\.nintendo\.com\//);
   assert.equal(document.body.dataset.gameSource, 'nintendo');
 });
 
@@ -179,8 +182,9 @@ test('existing Steam detail route retains Followers, external Steam link and num
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam']);
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五）');
-  assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/632950/');
-  assert.equal(e.get('gameSteam').target, '_blank');
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
+  assert.equal(e.get('gameSteam').target, undefined);
+  assert.equal(shopLink(e, 'Steam').href, 'https://store.steampowered.com/app/632950/');
   e.get('gameSave').listeners.click({ currentTarget: e.get('gameSave') });
   assert.deepEqual(JSON.parse(storage.get('game-trend-radar:saved:v1')), ['igdb:366896', 632950]);
   assert.equal(e.get('gameSave').attributes['aria-pressed'], 'true');
@@ -279,7 +283,8 @@ test('optional Nintendo failure leaves the Steam profile usable without unconfir
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
   assert.equal(e.get('gameHeatConsole').hidden, true);
   assert.equal(e.get('gameFollowers').textContent, '6,000');
-  assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/632950/');
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
+  assert.equal(shopLink(e, 'Steam').href, 'https://store.steampowered.com/app/632950/');
 });
 
 test('Steam first paint does not wait for Nintendo and later enrichment keeps the selected Steam date', async () => {
@@ -840,10 +845,11 @@ test('PS5 native detail uses its PlayStation shop and confirmed Taiwan release w
   assert.deepEqual(versionDates(e), [['PS5', '2027-01-16']]);
   assert.deepEqual(titleChips(e), ['即將上市', 'PS5']);
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '2027/01/16（六） 00:00台灣官方');
-  assert.equal(e.get('gameSteam').href, ps5StoreURL);
-  assert.equal(e.get('gameSteam').textContent, '前往 PlayStation 商店↗');
-  assert.equal(e.get('gameSteamMobile').textContent, 'PlayStation 商店 ↗');
-  assert.match(e.get('gameSteam').attributes['aria-label'], /PlayStation 商店/);
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
+  assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
+  assert.equal(e.get('gameSteamMobile').textContent, '選擇平台購買 ↓');
+  assert.equal(e.get('gameSteam').attributes['aria-label'], '選擇平台購買：跳到平台版本');
+  assert.equal(shopLink(e, 'PS5').href, ps5StoreURL);
   assert.equal(shopLink(e, 'PS5').textContent, 'PlayStation 商店 ↗');
   assert.equal(shopLink(e, 'PS5').href, ps5StoreURL);
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
@@ -972,8 +978,8 @@ test('versions sharing a day and languages each show them in their own row, with
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・全球日期（IGDB）');
   assert.equal(e.get('gameHeroNote').textContent, '兩個平台同一天・台灣上市日待確認');
   assert.equal(shopLink(e, 'NS').href, shopLink(e, 'NS2').href);
-  assert.equal(e.get('gameSteam').href, shopLink(e, 'NS').href);
-  assert.equal(e.get('gameSteam').textContent, '前往 Nintendo 官網↗');
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
+  assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
 });
 
 test('the title says when a game has no official Chinese name, and the info card names it only when it has one', async () => {
@@ -1163,7 +1169,7 @@ test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ sale in two
   const { elements: e } = await display('?igdb=366896', payload);
   assert.equal(shopLink(e, 'NS2').textContent, '任天堂 eShop（香港） ↗');
   assert.equal(shopLink(e, 'NS2').href, eshopURL);
-  assert.equal(e.get('gameSteam').textContent, '前往 任天堂 eShop（香港）↗');
+  assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
   const store = versionCell(versionRow(e, 'NS2'), 'store');
   // 2026-12-06, the owner: two lines — the price and its cut; the struck regular price and the sale's end.
   const [, price, regular] = store.children;

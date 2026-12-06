@@ -28,23 +28,42 @@ async function open(target: Page, path: string) {
 test('the game page says the PS5 edition plays early and the PS5 demo can be played', async ({ page: tab }) => {
   await open(tab, 'game.html?igdb=343335&date=2026-12-14');
   await expect(tab.locator('#gameTitle')).toHaveText('白銀之城');
-  await expect(tab.locator('#gameHeroEarly')).toHaveText('PS5 數位豪華版 12/12 00:00 起可提前玩（早 2 天）');
+  // Title card (2026-12-06, the owner: 「豪華版先玩 在 Demo 試玩上面」, 「改成TAG就好 沒有點擊效果」):
+  // two lines of tags that link nowhere; 「選擇平台購買 ↓」 leads to 平台版本.
+  const early = tab.locator('#gameHeroEarly');
+  await expect(early.locator('.game-hero-offer-label')).toHaveText('豪華版先玩');
+  await expect(early.locator('.game-hero-early-tag')).toHaveText('還有 6 天');
   const demo = tab.locator('#gameHeroDemo');
-  // 2026-12-06, the owner: one line, 「Demo 試玩」 and a button per platform.
-  await expect(demo.locator('.game-hero-demo-label')).toHaveText('Demo 試玩');
-  await expect(demo.locator('.game-hero-demo-link')).toHaveText(['PS5 ↗']);
-  await expect(demo.locator('a')).toHaveAttribute('href', page(DEMO));
-  await expect(demo.locator('a')).toHaveAttribute('aria-label', '在 PlayStation Store 試玩 白銀之城 的 Demo（另開分頁）');
+  await expect(demo.locator('.game-hero-offer-label')).toHaveText('Demo 試玩');
+  await expect(demo.locator('.game-hero-demo-tag')).toHaveText(['PS5']);
+  await expect(tab.locator('#gameHeroEarly a, #gameHeroDemo a')).toHaveCount(0);
+  const [earlyBox, demoBox] = await Promise.all([early.locator('.game-hero-offer-tags').boundingBox(), demo.locator('.game-hero-offer-tags').boundingBox()]);
+  expect(Math.abs(earlyBox!.x - demoBox!.x)).toBeLessThan(1);
+  // 平台版本: the PS5 row is 綠 (its edition opens within 7 days), the gold bar under it.
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
-  // The day first, like the release day; the demo just 「Demo試玩 ↗」; orange and green in every theme.
-  const early = row.locator('.game-version-early:not(.is-demo)');
-  await expect(early).toHaveText('2026/12/12（六） 00:00 豪華版 提前 2 天開放');
-  await expect(early.locator('.game-version-keep').last()).toHaveText('提前 2 天開放');
-  await expect(row.locator('.game-version-meta')).toContainText('適用：數位豪華版');
+  await expect(row).toHaveAttribute('data-leaf', 'bud');
+  await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgb(232, 242, 217)');
+  const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('background-color', 'rgb(255, 241, 201)');
+  await expect(bar.locator('.game-version-promo-title')).toHaveText('PS5 豪華版 12/12（六）00:00 起可以先玩 2 天');
+  await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：數位豪華版');
+  await expect(bar.locator('.game-version-promo-count')).toHaveText('還有 6 天開放');
+  await expect(bar.locator('.game-version-promo-shop')).toHaveText('看豪華版 ↗');
+  await expect(bar.locator('.game-version-promo-shop')).toHaveAttribute('href', page(DELUXE));
+  await expect(bar.locator('.game-version-promo-price')).toHaveCount(0);
+  // The date column has no early line any more; the demo stays, green in every theme.
+  await expect(row.locator('.game-version-early:not(.is-demo)')).toHaveCount(0);
+  await expect(row.locator('.game-version-promo')).toBeHidden();
   await expect(row.locator('.game-version-early.is-demo')).toHaveText('Demo試玩 ↗');
   await expect(row.locator('.game-version-early.is-demo a')).toHaveAttribute('href', page(DEMO));
-  await expect(early).toHaveCSS('color', 'rgb(173, 91, 53)');
   await expect(row.locator('.game-version-early.is-demo a')).toHaveCSS('color', 'rgb(43, 106, 46)');
+  // A phone keeps the bar in the PS5 card, under the date, the card in its leaf color.
+  await tab.setViewportSize({ width: 390, height: 844 });
+  await expect(bar).toBeHidden();
+  await expect(row.locator('.game-version-promo')).toBeVisible();
+  await expect(row).toHaveCSS('background-color', 'rgb(232, 242, 217)');
+  expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   // No 資料來源與說明 under the table any more (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
   await expect(tab.locator('#gameVersionSourceList')).toHaveCount(0);
 });

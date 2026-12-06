@@ -195,11 +195,14 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#gameSort')).toHaveValue('viewers');
   await profile.click();
   await expect(page.locator('#gameTitle')).toHaveText('試播遊戲');
-  await expect(page.locator('#gameSteam')).toHaveAttribute('href', 'https://store.steampowered.com/app/88001/');
+  // One store: the buy button leads to 平台版本 (2026-12-06), whose Steam row opens the store.
+  await expect(page.locator('#gameSteam')).toHaveAttribute('href', '#gameVersions');
   const mobileStore = page.locator('#gameSteamMobile');
   await expect(mobileStore).toBeVisible();
-  await expect(mobileStore).toHaveAttribute('href', 'https://store.steampowered.com/app/88001/');
-  await expect(mobileStore).toHaveAttribute('target', '_blank');
+  await expect(mobileStore).toHaveText('選擇平台購買 ↓');
+  await expect(mobileStore).toHaveAttribute('href', '#gameVersions');
+  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-shop'))
+    .toHaveAttribute('href', 'https://store.steampowered.com/app/88001/');
   await expect(back).toHaveAttribute('href', /stream-planning\.html\?.*stream_date=2026-11-10/);
   await back.click();
   await card.getByRole('link', { name:'詳細分析（試播遊戲）', exact:true }).click();

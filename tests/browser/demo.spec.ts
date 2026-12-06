@@ -60,26 +60,25 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   await expect(page.locator('#resultCount')).toHaveText('共 0 款・1 個 Demo 上架');
 });
 
-// 2026-12-06, the owner: one line under the title, 「Demo 試玩」 and a small button per platform
-// (「建議：小按鈕」); 「Demo試玩 ↗」 in the Steam row.
+// 2026-12-06, the owner: one line under the title, 「Demo 試玩」 and its platforms
+// as tags that link nowhere (「改成TAG就好 沒有點擊效果」); 「Demo試玩 ↗」 in the Steam row.
 test('the game page says a demo can be played, and links to it', async ({ page }) => {
   await open(page, 'game.html?appid=2223980');
   const line = page.locator('#gameHeroDemo');
-  await expect(line.locator('.game-hero-demo-label')).toHaveText('Demo 試玩');
-  await expect(line.locator('.game-hero-demo-link')).toHaveText(['Steam ↗']);
-  await expect(line.locator('a')).toHaveAttribute('href', 'https://store.steampowered.com/app/4517540/');
-  await expect(line.locator('a')).toHaveAttribute('target', '_blank');
-  // One line, no frame: the label and the button share a row, the line has no border or fill.
-  const [label, button] = await Promise.all([line.locator('.game-hero-demo-label').boundingBox(), line.locator('a').boundingBox()]);
-  expect(Math.abs((label!.y + label!.height / 2) - (button!.y + button!.height / 2))).toBeLessThan(3);
+  await expect(line.locator('.game-hero-offer-label')).toHaveText('Demo 試玩');
+  await expect(line.locator('.game-hero-demo-tag')).toHaveText(['Steam']);
+  await expect(line.locator('a')).toHaveCount(0);
+  // One line, no frame: the label and the tag share a row, the line has no border or fill.
+  const [label, tag] = await Promise.all([line.locator('.game-hero-offer-label').boundingBox(), line.locator('.game-hero-demo-tag').boundingBox()]);
+  expect(Math.abs((label!.y + label!.height / 2) - (tag!.y + tag!.height / 2))).toBeLessThan(3);
   expect(await line.evaluate(el => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor])).toEqual(['0px', 'rgba(0, 0, 0, 0)']);
-  expect(await line.locator('a').evaluate(el => [getComputedStyle(el).borderTopLeftRadius, getComputedStyle(el).textDecorationLine]))
-    .toEqual(['999px', 'none']);
+  expect(await line.locator('.game-hero-demo-tag').evaluate(el => [getComputedStyle(el).borderTopLeftRadius, getComputedStyle(el).cursor]))
+    .toEqual(['6px', 'auto']);
   const row = page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-early.is-demo');
   await expect(row).toHaveText('Demo試玩 ↗');
   await expect(row.locator('a')).toHaveAttribute('href', 'https://store.steampowered.com/app/4517540/');
   await page.goto('game.html?appid=2315050');
-  await expect(page.locator('#gameHeroDemo .game-hero-demo-link')).toHaveText(['Steam ↗']);
+  await expect(page.locator('#gameHeroDemo .game-hero-demo-tag')).toHaveText(['Steam']);
   await page.goto('game.html?appid=3469910');
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroDemo')).toBeHidden();

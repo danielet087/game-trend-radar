@@ -169,7 +169,8 @@ test('the desktop dock appears once the title card scrolls away; phones always s
   await expect(page.locator('#gameDock')).toBeHidden();
   await page.locator('#gameInfo').scrollIntoViewIfNeeded();
   await expect(page.locator('#gameDock')).toBeVisible();
-  await expect(page.locator('#gameDock .button.primary')).toHaveAttribute('href', `https://store.steampowered.com/app/${game.appid}/`);
+  // One store too: 「選擇平台購買 ↓」 to 平台版本 (2026-12-06).
+  await expect(page.locator('#gameDock .button.primary')).toHaveAttribute('href', '#gameVersions');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('#gameDock')).toBeVisible();
@@ -373,6 +374,7 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
 
 // 2026-12-06, the owner (FINAL FANTASY VII REVELATION): a long 「適用：…」 is one line
 // cut with …, the whole text on hover; a tap opens it on a phone.
+// In the gold bar under the Steam row since 2026-12-06 (the owner: 「放到 … 下面當小標」).
 test('a long 適用 line stays on one line, cut with …, and opens on a tap', async ({ page }) => {
   const appid = 3669620;
   const facts = readData('store_facts.json');
@@ -381,16 +383,19 @@ test('a long 適用 line stays on one line, cut with …, and opens on a tap', a
   await page.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
   await page.clock.setFixedTime(new Date('2026-11-06T00:00:00Z'));
   await page.goto(`game.html?appid=${appid}`);
-  const applies = page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-applies');
+  const applies = page.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo-sub');
   const text = `適用：${editions.join('、')}`;
   await expect(applies).toHaveText(text);
   await expect(applies).toHaveAttribute('title', text);
-  const cut = async () => applies.evaluate(element => element.scrollWidth > element.clientWidth + 1);
-  expect(await cut()).toBe(true);
-  expect(await applies.evaluate(element => getComputedStyle(element).textOverflow)).toBe('ellipsis');
+  // The bar is wide on a desktop: the line is cut only when it does not fit.
+  expect(await applies.evaluate(element => [getComputedStyle(element).textOverflow, getComputedStyle(element).whiteSpace]))
+    .toEqual(['ellipsis', 'nowrap']);
+  // On a phone the bar is in the Steam card.
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await cut()).toBe(true);
-  await applies.click();
-  await expect(applies).toHaveClass(/is-open/);
-  expect(await cut()).toBe(false);
+  const phone = page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-promo-sub');
+  const phoneCut = async () => phone.evaluate(element => element.scrollWidth > element.clientWidth + 1);
+  expect(await phoneCut()).toBe(true);
+  await phone.click();
+  await expect(phone).toHaveClass(/is-open/);
+  expect(await phoneCut()).toBe(false);
 });

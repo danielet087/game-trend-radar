@@ -5,6 +5,7 @@
 // platform_early_access.PS5, each with its product page and its last check.
 import { awareTime } from './dates.mjs';
 import { playstationProduct } from './storefronts.mjs';
+import { consolePrice } from './prices.mjs';
 
 const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit) => typeof value === 'string' && value.trim() && value.trim().length <= limit ? value.trim() : '';
@@ -24,8 +25,10 @@ export function consoleDemo(value, platform) {
 
 /**
  * A PS5 edition that opens before the game's own release time:
- * { startsAt, releaseAt, editions, url, title, source, checkedAt }, or null.
- * `editions` has the store's name of it (數位豪華版), as Steam's Advance Access does.
+ * { startsAt, releaseAt, editions, url, title, source, checkedAt, price? }, or null.
+ * `editions` has the store's name of it (數位豪華版), as Steam's Advance Access does;
+ * `price` is the edition's own on its page, as platform_prices has them (2026-12-06,
+ * the owner: 「豪華版價錢也附上」).
  */
 export function consoleEarlyAccess(value, platform) {
   if (platform !== 'PS5' || !record(value)) return null;
@@ -33,8 +36,9 @@ export function consoleEarlyAccess(value, platform) {
   const checkedAt = awareTime(value.checked_at), url = productPage(value.url);
   if (startsAt === null || releaseAt === null || !(startsAt < releaseAt) || checkedAt === null || !url) return null;
   const edition = text(value.edition, 120);
+  const price = consolePrice(value.price, 'PS5');
   return { startsAt, releaseAt, editions: edition ? [edition] : [], url, title: text(value.title, 500),
-    source: text(value.source, 40) || 'PlayStation Store 台灣', checkedAt };
+    source: text(value.source, 40) || 'PlayStation Store 台灣', checkedAt, ...(price && !price.free ? { price } : {}) };
 }
 
 const byPlatform = (raw, field, platforms, read) => Object.fromEntries(platforms.flatMap(code => {

@@ -1,0 +1,12 @@
+/* The site's shell — header, search, footer and the shared pieces — without the
+   catalog and calendar styles, for a page that shows neither (the Twitch game
+   page, 2026-12-06: it was at its 160 KB budget). The same order as play.css. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./status.css";
+@import "./footer.css";
+@import "./motion.css";
+@import "./responsive.css";
+@import "./search.css";
+@import "./compact.css";
