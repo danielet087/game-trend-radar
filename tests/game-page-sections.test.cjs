@@ -158,6 +158,43 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/3926930/');
 });
 
+test('the trailer waits for a click, then plays the full trailer with sound and controls, or the short one when it cannot', async () => {
+  // 2026-12-06, the owner: 「影音 影片的部分 網頁沒辦法決定是否要撥放以及聲音」, 01:43 「B」.
+  const files = steamFiles();
+  const { e } = await display('?appid=3926930', files, { today: '2026-11-19' });
+  const figure = e.get('gameMediaStage').querySelector('.game-trailer');
+  assert.equal(figure.querySelector('video'), null);  // Nothing plays by itself.
+  const play = figure.querySelector('.game-trailer-play');
+  assert.match(play.getAttribute('aria-label'), /^播放預告：.+（有聲）$/);
+  assert.equal(figure.querySelector('.game-trailer-caption span').textContent, '完整預告・有聲・按下播放');
+  play.click();
+  const player = figure.querySelector('video');
+  assert.equal(player.controls, true);
+  assert.equal(player.muted, undefined);
+  assert.match(player.getAttribute('aria-label'), /的完整預告（有聲）$/);
+  // No HLS player here (no MediaSource in this DOM): the short trailer plays, silent, with controls.
+  for (let turn = 0; turn < 12; turn++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(player.dataset.short, 'true');
+  assert.equal(player.muted, true);
+  assert.match(player.getAttribute('aria-label'), /的短預告（無聲）$/);
+  assert.deepEqual(player.querySelectorAll('source').map(source => source.type), ['video/webm', 'video/mp4']);
+  // A video that plays HLS itself (Safari, newer Chrome) gets the playlist, with sound.
+  const safari = await display('?appid=3926930', files, { today: '2026-11-19' });
+  const create = safari.document.createElement.bind(safari.document);
+  safari.document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'video') element.canPlayType = type => type === 'application/vnd.apple.mpegurl' ? 'maybe' : '';
+    return element;
+  };
+  const native = safari.e.get('gameMediaStage').querySelector('.game-trailer');
+  native.querySelector('.game-trailer-play').click();
+  const video = native.querySelector('video');
+  assert.equal(video.src, files.media.trailers[0].hls);
+  assert.equal(video.muted, undefined);
+  assert.equal(video.dataset.short, undefined);
+  assert.match(video.getAttribute('aria-label'), /的完整預告（有聲）$/);
+});
+
 test('the info card drops invisible format characters Steam sends as whole name entries', async () => {
   const files = steamFiles();
   files.media = { ...files.media, franchises: ['\u2060', 'Kinda Brave'], developers: ['\u2060', ...files.media.developers] };

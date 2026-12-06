@@ -1,11 +1,13 @@
-// Steam hero art, screenshots and short trailers (data/media/<appid>.json),
-// or a console game's IGDB artwork, screenshots and YouTube trailers. Only
-// Steam CDN, IGDB image and YouTube addresses built from IDs are used.
+// Steam hero art, screenshots and trailers (data/media/<appid>.json), or a
+// console game's IGDB artwork, screenshots and YouTube trailers. Only Steam
+// CDN, IGDB image and YouTube addresses built from IDs are used.
 import { cancelArtwork } from '../../shared/artwork.js';
 import { igdbImage, youtubePoster, youtubeURL } from '../../domain/console-profile.mjs';
 
 const IMAGE_BASE = 'https://shared.akamai.steamstatic.com/store_item_assets/';
 const VIDEO_BASE = 'https://video.akamai.steamstatic.com/store_trailers/';
+// The HLS playlist type Safari plays by itself; other browsers load hls.js.
+const HLS_TYPE = 'application/vnd.apple.mpegurl';
 const MAX_SCREENSHOTS = 12;
 const MAX_TRAILERS = 3;
 const INITIAL_SHOTS = 6;
@@ -27,8 +29,8 @@ export function steamMedia(value, appid) {
   const trailers = (Array.isArray(value.trailers) ? value.trailers : []).map(row => ({
     name: typeof row?.name === 'string' ? row.name.trim().slice(0, 200) : '',
     poster: image(row?.poster), posterFull: image(row?.poster_full),
-    webm: video(row?.microtrailer_webm), mp4: video(row?.microtrailer_mp4),
-  })).filter(row => row.poster && (row.webm || row.mp4)).slice(0, MAX_TRAILERS);
+    hls: video(row?.hls), webm: video(row?.microtrailer_webm), mp4: video(row?.microtrailer_mp4),
+  })).filter(row => row.poster && (row.hls || row.webm || row.mp4)).slice(0, MAX_TRAILERS);
   const updated = typeof value.updated_at === 'string' && Number.isFinite(Date.parse(value.updated_at)) ? value.updated_at : null;
   return { appid, hero: image(value.hero_image), hero2x: image(value.hero_image_2x), screenshots, trailers,
     developers: names(value.developers), publishers: names(value.publishers), franchises: names(value.franchises), updatedAt: updated };
@@ -63,13 +65,8 @@ const icon = (document, paths, size = 22) => {
 };
 
 export function createDetailMedia(ctx) {
-  const { $, node, document, window, motion, on, isNativeConsole } = ctx;
-  let current = null, key = '', expanded = false, gallery = [], position = 0, watcher = null, clip = null;
-  const preferStill = () => {
-    const reduced = typeof window?.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const wide = typeof window?.matchMedia === 'function' && window.matchMedia('(min-width: 900px)').matches;
-    return reduced || !wide || motion?.enabled === false || window?.navigator?.connection?.saveData === true;
-  };
+  const { $, node, document, window, on, isNativeConsole } = ctx;
+  let current = null, key = '', expanded = false, gallery = [], position = 0, watcher = null, clip = null, stream = null;
 
   // Steam games show their wide key art, and so does a console game with an
   // IGDB artwork. Otherwise a console game has only a portrait cover, so it
@@ -116,32 +113,74 @@ export function createDetailMedia(ctx) {
   function stopClip() {
     watcher?.disconnect?.();
     watcher = null;
+    stream?.destroy?.();
+    stream = null;
     if (clip) { clip.pause?.(); clip = null; }
   }
 
-  function playClip(figure, trailer, autoplay) {
-    if (clip) return clip;
+  // Nothing plays by itself (2026-12-06, the owner: 「B」): the button plays
+  // Steam's full trailer in place, with sound and the browser's own controls.
+  // A browser that plays HLS itself (Safari; newer Chrome too) gets the
+  // playlist; elsewhere, or when that fails, hls.js is loaded only now.
+  // Without a playlist, or when nothing plays it, the short trailer plays (silent).
+  function playTrailer(figure, trailer, name) {
+    stopClip();
     const player = node('video', 'game-trailer-video');
-    player.muted = true;
-    player.loop = true;
+    player.controls = true;
     player.playsInline = true;
     player.setAttribute('playsinline', '');
-    player.setAttribute('muted', '');
-    player.preload = 'none';
+    player.preload = 'auto';
     player.poster = trailer.poster;
-    player.controls = !autoplay;
-    player.setAttribute('aria-label', `${trailer.name || '遊戲'}的短預告（無聲）`);
-    for (const [src, type] of [[trailer.webm, 'video/webm'], [trailer.mp4, 'video/mp4']]) {
-      if (!src) continue;
-      const option = node('source');
-      option.src = src;
-      option.type = type;
-      player.append(option);
-    }
+    player.setAttribute('aria-label', `${name}的完整預告（有聲）`);
     figure.classList.add('is-playing');
     figure.querySelector?.('.game-trailer-poster')?.replaceWith(player);
     clip = player;
-    player.play?.()?.catch?.(() => { player.controls = true; });
+    const start = () => player.play?.()?.catch?.(() => {});
+    const short = () => {
+      if (clip !== player || player.dataset.short) return;
+      stream?.destroy?.();
+      stream = null;
+      player.dataset.short = 'true';
+      player.removeAttribute('src');
+      player.muted = true;
+      player.setAttribute('aria-label', `${name}的短預告（無聲）`);
+      for (const [src, type] of [[trailer.webm, 'video/webm'], [trailer.mp4, 'video/mp4']]) {
+        if (!src) continue;
+        const option = node('source');
+        option.src = src;
+        option.type = type;
+        player.append(option);
+      }
+      player.load?.();
+      start();
+    };
+    const script = () => {
+      if (clip !== player) return;
+      player.removeAttribute('src');
+      import('hls.js/light').then(({ default: Hls }) => {
+        if (clip !== player) return;
+        if (!Hls.isSupported()) { short(); return; }
+        stream = new Hls();
+        stream.on(Hls.Events.ERROR, (_event, data) => { if (data?.fatal) short(); });
+        stream.loadSource(trailer.hls);
+        stream.attachMedia(player);
+        start();
+      }, short);
+    };
+    if (!trailer.hls) short();
+    else if (player.canPlayType?.(HLS_TYPE)) {
+      player.addEventListener('error', script, { once: true });
+      player.src = trailer.hls;
+      start();
+    } else script();
+    // Paused once it scrolls out of view.
+    if (typeof window?.IntersectionObserver === 'function') {
+      watcher = new window.IntersectionObserver(entries => {
+        if (entries.some(entry => !entry.isIntersecting)) player.pause?.();
+      }, { threshold: [0] });
+      watcher.observe(figure);
+    }
+    player.focus?.();
     return player;
   }
 
@@ -156,28 +195,16 @@ export function createDetailMedia(ctx) {
     still.addEventListener('error', () => still.remove());
     const play = node('button', 'game-trailer-play');
     play.type = 'button';
-    play.setAttribute('aria-label', `播放短預告：${trailer.name || game.name}（無聲）`);
+    const name = trailer.name || game.name;
+    play.setAttribute('aria-label', trailer.hls ? `播放預告：${name}（有聲）` : `播放短預告：${name}（無聲）`);
     play.append(icon(document, ['M8.5 5.5v13l10-6.5Z'], 30));
-    play.addEventListener('click', () => {
-      stopClip();
-      const player = playClip(figure, trailer, false);
-      player.controls = true;
-      player.focus?.();
-    });
+    play.addEventListener('click', () => playTrailer(figure, trailer, name));
     poster.append(still, play);
     const caption = node('figcaption', 'game-trailer-caption');
-    const title = node('strong', '', trailer.name || '短預告');
+    const title = node('strong', '', trailer.name || '預告');
     if (/^[\x20-\x7e]+$/.test(trailer.name)) title.lang = 'en';
-    caption.append(title, node('span', '', '短預告・無聲・完整預告請到 Steam 商店觀看'));
+    caption.append(title, node('span', '', trailer.hls ? '完整預告・有聲・按下播放' : '短預告・無聲・完整預告請到 Steam 商店觀看'));
     figure.append(poster, caption);
-    if (!preferStill() && typeof window?.IntersectionObserver === 'function') {
-      watcher = new window.IntersectionObserver(entries => {
-        const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5);
-        if (visible) playClip(figure, trailer, true).play?.()?.catch?.(() => {});
-        else clip?.pause?.();
-      }, { threshold: [0, 0.5] });
-      watcher.observe(figure);
-    }
     return figure;
   }
 
