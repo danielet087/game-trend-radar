@@ -1227,7 +1227,7 @@ const eshopURL = 'https://ec.nintendo.com/HK/zh/titles/70010000105918';
 const consolePrice = (overrides = {}) => ({ currency: 'HKD', free: false, final_cents: 18700, status: 'onsale',
   source: '任天堂 eShop 香港', source_url: eshopURL, checked_at: '2026-10-03T00:30:00Z', ...overrides });
 
-test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ price with when the eShop confirmed it', async () => {
+test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ sale in two lines, its check time in the sources', async () => {
   const payload = sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({
     original_cents: 37400, discount_pct: 50, discount_ends_at: '2026-10-10T15:59:59Z' }) } });
   const { elements: e } = await display('?igdb=366896', payload);
@@ -1235,14 +1235,52 @@ test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ price with 
   assert.equal(shopLink(e, 'NS2').href, eshopURL);
   assert.equal(e.get('gameSteam').textContent, '前往 任天堂 eShop（香港）↗');
   const store = versionCell(versionRow(e, 'NS2'), 'store');
-  const price = store.children.find(child => child.className === 'game-version-price');
-  assert.match(price.textContent, /^HK\$ 187/);
-  assert.deepEqual(price.children.map(note => note.textContent), ['-50%，原價 HK$ 374，特價到 10/10 23:59']);
-  assert.equal(store.children.at(-1).textContent, '任天堂 eShop 香港 10/3 08:30 確認');
-  // In the narrow store column a time stays on one line with what it belongs to.
-  const kept = element => element.children.filter(child => child.className === 'game-version-keep').map(child => child.textContent);
-  assert.deepEqual(kept(price.children[0]), ['特價到 10/10 23:59']);
-  assert.deepEqual(kept(store.children.at(-1)), ['10/3 08:30 確認']);
+  // 2026-12-06, the owner: two lines — the price and its cut; the struck regular price and the sale's end.
+  const [, price, regular] = store.children;
+  assert.equal(price.className, 'game-version-price');
+  assert.equal(price.textContent, 'HK$ 187-50%');
+  assert.deepEqual(price.children.map(tag => [tag.className, tag.textContent]), [['game-version-cut', '-50%']]);
+  assert.equal(regular.className, 'game-version-was');
+  assert.equal(regular.textContent, '原價 HK$ 374・特價到 10/10 23:59');
+  assert.deepEqual(regular.children.map(part => [part.tagName.toLowerCase(), part.className, part.textContent]), [
+    ['span', 'sr-only', '原價 '], ['s', '', 'HK$ 374'], ['span', 'game-version-keep', '特價到 10/10 23:59']]);
+  assert.equal(store.children.length, 3);  // No 「確認」 line: the sources say where and when.
+  assert.equal(sourceNote(e, 'Nintendo Switch 2 版價格').textContent, 'Nintendo Switch 2 版價格：任天堂 eShop 香港，10/3 08:30 確認。');
+});
+
+test('a Switch product not on sale yet shows its listed price alone', async () => {
+  // 2026-12-06, the owner: 「未發售但已標價 "HK$148" 就好」.
+  const payload = sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({ status: 'unreleased', final_cents: 14800 }) } });
+  const { elements: e } = await display('?igdb=366896', payload);
+  const [, price, ...rest] = versionCell(versionRow(e, 'NS2'), 'store').children;
+  assert.equal(price.textContent, 'HK$ 148');
+  assert.deepEqual([price.children.length, rest.length], [0, 0]);
+});
+
+test('prices show for every version together until 30 days after the latest version, then for none', async () => {
+  // 2026-12-06, the owner: 「從NS2平台被抓到要準備上市的時候 之前舊平台價格就要開始追蹤 直到NS2平台 上市一個月後 就不追蹤 清掉」.
+  const switchURL = 'https://ec.nintendo.com/HK/zh/titles/70010000100001';
+  const both = (day, earlier = []) => sample({
+    platforms: [{ id: 130, name: 'Nintendo Switch', code: 'NS' }, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }],
+    known_platforms: [{ id: 130, name: 'Nintendo Switch', code: 'NS' }, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }],
+    exclusivity: { status: 'listed_only', platform: 'NS2' },
+    releases: [{ date: day, platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }], earlier_releases: earlier,
+    platform_urls: { NS: switchURL, NS2: eshopURL },
+    platform_prices: { NS: consolePrice({ source_url: switchURL, final_cents: 29800 }), NS2: consolePrice() } });
+  const old = [{ date: '2023-03-01', platform: 'NS', precision: 'day', region: 'worldwide', source: 'IGDB' }];
+  const prices = e => ['NS', 'NS2'].map(code => versionCell(versionRow(e, code), 'store').children
+    .find(child => child.className === 'game-version-price')?.textContent || null);
+  // The Switch 2 version is coming: the 2023 Switch version's price shows again beside it.
+  let { elements: e } = await display('?igdb=366896', both('2027-01-15', old));
+  assert.deepEqual(prices(e), ['HK$ 298', 'HK$ 187']);
+  assert.equal(sourceNote(e, 'Nintendo Switch 版、Nintendo Switch 2 版價格').textContent,
+    'Nintendo Switch 版、Nintendo Switch 2 版價格：任天堂 eShop 香港，10/3 08:30 確認。');
+  // Out 9/4: the last day is 10/4 (today); out 9/3: no price on either, nor its source.
+  ({ elements: e } = await display('?igdb=366896', both('2026-09-04', old)));
+  assert.deepEqual(prices(e), ['HK$ 298', 'HK$ 187']);
+  ({ elements: e } = await display('?igdb=366896', both('2026-09-03', old)));
+  assert.deepEqual(prices(e), [null, null]);
+  assert.ok(!sourceText(e).includes('價格'));
 });
 
 test('a pre-order price says so, and a price that does not hold up is not shown', async () => {
@@ -1265,5 +1303,6 @@ test('a PS5 version shows its Taiwan PlayStation Store price in NT$', async () =
   const { elements: e } = await display('?igdb=366896&date=2027-01-16', payload);
   const store = versionCell(versionRow(e, 'PS5'), 'store');
   assert.equal(store.children.find(child => child.className === 'game-version-price').textContent, 'NT$ 1,790');
-  assert.equal(store.children.at(-1).textContent, 'PlayStation Store 台灣 10/4 21:00 確認');
+  assert.equal(store.children.at(-1).className, 'game-version-price');
+  assert.equal(sourceNote(e, 'PlayStation 5 版價格').textContent, 'PlayStation 5 版價格：PlayStation Store 台灣，10/4 21:00 確認。');
 });

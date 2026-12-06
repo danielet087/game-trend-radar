@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { steamMedia } from '../src/features/detail/media.js';
 import { newsItems, chartModel, followerChanges, prelaunchText, weekday } from '../src/features/detail/radar.js';
 import { highlightTags, playModes } from '../src/features/detail/overview.js';
-import { advanceAccessText, deckText, discountText, money, priceText, ratingText, steamReleaseAt, storeFacts, taipeiTime } from '../src/features/detail/store.js';
+import { advanceAccessText, deckText, money, priceText, ratingText, saleParts, steamReleaseAt, storeFacts, taipeiTime } from '../src/features/detail/store.js';
 import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/site-data/${name}`, import.meta.url), 'utf8'));
@@ -150,7 +150,8 @@ test('store facts keep only valid price, CSRR rating and Steam Deck values for t
   assert.equal(deckText(onimusha.steamDeck), '可遊玩');
   assert.equal(taipeiTime(onimusha.checkedAt), '11/18 19:30');
   const sale = storeFacts(doc, 499170);
-  assert.equal(discountText(sale.price), '-20%，原價 NT$ 561，特價到 12/1 02:00');
+  assert.deepEqual(saleParts(sale.price), { cut: '-20%', regular: 'NT$ 561', ends: '特價到 12/1 02:00' });
+  assert.equal(saleParts(onimusha.price), null);
   assert.equal(priceText(storeFacts(doc, 1732430).price), '免費');
   assert.equal(storeFacts(doc, 42), null);
   assert.equal(storeFacts({ ...doc, schema_version: 2 }, 2638890), null);
