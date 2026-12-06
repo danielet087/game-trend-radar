@@ -14,6 +14,7 @@ import { releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirst
 import { imageURL, exactReleaseDate, hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed } from '../data/steam.mjs';
 import { nintendoGames } from '../data/native.mjs';
 import { datasets } from '../data/datasets.mjs';
+import { withPageVersions } from './merge.mjs';
 
 // Migration facade: legacy pages can keep their established API while modules
 // and new views import individual domain rules without global dependencies.
@@ -33,6 +34,7 @@ export const RadarData = {
   consoleInterest, consoleInterestCompare, popscoreTop,
   releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
+  withPageVersions,
 };
 
 export {
@@ -49,6 +51,7 @@ export {
   consoleInterest, consoleInterestCompare, popscoreTop,
   releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
+  withPageVersions,
 };
 export { nintendoReleaseAudited as nativeReleaseAudited } from './release-audit.mjs';
 export { nintendoCardLanguages as nativeCardLanguages } from './languages.mjs';

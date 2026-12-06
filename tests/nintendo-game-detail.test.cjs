@@ -1280,6 +1280,35 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
   assert.deepEqual(versionDates(dated), [['NS2', '2027-04-22'], ['PS5', '2027-05-20']]);
 });
 
+// 2026-12-06, the owner: 「PS5版月曆不出現 只出現在遊戲頁那邊」 (Warhammer 40,000: Dark
+// Heresy): a console game whose only version its store lists without a day, with a
+// Steam version, comes apart (undated_games) and shows on the Steam game's page only.
+const heresy = (overrides = {}) => sample({
+  name_en: 'Dark Heresy', nintendo_url: null, platforms: [{ id: 167, name: 'PlayStation 5', code: 'PS5' }],
+  known_platforms: [{ id: 6, name: 'PC' }, { id: 167, name: 'PlayStation 5', code: 'PS5' }], exclusivity: { status: 'multi_platform' },
+  websites: [{ url: 'https://store.steampowered.com/app/632950/Steam_Game/' }],
+  releases: [], undated_releases: [undatedPS5()],
+  playstation_url: 'https://store.playstation.com/zh-hant-tw/concept/10008772',
+  platform_urls: { PS5: 'https://store.playstation.com/zh-hant-tw/concept/10008772' }, ...overrides }).games[0];
+const apart = (overrides = {}) => ({ ...sample(), games: [], undated_games: [heresy(overrides)] });
+
+test('a Steam game whose PS5 version its store lists without a day shows it on its page only', async () => {
+  const { elements: e } = await display('?appid=632950', apart(), steamCatalog());
+  assert.deepEqual(versionDates(e), [['Steam', '2027-01-15'], ['PS5', undefined]]);
+  assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '日期未定');
+  assert.equal(shopLink(e, 'PS5').href, 'https://store.playstation.com/zh-hant-tw/concept/10008772');
+  assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
+  assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), ['PS5 版日期未定']);
+  assert.deepEqual(titleChips(e), ['Steam 即將上市', 'PS5 日期未定', 'Steam', 'PS5']);
+  assert.equal(e.get('gameVersionsAlso').hidden, true);
+  // Not for another Steam game, nor without the store's own word.
+  for (const payload of [apart({ websites: [{ url: 'https://store.steampowered.com/app/632951/' }] }),
+    apart({ undated_releases: [undatedPS5({ official_source_name: 'IGDB' })] })]) {
+    const { elements: other } = await display('?appid=632950', payload, steamCatalog());
+    assert.deepEqual(versionDates(other), [['Steam', '2027-01-15']]);
+  }
+});
+
 // 2026-12-06, the owner: 「HK$ 398 後面加上小字寫 約NT 多少錢 無條件進位到整數」.
 const rates = (overrides = {}) => ({
   HKD: { twd: 4.22094919, date: '2026-10-03', source: 'fawazahmed0/currency-api', source_url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/hkd.json', checked_at: '2026-10-03T00:30:00Z' },
