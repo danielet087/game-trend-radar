@@ -4,7 +4,9 @@
 // data; the page no longer lists them (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
-import { RATE_DAYS, advanceAccessParts, approxTWD, demoURL, priceText, saleParts, steamReleaseAt } from './store.js';
+import { RATE_DAYS, approxTWD, demoURL, earlyPlay, priceText, saleParts, spanText, steamReleaseAt,
+  taipeiDate, taipeiDay, taipeiHour, taipeiWeekday } from './store.js';
+import { clockIcon, crownIcon } from './icons.js';
 import { hiddenPlatformIDs } from '../../domain/constants.mjs';
 
 const VERSION_NAMES = { Steam: 'Steam 版', NS: 'Nintendo Switch 版', NS2: 'Nintendo Switch 2 版', PS5: 'PlayStation 5 版' };
@@ -17,6 +19,8 @@ const PC_PLATFORM_IDS = new Set([6, 14, 3]);
 // a new version can be compared with the others around its launch, and nobody
 // is shown a price the radar stopped following.
 const PRICE_DAYS_AFTER_RELEASE = 30;
+// An early edition opening within this many days colors its row like a launch that close.
+const LEAF_SOON_DAYS = 7;
 
 export const versionName = code => VERSION_NAMES[code] || `${code} 版`;
 export const platformTone = code => code === 'Steam' ? 'steam' : code === 'PS5' ? 'playstation' : 'nintendo';
@@ -73,21 +77,71 @@ export function createDetailVersions(ctx, policy) {
     return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
   }
 
-  // Steam Advance Access under the Steam date: which editions play early, from when
-  // (2026-12-06: 「2026/12/01（二） 00:00 豪華版 提前 2 天開放」, gone once the version is
-  // out). A PS5 edition that opens before the PS5 launch is shown the same way.
-  function earlyLines(game, access, releaseAt = steamReleaseAt(game)) {
-    const parts = advanceAccessParts(access, releaseAt, ctx.now?.() ?? Date.now());
-    if (!parts) return [];
-    const line = node('p', 'game-version-early');
-    line.append(keep(parts.when), ' 豪華版 ', keep(parts.lead));
-    return access.editions.length ? [line, appliesLine(`適用：${access.editions.join('、')}`)] : [line];
+  // A version's early edition while it can still be bought before the launch:
+  // Steam Advance Access against the Steam release, a PS5 edition against the PS5's.
+  function versionEarly(game, code, store) {
+    const now = ctx.now?.() ?? Date.now();
+    const access = code === 'Steam' && !game.delayed ? store?.advanceAccess : code === 'PS5' ? game.platformEarlyAccess?.PS5 : null;
+    const releaseAt = code === 'Steam' ? steamReleaseAt(game) : access?.releaseAt;
+    const play = access ? earlyPlay(access, releaseAt, [], now) : null;
+    return play ? { access, play, now } : null;
+  }
+
+  // 平台版本's leaf colors (2026-12-06, the owner: 配色方案二), by the version's first
+  // day in Taiwan days: 淡綠 more than 7 days ahead or 日期未定; 綠 within 7 days, or an
+  // early edition opening within 7; 淡橘 out 0–7 days, or an early edition open; 橘
+  // out 8–30 days; 深橘 longer; 日期未收錄 neutral.
+  function leafOf(first, listed, early) {
+    if (early?.play.open) return 'new';
+    if (early && days(taipeiDate(early.play.startsAt)) <= LEAF_SOON_DAYS) return 'bud';
+    if (!first) return listed ? 'sprout' : 'unknown';
+    const left = days(first.date);
+    return left > LEAF_SOON_DAYS ? 'sprout' : left > 0 ? 'bud' : left >= -LEAF_SOON_DAYS ? 'new'
+      : left >= -PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen';
+  }
+
+  // 豪華版提前玩's gold bar (2026-12-06, 交接單「提醒條定案」): under the version's row
+  // while its early edition can still be bought before the launch — when it opens
+  // and for how long, the editions, a countdown, the edition's page and its price.
+  // The date column no longer says it.
+  function promoBar(game, code, { access, play, now }, inline = false) {
+    const bar = node('div', `game-version-promo${inline ? ' is-inline' : ''}`);
+    const crown = node('span', 'game-version-promo-crown');
+    crown.append(crownIcon(ctx.document, 20));
+    const words = node('div', 'game-version-promo-text');
+    words.append(node('p', 'game-version-promo-title', play.open ? `${code} 豪華版提前玩開放中`
+      : `${code} 豪華版 ${taipeiDay(play.startsAt)}（${taipeiWeekday(play.startsAt)}）${taipeiHour(play.startsAt)} 起可以先玩 ${play.lead}`));
+    if (access.editions.length) words.append(appliesLine(`適用：${access.editions.join('、')}`));
+    const buy = node('div', 'game-version-promo-buy');
+    const top = node('div', 'game-version-promo-row');
+    const left = spanText((play.open ? play.releaseAt : play.startsAt) - now);
+    const count = node('span', 'game-version-promo-count');
+    count.append(clockIcon(ctx.document), play.open ? `提前玩剩 ${left || '不到 1 小時'}` : left ? `還有 ${left}開放` : '快開放了');
+    top.append(count);
+    const url = code === 'PS5' ? access.url : storeLink(game, 'Steam')?.url;
+    if (url) {
+      const button = link('看豪華版 ↗', url, 'game-version-promo-shop');
+      button.setAttribute('aria-label', `看 ${code} 豪華版（另開分頁）`);
+      top.append(button);
+    }
+    buy.append(top);
+    // The edition's price under the button, as a version's under its shop: 預購 until it opens.
+    if (access.price) {
+      const price = node('p', 'game-version-promo-price', priceText(access.price));
+      const sale = saleParts(access.price);
+      if (sale) price.append(node('span', 'game-version-promo-cut', sale.cut));
+      if (access.price.preorder && !play.open) price.append(node('span', 'game-version-promo-note', '預購'));
+      buy.append(price);
+    }
+    bar.append(crown, words, buy);
+    return bar;
   }
 
   // 「適用：…」 on one line, cut with …; the whole text on hover, or a tap on a
-  // phone (the owner, 2026-12-06: FINAL FANTASY VII REVELATION's two editions).
+  // phone (the owner, 2026-12-06: FINAL FANTASY VII REVELATION's two editions); in
+  // the gold bar under its big line (the owner, 15:59).
   function appliesLine(text) {
-    const line = node('p', 'game-version-meta game-version-applies', text);
+    const line = node('p', 'game-version-promo-sub', text);
     line.title = text;
     line.tabIndex = 0;
     const toggle = () => line.classList.toggle('is-open');
@@ -289,7 +343,7 @@ export function createDetailVersions(ctx, policy) {
     const targets = [];
     // Any row with a clock time keeps the time's box on every dated row.
     const aligned = [...rowsByPlatform.values()].flat().some(row => rowClock(row));
-    $('gameVersionRows').replaceChildren(...platforms.map(code => {
+    $('gameVersionRows').replaceChildren(...platforms.flatMap(code => {
       const line = node('tr', 'game-version');
       line.dataset.platform = code;
       const dates = rowsByPlatform.get(code);
@@ -298,14 +352,21 @@ export function createDetailVersions(ctx, policy) {
       const { cell, target } = storeCell(game, code, store, priced);
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
-      const early = code === 'Steam' ? [...earlyLines(game, store?.advanceAccess),
-          ...demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')]
-        : code === 'PS5' ? [...(game.platformEarlyAccess?.PS5 ? earlyLines(game, game.platformEarlyAccess.PS5, game.platformEarlyAccess.PS5.releaseAt) : []),
-          ...demoLine(game.platformDemos?.PS5, 'PlayStation Store')] : [];
-      line.append(platformCell(game, code, badges.get(code)),
-        code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, early, aligned),
-        languageCell(game, code), modeCell(game, code), cell);
-      return line;
+      const early = versionEarly(game, code, store);
+      line.dataset.leaf = code === 'Steam' && game.delayed ? 'sprout' : leafOf(dates[0], listed, early);
+      const demo = code === 'Steam' ? demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')
+        : code === 'PS5' ? demoLine(game.platformDemos?.PS5, 'PlayStation Store') : [];
+      const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, demo, aligned);
+      // On a phone the bar stays in the version's card, under its date (the table row below is a desktop one).
+      if (early) dateColumn.append(promoBar(game, code, early, true));
+      line.append(platformCell(game, code, badges.get(code)), dateColumn, languageCell(game, code), modeCell(game, code), cell);
+      if (!early) return [line];
+      const under = node('tr', 'game-version-promo-line');
+      const span = node('td');
+      span.colSpan = 5;
+      span.append(promoBar(game, code, early));
+      under.append(span);
+      return [line, under];
     }));
     const others = otherPlatforms(game);
     $('gameVersionsAlso').hidden = !others.length;

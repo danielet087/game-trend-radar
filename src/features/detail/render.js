@@ -1,7 +1,8 @@
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
 import { hasChineseName } from './overview.js';
 import { consoleMedia } from './media.js';
-import { demoURL, earlyHeroText, earlyPlay, steamReleaseAt } from './store.js';
+import { earlyPlay, spanText, steamReleaseAt } from './store.js';
+import { crownIcon } from './icons.js';
 import { playstationDemo, playstationEarlyPlay } from './console-offers.js';
 
 // Long descriptions (console summaries) open as four lines with a toggle.
@@ -42,15 +43,13 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     translation?.render(shown);
   }
 
-  // One buy button: a single store opens directly; several stores scroll to 平台版本.
-  // Versions sold on one store page (NS and NS2 on one Nintendo page) are one store.
+  // One buy button: any store in 平台版本 (one or more) scrolls there, where each
+  // version's row opens its own store (2026-12-06, the owner: 「只有單一平台的這個按鈕都
+  // 改成 選擇平台購買」). With no store there, it opens the game's own page.
   function renderBuyButtons(game, versionTargets) {
-    const targets = [...new Map(versionTargets.map(target => [target.url, target])).values()];
     let href, label, short, external = true;
-    if (targets.length > 1) {
+    if (versionTargets.length) {
       href = "#gameVersions"; label = "選擇平台購買"; short = "選擇平台購買 ↓"; external = false;
-    } else if (targets.length === 1) {
-      href = targets[0].url; label = `前往 ${targets[0].label}`; short = `${targets[0].label} ↗`;
     } else {
       const nintendo = isNativeConsole(game);
       href = nintendo ? publicSourceURL(game.link) || `https://www.igdb.com/search?type=1&q=${encodeURIComponent(game.nameEn || game.name)}` : game.link;
@@ -76,45 +75,45 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     });
   }
 
-  // Under the release day (11-30, the owner's ask): the Steam edition that
-  // plays before the launch and from when; 平台版本 keeps the full note. The
-  // PS5 edition that plays early follows (2026-12-05), as 「PS5 數位豪華版…」.
+  // Two lines under the note (2026-12-06, the owner: 「豪華版先玩 在 Demo 試玩上面」,
+  // 「改成TAG就好 沒有點擊效果」): a label in an 84px column, then tags that do not
+  // link anywhere; 「選擇平台購買 ↓」 leads to 平台版本, where the gold bar and the
+  // 「Demo試玩 ↗」 links are.
+  function heroLine(line, label, tags) {
+    line.hidden = !tags.length;
+    const cell = node("span", "game-hero-offer-tags");
+    cell.append(...tags);
+    line.replaceChildren(...(tags.length ? [node("span", "game-hero-offer-label", label), cell] : []));
+  }
+
+  // 豪華版先玩: one countdown for the game — an edition open now (the one that closes
+  // first), else the first to open (進擊的巨人３: PS5 12/7 00:00).
   function renderHeroEarly(game, store) {
     const line = $("gameHeroEarly");
     if (!line) return;
     const now = ctx.now?.() ?? Date.now();
     const releaseAt = steamReleaseAt(game) ?? store?.release?.at ?? NaN;
-    const play = !game.delayed && store?.advanceAccess
-      ? earlyPlay(store.advanceAccess, releaseAt, [game.name, game.nameEn], now) : null;
-    const consoles = (Array.isArray(game.releases) ? game.releases : []).some(row => row?.platform && row.platform !== "Steam");
-    const playstation = playstationEarlyPlay(game, now);
-    line.textContent = [play ? earlyHeroText(play, consoles ? "Steam " : "") : "",
-      playstation ? earlyHeroText(playstation, "PS5 ") : ""].filter(Boolean).join("；");
-    line.hidden = !line.textContent;
+    const plays = [!game.delayed && store?.advanceAccess ? earlyPlay(store.advanceAccess, releaseAt, [], now) : null,
+      playstationEarlyPlay(game, now)].filter(Boolean);
+    const open = plays.filter(play => play.open).sort((a, b) => a.releaseAt - b.releaseAt);
+    const play = open[0] || plays.sort((a, b) => a.startsAt - b.startsAt)[0];
+    const tags = [];
+    if (play) {
+      const left = spanText((play.open ? play.releaseAt : play.startsAt) - now);
+      const tag = node("span", "game-hero-early-tag");
+      tag.append(crownIcon(document, 14, 2.2), play.open ? `開放中・剩 ${left || "不到 1 小時"}` : left ? `還有 ${left}` : "快開放了");
+      tags.push(tag);
+    }
+    heroLine(line, "豪華版先玩", tags);
   }
 
-  // Under it (2026-12-04, the owner: 遊戲頁也會標註有DEMO可以試玩): the free
-  // Steam demo, then the free PS5 demo on the Taiwan PlayStation Store
-  // (2026-12-05), once it is up — in one line, 「Demo 試玩」 and a small button
-  // per platform (2026-12-06, the owner: 「設計成能一行表達」, 「建議：小按鈕」).
+  // Demo 試玩: the platforms whose free demo is up — Steam's, then the PS5's on the
+  // Taiwan PlayStation Store (2026-12-04, 12-05).
   function renderHeroDemo(game, store) {
     const line = $("gameHeroDemo");
     if (!line) return;
-    const offers = [
-      ...(store?.demo ? [{ url: demoURL(store.demo), platform: "Steam", shop: "Steam" }] : []),
-      ...((demo => demo ? [{ url: demo.url, platform: "PS5", shop: "PlayStation Store" }] : [])(
-        playstationDemo(game, ctx.now?.() ?? Date.now()))),
-    ];
-    line.hidden = !offers.length;
-    line.replaceChildren(...(offers.length ? [node("span", "game-hero-demo-label", "Demo 試玩")] : []),
-      ...offers.map(({ url, platform, shop }) => {
-        const link = node("a", "game-hero-demo-link", `${platform} ↗`);
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.setAttribute("aria-label", `在 ${shop} 試玩 ${game.name} 的 Demo（另開分頁）`);
-        return link;
-      }));
+    const platforms = [store?.demo ? "Steam" : "", playstationDemo(game, ctx.now?.() ?? Date.now()) ? "PS5" : ""].filter(Boolean);
+    heroLine(line, "Demo 試玩", platforms.map(platform => node("span", "game-hero-demo-tag", platform)));
   }
 
   function render(game, data, pending = false, extras = {}) {

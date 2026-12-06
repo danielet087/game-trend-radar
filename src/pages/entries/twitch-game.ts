@@ -1,4 +1,4 @@
-import '../../shared/styles/play.css';
+import '../../shared/styles/shell.css';
 import '../../features/twitch/styles.css';
 import '../../features/twitch/detail.css';
 import '../../features/twitch/statistics.css';

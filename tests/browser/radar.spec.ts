@@ -63,7 +63,9 @@ for (const [accepted, unknownFollowers] of [[true, false], [false, false], [true
         await expect(page.locator('#gameInterestUnit')).toHaveText('');
         await expect(page.locator('#gameInterestCaption')).toContainText('收錄依據 Twitch');
       }
-      await expect(page.locator('#gameSteam')).toHaveAttribute('href', 'https://store.steampowered.com/app/4024440/');
+      await expect(page.locator('#gameSteam')).toHaveAttribute('href', '#gameVersions');
+      await expect(page.locator('#gameVersionRows tr[data-platform="Steam"] .game-version-shop'))
+        .toHaveAttribute('href', 'https://store.steampowered.com/app/4024440/');
       await expect(page.locator('#detailStatus')).toBeHidden();
     } else {
       await expect(page.locator('#detailStatusTitle')).toHaveText('這款遊戲目前不在公開清單中');

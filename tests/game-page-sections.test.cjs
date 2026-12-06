@@ -56,7 +56,7 @@ async function display(search, files, options = {}) {
   });
   vm.runInContext(await profile, context);
   context.RadarDetail.initGameDetail({ document, window, location, data: { ...D, todayInTaipei: () => options.today },
-    today: options.today, storage, discovery: R });
+    today: options.today, storage, discovery: R, ...(options.now ? { now: () => Date.parse(options.now) } : {}) });
   for (let turn = 0; turn < 12; turn++) await new Promise(resolve => setImmediate(resolve));
   return { e: elements, document, requests };
 }
@@ -152,9 +152,9 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   // Rating and Steam Deck stay game facts.
   assert.equal(facts['分級'], '輔15級（暴力、不當言語）');
   assert.equal(facts['Steam Deck'], '已驗證');
-  // One store: the buy button opens it directly.
-  assert.equal(e.get('gameSteam').textContent, '前往 Steam 商店↗');
-  assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/3926930/');
+  // One store too: the buy button scrolls to 平台版本 (2026-12-06), whose Steam row opens the store.
+  assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
+  assert.equal(e.get('gameSteam').href, '#gameVersions');
 });
 
 test('the trailer waits for a click, then plays the full trailer with sound and controls, or the short one when it cannot', async () => {
@@ -240,4 +240,84 @@ test('a console game never requests Steam media and matches Twitch only by an ex
   assert.equal(e.get('gameTwitchLink').href, './twitch-game.html?game=77');
   assert.deepEqual(e.get('gamePlatforms').children.map(chip => chip.textContent), ['即將上市', 'NS2 獨佔']);
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
+});
+
+// 2026-12-06 (交接單 平台版本葉子底色, 提醒條定案, 標題卡豪華版先玩): each version's row in
+// its leaf color, and a Steam edition that plays early as a gold bar under the
+// Steam row, and as one tag on the title card.
+const versionLines = e => e.get('gameVersionRows').children;
+const steamRow = e => versionLines(e).find(row => row.dataset.platform === 'Steam');
+const leafAt = async (release, today) => {
+  const files = steamFiles();
+  files.catalog.games[0].release_start = release;
+  delete files.store;
+  return steamRow((await display('?appid=3926930', files, { today })).e).dataset.leaf;
+};
+
+test('each version row takes its leaf color from how far it is from its launch', async () => {
+  for (const [release, leaf] of [['2026-12-20', 'sprout'], ['2026-12-14', 'sprout'], ['2026-12-13', 'bud'], ['2026-12-07', 'bud'],
+    ['2026-12-06', 'new'], ['2026-11-29', 'new'], ['2026-11-28', 'turning'], ['2026-11-06', 'turning'], ['2026-11-05', 'fallen']])
+    assert.equal(await leafAt(release, '2026-12-06'), leaf, release);
+});
+
+const deluxe = (files, changes = {}) => {
+  files.catalog.games[0].release_time_utc = '2026-12-10T01:00:00Z';
+  files.store.games[3926930].advance_access = { starts_at: '2026-12-07T01:00:00Z',
+    editions: ["Poopy's Playland 數位豪華版 with Pre-purchase Bonus"],
+    price: { free: false, final_cents: 267000, preorder: true }, ...changes };
+  return files;
+};
+const bar = row => row.children[0].children[0];
+const parts = promo => {
+  const [crown, words, buy] = promo.children;
+  const [title, sub] = words.children;
+  const [top, price] = buy.children;
+  const [count, button] = top.children;
+  return { crown: crown.className, title: title.textContent, sub: sub?.textContent, subTitle: sub?.title, count: count.textContent,
+    button: button?.textContent, href: button?.href, target: button?.target, price: price?.textContent };
+};
+
+test('a Steam edition that plays early shows a gold bar under the Steam row and one tag on the title card', async () => {
+  const { e } = await display('?appid=3926930', deluxe(steamFiles()), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
+  const [row, under] = versionLines(e);
+  assert.equal(row.dataset.leaf, 'bud');
+  assert.equal(under.className, 'game-version-promo-line');
+  assert.equal(under.children[0].colSpan, 5);
+  const shown = parts(bar(under));
+  assert.deepEqual(shown, { crown: 'game-version-promo-crown', title: 'Steam 豪華版 12/07（一）09:00 起可以先玩 3 天',
+    sub: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus", subTitle: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus",
+    count: '還有 17 小時開放', button: '看豪華版 ↗', href: 'https://store.steampowered.com/app/3926930/', target: '_blank', price: 'NT$ 2,670預購' });
+  // The date column keeps the date (and a demo) only; a phone's copy of the bar sits at its end.
+  const dates = row.children.find(cell => cell.classList.contains('game-version-dates'));
+  assert.doesNotMatch(dates.textContent.replace(dates.children.at(-1).textContent, ''), /豪華版|適用/);
+  assert.equal(dates.children.at(-1).className, 'game-version-promo is-inline');
+  assert.deepEqual(parts(dates.children.at(-1)), shown);
+  // Title card: 豪華版先玩 and its countdown as a tag that links nowhere.
+  const early = e.get('gameHeroEarly');
+  assert.equal(early.hidden, false);
+  assert.deepEqual(early.children.map(child => [child.className, child.textContent]),
+    [['game-hero-offer-label', '豪華版先玩'], ['game-hero-offer-tags', '還有 17 小時']]);
+  assert.equal(early.children[1].children[0].tagName.toLowerCase(), 'span');
+  assert.equal(e.get('gameHeroDemo').hidden, true);
+  // Two days on the edition is open: the bar says how long it stays open, no 預購.
+  const { e: open } = await display('?appid=3926930', deluxe(steamFiles()), { today: '2026-12-08', now: '2026-12-08T08:00:00Z' });
+  const [openRow, openUnder] = versionLines(open);
+  assert.equal(openRow.dataset.leaf, 'new');
+  assert.deepEqual([parts(bar(openUnder)).title, parts(bar(openUnder)).count, parts(bar(openUnder)).price],
+    ['Steam 豪華版提前玩開放中', '提前玩剩 1 天 17 小時', 'NT$ 2,670']);
+  assert.equal(open.get('gameHeroEarly').children[1].textContent, '開放中・剩 1 天 17 小時');
+  // Without editions or a price, neither line; a sale shows its cut beside the price.
+  const { e: plain } = await display('?appid=3926930', deluxe(steamFiles(), { editions: [], price: null }), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
+  assert.deepEqual([parts(bar(versionLines(plain)[1])).sub, parts(bar(versionLines(plain)[1])).price], [undefined, undefined]);
+  const { e: sale } = await display('?appid=3926930', deluxe(steamFiles(), { price: { free: false, final_cents: 213600,
+    original_cents: 267000, discount_pct: 20, preorder: true } }), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
+  assert.equal(parts(bar(versionLines(sale)[1])).price, 'NT$ 2,136-20%預購');
+  // Two days ahead it counts in days; under an hour, 快開放了; once out, no bar.
+  for (const [now, count] of [['2026-12-04T08:00:00Z', '還有 2 天開放'], ['2026-12-07T00:30:00Z', '快開放了']]) {
+    const { e: soon } = await display('?appid=3926930', deluxe(steamFiles()), { today: now.slice(0, 10), now });
+    assert.equal(parts(bar(versionLines(soon)[1])).count, count);
+  }
+  const { e: out } = await display('?appid=3926930', deluxe(steamFiles()), { today: '2026-12-11', now: '2026-12-11T08:00:00Z' });
+  assert.deepEqual(versionLines(out).map(line => line.className), ['game-version']);
+  assert.equal(out.get('gameHeroEarly').hidden, true);
 });

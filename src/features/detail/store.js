@@ -38,13 +38,17 @@ function validRating(rating) {
 }
 
 // Steam Advance Access: buyers of some editions play before the full release.
+// With the edition's price when the backend found it (2026-12-06, the owner:
+// 「豪華版價錢也附上」): Taiwan dollars, 預購 while the game is not out.
 function validAdvanceAccess(access) {
   const startsAt = isRecord(access) ? time(access.starts_at) : null;
   if (startsAt === null) return null;
   const editions = Array.isArray(access.editions)
     ? [...new Set(access.editions.filter(name => typeof name === 'string' && name.trim()).map(name => name.trim()))].slice(0, 6)
     : [];
-  return { startsAt, editions };
+  const price = validPrice(access.price);
+  return { startsAt, editions,
+    ...(price && !price.free ? { price: { ...price, currency: 'TWD', preorder: access.price.preorder === true } } : {}) };
 }
 
 // A free demo Steam lists with the game (2026-12-04, the owner's ask): its
@@ -87,6 +91,18 @@ export function steamReleaseAt(game) {
   if (!row || typeof row.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return null;
   const clock = time(row.time_utc);
   return clock ?? time(`${row.date}T00:00:00+08:00`);
+}
+
+/**
+ * How long until an early edition opens, or how long it is open before the
+ * launch (2026-12-06: 平台版本's gold bar and the title card): 「3 天」 from two
+ * days, then 「1 天 8 小時」 or 「17 小時」; '' under an hour.
+ */
+export function spanText(ms) {
+  if (!(ms >= HOUR)) return '';
+  const hours = Math.round(ms / HOUR);
+  if (hours >= 48) return `${Math.floor(hours / 24)} 天`;
+  return hours >= 24 ? `1 天${hours > 24 ? ` ${hours - 24} 小時` : ''}` : `${hours} 小時`;
 }
 
 // "3 天" or, under a day, "5 小時".

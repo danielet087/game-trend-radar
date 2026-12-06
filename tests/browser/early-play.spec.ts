@@ -193,11 +193,23 @@ test('我的收藏 lists only the saved games, and follows the hearts', async ({
   await expect(reminder).toBeHidden();
 });
 
-test('the game page says it under the release day', async ({ page }) => {
+// 2026-12-06 (交接單 標題卡豪華版先玩, 提醒條定案): a tag on the title card, a gold bar
+// under the Steam row of 平台版本.
+test('the game page shows 豪華版先玩 as a tag and a gold bar under the Steam version', async ({ page }) => {
   await open(page, 'game.html?appid=2223980');
-  await expect(page.locator('#gameHeroEarly')).toHaveText('Deluxe Edition 10/17 23:00 起可提前玩（早 3 天）');
+  await expect(page.locator('#gameHeroEarly .game-hero-offer-label')).toHaveText('豪華版先玩');
+  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('還有 1 天 11 小時');
+  const bar = page.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
+  await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版 10/17（六）23:00 起可以先玩 3 天');
+  await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：Nomad Drive Deluxe Edition');
+  await expect(bar.locator('.game-version-promo-count')).toHaveText('還有 1 天 11 小時開放');
+  await expect(bar.locator('.game-version-promo-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2223980/');
+  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'bud');
   await page.goto('game.html?appid=2315050');
-  await expect(page.locator('#gameHeroEarly')).toHaveText('豪華版 已開放提前玩（10/15 20:55 起，早 5 天）');
+  await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('開放中・剩 4 天');
+  await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版提前玩開放中');
+  await expect(bar.locator('.game-version-promo-count')).toHaveText('提前玩剩 4 天');
+  await expect(page.locator('#gameVersionRows tr[data-platform="Steam"]')).toHaveAttribute('data-leaf', 'new');
   await page.goto('game.html?appid=3469910');
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
