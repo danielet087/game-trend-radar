@@ -66,7 +66,8 @@ test('PS4 compatibility and known platform lists cannot invent a native PS5 date
   assert.equal(game.hasPlayStation, false);
   assert.ok(game.releases.every(row => row.platform !== 'PS5'));
   assert.equal(D.cardPlatformBadge(game).label, '主機多平台');
-  assert.match(D.cardPlatformBadge(game).title, /PS4.*PS5.*NS2/);
+  // PS4 is not shown (2026-12-06, the owner: 「PS4 不額外追蹤 相關字樣標籤都拿掉」).
+  assert.match(D.cardPlatformBadge(game).title, /^已確認平台：PS5／NS2。/);
 });
 
 test('sole observed PS5 is neutral while rigorous Sony exclusivity uses a distinct non-Nintendo status', () => {

@@ -63,7 +63,7 @@ test('a game out over 30 days on every version shows no price; the info card kee
   const steam = page.locator('#gameVersionRows tr[data-platform="Steam"]');
   await expect(steam.locator('.game-version-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2638890/');
   await expect(steam.locator('.game-version-price')).toHaveCount(0);
-  await expect(page.locator('#gameVersionSourceList')).not.toContainText('價格');
+  await expect(page.locator('#gameVersionSourceList')).toHaveCount(0);
   const row = (label: string) => page.locator('#gameFacts .game-fact').filter({ has: page.locator('dt', { hasText: label }) });
   await expect(row('售價')).toHaveCount(0);
   await expect(row('分級').locator('dd')).toHaveText('限制級（暴力）');
@@ -114,7 +114,7 @@ test('lists date a console game shown on its Steam version by the console releas
   await expect(page.locator('#gameHeroOthers li')).toHaveText(['Steam 版2025.02.27（四）已發售', 'PS5 版日期未收錄']);
 });
 
-test('平台版本 is a table on wide screens and labelled cards on phones, with every source in one collapsed list', async ({ page }) => {
+test('平台版本 is a table on wide screens and labelled cards on phones, with no sources list under it', async ({ page }) => {
   await page.goto(`game.html?appid=${game.appid}`);
   await expect(page.locator('#gameVersions')).toBeVisible();
   const head = page.locator('#gameVersionTable thead');
@@ -127,10 +127,9 @@ test('平台版本 is a table on wide screens and labelled cards on phones, with
     .map(selector => document.querySelector(selector)!.getBoundingClientRect()));
   expect(Math.abs(tops[0].top - tops[1].top)).toBeLessThan(1);
   expect(Math.abs(tops[0].height - tops[1].height)).toBeGreaterThan(8);
-  await expect(page.locator('#gameVersionSources')).not.toHaveAttribute('open', '');
-  await expect(page.locator('#gameVersionSourceList')).toBeHidden();
-  await page.locator('#gameVersionSources summary').click();
-  await expect(page.locator('#gameVersionSourceList li').first()).toBeVisible();
+  // 2026-12-06, the owner: 「刪除 資料來源與說明 區塊」.
+  await expect(page.locator('#gameVersionSources')).toHaveCount(0);
+  await expect(page.locator('#gameVersions')).not.toContainText('資料來源與說明');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(head).toBeHidden();
   const row = page.locator('#gameVersionRows tr').first();
@@ -344,9 +343,6 @@ test('while a console version is coming every version shows its price, a sale in
     await expect(steam.locator('.game-version-price')).toHaveText('NT$ 952-20%');
     await expect(steam.locator('.game-version-was')).toHaveText('原價 NT$ 1,190・特價到 12/19 02:00');
     for (const cell of [row, steam]) expect(await oneLine(cell)).toEqual([true, true]);
-    const sources = page.locator('#gameVersionSourceList li');
-    await expect(sources.filter({ hasText: '版價格' })).toHaveText([
-      'Steam 版價格：Steam 台灣商店，11/18 17:07 確認。', 'Nintendo Switch 2 版價格：任天堂 eShop 香港，11/18 08:30 確認。']);
   }
   expect(failures).toEqual([]);
 });
@@ -367,7 +363,6 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
   // Out already: no early line, no 適用 and no note for it (2026-12-06).
   await expect(steam.locator('.game-version-early:not(.is-demo)')).toHaveCount(0);
   await expect(steam.locator('.game-version-dates .game-version-meta')).toHaveCount(0);
-  await expect(page.locator('#gameVersionSourceList')).not.toContainText('Steam 版提前玩');
   // Released already: nothing left to play early, so no line under the date.
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
   await page.locator('#gameHeat').scrollIntoViewIfNeeded();

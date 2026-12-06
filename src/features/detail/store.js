@@ -252,11 +252,6 @@ export function advanceAccessParts(access, releaseAt, now = Date.now()) {
     lead: `提前 ${leadText(Math.round((releaseAt - access.startsAt) / HOUR) * HOUR)}開放` };
 }
 
-export function advanceAccessText(access, releaseAt, now = Date.now()) {
-  const parts = advanceAccessParts(access, releaseAt, now);
-  return parts ? `${parts.when} 豪華版 ${parts.lead}` : '';
-}
-
 const parts = (value, options) => Object.fromEntries(
   new Intl.DateTimeFormat('en-US', { timeZone: TAIPEI, hour12: false, ...options })
     .formatToParts(new Date(value)).map(part => [part.type, part.value]));
