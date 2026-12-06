@@ -148,7 +148,7 @@ export function otherPlatformReleases(game, shown, today) {
   const showing = new Set(shown || []);
   if (!showing.size) return [];
   return platformFirstReleases(game).filter(({ platform }) => !showing.has(platform)).map(entry => ({
-    platform: entry.platform, date: entry.row?.date || '', state: platformState(entry, today),
+    platform: entry.platform, date: entry.row?.date || '', state: platformState(entry, today), row: entry.row || null,
     evidence: entry.row ? releaseEvidence(entry.row) : null, clock: entry.row ? releaseClock(entry.row) : null,
   }));
 }

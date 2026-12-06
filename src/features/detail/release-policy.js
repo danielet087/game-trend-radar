@@ -31,6 +31,11 @@ export function createReleasePolicy({ D, isNativeConsole }) {
     row?.source === "official_registry" && row.region === "japan" &&
     row.timezone_status === "japan_official_taipei_time" && D.nativeReleaseAudited?.(row) === true;
   const nativeOfficialRelease = (row) => taiwanOfficialRelease(row) || hongKongOfficialRelease(row) || japanOfficialRelease(row);
+  // Whose time a coming day is in, ahead of its countdown on 平台版本's tags and the title card's
+  // other lines (2026-12-06 21:57, the owner: 「都是有轉成台灣時間的話／那就統一用 "台灣時間"」;
+  // 21:58 「全球時間」): 台灣時間 for Steam and the Taiwan, Hong Kong and Japan (converted)
+  // official days; an IGDB day its region's (全球時間, 日本時間, 台灣時間), 地區未確認 without one.
+  const timeBasis = (row) => row?.platform === "Steam" || nativeOfficialRelease(row) ? "台灣時間" : regionTimeLabel(row?.region);
   const unifiedIGDBRelease = (row) => row?.source === "IGDB" &&
     ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(row.date_basis) && D.nativeReleaseAudited?.(row) === true;
   const officialReleasePriority = (row) => unifiedIGDBRelease(row) ? 3
@@ -67,7 +72,7 @@ export function createReleasePolicy({ D, isNativeConsole }) {
     return platform && D.validDate(game.date) ? [{ platform, date: game.date, precision: "day", region: game.dateRegion,
       source: game.dateSource || (platform === "Steam" ? "Steam" : "IGDB") }] : [];
   }
-  return { nativePlatforms, releasePlatformOrder, regionTimeLabel, publicSourceURL,
+  return { nativePlatforms, releasePlatformOrder, timeBasis, publicSourceURL,
     taiwanOfficialRelease, hongKongOfficialRelease, nativeOfficialRelease, japanOfficialRelease,
     unifiedIGDBRelease, officialReleasePriority, officialReleaseClock, detailReleaseRows };
 }

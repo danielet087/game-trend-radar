@@ -1,5 +1,5 @@
 import { weekday } from './radar.js';
-import { releaseDayText, versionDayText, versionName } from './versions.js';
+import { countdownText, releaseDayText, versionDayText, versionName } from './versions.js';
 
 const COUNT_WORDS = ['', '一', '兩', '三', '四'];
 
@@ -8,7 +8,7 @@ const COUNT_WORDS = ['', '一', '兩', '三', '四'];
 // Each platform's own dates and their sources live in 平台版本.
 export function createReleasePresenter(ctx, policy) {
   const { $, D, today } = ctx;
-  const { detailReleaseRows } = policy;
+  const { detailReleaseRows, timeBasis } = policy;
   const releaseDays = (date) => Math.round((Date.parse(date + "T12:00:00Z") -
     Date.parse(today + "T12:00:00Z")) / 86400000);
 
@@ -106,6 +106,12 @@ export function createReleasePresenter(ctx, policy) {
     }
     const rank = entry => entry.state === "undated" ? 1 : entry.state === "unlisted" ? 2 : 0;
     const lines = [...groups.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) ? 0 : b.date.localeCompare(a.date)));
+    // A coming line keeps its time in a box of its own, blank on the lines without one while any
+    // line has one, so whose time it is lines up (2026-12-06 23:08, the owner: 「NS2版沒有 23:00
+    // 請空出空間對齊」); then whose time and the countdown, as 平台版本's tags say them
+    // (「Steam 版2027.03.25（四） 23:00 台灣時間 還有 109 天」), with no line of its own for the source.
+    const coming = entry => entry.state === "today" || entry.state === "upcoming";
+    const timed = lines.some(entry => coming(entry) && entry.clock);
     list.replaceChildren(...lines.map(entry => {
       const item = ctx.node("li", `game-hero-other is-${entry.state}`);
       item.append(ctx.node("strong", "", `${entry.platforms.join("、")} 版`));
@@ -115,11 +121,15 @@ export function createReleasePresenter(ctx, policy) {
         item.append(state);
         return item;
       }
-      const clock = entry.state !== "released" && entry.clock ? ` ${entry.clock.time}` : "";
-      item.append(ctx.node("span", "game-hero-other-date", `${entry.date.replaceAll("-", ".")}（${weekday(entry.date)}）${clock}`),
-        ctx.node("span", "game-hero-other-state", entry.state === "released" ? "已發售" : releaseDayText(releaseDays(entry.date))));
-      if (entry.state !== "released" && entry.evidence && !entry.evidence.taiwan)
-        item.append(ctx.node("span", "game-hero-other-basis", entry.evidence.badge));
+      item.append(ctx.node("span", "game-hero-other-date", `${entry.date.replaceAll("-", ".")}（${weekday(entry.date)}）`));
+      if (!coming(entry)) {
+        item.append(ctx.node("span", "game-hero-other-state", "已發售"));
+        return item;
+      }
+      if (timed) item.append(ctx.node("span", `game-hero-other-clock${entry.clock ? "" : " is-blank"}`, entry.clock?.time || ""));
+      const left = releaseDays(entry.date);
+      item.append(ctx.node("span", "game-hero-other-state", left <= 0 ? releaseDayText(left)
+        : `${timeBasis(entry.row)} ${countdownText(left, entry.date, entry.clock?.utc, ctx.now?.() ?? Date.now())}`));
       return item;
     }));
     list.hidden = !others.length;

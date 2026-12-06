@@ -42,6 +42,13 @@ export function otherPlatforms(game) {
   return names;
 }
 
+/** A coming day's countdown: 還有 N 天, or within 3 days 還有 N 小時 to its time (else the day's 00:00 in Taiwan). */
+export function countdownText(left, date, utc, now) {
+  if (left > HOURS_DAYS) return `還有 ${left} 天`;
+  const ms = Date.parse(utc || `${date}T00:00:00+08:00`) - now;
+  return ms >= HOUR ? `還有 ${Math.round(ms / HOUR)} 小時` : '還有不到 1 小時';
+}
+
 export function releaseDayText(days) {
   return days === null ? '日期待確認' : days > 0 ? `還有 ${days} 天` : days === 0 ? '今天發售' : `已發售 ${-days} 天`;
 }
@@ -53,7 +60,7 @@ export function versionDayText(days) {
 
 export function createDetailVersions(ctx, policy) {
   const { $, node, D, today } = ctx;
-  const { regionTimeLabel, publicSourceURL, officialReleaseClock, nativeOfficialRelease, detailReleaseRows } = policy;
+  const { timeBasis, publicSourceURL, officialReleaseClock, detailReleaseRows } = policy;
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
@@ -71,26 +78,16 @@ export function createDetailVersions(ctx, policy) {
 
   const tag = (kind, text) => node('span', `game-version-tag is-${kind}`, text);
 
-  // Whose time a coming row's day is, at the head of its tag; no badge of its own (2026-12-06
-  // 21:57, the owner: 「都是有轉成台灣時間的話／那就統一用 "台灣時間"」; 21:58 「全球時間」):
-  // 台灣時間 for Steam and the Taiwan, Hong Kong and Japan (converted) official days; an IGDB
-  // day its region's (全球時間, 日本時間, 台灣時間), 地區未確認 without one.
-  const timeBasis = row => row.platform === 'Steam' || nativeOfficialRelease(row) ? '台灣時間' : regionTimeLabel(row.region);
-
   // Every row's tag, in the color its row had (2026-12-06 21:36, the owner: 「底色我要拿掉 是把
   // 底色的色號拿去給TAG用」), by the row's own day in Taiwan days: 還有 N 天 淡綠; within 3 days
   // 還有 N 小時 新芽綠, to its time or the day's 00:00 in Taiwan (21:43); 今天發售, then 7 days
   // of 新上市, 暖杏 (21:28, 21:33); 已發售 淡麥 for 30 days, then 近白. A coming row's tag
-  // starts with whose time it is and names its source on hover.
+  // starts with whose time it is (policy.timeBasis; no badge of its own) and names its source on hover.
   function dayTag(row) {
     const left = days(row.date);
     if (left === 0) return tag('new', '今天發售');
     if (left < 0) return -left <= NEW_DAYS ? tag('new', '新上市') : tag(-left <= PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen', '已發售');
-    let text = `還有 ${left} 天`;
-    if (left <= HOURS_DAYS) {
-      const ms = Date.parse(rowClock(row)?.utc || `${row.date}T00:00:00+08:00`) - (ctx.now?.() ?? Date.now());
-      text = ms >= HOUR ? `還有 ${Math.round(ms / HOUR)} 小時` : '還有不到 1 小時';
-    }
+    const text = countdownText(left, row.date, rowClock(row)?.utc, ctx.now?.() ?? Date.now());
     const span = tag(left > HOURS_DAYS ? 'sprout' : 'bud', `${timeBasis(row)} ${text}`);
     span.title = D.releaseEvidence(row).title;
     return span;

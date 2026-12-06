@@ -306,8 +306,10 @@ body[data-game-hero]::after {
   font-size: var(--text-sm);
   font-weight: 700;
 }
+/* 400px holds the big date and its time on one line where Windows draws Arial 800 as
+   Arial Black (2026-12-06 23:00, the owner: 「右欄加寬」), and an other line's 台灣時間 and countdown. */
 .game-hero-release {
-  flex: 1 1 380px;
+  flex: 1 1 400px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -429,9 +431,14 @@ body[data-game-hero]::after {
   min-width: 5.5em;
   font-weight: 800;
 }
-.game-hero-other-state,
-.game-hero-other-basis {
+.game-hero-other-state {
   color: var(--muted);
+}
+/* A coming line's time in its own box, blank where a line has none, so the words after it line up. */
+.game-hero-other-clock {
+  display: inline-block;
+  width: 5ch;
+  font-variant-numeric: tabular-nums;
 }
 .game-hero-actions {
   display: flex;
