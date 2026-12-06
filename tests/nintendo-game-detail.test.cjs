@@ -143,7 +143,7 @@ test('Nintendo date route selects the requested native-platform release and save
   // The NS version's own day is listed under the big date, so it is never read as this day.
   assert.equal(e.get('gameHeroOthers').hidden, false);
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS 版2027.01.15（五）還有 103 天日本時間・台灣待確認']);
+    ['NS 版2027.01.15（五）日本時間 還有 103 天']);
   assert.deepEqual(titleChips(e), ['即將上市', 'NS', 'NS2']);
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-03-19']]);
   assert.equal(versionRow(e, 'NS2').dataset.selected, 'true');
@@ -219,7 +219,7 @@ test('merged Steam detail preserves its Steam date, separate hypes and Nintendo 
   assert.equal(e.get('gameHeroCountdown').textContent, '還有 103 天');
   assert.equal(e.get('gameHeroNote').hidden, true);
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS2 版2027.03.19（五）還有 166 天日本時間・台灣待確認']);
+    ['NS2 版2027.03.19（五）日本時間 還有 166 天']);
   assert.equal(e.get('gameFollowers').textContent, '6,000');
   assert.equal(e.get('gameInterestCaption').textContent, 'Steam Followers · 非願望清單數');
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam', 'NS2']);
@@ -271,7 +271,7 @@ test('both merged Steam event links and existing IGDB event links retain the req
     assert.equal(e.get('gameHeroLabel').textContent, 'Nintendo Switch 2 版發售・日本時間（IGDB）');
     assert.equal(e.get('gameHeroNote').hidden, false);
     assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
-    assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), ['Steam 版2027.01.15（五）還有 103 天']);
+    assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), ['Steam 版2027.01.15（五）台灣時間 還有 103 天']);
     assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五）台灣時間 還有 103 天');
     assert.equal(e.get('gameFollowers').textContent, '6,000');
     assert.match(e.get('gameHeatConsole').textContent, /IGDB 45 hypes/);
@@ -338,7 +338,7 @@ test('platforms on different days each say where they stand, and the big date na
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS2 版2027.03.19（五）還有 166 天日本時間・台灣待確認']);
+    ['NS2 版2027.03.19（五）日本時間 還有 166 天']);
 });
 
 test('the other platforms under the big date go newest first, undated last', async () => {
@@ -411,10 +411,33 @@ test('versions sharing a day and state share one line under the big date', async
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS、NS2、PS5 版2027.01.14（四）還有 102 天全球時間・台灣待確認']);
+    ['NS、NS2、PS5 版2027.01.14（四）全球時間 還有 102 天']);
   const { elements: day } = await display('?appid=632950&date=2027-01-14', payload, catalog);
   assert.equal(day.get('gameHeroLabel').textContent, 'NS、NS2、PS5 版發售・全球時間（IGDB）');
-  assert.deepEqual(day.get('gameHeroOthers').children.map(item => item.textContent), ['Steam 版2027.01.15（五） 01:00還有 103 天']);
+  assert.deepEqual(day.get('gameHeroOthers').children.map(item => item.textContent), ['Steam 版2027.01.15（五）01:00台灣時間 還有 103 天']);
+});
+
+test('the other lines say whose time it is and line up their countdowns, keeping a blank time box', async () => {
+  // The owner, 2026-12-06 23:08: 「Steam 版2027.03.25（四） 23:00 台灣時間 還有 109 天」「NS2 版2027.03.25（四）
+  // 全球時間 還有 109 天」「並且NS2版沒有 23:00 請空出空間對齊」; within 3 days in hours, as 平台版本's tags.
+  const row = (platform, date, before) => ({ date, platform, precision: 'day', region: 'worldwide', source: 'IGDB',
+    source_date: before, source_timestamp: Date.parse(`${before}T18:00:00Z`) / 1000, source_region: 'worldwide',
+    date_basis: 'igdb_timestamp_taipei', timezone_status: 'converted_to_taipei', time_zone: 'Asia/Taipei',
+    timestamp_taipei_date: date, taiwan_release_confirmed: false, official_source_url: null, official_source_name: null,
+    official_verified_at: null, official_product_id: null, official_concept_id: null, official_release_time_utc: null });
+  const payload = sample({ platforms: [{ id: 508, code: 'NS2' }, { id: 167, code: 'PS5' }],
+    known_platforms: [{ id: 508, code: 'NS2' }, { id: 167, code: 'PS5' }], exclusivity: { status: 'multi_platform' },
+    websites: [{ url: 'https://store.steampowered.com/app/632950/' }],
+    releases: [row('NS2', '2026-10-06', '2026-10-05'), row('PS5', '2026-10-05', '2026-10-04')] });
+  const catalog = steamCatalog();
+  Object.assign(catalog.games[0], { release_start: '2026-10-06', release_time_utc: '2026-10-05T17:00:00Z' });
+  const { elements: e } = await display('?appid=632950&date=2026-10-05', payload, catalog, [], { now: '2026-10-04T08:00:00Z' });
+  const lines = e.get('gameHeroOthers').children;
+  assert.deepEqual(lines.map(item => item.textContent),
+    ['Steam 版2026.10.06（二）01:00台灣時間 還有 33 小時', 'NS2 版2026.10.06（二）全球時間 還有 32 小時']);
+  assert.deepEqual(lines.map(item => item.children.map(part => part.className)), [
+    ['', 'game-hero-other-date', 'game-hero-other-clock', 'game-hero-other-state'],
+    ['', 'game-hero-other-date', 'game-hero-other-clock is-blank', 'game-hero-other-state']]);
 });
 
 test('a day Steam shares with a console stays a Taiwan day, and only the console version is unconfirmed', async () => {
@@ -644,7 +667,7 @@ test('unified console days remain separate from Steam dates and route to one mer
     assert.equal(e.get('gameHeroLabel').textContent, selectedConsole ? 'Nintendo Switch 2 版發售・全球時間（IGDB）' : 'Steam 版發售・台灣時間');
     assert.equal(e.get('gameHeroNote').textContent, selectedConsole ? '台灣上市日待確認' : '');
     assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), selectedConsole
-      ? ['Steam 版2027.01.15（五）還有 103 天'] : ['NS2 版2027.01.16（六）還有 104 天全球時間・台灣待確認']);
+      ? ['Steam 版2027.01.15（五）台灣時間 還有 103 天'] : ['NS2 版2027.01.16（六）全球時間 還有 104 天']);
     assert.match(versionCell(versionRow(e, 'Steam'), 'dates').textContent, /^2027\/01\/15（五）/);
     assert.match(versionCell(versionRow(e, 'NS2'), 'dates').textContent, /^2027\/01\/16（六）全球時間 還有/);
     assert.equal(shopLink(e, 'Steam').href, 'https://store.steampowered.com/app/632950/');
