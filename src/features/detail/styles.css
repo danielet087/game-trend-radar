@@ -840,55 +840,6 @@ body.motion-on .game-description.is-pending {
 .game-version[data-leaf="unknown"] {
   --leaf: var(--leaf-unknown);
 }
-/* The legend beside the heading: five leaves, each its row's color. */
-.game-version-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px 18px;
-  max-width: 860px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.game-version-key li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--leaf-key);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.game-version-leaf {
-  flex: none;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.game-version-leaf.is-sprout {
-  fill: var(--leaf-sprout);
-  stroke: var(--leaf-sprout-edge);
-}
-.game-version-leaf.is-bud {
-  fill: var(--leaf-bud);
-  stroke: var(--leaf-bud-edge);
-}
-.game-version-leaf.is-new {
-  fill: var(--leaf-new);
-  stroke: var(--leaf-new-edge);
-}
-.game-version-leaf.is-turning {
-  fill: var(--leaf-turning);
-  stroke: var(--leaf-turning-edge);
-}
-.game-version-leaf.is-fallen {
-  fill: var(--leaf-fallen);
-  stroke: var(--leaf-fallen-edge);
-}
-.game-version-leaf .game-version-leaf-vein {
-  fill: none;
-}
 .game-version-platform {
   width: 210px;
 }
@@ -2586,14 +2537,6 @@ body.motion-on .art-dialog[open] {
   .game-version-promo-row {
     flex-wrap: wrap;
     gap: 8px 14px;
-  }
-  .game-version-key {
-    justify-content: flex-start;
-    gap: 6px 12px;
-  }
-  .game-version-key svg {
-    width: 16px;
-    height: 16px;
   }
   .game-version > th {
     display: flex;
