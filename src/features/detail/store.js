@@ -105,6 +105,24 @@ export function spanText(ms) {
   return hours >= 24 ? `1 天${hours > 24 ? ` ${hours - 24} 小時` : ''}` : `${hours} 小時`;
 }
 
+/**
+ * 豪華版先玩's tags on the title card, one for each platform whose edition plays early,
+ * the platform first (2026-12-06 19:39, the owner: 「PS5 還有 7 小時 STEAM 還有 16 小時」;
+ * 19:42 「PS5 開放中・剩 1 天 14 小時 STEAM 還有XX小時」). Open ones lead, the one that
+ * closes first first; then the rest, the first to open first; at the same time in the
+ * order given (平台版本's). `plays`: [{ platform, play }] with earlyPlay's play or null.
+ */
+export function earlyTags(plays, now) {
+  const due = ({ play }) => (play.open ? play.releaseAt : play.startsAt);
+  return plays.filter(entry => entry.play)
+    .sort((a, b) => (b.play.open - a.play.open) || (due(a) - due(b)) || 0)
+    .map(entry => {
+      const left = spanText(due(entry) - now);
+      const when = entry.play.open ? `開放中・剩 ${left || "不到 1 小時"}` : left ? `還有 ${left}` : "快開放了";
+      return `${entry.platform} ${when}`;
+    });
+}
+
 // "3 天" or, under a day, "5 小時".
 export function leadText(lead) {
   return lead >= DAY ? `${Math.floor(lead / DAY)} 天` : `${Math.max(1, Math.floor(lead / HOUR))} 小時`;

@@ -296,7 +296,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   const early = e.get('gameHeroEarly');
   assert.equal(early.hidden, false);
   assert.deepEqual(early.children.map(child => [child.className, child.textContent]),
-    [['game-hero-offer-label', '豪華版先玩'], ['game-hero-offer-tags', '還有 17 小時']]);
+    [['game-hero-offer-label', '豪華版先玩'], ['game-hero-offer-tags', 'Steam 還有 17 小時']]);
   assert.equal(early.children[1].children[0].tagName.toLowerCase(), 'span');
   assert.equal(e.get('gameHeroDemo').hidden, true);
   // Two days on the edition is open: the bar says how long it stays open, no 預購.
@@ -305,7 +305,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   assert.equal(openRow.dataset.leaf, 'new');
   assert.deepEqual([parts(bar(openUnder)).title, parts(bar(openUnder)).count, parts(bar(openUnder)).price],
     ['Steam 豪華版提前玩開放中', '提前玩剩 1 天 17 小時', 'NT$ 2,670']);
-  assert.equal(open.get('gameHeroEarly').children[1].textContent, '開放中・剩 1 天 17 小時');
+  assert.equal(open.get('gameHeroEarly').children[1].textContent, 'Steam 開放中・剩 1 天 17 小時');
   // Without editions or a price, neither line; a sale shows its cut beside the price.
   const { e: plain } = await display('?appid=3926930', deluxe(steamFiles(), { editions: [], price: null }), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
   assert.deepEqual([parts(bar(versionLines(plain)[1])).sub, parts(bar(versionLines(plain)[1])).price], [undefined, undefined]);
