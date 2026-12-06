@@ -42,7 +42,7 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   // 平台版本: the PS5 row is 綠 (its edition opens within 7 days), the gold bar under it.
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
   await expect(row).toHaveAttribute('data-leaf', 'bud');
-  await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgb(232, 242, 217)');
+  await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgb(214, 235, 187)');
   const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
   await expect(bar).toBeVisible();
   await expect(bar).toHaveCSS('background-color', 'rgb(255, 241, 201)');
@@ -62,7 +62,7 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await tab.setViewportSize({ width: 390, height: 844 });
   await expect(bar).toBeHidden();
   await expect(row.locator('.game-version-promo')).toBeVisible();
-  await expect(row).toHaveCSS('background-color', 'rgb(232, 242, 217)');
+  await expect(row).toHaveCSS('background-color', 'rgb(214, 235, 187)');
   expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   // No 資料來源與說明 under the table any more (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
   await expect(tab.locator('#gameVersionSourceList')).toHaveCount(0);

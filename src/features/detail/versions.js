@@ -87,11 +87,11 @@ export function createDetailVersions(ctx, policy) {
     return play ? { access, play, now } : null;
   }
 
-  // 平台版本's leaf colors (2026-12-06, the owner: 配色方案二), by the version's first
-  // day in Taiwan days: 淡綠 more than 7 days ahead; 綠 within 7 days, or an early
-  // edition opening within 7; 淡橘 out 0–7 days, or an early edition open; 橘 out
-  // 8–30 days; 深橘 longer. Without a day (日期未定, a delay, 日期未收錄) gray (the
-  // owner, 17:21: 「日期未定 不是該用灰色表示嗎」).
+  // 平台版本's leaf colors (2026-12-06, the owner: 17:48 方向一, 新芽最鮮、枯葉最淡), by
+  // the version's first day in Taiwan days: 淡綠 more than 7 days ahead; 新芽綠 within
+  // 7 days, or an early edition opening within 7; 暖杏 out 0–7 days, or an early
+  // edition open; 淡麥 out 8–30 days; 近白 longer. Without a day (日期未定, a delay,
+  // 日期未收錄) gray (the owner, 17:21: 「日期未定 不是該用灰色表示嗎」).
   function leafOf(first, early) {
     if (early?.play.open) return 'new';
     if (early && days(taipeiDate(early.play.startsAt)) <= LEAF_SOON_DAYS) return 'bud';

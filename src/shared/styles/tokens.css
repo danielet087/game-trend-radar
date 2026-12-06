@@ -16,15 +16,16 @@
   --mint: #e3f3eb;
   --lavender: #ece9fa;
   --line: #e2dfd6;
-  /* 平台版本's leaf colors (2026-12-06, the owner's 配色方案二): each version's
-     row by how far it is from its launch, and the legend's leaf outlines. */
-  --leaf-sprout: #f4f9ec;
-  --leaf-bud: #e8f2d9;
-  --leaf-new: #fdf5e4;
-  --leaf-turning: #fce9d5;
-  --leaf-fallen: #fadecb;
-  --leaf-unknown: #f5f3ee;
-  /* Quiet text on a leaf row (readable on 深橘 too), and the legend's words. */
+  /* 平台版本's leaf colors (2026-12-06 17:48, the owner's 方向一: 新芽最鮮、枯葉最淡):
+     each version's row by how far it is from its launch, the most vivid about to
+     come out or just out (新芽綠, 暖杏), fading the longer it has been out. */
+  --leaf-sprout: #f2f8ea; /* 淡綠: more than 7 days ahead */
+  --leaf-bud: #d6ebbb; /* 新芽綠: within 7 days, or an early edition opening within 7 */
+  --leaf-new: #fde3c0; /* 暖杏: out 0–7 days, or an early edition open */
+  --leaf-turning: #fbf3e5; /* 淡麥: out 8–30 days */
+  --leaf-fallen: #faf8f3; /* 近白: out longer */
+  --leaf-unknown: #f3f2ee; /* 灰: no day (日期未定, a delay, 日期未收錄) */
+  /* Quiet text on a leaf row (at least 5.9:1 on each). */
   --leaf-text: #4a5366;
   /* A phone card's outline on its leaf color. */
   --leaf-card-edge: var(--ink-a12);
