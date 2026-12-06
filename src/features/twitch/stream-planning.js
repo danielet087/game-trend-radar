@@ -28,7 +28,7 @@ import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './m
 import { TOP_PLACES, channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from './plan-ranks.js';
 import { PRE_CALLS, PRE_RULES, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { PLAN_TAGS, largestShare } from './plan-tags.js';
-import { PLAN_PATH, analyzeGame, changeMark, earlyStarts, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
+import { PLAN_PATH, analyzeGame, changeMark, earlyStarts, launchTimes, listedIds, planEntries, recomputedGroups, releaseTimes, validPlan } from './plan-list.js';
 
 const REGIONS = ['global', 'zh'];
 const REGION_NAMES = { global: '全球', zh: '中文區' };
@@ -762,8 +762,9 @@ export function initStreamPlanningPage() {
         .catch(() => { if (source === pending) source = null; return null; });
       source = pending;
     }
-    // Today's list as the deploy worked it out (plan-list.js); other dates are worked out here.
-    const published = date === today ? readPublishedPlan(force).catch(() => null) : null;
+    // Today's list as the deploy worked it out (plan-list.js); other dates are worked out here, also
+    // with the console openings it carries (launchTimes).
+    const published = readPublishedPlan(force).catch(() => null);
     try {
       const [snapshotData, archive, plan] = await Promise.all([getSnapshot(date, today, force), source, published]);
       if (!active()) return;
@@ -837,7 +838,8 @@ export function initStreamPlanningPage() {
         const pending = { document: null };
         facts = pending;
         const loading = RadarStorage.loadStoreFacts({ force, allowStale: false }).catch(() => null);
-        early = loading.then(earlyStarts);
+        // A console version playable before Steam opens early play then (the published list's openings).
+        early = loading.then(document => launchTimes(null, earlyStarts(document), plan?.openings).early);
         loading.then(document => {
           if (!active() || facts !== pending || !document) return;
           pending.document = document;
@@ -848,7 +850,8 @@ export function initStreamPlanningPage() {
       // Worked out here, today's cards also hold yesterday's verdicts for their marks.
       const compare = date === today && !usable;
       const yesterday = compare ? readYesterdayList(dayOf(dateStart(date) - 1)) : null;
-      const times = releaseTimes(snapshotData);
+      // Where a console version can be played before Steam, its time (plan-list.js launchTimes).
+      const times = launchTimes(releaseTimes(snapshotData), null, plan?.openings).times;
       // The visible games first, a few at a time.
       const first = visibleIds();
       const order = entries.filter(entry => entry.state === 'loading')

@@ -27,6 +27,12 @@ test('the release instant uses Steam time to the hour near the Taiwan date, othe
   assert.equal(launchInstant(reference, '2026-11-08T17:00:00Z'), dateStart('2026-11-05'));
   assert.equal(launchInstant(reference, null), dateStart('2026-11-05'));
   assert.equal(launchInstant({ date: '2026-11', precision: 'month' }, null), null);
+  // Several times (Steam's and a console version's, 2026-12-06): the earliest within the 36 hours.
+  const titan = { date: '2026-12-10', precision: 'day' };
+  assert.equal(iso(launchInstant(titan, ['2026-12-10T01:00:00Z', '2026-12-09T16:00:00Z'])), '2026-12-09T16:00:00Z');
+  assert.equal(iso(launchInstant(titan, ['2026-12-10T01:00:00Z', '2026-12-01T16:00:00Z'])), '2026-12-10T01:00:00Z');
+  assert.equal(iso(launchInstant(titan, ['2026-12-10T01:00:00Z'])), '2026-12-10T01:00:00Z');
+  assert.equal(launchInstant(titan, []), dateStart('2026-12-10'));
   assert.equal(steamAppOf({ release_reference: reference }), '4262460');
   assert.equal(steamAppOf({ admission_sources: ['twitch_new', 'steam:88001'] }), '88001');
   assert.equal(steamAppOf({}), null);
