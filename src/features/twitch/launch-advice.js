@@ -22,6 +22,7 @@ export const EARLY_RULE_TEXT = '上市頭 24 小時（Steam 高級版可以提�
 export const LAUNCH_RULE_TEXT = `小遊戲（全球每日觀眾中位數沒到過 ${fmt(R.popular)} 人）用全球觀眾判斷，${START_RULE_TEXT}`
   + `首 24 小時有 ${fmt(R.firstDay)} 人、最近一天有 ${fmt(R.trialDay)} 人以上才標「值得試播」，否則「先不用排」。`
   + `上市第 3 天（48～72 小時）不低於首日、最近一天也不低於首日，標「黑馬候選」；一週後仍是首日 ${R.burning} 倍以上，標「延燒中」。`
+  + `首日不到 ${fmt(R.firstDay)} 人的，之後有一整天到 ${fmt(R.firstDay)} 人、而且是首日 ${R.lateStart} 倍以上，也照這兩條看黑馬（2026-12-06 起）。`
   + '2026 年 10～11 月 54 款小遊戲回測：兩關都過的 24 款，19 款接下來一週還有 100 人在看；其他 30 款只有 2 款。'
   + EARLY_RULE_TEXT;
 
@@ -34,10 +35,12 @@ export const PEER_RULE_TEXT = `上市第 3～21 天、首 24 小時有 ${fmt(R.f
 export function launchFlagText(flag, region = 'global') {
   if (!flag) return null;
   const scope = region === 'global' ? '' : '（全球觀眾）';
-  if (flag.kind === 'burning') return `延燒中${scope}：上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。`;
+  // A first day under the bar that took off later says how low it started.
+  const low = flag.late && Number.isFinite(flag.first) ? `首日只有 ${fmt(flag.first)} 人，` : '';
+  if (flag.kind === 'burning') return `延燒中${scope}：${low}上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。`;
   const [before, after] = flag.channels ?? [];
   const channels = Number.isFinite(before) && Number.isFinite(after) ? `開台數 ${fmt(before)}→${fmt(after)}。` : '';
-  return `黑馬候選${scope}：上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般遊戲這時只剩約 ${percent(R.typicalThirdDay)}。${channels}`;
+  return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般遊戲這時只剩約 ${percent(R.typicalThirdDay)}。${channels}`;
 }
 
 // The share of the first day as a percentage, or as times when it grew.

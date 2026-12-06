@@ -116,9 +116,30 @@ test('dark horses: the third day at least the first, then twice the first a week
   assert.deepEqual([burning.darkHorse.kind, burning.darkHorse.day], ['burning', 7]);
   assert.equal(advise([600, 700, 900, 800, 700, 700, 700, 1100]).darkHorse, null);
   assert.equal(advise([600, ...Array(14).fill(1500)]).darkHorse, null);
-  // Under 300 viewers on the first day there is no label, even when it doubles.
-  assert.equal(advise([200, 300, 600]).darkHorse, null);
+  // Under 300 viewers on the first day there is no label until a whole day reaches 300 and twice the first.
+  assert.equal(advise([200, 300, 350]).darkHorse, null);
   assert.equal(LAUNCH_RULES.firstDay, 300);
+});
+
+// 2026-12-06, the owner: 「改」 (the dark-horse report: Playrooms had 153 viewers on its first day,
+// then 1,071–2,947 a day, while the site said 先不用排).
+test('a first day under 300 that takes off later is watched with the same dark-horse rules', () => {
+  const playrooms = advise([153, 1071, 1596, 2000]);
+  assert.deepEqual([playrooms.stage, playrooms.basis], ['skip', 'first_day']);
+  assert.deepEqual([playrooms.darkHorse.kind, playrooms.darkHorse.late, playrooms.darkHorse.first], ['candidate', true, 153]);
+  assert.match(launchFlagText(playrooms.darkHorse), /^黑馬候選：首日只有 153 人，上市第 3 天（48～72 小時）是首日的 /);
+  const burning = advise([153, 1071, 1596, 2000, 2500, 2947, 2500, 6005]);
+  assert.deepEqual([burning.darkHorse.kind, burning.darkHorse.day, burning.darkHorse.late], ['burning', 7, true]);
+  assert.match(launchFlagText(burning.darkHorse), /^延燒中：首日只有 153 人，上市第 8 天仍是首日的 /);
+  // 200 then 600 on day 3 (twice 200 and at least 300): a candidate too.
+  assert.equal(advise([200, 300, 600]).darkHorse.kind, 'candidate');
+  // Never a day at 300 and twice the first; or one, but day 3 below the first (遊牧車旅): nothing, still 先不用排.
+  for (const days of [[100, 150, 199, 180], [200, 500, 150, 300]]) {
+    const advice = advise(days);
+    assert.deepEqual([advice.darkHorse, advice.stage, advice.basis], [null, 'skip', 'first_day']);
+  }
+  // A first day at 300 or more is unchanged.
+  assert.equal(advise([600, 700, 900, 800]).darkHorse.late, undefined);
 });
 
 test('dark-horse lines read in Traditional Chinese with 1-based launch days', () => {

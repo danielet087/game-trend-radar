@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REVIEW_RULES, reviewChecks } from '../scripts/rule_review.mjs';
+import { darkHorseOutcome, lateDarkHorse } from '../scripts/rule_checks.mjs';
 import { PEER_CURVE } from '../src/features/twitch/launch-model.js';
 
 const calls = (count, back) => Array.from({ length: count }, (_, i) => ({ back7: i < back, day: 10 }));
 const curve = factor => Object.fromEntries(Object.entries(PEER_CURVE).map(([k, row]) => [k, row.map(value => value * factor)]));
 const healthy = {
   trial: { small: 54, flagged: 24, held: 19, rest: 30, restHeld: 2 },
-  dark: { watched: 78, dark: 7, lasting: 2, eligible: 4, flagged: 9, caught: 4, caughtLasting: 2 },
+  dark: { watched: 78, dark: 7, lasting: 2, eligible: 4, flagged: 9, caught: 4, caughtLasting: 2, late: { eligible: 3, flagged: 2, caught: 2 } },
   cooldown: { games: 267, rules: { peak: { covered: 102, calls: calls(98, 19) }, threshold: { covered: 52, calls: calls(48, 7) } }, earlier: [] },
   sameAge: { launches: 60, outcome: { outlasting: { labels: 214, above: 205 }, fading: { labels: 147, above: 3 } } },
   curve: { sample: 88, curve: curve(1) },
@@ -31,6 +32,8 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
   }
   assert.equal(checks.trial.summary, '標出 24 款，19 款（79%）接下來一週還有 100 人；沒標出的 30 款裡 2 款有。');
+  // 2026-12-06: first days under 300 that took off later are counted on their own.
+  assert.match(checks.dark_horse.summary, /首日不到 300 人、後來衝起來的（2026-12-06 起）另列：黑馬 3 款標出 2 款，共標出 2 款。$/);
   assert.equal(checks.same_age_curve.summary, '用 88 款重算：第 3 天一般剩 34%（網站用 34%）、第 7 天一般剩 16%（網站用 16%）、第 14 天一般剩 8%（網站用 8%）。');
   assert.equal(checks.forecast.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。');
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
@@ -125,4 +128,20 @@ test('the first-week replay asks each day with the pages\' own code and counts a
   assert.deepEqual([result.rule, result.control], [{ said: 12, reached: 3 }, { said: 6, reached: 3 }]);
   // The launches list leaves the games without a launch near the span out.
   assert.deepEqual(firstWeekOutcome(games, { asks: 6, launches: [] }), { ...result, rule: { said: 0, reached: 0 }, control: { said: 0, reached: 0 } });
+});
+
+// 2026-12-06, the owner: 「改」 — a first day under 300 that took off later is a dark horse under the same rules.
+test('the monthly review replays late-starting dark horses as the site labels them, counted on their own', () => {
+  const launch = (values, dark = true) => ({ value: k => values[k] ?? null, days: values, dark, lasting: false });
+  // Playrooms: 153, then 1,071 and 1,596 — a candidate from day 3.
+  assert.equal(lateDarkHorse(launch([153, 1071, 1596, 2000])), true);
+  // Never a day at 300 and twice the first; day 3 under the first (遊牧車旅); a first day at 300 or more.
+  assert.equal(lateDarkHorse(launch([100, 150, 199, 180, 250, 299, 250, 290])), false);
+  assert.equal(lateDarkHorse(launch([200, 500, 150, 180, 190, 150, 100, 160])), false);
+  assert.equal(lateDarkHorse(launch([600, 700, 900, 800])), false);
+  // Took off only in the second week: burning when the latest day is twice the first.
+  assert.equal(lateDarkHorse(launch([150, 140, 100, 120, 130, 140, 150, 400])), true);
+  const outcome = darkHorseOutcome([launch([153, 1071, 1596, 2000]), launch([200, 500, 150, 180, 190, 150, 100, 160]),
+    launch([600, 700, 900, 800], false)]);
+  assert.deepEqual([outcome.flagged, outcome.late], [1, { eligible: 2, flagged: 1, caught: 1 }]);
 });
