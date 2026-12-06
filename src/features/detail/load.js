@@ -187,7 +187,8 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       const record = official?.games?.find(row => Number(row.appid) === appid);
       const history = growth?.games?.find(row => row?.appid === appid)?.history;
       if (movedFrom) movedLink(window, D.detailURL(game));
-      render(withLatestFollowers(game, record, history, today), data, !catalogDone, {
+      // A console version without a day joins the versions here only (pageVersions).
+      render(withLatestFollowers(D.withPageVersions?.(game) ?? game, record, history, today), data, !catalogDone, {
         media, mediaDone, activity, store, record: rawGame || record, history: followerHistory(record, history),
         descriptionPending: !gameDone && awaitsDescription(catalog, appid), movedFrom,
       });

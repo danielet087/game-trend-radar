@@ -17,11 +17,22 @@ import { consoleProfile } from '../domain/console-profile.mjs';
 import { unwrapTitle } from '../domain/names.mjs';
 
 export function nintendoGames(payload) {
-  if (!payload || payload.schema_version !== 1 || !Array.isArray(payload.games)) return [];
-  const games = [];
+  return consoleData(payload).games;
+}
+
+/**
+ * The console games (games), and the games whose console versions their stores
+ * all list without a day but that have a Steam version (pages, from the backend's
+ * undated_games): those versions show on the Steam game's page only, never in the
+ * lists or the calendar (2026-12-06, the owner: 「PS5版月曆不出現 只出現在遊戲頁那邊」).
+ */
+export function consoleData(payload) {
+  if (!payload || payload.schema_version !== 1 || !Array.isArray(payload.games)) return { games: [], pages: [] };
+  const games = [], pages = [];
   // The day's exchange rates for the HK$ and yen prices (one set for every game).
   const rates = exchangeRates(payload.exchange_rates);
-  for (const raw of payload.games) {
+  const undated = Array.isArray(payload.undated_games) ? payload.undated_games : [];
+  for (const [raw, pageOnly] of [...payload.games.map(raw => [raw, false]), ...undated.map(raw => [raw, true])]) {
     const id = decimalID(raw?.igdb_id);
     if (!id || !Number.isSafeInteger(Number(id)) || raw.id !== `igdb:${id}` || raw.sexual_content_screened !== true ||
       !Array.isArray(raw.platforms) || !Array.isArray(raw.releases)) continue;
@@ -73,6 +84,23 @@ export function nintendoGames(payload) {
       !!platformURL(release.official_source_url, "PS5") &&
       ![...admittedReleases, ...earlierReleases].some(other => other.platform === release.platform))
       .map(release => release.platform).filter((code, index, list) => list.indexOf(code) === index);
+    const platformLinks = Object.fromEntries(platforms.flatMap(code => {
+      const url = platformURL(raw.platform_urls?.[code] ||
+        (code === "PS5" ? raw.playstation_url : raw.nintendo_url), code);
+      return url ? [[code, { url, label: storeLabel(url, code) }]] : [];
+    }));
+    if (pageOnly) {
+      // Only versions without a day, of a game with a Steam version (undated_games).
+      if (steamAppid && undatedPlatforms.length && !grouped.size && !earlierReleases.length) {
+        const only = record => Object.fromEntries(undatedPlatforms.flatMap(code => record?.[code] ? [[code, record[code]]] : []));
+        pages.push({ igdbId: Number(id), steamAppid, platforms: undatedPlatforms, undatedPlatforms,
+          platformLinks: only(platformLinks), platformPrices: consolePrices(raw, undatedPlatforms), exchangeRates: rates,
+          platformDemos: consoleDemos(raw, undatedPlatforms), platformEarlyAccess: consoleEarlyAccesses(raw, undatedPlatforms),
+          platformLanguages: only(platformLanguages), platformEditions: only(platformEditions),
+          platformMultiplayer: nativeMultiplayer(raw, undatedPlatforms), knownPlatforms: normalizeKnownPlatforms(raw.known_platforms) });
+      }
+      continue;
+    }
     for (const [date, releases] of grouped) {
       const releasePlatforms = platforms.filter(code => releases.some(release => release.platform === code));
       const exclusive = raw.exclusivity || {};
@@ -95,11 +123,6 @@ export function nintendoGames(payload) {
         : listed ? `IGDB 目前僅列 ${platforms[0]}；尚未視為官方獨佔確認`
         : `原生版本平台：${platforms.join("／")}${steamAppid ? "；另有已對應的 Steam 版本" : otherPlatforms ? "；另有其他平台" : ""}；向下相容不視為另一平台版本`;
       const art = nintendoURL(raw.cover_image, "image");
-      const platformLinks = Object.fromEntries(platforms.flatMap(code => {
-        const url = platformURL(raw.platform_urls?.[code] ||
-          (code === "PS5" ? raw.playstation_url : raw.nintendo_url), code);
-        return url ? [[code, { url, label: storeLabel(url, code) }]] : [];
-      }));
       const igdbLink = nintendoURL(raw.url);
       const profile = consoleProfile(raw);
       const eventLink = releasePlatforms.map(code => platformLinks[code]).find(Boolean);
@@ -142,5 +165,5 @@ export function nintendoGames(payload) {
       });
     }
   }
-  return unique(games);
+  return { games: unique(games), pages };
 }

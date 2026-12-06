@@ -346,6 +346,37 @@ test('a console version out before the calendar keeps its day, merged with Steam
   assert.deepEqual(D.datasets({games:[]},null,dated).games[0].earlierReleases, []);
 });
 
+// 2026-12-06 16:02, the owner: 「PS5版月曆不出現 只出現在遊戲頁那邊」 — a console game whose only
+// version its store lists without a day, with a Steam version (the backend's undated_games).
+test('a Steam game whose console version has no day keeps it for its page, not the cards or the calendar', () => {
+  const undated = {platform:'PS5',precision:'undated',region:'taiwan',source:'official_registry',date_basis:'taiwan_store_undated',
+    store_release_type:'COMING_SOON',official_source_url:'https://store.playstation.com/zh-hant-tw/concept/10008772',
+    official_source_name:'PlayStation Store 台灣',official_verified_at:'2026-10-01T00:00:00Z',official_product_id:null,official_concept_id:'10008772'};
+  const console = native({releases:[],undated_releases:[undated],platform_urls:{PS5:undated.official_source_url}});
+  const payload = {...console,games:[],undated_games:console.games};
+  const steam = raw({release_time_utc:'2027-01-28T16:00:00Z',release_start:'2027-01-29'});
+  const [game, ...rest] = D.datasets({games:[steam]},null,payload).games;
+  assert.equal(rest.length, 0);
+  // The lists and the calendar: the Steam version alone.
+  assert.deepEqual(game.platforms, ['Steam']);
+  assert.deepEqual(D.otherPlatformReleases(game, ['Steam'], '2026-12-06'), []);
+  assert.deepEqual(D.releaseStatusGroups(game, '2026-12-06'), [{state:'upcoming',platforms:['Steam']}]);
+  // Its page: the PS5 version, 日期未定, with its shop.
+  const page = D.withPageVersions(game);
+  assert.deepEqual(page.platforms, ['Steam','PS5']);
+  assert.deepEqual(page.undatedPlatforms, ['PS5']);
+  assert.equal(page.platformLinks.PS5.url, undated.official_source_url);
+  assert.deepEqual(page.platformBadges.map(badge => badge.label), ['Steam','PS5']);
+  assert.deepEqual(D.otherPlatformPhrases(D.otherPlatformReleases(page, ['Steam'], '2026-12-06'), '2027-01-29'), ['PS5 日期未定']);
+  assert.equal(D.withPageVersions(steam), steam);
+  // Without its Steam game nothing shows; nor in games, where a game without a day has no rows.
+  assert.deepEqual(D.datasets({games:[]},null,payload).games, []);
+  assert.deepEqual(D.datasets({games:[steam]},null,{...console,undated_games:[]}).games[0].pageVersions, undefined);
+  // Not without the store's own word.
+  const forged = {...console,games:[],undated_games:native({releases:[],undated_releases:[{...undated,source:'IGDB'}]}).games};
+  assert.equal(D.datasets({games:[steam]},null,forged).games[0].pageVersions, undefined);
+});
+
 // 2026-12-06, the owner: 「PS商店頁 沒寫日期 那就是日期未定」 — the backend's mark, merged with Steam or not.
 test('a PS5 version its Taiwan store lists without a day is 日期未定 on cards and the calendar, merged with Steam or not', () => {
   const undated = {platform:'PS5',precision:'undated',region:'taiwan',source:'official_registry',date_basis:'taiwan_store_undated',

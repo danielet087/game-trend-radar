@@ -19,6 +19,47 @@ export function uniqueReleases(releases) {
     ["Steam", ...nativePlatformOrder].indexOf(a.platform) - ["Steam", ...nativePlatformOrder].indexOf(b.platform));
 }
 
+/**
+ * A console game whose versions its stores all list without a day, with this Steam
+ * version (native.mjs pages): kept on the Steam game as pageVersions, for its page
+ * only; the lists and the calendar never show them (2026-12-06, the owner:
+ * 「PS5版月曆不出現 只出現在遊戲頁那邊」; Warhammer 40,000: Dark Heresy).
+ */
+export function attachPageVersions(rows, pages) {
+  if (!pages?.length) return rows;
+  const byApp = new Map();
+  for (const page of pages) byApp.set(page.steamAppid, [...(byApp.get(page.steamAppid) || []), page]);
+  return rows.map(game => {
+    const found = game && game.source !== "nintendo" ? byApp.get(game.appid) : null;
+    // One console game for the Steam game, with versions the game does not have yet.
+    if (found?.length !== 1 || found[0].platforms.some(code => game.platforms?.includes(code)) ||
+      (game.steamReference && !game.referenceIgdbIds?.includes(found[0].igdbId))) return game;
+    return { ...game, pageVersions: found[0] };
+  });
+}
+
+/** The game as its page shows it: with its pageVersions (日期未定) among its versions. */
+export function withPageVersions(game) {
+  const page = game?.pageVersions;
+  const codes = (page?.platforms || []).filter(code => !game.platforms?.includes(code));
+  if (!codes.length) return game;
+  const platforms = ["Steam", ...nativePlatformOrder].filter(code => game.platforms?.includes(code) || codes.includes(code));
+  const add = field => ({ ...(game[field] || {}),
+    ...Object.fromEntries(codes.flatMap(code => page[field]?.[code] ? [[code, page[field][code]]] : [])) });
+  return {
+    ...game, platforms, hasNativePlatforms: true, hasPlayStation: !!game.hasPlayStation || codes.includes("PS5"),
+    undatedPlatforms: [...new Set([...(game.undatedPlatforms || []), ...codes.filter(code => page.undatedPlatforms?.includes(code))])],
+    platformLinks: add("platformLinks"), platformPrices: add("platformPrices"), platformDemos: add("platformDemos"),
+    platformEarlyAccess: add("platformEarlyAccess"), platformLanguages: add("platformLanguages"),
+    platformEditions: add("platformEditions"), platformMultiplayer: add("platformMultiplayer"),
+    exchangeRates: Object.keys(game.exchangeRates || {}).length ? game.exchangeRates : page.exchangeRates || {},
+    knownPlatforms: normalizeKnownPlatforms([...(game.knownPlatforms || []), ...(page.knownPlatforms || [])]),
+    platformBadges: [...(game.platformBadges || []).filter(badge => badge.status !== "multi"),
+      ...codes.map(code => ({ label: code, status: code === "PS5" ? "playstation" : "nintendo",
+        title: `已確認的原生版本平台：${platforms.join("／")}` }))],
+  };
+}
+
 export function mergePlatformGames(steamRows, nintendoRows, steamReference = steamRows) {
   const steamByID = new Map(steamReference.map(game => [game.appid, game]));
   const groups = new Map();

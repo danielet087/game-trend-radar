@@ -1,9 +1,9 @@
 // Public dataset coordination and per-source update provenance.
 import { awareTime } from '../domain/dates.mjs';
 import { unique } from '../domain/collections.mjs';
-import { mergePlatformGames } from '../domain/merge.mjs';
+import { attachPageVersions, mergePlatformGames } from '../domain/merge.mjs';
 import { normalize, normalizeReference } from './steam.mjs';
-import { nintendoGames } from './native.mjs';
+import { consoleData } from './native.mjs';
 
 export function latestSourceUpdate(...values) {
   const valid = values.map(value => ({ value, instant: awareTime(value) }))
@@ -47,7 +47,7 @@ export function datasets(official, preview, nintendo = null, references = null, 
   const chosen = official || preview;
   const counts = latestFollowerCounts(followers);
   const latest = row => withLatestCount(row, counts);
-  const nintendoRows = nintendoGames(nintendo);
+  const { games: nintendoRows, pages } = consoleData(nintendo);
   if (!chosen && !nintendo) return null;
   const translations = new Map(
     (preview?.games || [])
@@ -67,8 +67,9 @@ export function datasets(official, preview, nintendo = null, references = null, 
   // game's Steam reference, as the complete catalog wins over recent rows.
   const steamReference = unique([...steamReferences(references), ...steamRecent, ...steamGames]);
   return {
-    games: mergePlatformGames(steamGames, nintendoRows, steamReference),
-    recent: mergePlatformGames(steamRecent, nintendoRows, steamReference),
+    // Versions without a day of a Steam game's console version: for its page only.
+    games: attachPageVersions(mergePlatformGames(steamGames, nintendoRows, steamReference), pages),
+    recent: attachPageVersions(mergePlatformGames(steamRecent, nintendoRows, steamReference), pages),
     updated: latestSourceUpdate(steamUpdated, nintendoUpdated),
     steamUpdated,
     recentUpdated: chosen?.generated_at || preview?.generated_at || nintendo?.generated_at || null,
