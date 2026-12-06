@@ -45,7 +45,7 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(row.locator('td').first()).toHaveCSS('border-top-color', 'rgb(235, 231, 222)');
   const tag = row.locator('.game-version-tag');
-  await expect(tag).toHaveText('還有 9 天');
+  await expect(tag).toHaveText('全球時間 還有 9 天');
   await expect(tag).toHaveCSS('background-color', 'rgb(242, 248, 234)');
   await expect(tag).toHaveCSS('color', 'rgb(63, 106, 46)');
   const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');

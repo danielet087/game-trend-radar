@@ -110,7 +110,7 @@ test('lists date a console game shown on its Steam version by the console releas
   // The console link and the Steam link are one page, on the same day.
   await page.goto('game.html?igdb=279661&date=2026-12-04');
   await expect(page).toHaveURL(/game\.html\?appid=2246340&date=2026-12-04$/);
-  await expect(page.locator('#gameHeroLabel')).toHaveText('Nintendo Switch 2 版發售・全球日期（IGDB）');
+  await expect(page.locator('#gameHeroLabel')).toHaveText('Nintendo Switch 2 版發售・全球時間（IGDB）');
   await expect(page.locator('#gameHeroOthers li')).toHaveText(['Steam 版2025.02.27（四）已發售', 'PS5 版日期未收錄']);
 });
 

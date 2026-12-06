@@ -260,8 +260,8 @@ const tagAt = async (release, today, now) => {
 };
 
 test('each version row ends its date with a tag colored by how far it is from its launch', async () => {
-  for (const [release, tag] of [['2026-12-20', ['sprout', '還有 14 天']], ['2026-12-10', ['sprout', '還有 4 天']],
-    ['2026-12-09', ['bud', '還有 56 小時']], ['2026-12-07', ['bud', '還有 8 小時']], ['2026-12-06', ['new', '今天發售']],
+  for (const [release, tag] of [['2026-12-20', ['sprout', '台灣時間 還有 14 天']], ['2026-12-10', ['sprout', '台灣時間 還有 4 天']],
+    ['2026-12-09', ['bud', '台灣時間 還有 56 小時']], ['2026-12-07', ['bud', '台灣時間 還有 8 小時']], ['2026-12-06', ['new', '今天發售']],
     ['2026-11-29', ['new', '新上市']], ['2026-11-28', ['turning', '已發售']], ['2026-11-06', ['turning', '已發售']],
     ['2026-11-05', ['fallen', '已發售']]])
     assert.deepEqual(await tagAt(release, '2026-12-06', '2026-12-06T08:00:00Z'), tag, release);
@@ -288,7 +288,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   const { e } = await display('?appid=3926930', deluxe(steamFiles()), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
   const [row, under] = versionLines(e);
   // The row's tag is its own day's; the edition no longer colors it (21:43).
-  assert.deepEqual(rowTag(row), ['sprout', '還有 4 天']);
+  assert.deepEqual(rowTag(row), ['sprout', '台灣時間 還有 4 天']);
   assert.equal(under.className, 'game-version-promo-line');
   assert.equal(under.children[0].colSpan, 5);
   const shown = parts(bar(under));
@@ -312,7 +312,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   // Two days on the edition is open: the bar says how long it stays open, no 預購.
   const { e: open } = await display('?appid=3926930', deluxe(steamFiles()), { today: '2026-12-08', now: '2026-12-08T08:00:00Z' });
   const [openRow, openUnder] = versionLines(open);
-  assert.deepEqual(rowTag(openRow), ['bud', '還有 41 小時']);
+  assert.deepEqual(rowTag(openRow), ['bud', '台灣時間 還有 41 小時']);
   assert.deepEqual([parts(bar(openUnder)).title, parts(bar(openUnder)).count, parts(bar(openUnder)).price],
     ['Steam 豪華版提前玩開放中', '提前玩剩 1 天 17 小時', 'NT$ 2,670']);
   assert.equal(open.get('gameHeroEarly').children[1].textContent, 'Steam 開放中・剩 1 天 17 小時');

@@ -26,26 +26,30 @@ const japanOfficial = (extra = {}) => ({ platform: 'NS2', date: '2027-01-14', pr
   official_source_name: 'Nintendo 日本 eShop', official_verified_at: '2026-12-05T00:30:00Z', ...extra });
 const summary = evidence => [evidence.taiwan, evidence.label, evidence.badge, evidence.short, evidence.source];
 
-test('only Steam days and verified Taiwan official days are called Taiwan days', () => {
+test('Steam days and verified Taiwan, Hong Kong and (converted) Japan official days are Taiwan days', () => {
   assert.deepEqual(summary(D.releaseEvidence(steamRow('2026-12-04'))), [true, '台灣時間', '台灣時間', '', 'Steam']);
   assert.deepEqual(summary(D.releaseEvidence(taiwanOfficial('NS2', '2026-12-04'))), [true, '台灣官方', '台灣官方', '', 'official']);
   // A Taiwan claim without a safe official link is still only a claim, and says so once.
   const unsafe = D.releaseEvidence(taiwanOfficial('NS2', '2026-12-04', { official_source_url: 'javascript:alert(1)' }));
   assert.deepEqual(summary(unsafe), [false, '台灣日期待確認', '台灣日期待確認', '待確認', 'other']);
-  assert.deepEqual(summary(D.releaseEvidence(hongKongOfficial())),
-    [false, '香港官方日期', '香港官方日期・台灣待確認', '香港', 'official']);
-  // Nintendo Japan's day (2026-12-05) names Japan and leaves Taiwan pending.
-  assert.deepEqual(summary(D.releaseEvidence(japanOfficial())),
-    [false, '日本官方日期', '日本官方日期・台灣待確認', '日本', 'official']);
-  assert.equal(D.releaseEvidence(japanOfficial()).title, '日本官方日期，台灣上市日待確認');
-  // Without its proof it is not called official.
-  assert.deepEqual(summary(D.releaseEvidence(japanOfficial({ official_source_url: 'https://example.com/' }))),
-    [false, '日本日期', '日本日期・台灣待確認', '日本', 'other']);
-  for (const [region, label, short] of [['worldwide', '全球日期', '全球'], ['japan', '日本日期', '日本'],
-    ['north_america', '北美日期', '北美'], [null, '地區未確認的日期', '他區']]) {
+  // Hong Kong's day is Taiwan's time; Nintendo Japan's in Taiwan time (00:00 in Japan, 23:00 the
+  // day before here) too (2026-12-06 21:57, the owner: 「統一用 "台灣時間"」).
+  assert.deepEqual(summary(D.releaseEvidence(hongKongOfficial())), [true, '台灣時間', '台灣時間', '', 'official']);
+  const japan = D.japanInTaipei(japanOfficial());
+  assert.deepEqual([japan.date, japan.japan_date, japan.official_release_time_utc], ['2027-01-13', '2027-01-14', '2027-01-13T15:00:00.000Z']);
+  assert.deepEqual(summary(D.releaseEvidence(japan)), [true, '台灣時間', '台灣時間', '', 'official']);
+  assert.equal(D.releaseEvidence(japan).title, '日本官方日期（日本 0 點）換算台灣時間');
+  assert.deepEqual(D.releaseClock(japan), { time: '23:00', utc: '2027-01-13T15:00:00.000Z', source: 'official' });
+  // Not converted, or without its proof, it is Japan's day, not official.
+  assert.deepEqual(summary(D.releaseEvidence(japanOfficial())), [false, '日本時間', '日本時間・台灣待確認', '日本', 'other']);
+  assert.deepEqual(summary(D.releaseEvidence(D.japanInTaipei(japanOfficial({ official_source_url: 'https://example.com/' })))),
+    [false, '日本時間', '日本時間・台灣待確認', '日本', 'other']);
+  // Other days name their region's time (21:58: 「全球時間」); the title keeps IGDB's word.
+  for (const [region, label, short, origin] of [['worldwide', '全球時間', '全球', '全球日期'], ['japan', '日本時間', '日本', '日本日期'],
+    ['north_america', '北美時間', '北美', '北美日期'], [null, '地區未確認的日期', '他區', '地區未確認的日期']]) {
     const evidence = D.releaseEvidence(igdbRow('PS5', TODAY, region));
     assert.deepEqual(summary(evidence), [false, label, `${label}・台灣待確認`, short, 'IGDB']);
-    assert.equal(evidence.title, `IGDB ${label}，台灣上市日待確認`);
+    assert.equal(evidence.title, `IGDB ${origin}，台灣上市日待確認`);
   }
 });
 
@@ -53,10 +57,10 @@ test('a day shared with Steam is a Taiwan day with only the console part unconfi
   assert.equal(D.dayEvidence([steamRow(TODAY), taiwanOfficial('NS2', TODAY)]), null);
   const alone = D.dayEvidence([igdbRow('NS2', TODAY), igdbRow('PS5', TODAY)]);
   assert.deepEqual([alone.mixed, alone.pending, alone.chip, alone.detail],
-    [false, ['NS2', 'PS5'], '全球日期', 'IGDB 全球日期，台灣上市日待確認']);
+    [false, ['NS2', 'PS5'], '全球時間', 'IGDB 全球日期，台灣上市日待確認']);
   const shared = D.dayEvidence([steamRow(TODAY), igdbRow('NS2', TODAY), igdbRow('PS5', TODAY)]);
   assert.deepEqual([shared.mixed, shared.confirmed, shared.pending, shared.chip, shared.detail],
-    [true, ['Steam'], ['NS2', 'PS5'], '主機全球日期', 'NS2、PS5：IGDB 全球日期，台灣上市日待確認']);
+    [true, ['Steam'], ['NS2', 'PS5'], '主機全球時間', 'NS2、PS5：IGDB 全球日期，台灣上市日待確認']);
   assert.equal(D.dayEvidence([]), null);
 });
 
@@ -113,7 +117,7 @@ test('platforms sharing a day and state share one phrase, and unconfirmed days s
     steamRow('2026-12-04', { time_utc: '2026-12-03T17:00:00Z' }),
     igdbRow('NS', TODAY), igdbRow('NS2', TODAY), igdbRow('PS5', TODAY)] };
   const fromSteamDay = D.otherPlatformReleases(game, ['Steam'], '2026-12-02');
-  assert.deepEqual(D.otherPlatformPhrases(fromSteamDay, '2026-12-04'), ['NS、NS2、PS5 12/03 發售（全球日期）']);
+  assert.deepEqual(D.otherPlatformPhrases(fromSteamDay, '2026-12-04'), ['NS、NS2、PS5 12/03 發售（全球時間）']);
   // Steam's planned time is part of its phrase until launch.
   assert.deepEqual(D.otherPlatformPhrases(D.otherPlatformReleases(game, ['NS', 'NS2', 'PS5'], '2026-12-02'), TODAY),
     ['Steam 12/04 01:00 發售']);

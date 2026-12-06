@@ -192,10 +192,19 @@ test('Nintendo Japan days need their own complete proof and keep Japan as their 
     const native = payload(japanRelease({ platform, official_source_url }));
     native.games[0].platforms = [{ id: platform === 'NS' ? 130 : 508, code: platform }];
     const [game] = D.nintendoGames(native);
-    assert.equal(game.date, '2026-10-09');
+    // Shown in Taiwan time: 00:00 in Japan is 23:00 the day before (2026-12-06, the owner).
+    assert.equal(game.date, '2026-10-08');
     assert.equal(game.dateRegion, 'japan');
     assert.equal(game.releases[0].taiwan_release_confirmed, false);
+    assert.deepEqual([game.releases[0].japan_date, game.releases[0].official_release_time_utc,
+      game.releases[0].timezone_status, D.nativeReleaseAudited(game.releases[0])],
+    ['2026-10-09', '2026-10-08T15:00:00.000Z', 'japan_official_taipei_time', true]);
   }
+  // A converted row must still match the Japan day it came from.
+  const [shown] = D.nintendoGames(payload(japanRelease()));
+  for (const changes of [{ date: '2026-10-09' }, { japan_date: '2026-10-10' }, { japan_date: null },
+    { official_release_time_utc: '2026-10-08T14:00:00.000Z' }, { official_source_url: 'https://example.com/' }])
+    assert.equal(D.nativeReleaseAudited({ ...shown.releases[0], ...changes }), false, JSON.stringify(changes));
   for (const changes of [{ region: 'taiwan' }, { region: 'hong_kong' }, { taiwan_release_confirmed: true },
     { taiwan_release_confirmed: undefined }, { official_verified_at: null },
     { official_verified_at: '2026-10-04T15:00:00' }, { official_source_name: '' },
@@ -241,7 +250,8 @@ test('Nintendo Japan days come before IGDB days and after a Taiwan day', () => {
   const native = payload(japanRelease());
   native.games[0].releases.push({ date: '2026-10-08', platform: 'NS2', precision: 'day', region: 'worldwide',
     source: 'IGDB', ...auditedIGDB });
-  assert.deepEqual(D.nintendoGames(native).map(game => game.date), ['2026-10-09']);
+  assert.deepEqual(D.nintendoGames(native).map(game => game.date), ['2026-10-08']);
+  assert.equal(D.nintendoGames(native)[0].releases[0].region, 'japan');
   native.games[0].releases.push({ ...japanRelease(), platform: 'NS2', precision: 'day', date: '2026-10-10', region: 'taiwan',
     date_basis: 'taiwan_official_calendar_day', timezone_status: 'taiwan_official_date', taiwan_release_confirmed: true,
     official_source_url: 'https://www.nintendo.com/tw/schedule/', official_source_name: 'Nintendo 台灣' });
