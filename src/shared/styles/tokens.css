@@ -36,7 +36,7 @@
   --leaf-fallen-ink: #646b78;
   --leaf-fallen-edge: #e5e1d8;
   --leaf-unknown: #f3f2ee; /* 灰: no day (日期未定, a delay, 日期未收錄) */
-  --leaf-unknown-edge: #e3e1da; /* also the edge of a source badge (台灣官方…) */
+  --leaf-unknown-edge: #e3e1da;
   /* Quiet text in 平台版本 (at least 5.9:1 on each leaf color); the gray tag's word. */
   --leaf-text: #4a5366;
   /* A version row's outline on white; a phone card's. */

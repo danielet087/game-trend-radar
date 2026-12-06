@@ -53,8 +53,7 @@ export function versionDayText(days) {
 
 export function createDetailVersions(ctx, policy) {
   const { $, node, D, today } = ctx;
-  const { regionDateLabel, publicSourceURL, officialReleaseClock, unifiedIGDBRelease,
-    taiwanOfficialRelease, hongKongOfficialRelease, japanOfficialRelease, detailReleaseRows } = policy;
+  const { regionTimeLabel, publicSourceURL, officialReleaseClock, nativeOfficialRelease, detailReleaseRows } = policy;
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
@@ -70,29 +69,19 @@ export function createDetailVersions(ctx, policy) {
     return anchor;
   }
 
-  function dateBadge(row) {
-    if (row.platform === 'Steam') return '';
-    const left = days(row.date);
-    // The same words as the calendar and the cards: whose day it is, and that Taiwan is unconfirmed.
-    if (unifiedIGDBRelease(row)) return `${regionDateLabel(row.region)}・台灣待確認`;
-    // Whose day it is says nothing once the version is out; its launch day keeps it
-    // (2026-12-06 21:01, the owner: 「如果已發售 "台灣官方" 這個TAG就可以拿掉」).
-    if (taiwanOfficialRelease(row)) return left < 0 ? '' : '台灣官方';
-    if (hongKongOfficialRelease(row)) return left < 0 ? '' : '香港官方';
-    // Japan's day alone: its countdown tag says 日本平台 before the launch (21:48: 「"日本官方・
-    // 台灣待確認" 併到 "還有 26 小時"」), and nothing from its launch day (21:05: 「如果到了發售日
-    // 都還沒有台灣、香港商店頁 就先拿掉」).
-    if (japanOfficialRelease(row)) return '';
-    return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
-  }
-
   const tag = (kind, text) => node('span', `game-version-tag is-${kind}`, text);
+
+  // Whose time a coming row's day is, at the head of its tag; no badge of its own (2026-12-06
+  // 21:57, the owner: 「都是有轉成台灣時間的話／那就統一用 "台灣時間"」; 21:58 「全球時間」):
+  // 台灣時間 for Steam and the Taiwan, Hong Kong and Japan (converted) official days; an IGDB
+  // day its region's (全球時間, 日本時間, 台灣時間), 地區未確認 without one.
+  const timeBasis = row => row.platform === 'Steam' || nativeOfficialRelease(row) ? '台灣時間' : regionTimeLabel(row.region);
 
   // Every row's tag, in the color its row had (2026-12-06 21:36, the owner: 「底色我要拿掉 是把
   // 底色的色號拿去給TAG用」), by the row's own day in Taiwan days: 還有 N 天 淡綠; within 3 days
   // 還有 N 小時 新芽綠, to its time or the day's 00:00 in Taiwan (21:43); 今天發售, then 7 days
-  // of 新上市, 暖杏 (21:28, 21:33); 已發售 淡麥 for 30 days, then 近白. Japan's day alone
-  // leads with 日本平台 until its launch (21:48).
+  // of 新上市, 暖杏 (21:28, 21:33); 已發售 淡麥 for 30 days, then 近白. A coming row's tag
+  // starts with whose time it is and names its source on hover.
   function dayTag(row) {
     const left = days(row.date);
     if (left === 0) return tag('new', '今天發售');
@@ -102,9 +91,8 @@ export function createDetailVersions(ctx, policy) {
       const ms = Date.parse(rowClock(row)?.utc || `${row.date}T00:00:00+08:00`) - (ctx.now?.() ?? Date.now());
       text = ms >= HOUR ? `還有 ${Math.round(ms / HOUR)} 小時` : '還有不到 1 小時';
     }
-    const japan = japanOfficialRelease(row);
-    const span = tag(left > HOURS_DAYS ? 'sprout' : 'bud', japan ? `日本平台 ${text}` : text);
-    if (japan) span.title = '日本官方日期，台灣上市日待確認';
+    const span = tag(left > HOURS_DAYS ? 'sprout' : 'bud', `${timeBasis(row)} ${text}`);
+    span.title = D.releaseEvidence(row).title;
     return span;
   }
 
@@ -229,8 +217,6 @@ export function createDetailVersions(ctx, policy) {
         blank.setAttribute('aria-hidden', 'true');
         line.append(blank);
       }
-      const badge = dateBadge(row);
-      if (badge) line.append(node('span', 'game-version-badge', badge));
       // Every row, the title card's day too (21:36).
       line.append(dayTag(row));
       cell.append(line);

@@ -6,7 +6,7 @@ import { cardMultiplayerBadge } from './multiplayer.mjs';
 import { nintendoURL, platformURL, nintendoLanguageURL, nintendoHongKongDateURL, storeLabel } from './storefronts.mjs';
 import { platformLanguageSupport, nintendoLanguageSupport, nintendoCardLanguages } from './languages.mjs';
 import { platformEdition, nintendoEdition, releaseEditionBadges, releaseDisplayNames, releaseCardNames } from './editions.mjs';
-import { nintendoReleaseAudited, officialTaiwanReleaseTime } from './release-audit.mjs';
+import { japanInTaipei, nintendoReleaseAudited, officialTaiwanReleaseTime } from './release-audit.mjs';
 import { detailURL, popularityCompare, calendarFeatured, unique, cardGames, selectGames } from './collections.mjs';
 import { consoleInterest, consoleInterestCompare, popscoreTop } from './interest.mjs';
 import { releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
@@ -27,7 +27,7 @@ export const RadarData = {
   platformURL, storeLabel, platformLanguageSupport, platformEdition,
   nativeCardLanguages: nintendoCardLanguages,
   nativeReleaseAudited: nintendoReleaseAudited,
-  nintendoHongKongDateURL, officialTaiwanReleaseTime, nintendoLanguageURL,
+  nintendoHongKongDateURL, officialTaiwanReleaseTime, japanInTaipei, nintendoLanguageURL,
   nintendoLanguageSupport, nintendoCardLanguages, nintendoEdition,
   releaseEditionBadges, releaseDisplayNames, releaseCardNames, nintendoGames, detailURL,
   popularityCompare, calendarFeatured, unique, cardGames, datasets, selectGames,
@@ -44,7 +44,7 @@ export {
   cardPlatformBadge, cardPlatformChips, platformFamily, platformFullNames,
   cardMultiplayerBadge, nintendoSteamIdentity, nintendoURL,
   platformURL, storeLabel, platformLanguageSupport, platformEdition,
-  nintendoHongKongDateURL, officialTaiwanReleaseTime, nintendoLanguageURL,
+  nintendoHongKongDateURL, officialTaiwanReleaseTime, japanInTaipei, nintendoLanguageURL,
   nintendoLanguageSupport, nintendoCardLanguages, nintendoEdition,
   releaseEditionBadges, releaseDisplayNames, releaseCardNames, nintendoGames, detailURL,
   popularityCompare, calendarFeatured, unique, cardGames, datasets, selectGames,

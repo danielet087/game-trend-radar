@@ -158,8 +158,8 @@ test('a later native-port event shows only the earliest verified date and uses i
   assert.equal(card.querySelector('.countdown').textContent, 'Steam 版 28 天後登場');
   // Only on hover (2026-12-01): the faded chip and the platform row name it.
   assert.equal(card.querySelector('.card-release-platform'), null);
-  assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：NS2 12/01 發售（全球日期）');
-  assert.match(card.querySelector('.card-platforms').getAttribute('aria-label'), /；其他平台：NS2 12\/01 發售（全球日期）$/);
+  assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：NS2 12/01 發售（全球時間）');
+  assert.match(card.querySelector('.card-platforms').getAttribute('aria-label'), /；其他平台：NS2 12\/01 發售（全球時間）$/);
   assert.equal(card.querySelector('.card-release-basis'), null);
   assert.equal(card.querySelector('.card-detail-link').href, './game.html?appid=3167930&date=2026-12-01');
 });
@@ -353,7 +353,7 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
     /^本日發售：NS2（IGDB 全球日期，台灣上市日待確認）。其他平台：Steam 09\/20 已上市。/);
   const [card] = app.render();
   assert.equal(card.querySelector('time').textContent, '2026/10/08');
-  assert.equal(card.querySelector('.card-release-basis').textContent, '全球日期');
+  assert.equal(card.querySelector('.card-release-basis').textContent, '全球時間');
   assert.equal(card.querySelector('.countdown').textContent, 'NS2 版 4 天後登場');
   assert.equal(card.querySelector('.card-release-platform'), null);
   assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, 'Steam 09/20 已上市');
@@ -369,7 +369,7 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
   const [both] = together.render();
   assert.equal(both.querySelector('.card-release-platform'), null);
   assert.equal(both.querySelector('.countdown').textContent, '4 天後登場');
-  assert.equal(both.querySelector('.card-release-basis').textContent, '主機全球日期');
+  assert.equal(both.querySelector('.card-release-basis').textContent, '主機全球時間');
   assert.match(both.querySelector('time').title, /Steam 為台灣時間；NS2：IGDB 全球日期/);
 });
 
@@ -394,7 +394,7 @@ test('daily release card notes its edition under the game name while the general
   // The card's day is Steam's; NS2 stays, faded, with its own day.
   assert.deepEqual(filled(generalCard), ['Steam']);
   assert.deepEqual(generalCard.querySelectorAll('.platform-chip.is-elsewhere').map(chip => [chip.textContent, chip.title]),
-    [['NS2', '還沒上市：NS2 05/20 發售（全球日期）']]);
+    [['NS2', '還沒上市：NS2 05/20 發售（全球時間）']]);
   assert.equal(generalCard.querySelector('.card-title').textContent, 'Hela：鼠鼠奇旅');
   assert.equal(generalCard.querySelector('.card-english').textContent, 'Hela: Of Mice & Magic');
   assert.equal(generalCard.querySelector('.card-edition'), null);

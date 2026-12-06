@@ -29,7 +29,7 @@ test('ES modules keep the public adapter API and read every published dataset co
   // Pages and the provider rule suites depend on exactly this adapter surface.
   assert.deepEqual(Object.keys(RadarData).sort(), ["calendarFeatured", "cardGames", "cardMultiplayerBadge",
     "cardPlatformBadge", "cardPlatformChips", "consoleInterest", "consoleInterestCompare", "datasets", "dayEvidence", "detailURL", "exactReleaseDate", "gameKey", "hasTaiwanStoreDateAuthority",
-    "hasTwitchAdmission", "imageURL", "isSaved", "isTwitchQualified", "nativeCardLanguages", "nativePlatformIDs",
+    "hasTwitchAdmission", "imageURL", "isSaved", "isTwitchQualified", "japanInTaipei", "nativeCardLanguages", "nativePlatformIDs",
     "nativePlatformOrder", "nativeReleaseAudited", "nintendoCardLanguages", "nintendoEdition", "nintendoGames",
     "nintendoHongKongDateURL", "nintendoLanguageSupport", "nintendoLanguageURL", "nintendoSteamIdentity",
     "nintendoURL", "normalize", "normalizeDelayed", "officialTaiwanReleaseTime", "offsetDate", "otherPlatformPhrases", "otherPlatformReleases",

@@ -7,8 +7,8 @@ export function createReleasePolicy({ D, isNativeConsole }) {
     north_america: "北美", europe: "歐洲", australia: "澳洲",
     brazil: "巴西", south_korea: "韓國", china: "中國", united_kingdom: "英國", hong_kong: "香港",
   };
-  // "日本日期", or "地區未確認" when the source names no region.
-  const regionDateLabel = (region) => regionNames[region] ? `${regionNames[region]}日期` : "地區未確認";
+  // "日本時間", or "地區未確認" when the source names no region (2026-12-06 21:58, the owner: 「全球時間」).
+  const regionTimeLabel = (region) => regionNames[region] ? `${regionNames[region]}時間` : "地區未確認";
   function publicSourceURL(value) {
     try {
       const consoleURL = D.platformURL?.(value, "PS5");
@@ -26,11 +26,11 @@ export function createReleasePolicy({ D, isNativeConsole }) {
   const hongKongOfficialRelease = (row) => ["NS", "NS2"].includes(row?.platform) &&
     row?.source === "official_registry" && row.region === "hong_kong" &&
     row.timezone_status === "hong_kong_official_date" && D.nativeReleaseAudited?.(row) === true;
-  const nativeOfficialRelease = (row) => taiwanOfficialRelease(row) || hongKongOfficialRelease(row);
-  // Nintendo Japan's day while Taiwan's is unknown: Japan's calendar day, no clock.
+  // Nintendo Japan's day while Taiwan's is unknown, in Taiwan time: 23:00 the day before (japanInTaipei).
   const japanOfficialRelease = (row) => ["NS", "NS2"].includes(row?.platform) &&
     row?.source === "official_registry" && row.region === "japan" &&
-    row.timezone_status === "japan_official_date" && D.nativeReleaseAudited?.(row) === true;
+    row.timezone_status === "japan_official_taipei_time" && D.nativeReleaseAudited?.(row) === true;
+  const nativeOfficialRelease = (row) => taiwanOfficialRelease(row) || hongKongOfficialRelease(row) || japanOfficialRelease(row);
   const unifiedIGDBRelease = (row) => row?.source === "IGDB" &&
     ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(row.date_basis) && D.nativeReleaseAudited?.(row) === true;
   const officialReleasePriority = (row) => unifiedIGDBRelease(row) ? 3
@@ -67,7 +67,7 @@ export function createReleasePolicy({ D, isNativeConsole }) {
     return platform && D.validDate(game.date) ? [{ platform, date: game.date, precision: "day", region: game.dateRegion,
       source: game.dateSource || (platform === "Steam" ? "Steam" : "IGDB") }] : [];
   }
-  return { nativePlatforms, releasePlatformOrder, regionDateLabel, publicSourceURL,
+  return { nativePlatforms, releasePlatformOrder, regionTimeLabel, publicSourceURL,
     taiwanOfficialRelease, hongKongOfficialRelease, nativeOfficialRelease, japanOfficialRelease,
     unifiedIGDBRelease, officialReleasePriority, officialReleaseClock, detailReleaseRows };
 }

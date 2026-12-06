@@ -33,8 +33,10 @@ export function officialSourceURL(value) {
 
 /**
  * Whether a release row's day is the Taiwan day. Steam days come from the
- * developer's release time converted to Taipei; a console day counts only
- * with a Taiwan official source. Everything else keeps its region's name.
+ * developer's release time converted to Taipei; a console day counts with a
+ * Taiwan, Hong Kong (Taiwan's time zone) or Japan (converted, japanInTaipei)
+ * official source: all 台灣時間 (2026-12-06 21:57, the owner: 「都是有轉成台灣時間的話／
+ * 那就統一用 "台灣時間"」). Everything else keeps its region's name: 全球時間 (21:58).
  */
 export function releaseEvidence(row) {
   if (row?.platform === 'Steam')
@@ -46,17 +48,20 @@ export function releaseEvidence(row) {
     return { taiwan: true, label: '台灣官方', badge: '台灣官方', short: '', source: 'official', title: '台灣官方公布的上市日' };
   const hongKong = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'hong_kong' &&
     row.timezone_status === 'hong_kong_official_date' && nintendoReleaseAudited(row);
+  if (hongKong)
+    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: '香港官方公布的上市日（與台灣同時區）' };
   // Nintendo Japan's own day comes before IGDB's while Taiwan's is unknown (2026-12-05).
-  const japan = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'japan' &&
-    row.timezone_status === 'japan_official_date' && nintendoReleaseAudited(row);
-  const source = hongKong || japan ? 'official' : row?.source === 'IGDB' ? 'IGDB' : 'other';
+  if (['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'japan' &&
+    row.timezone_status === 'japan_official_taipei_time' && nintendoReleaseAudited(row))
+    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: '日本官方日期（日本 0 點）換算台灣時間' };
+  const source = row?.source === 'IGDB' ? 'IGDB' : 'other';
   // A Taiwan day without a verified official source is still only a claim.
-  if (!hongKong && row?.region === 'taiwan')
+  if (row?.region === 'taiwan')
     return { taiwan: false, label: '台灣日期待確認', badge: '台灣日期待確認', short: '待確認', source,
       title: '台灣日期尚無可核對的官方來源，台灣上市日待確認' };
-  const region = hongKong ? '香港' : japan ? '日本' : REGION_NAMES[row?.region] || '';
-  const label = hongKong ? '香港官方日期' : japan ? '日本官方日期' : region ? `${region}日期` : '地區未確認的日期';
-  const origin = source === 'IGDB' ? `IGDB ${label}` : label;
+  const region = REGION_NAMES[row?.region] || '';
+  const label = region ? `${region}時間` : '地區未確認的日期';
+  const origin = source === 'IGDB' ? `IGDB ${region ? `${region}日期` : label}` : label;
   return { taiwan: false, label, badge: `${label}・台灣待確認`, short: region || '他區', source,
     title: `${origin}，台灣上市日待確認` };
 }
@@ -75,7 +80,7 @@ export function dayEvidence(rows) {
   const confirmed = names(entries.filter(entry => entry.evidence.taiwan)), pending = names(unsure);
   const mixed = confirmed.length > 0;
   return { ...evidence, pending, confirmed, mixed,
-    // "全球日期" on a console-only day; "主機全球日期" beside a Steam day.
+    // "全球時間" on a console-only day; "主機全球時間" beside a Steam day.
     chip: mixed ? `主機${evidence.label}` : evidence.label,
     detail: mixed ? `${pending.join('、')}：${evidence.title}` : evidence.title };
 }
@@ -176,7 +181,7 @@ export function shortReleaseDay(date, reference) {
 
 /**
  * Other platforms in short phrases, platforms that share a day and state
- * together: "Steam、PS5 10/27 已上市"、"NS2 12/03 發售（全球日期）"、"PS5 日期未定".
+ * together: "Steam、PS5 10/27 已上市"、"NS2 12/03 發售（全球時間）"、"PS5 日期未定".
  * A version with no release in the data is left to the game page, which can
  * say why; a short line would only add "unknown".
  */

@@ -22,6 +22,12 @@ export function nintendoReleaseAudited(release) {
     return Number.isFinite(instant.getTime()) && instant.toISOString().slice(0, 10) === release.source_date &&
       todayInTaipei(instant) === release.timestamp_taipei_date && release.date === release.timestamp_taipei_date;
   }
+  // Nintendo Japan's day in Taiwan time (japanInTaipei): the Japan row it came from.
+  if (release.timezone_status === "japan_official_taipei_time") {
+    const japan = { ...release, date: release.japan_date, timezone_status: "japan_official_date", official_release_time_utc: null };
+    const taipei = validDate(release.japan_date) && nintendoReleaseAudited(japan) ? japanInTaipei(japan) : null;
+    return !!taipei && taipei.date === release.date && taipei.official_release_time_utc === release.official_release_time_utc;
+  }
   // Retain legacy audits for previously published and archived bundles.
   if (release.timezone_status == null) return release.platform !== "PS5" &&
     release.source !== "official_registry" && release.taiwan_release_confirmed !== true;
@@ -46,8 +52,8 @@ export function nintendoReleaseAudited(release) {
       !!nintendoHongKongDateURL(release.official_source_url) &&
       (release.official_release_time_utc == null || officialTaiwanReleaseTime(release) !== null);
   }
-  // Nintendo Japan's release day (Japan's calendar day; its midnight opening is
-  // not converted), shown until Taiwan's official day is known.
+  // Nintendo Japan's release day as the data has it (Japan's calendar day), until
+  // Taiwan's official day is known; the site shows it in Taiwan time (japanInTaipei).
   if (release.timezone_status === "japan_official_date") {
     return ["NS", "NS2"].includes(release.platform) && validDate(release.date) &&
       release.source === "official_registry" && release.region === "japan" &&
@@ -83,6 +89,19 @@ export function nintendoReleaseAudited(release) {
   return release.taiwan_release_confirmed !== true && release.source !== "official_registry" &&
     (release.source_date == null || release.source_date === release.date) &&
     (release.timestamp_taipei_date == null || release.timestamp_taipei_date === release.date);
+}
+
+/**
+ * Nintendo Japan's day in Taiwan time (2026-12-06 22:00, the owner: 「換成台灣時間，統一標『台灣時間』」):
+ * its eShop opens at 00:00 in Japan, 23:00 the day before in Taiwan, so the site shows that
+ * day and time (the calendar too). The data keeps Japan's day (`japan_date` here), which the
+ * backend's month of looking for Taiwan's and Hong Kong's lists still counts from.
+ */
+export function japanInTaipei(release) {
+  if (release?.timezone_status !== "japan_official_date" || !validDate(release.date)) return release;
+  const opens = new Date(`${release.date}T00:00:00+09:00`);
+  return { ...release, date: todayInTaipei(opens), japan_date: release.date,
+    timezone_status: "japan_official_taipei_time", official_release_time_utc: opens.toISOString() };
 }
 
 export function officialTaiwanReleaseTime(release) {
