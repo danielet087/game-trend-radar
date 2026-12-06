@@ -46,10 +46,13 @@ export function createReleasePresenter(ctx, policy) {
     // "台灣時間" when a version on this day has a Taiwan day; otherwise whose day it is.
     const unconfirmed = D.dayEvidence(dayRows);
     const basis = unconfirmed && !unconfirmed.mixed ? `${unconfirmed.label}${unconfirmed.source === "IGDB" ? "（IGDB）" : ""}` : "台灣時間";
-    // A label that already says 待確認 needs no second caveat.
-    const caveat = unconfirmed && unconfirmed.badge !== unconfirmed.label;
+    // A label that already says 待確認 needs no second caveat; nor Japan's own day once it
+    // has come, as 平台版本 (2026-12-06 21:05: 「到了發售日 都還沒有台灣、香港商店頁 就先拿掉」).
+    const japanDue = unconfirmed?.label === "日本官方日期" && days !== null && days <= 0;
+    const caveat = unconfirmed && unconfirmed.badge !== unconfirmed.label && !japanDue;
     const pendingNote = !unconfirmed ? ""
-      : unconfirmed.mixed ? `${unconfirmed.pending.join("、")} ${caveat ? `為${unconfirmed.label}，台灣上市日待確認` : unconfirmed.label}`
+      : unconfirmed.mixed ? `${unconfirmed.pending.join("、")} ${caveat ? `為${unconfirmed.label}，台灣上市日待確認`
+        : japanDue ? `為${unconfirmed.label}` : unconfirmed.label}`
       : caveat ? "台灣上市日待確認" : "";
     const named = others.length ? shown.length === 1 ? versionName(shown[0]) : `${shown.join("、")} 版` : "";
     $("gameHeroLabel").textContent = !valid ? "發售日"

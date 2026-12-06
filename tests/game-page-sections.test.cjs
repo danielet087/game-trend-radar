@@ -284,7 +284,9 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   assert.equal(under.className, 'game-version-promo-line');
   assert.equal(under.children[0].colSpan, 5);
   const shown = parts(bar(under));
-  assert.deepEqual(shown, { crown: 'game-version-promo-crown', title: 'Steam 豪華版 12/07（一）09:00 起可以先玩 3 天',
+  // The time, then a 提前玩 N 天 tag (2026-12-06 20:53, the owner: 「改成一個小標 "提前玩 2 天"」).
+  assert.equal(bar(under).querySelector?.('.game-version-promo-lead')?.textContent ?? bar(under).children[1].children[0].children[0].textContent, '提前玩 3 天');
+  assert.deepEqual(shown, { crown: 'game-version-promo-crown', title: 'Steam 豪華版 12/07（一）09:00提前玩 3 天',
     sub: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus", subTitle: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus",
     count: '還有 17 小時開放', button: '看豪華版 ↗', href: 'https://store.steampowered.com/app/3926930/', target: '_blank', price: 'NT$ 2,670' });
   // The date column keeps the date (and a demo) only; a phone's copy of the bar sits at its end.
