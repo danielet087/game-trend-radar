@@ -1264,6 +1264,8 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), ['PS5 版日期未定']);
   assert.deepEqual(versionDates(e), [['NS2', '2027-04-22'], ['PS5', undefined]]);
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '日期未定');
+  // Without a day the row is gray (the owner, 2026-12-06 17:21: 「日期未定 不是該用灰色表示嗎」).
+  assert.deepEqual([versionRow(e, 'NS2').dataset.leaf, versionRow(e, 'PS5').dataset.leaf], ['sprout', 'unknown']);
   // In the price window, a version without a price says so: under its shop button, or alone.
   const ps5 = versionCell(versionRow(e, 'PS5'), 'store');
   assert.deepEqual(ps5.children.map(child => [child.className, child.textContent]),
@@ -1276,6 +1278,7 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
     undatedPS5({ official_source_url: 'https://example.com/ps5' }), undatedPS5({ platform: 'NS2' })]) {
     const { elements: shown } = await display('?igdb=366896&date=2027-04-22', kitaria({ undated_releases: [forged] }));
     assert.equal(versionCell(versionRow(shown, 'PS5'), 'dates').textContent, '日期未收錄');
+    assert.equal(versionRow(shown, 'PS5').dataset.leaf, 'unknown');
   }
   // A dated PS5 row wins over the mark.
   const { elements: dated } = await display('?igdb=366896&date=2027-04-22', kitaria({ releases: [

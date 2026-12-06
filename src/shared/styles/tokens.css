@@ -24,14 +24,8 @@
   --leaf-turning: #fce9d5;
   --leaf-fallen: #fadecb;
   --leaf-unknown: #f5f3ee;
-  --leaf-sprout-edge: #788e52;
-  --leaf-bud-edge: #6e873e;
-  --leaf-new-edge: #9e7f3b;
-  --leaf-turning-edge: #a3702d;
-  --leaf-fallen-edge: #a4602d;
   /* Quiet text on a leaf row (readable on 深橘 too), and the legend's words. */
   --leaf-text: #4a5366;
-  --leaf-key: #4a5468;
   /* A phone card's outline on its leaf color. */
   --leaf-card-edge: var(--ink-a12);
   /* 豪華版提前玩's gold bar and tag (2026-12-06). */

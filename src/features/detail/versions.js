@@ -88,13 +88,14 @@ export function createDetailVersions(ctx, policy) {
   }
 
   // 平台版本's leaf colors (2026-12-06, the owner: 配色方案二), by the version's first
-  // day in Taiwan days: 淡綠 more than 7 days ahead or 日期未定; 綠 within 7 days, or an
-  // early edition opening within 7; 淡橘 out 0–7 days, or an early edition open; 橘
-  // out 8–30 days; 深橘 longer; 日期未收錄 neutral.
-  function leafOf(first, listed, early) {
+  // day in Taiwan days: 淡綠 more than 7 days ahead; 綠 within 7 days, or an early
+  // edition opening within 7; 淡橘 out 0–7 days, or an early edition open; 橘 out
+  // 8–30 days; 深橘 longer. Without a day (日期未定, a delay, 日期未收錄) gray (the
+  // owner, 17:21: 「日期未定 不是該用灰色表示嗎」).
+  function leafOf(first, early) {
     if (early?.play.open) return 'new';
     if (early && days(taipeiDate(early.play.startsAt)) <= LEAF_SOON_DAYS) return 'bud';
-    if (!first) return listed ? 'sprout' : 'unknown';
+    if (!first) return 'unknown';
     const left = days(first.date);
     return left > LEAF_SOON_DAYS ? 'sprout' : left > 0 ? 'bud' : left >= -LEAF_SOON_DAYS ? 'new'
       : left >= -PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen';
@@ -353,7 +354,7 @@ export function createDetailVersions(ctx, policy) {
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
       const early = versionEarly(game, code, store);
-      line.dataset.leaf = code === 'Steam' && game.delayed ? 'sprout' : leafOf(dates[0], listed, early);
+      line.dataset.leaf = leafOf(code === 'Steam' && game.delayed ? null : dates[0], early);
       const demo = code === 'Steam' ? demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')
         : code === 'PS5' ? demoLine(game.platformDemos?.PS5, 'PlayStation Store') : [];
       const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, heroDate, listed, demo, aligned);
