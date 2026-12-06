@@ -1019,35 +1019,6 @@ body.motion-on .game-description.is-pending {
   font-size: var(--text-sm);
   line-height: 1.7;
 }
-.game-version-sources {
-  margin: 12px 14px 0;
-  padding-top: 12px;
-  border-top: 1px dashed var(--sand-85);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.8;
-}
-.game-version-sources summary {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 32px;
-  color: var(--game-accent);
-  font-weight: 750;
-  cursor: pointer;
-}
-.game-version-sources ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-.game-version-sources li + li {
-  margin-top: 4px;
-}
-.game-version-sources a {
-  color: var(--game-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* Media: a dark band so screenshots and the trailer read like a screen */
 .game-media {
@@ -2427,8 +2398,7 @@ body.motion-on .art-dialog[open] {
     width: 100%;
     min-height: 44px;
   }
-  .game-versions-also,
-  .game-version-sources {
+  .game-versions-also {
     margin-left: 2px;
     margin-right: 2px;
   }

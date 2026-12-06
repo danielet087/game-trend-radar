@@ -31,7 +31,6 @@ test('calendar-only IGDB release stays a calendar day without an invented unlock
   const p = createReleasePolicy({ D:{...RadarData, nativeReleaseAudited:()=>true}, isNativeConsole:()=>true });
   assert.equal(p.unifiedIGDBRelease(row), true);
   assert.equal(p.officialReleaseClock(row), null);
-  assert.match(p.releaseDateNote(row), /僅提供年月日/);
   assert.equal(row.date, '2026-11-08');
 });
 

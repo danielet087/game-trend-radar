@@ -85,12 +85,8 @@ const versionRow = (e, code) => versionRows(e).find(row => row.dataset.platform 
 const versionCell = (row, name) => row.children.find(cell => cell.classList.contains(`game-version-${name}`));
 const languageChips = row => versionCell(row, 'languages').children[0].children.map(chip => chip.textContent);
 const shopLink = (e, code) => versionCell(versionRow(e, code), 'store').children[0];
-const sourceItems = e => e.get('gameVersionSourceList').children;
-const sourceText = e => e.get('gameVersionSourceList').textContent;
-const sourceLinks = e => e.get('gameVersionSourceList').querySelectorAll('a');
-const sourceNote = (e, prefix) => sourceItems(e).find(item => item.textContent.startsWith(prefix));
 const titleChips = e => e.get('gamePlatforms').children.map(chip => chip.textContent);
-const pageText = e => ['gameHeroLabel', 'gameHeroNote', 'gamePlatforms', 'gameVersionRows', 'gameVersionSourceList']
+const pageText = e => ['gameHeroLabel', 'gameHeroNote', 'gamePlatforms', 'gameVersionRows']
   .map(id => e.get(id).textContent).join(' ');
 
 test('Nintendo detail uses its own public source, hypes and verified native exclusive label', async () => {
@@ -121,8 +117,6 @@ test('Nintendo detail uses its own public source, hypes and verified native excl
   assert.equal(versionCell(ns2, 'platform').textContent, 'NS2 獨佔Nintendo Switch 2 版');
   assert.equal(versionCell(ns2, 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
   assert.deepEqual(languageChips(ns2), ['語言待確認']);
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 IGDB。依全球發售資料顯示；來源僅提供日期，尚未另行確認台灣上市日/);
-  assert.match(sourceText(e), /Nintendo Switch 2 版語言：尚無可確認的官方語言資料。/);
   assert.match(e.get('gameSteam').href, /^https:\/\/www\.nintendo\.com\//);
   assert.doesNotMatch(e.get('gameSteam').textContent, /Steam/);
   assert.equal(document.body.dataset.gameSource, 'nintendo');
@@ -185,7 +179,6 @@ test('existing Steam detail route retains Followers, external Steam link and num
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam']);
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五）');
-  assert.match(sourceText(e), /Steam 版發售日：來源 Steam 台灣商店。/);
   assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/632950/');
   assert.equal(e.get('gameSteam').target, '_blank');
   e.get('gameSave').listeners.click({ currentTarget: e.get('gameSave') });
@@ -212,7 +205,6 @@ test('merged Steam detail preserves its Steam date, separate hypes and Nintendo 
   assert.equal(versionRow(e, 'Steam').dataset.selected, 'true');
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五）');
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/03/19（五）日本日期・台灣待確認還有 166 天');
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 IGDB。依日本發售資料顯示；來源僅提供日期，尚未另行確認台灣上市日/);
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.equal(e.get('gameHeroCountdown').textContent, '還有 103 天');
@@ -285,7 +277,6 @@ test('optional Nintendo failure leaves the Steam profile usable without unconfir
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam']);
   assert.equal(e.get('gameVersions').hidden, false);
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
-  assert.doesNotMatch(sourceText(e), /Nintendo|IGDB/);
   assert.equal(e.get('gameHeatConsole').hidden, true);
   assert.equal(e.get('gameFollowers').textContent, '6,000');
   assert.equal(e.get('gameSteam').href, 'https://store.steampowered.com/app/632950/');
@@ -363,13 +354,10 @@ test('Steam\'s planned launch time shows in Taiwan time until launch and says it
   assert.equal(e.get('gameHeroDate').dateTime, '2027-01-14T17:00:00.000Z');
   assert.equal(e.get('gameHeroNote').textContent, '01:00（台灣時間）・Steam 預定');
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五） 01:00');
-  assert.match(sourceText(e), /Steam 版發售日：來源 Steam 台灣商店。時間是開發商在 Steam 設定的發售時間，換算成台灣時間（UTC\+8）；發售前仍可能調整。/);
-  assert.doesNotMatch(sourceText(e), /商店頁標示/);
   // The Store page's own day, one day off Taiwan's, is explained once.
   const evening = steamCatalog();
   Object.assign(evening.games[0], { release_time_utc: '2027-01-14T17:00:00Z', release_store_date: '2027-01-14' });
   const { elements: store } = await display('?appid=632950', null, evening);
-  assert.match(sourceText(store), /Steam 版發售日：來源 Steam 台灣商店。Steam 商店頁標示 2027\/01\/14（發行商公告的日期），依 Steam 發售時間換算，台灣是 2027\/01\/15。時間是開發商在 Steam 設定的發售時間/);
   // After launch the day stays, without the planned time.
   const released = { version: 3, generated_at: '2026-10-03T15:56:37Z', games: [{ appid: 632950, name: 'Steam Game',
     followers: 6000, release_start: '2026-09-20', release_time_utc: '2026-09-19T17:00:00Z' }] };
@@ -377,7 +365,6 @@ test('Steam\'s planned launch time shows in Taiwan time until launch and says it
   assert.equal(r.get('gameHeroDate').dateTime, '2026-09-20');
   assert.equal(r.get('gameHeroNote').hidden, true);
   assert.equal(versionCell(versionRow(r, 'Steam'), 'dates').textContent, '2026/09/20（日）');
-  assert.doesNotMatch(sourceText(r), /開發商在 Steam 設定/);
 });
 
 test('versions sharing a day and state share one line under the big date', async () => {
@@ -451,25 +438,16 @@ const officialRelease = (overrides = {}) => ({
   ...overrides,
 });
 
-test('official Taiwan dates show their official source and regional correction in the detail page', async () => {
+test('official Taiwan dates show as 台灣官方 in the title card and their version row', async () => {
   const { elements: e } = await display('?igdb=366896&date=2027-01-16', sample({ releases: [officialRelease()] }));
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.16');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
   // A verified Taiwan announcement needs no caveat in the title card.
   assert.equal(e.get('gameHeroNote').hidden, true);
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣官方');
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 Nintendo 台灣。已確認台灣上市日（Asia\/Taipei）；日期依台灣官方公告。/);
-  assert.match(sourceText(e), /原始 IGDB 日期為 2027\/01\/15，已依台灣官方日期修正/);
-  assert.doesNotMatch(sourceText(e), /尚未另行確認|08:00|IGDB 平台發售資料/);
-  const [source] = sourceLinks(e);
-  assert.equal(source.tagName, 'a');
-  assert.equal(source.textContent, 'Nintendo 台灣');
-  assert.equal(source.href, 'https://www.nintendo.com/tw/schedule/');
-  assert.equal(source.rel, 'noopener noreferrer');
-  assert.equal(source.target, '_blank');
 });
 
-test('Hong Kong official Nintendo dates show their real region and source without claiming Taiwan confirmation', async () => {
+test('Hong Kong official Nintendo dates show their real region without claiming Taiwan confirmation', async () => {
   const hk = officialRelease({ date: '2027-01-16', region: 'hong_kong', source_timestamp: 1799971200,
     date_basis: 'hong_kong_official_calendar_day', timezone_status: 'hong_kong_official_date',
     taiwan_release_confirmed: false, official_source_url: 'https://www.nintendo.com/hk/schedule',
@@ -479,23 +457,16 @@ test('Hong Kong official Nintendo dates show their real region and source withou
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・香港官方日期');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）香港官方');
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 Nintendo 香港。已確認香港官方發售日（UTC\+8，與台灣同時區）。/);
-  assert.match(sourceText(e), /官方僅提供日期，未另行推算解鎖時間/);
   assert.doesNotMatch(pageText(e), /已確認台灣上市日|台灣官方|08:00/);
-  const [source] = sourceLinks(e);
-  assert.equal(source.tagName, 'a');
-  assert.equal(source.textContent, 'Nintendo 香港');
-  assert.equal(source.href, hk.official_source_url);
   const { elements: timed } = await display('?igdb=366896', sample({ releases: [{ ...hk,
     official_release_time_utc: '2027-01-15T18:00:00Z' }] }));
   assert.equal(timed.get('gameHeroDate').textContent, '2027.01.16');
   assert.equal(timed.get('gameHeroDate').dateTime, '2027-01-15T18:00:00.000Z');
   assert.equal(timed.get('gameHeroNote').textContent, '02:00（台灣時間）・台灣上市日待確認');
   assert.equal(versionCell(versionRow(timed, 'NS2'), 'dates').textContent, '2027/01/16（六） 02:00香港官方');
-  assert.match(sourceText(timed), /已確認香港官方發售日.*台灣時間 2027\/01\/16 02:00（UTC\+8），依官方發售時間換算/);
 });
 
-test('Nintendo Japan days show Japan as their source, keep Taiwan pending and add no clock', async () => {
+test('Nintendo Japan days show as Japan official, keep Taiwan pending and add no clock', async () => {
   const jp = officialRelease({ date: '2027-01-14', region: 'japan', source_date: '2027-01-15', source_timestamp: 1799971200,
     timestamp_taipei_date: '2027-01-15', date_basis: 'japan_official_calendar_day', timezone_status: 'japan_official_date',
     taiwan_release_confirmed: false, official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770',
@@ -506,16 +477,10 @@ test('Nintendo Japan days show Japan as their source, keep Taiwan pending and ad
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・日本官方日期');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/14（四）日本官方・台灣待確認');
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 Nintendo 日本 eShop。依任天堂日本公布的發售日（日本的日期）顯示；台灣官方上市日尚未確認，公布後會改用台灣日期。/);
-  assert.match(sourceText(e), /原始 IGDB 日期為 2027\/01\/15，已依日本官方日期修正。/);
   assert.doesNotMatch(pageText(e), /已確認台灣上市日|23:00|00:00/);
-  const [source] = sourceLinks(e);
-  assert.equal(source.tagName, 'a');
-  assert.equal(source.textContent, 'Nintendo 日本 eShop');
-  assert.equal(source.href, jp.official_source_url);
 });
 
-test('audited IGDB dates show unconfirmed Taiwan provenance without inventing an unlock time', async () => {
+test('audited IGDB dates say Taiwan is unconfirmed without inventing an unlock time', async () => {
   const release = { date: '2027-01-15', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB',
     source_date: '2027-01-15', source_timestamp: 1800057600, source_region: 'worldwide',
     time_zone: 'Asia/Taipei', timestamp_taipei_date: '2027-01-15', timezone_status: 'same_calendar_day', taiwan_release_confirmed: false };
@@ -524,8 +489,6 @@ test('audited IGDB dates show unconfirmed Taiwan provenance without inventing an
   assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
-  assert.match(sourceText(e), /來源僅提供日期，尚未另行確認台灣上市日，無法推算台灣解鎖時間/);
-  assert.doesNotMatch(sourceText(e), /日期已核對台灣時區/);
   assert.doesNotMatch(pageText(e), /08:00|已確認台灣上市日/);
 });
 
@@ -551,9 +514,6 @@ test('all console versions display unified IGDB Taipei days without synthetic un
     assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
     assert.deepEqual(versionDates(e), [[platform, '2027-01-16']]);
     assert.equal(versionCell(versionRow(e, platform), 'dates').textContent, '2027/01/16（六）全球日期・台灣待確認');
-    assert.match(sourceText(e), /發售日：來源 IGDB 平台發售資料。依 IGDB 全球發售資料換算為台灣時區（Asia\/Taipei／UTC\+8）的日期。/);
-    assert.match(sourceText(e), /原始 IGDB 日期為 2027\/01\/15，換算後為 2027\/01\/16/);
-    assert.match(sourceText(e), /不視為實際解鎖時間/);
     assert.doesNotMatch(e.get('gameHeroDate').textContent + e.get('gameHeroNote').textContent +
       e.get('gameVersionRows').textContent, /02:00|08:00|00:00/);
     assert.doesNotMatch(e.get('gameHeroLabel').textContent, /官方|待確認|台灣時間/);
@@ -569,8 +529,6 @@ test('date-only IGDB rows clearly retain calendar precision without a synthetic 
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・全球日期（IGDB）');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
-  assert.match(sourceText(e), /依 IGDB 全球發售日期顯示。來源僅提供年月日，未提供可換算的時刻/);
-  assert.doesNotMatch(sourceText(e), /換算為台灣時區|08:00|00:00/);
 });
 
 test('unified console days remain separate from Steam dates and route to one merged profile', async () => {
@@ -592,38 +550,32 @@ test('unified console days remain separate from Steam dates and route to one mer
   }
 });
 
-test('official release evidence sanitizes its source link before claiming Taiwan confirmation', async () => {
+test('official release evidence with an unsafe link does not claim Taiwan confirmation', async () => {
   const { elements: e } = await display('?igdb=366896', sample({
     releases: [officialRelease({ official_source_url: 'javascript:alert(1)' })],
   }));
-  assert.match(sourceText(e), /尚未另行確認台灣上市日/);
   assert.doesNotMatch(pageText(e), /已確認台灣上市日/);
   assert.doesNotMatch(e.get('gameVersionRows').textContent, /台灣官方/);
-  assert.equal(sourceLinks(e).length, 0);
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣日期待確認');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣日期待確認');
   assert.equal(e.get('gameHeroNote').hidden, true);
 });
 
-test('Konami official Nintendo release evidence keeps its confirmed Taiwan source', async () => {
+test('Konami official Nintendo release evidence keeps its confirmed Taiwan date', async () => {
   const sourceURL = 'https://www.konami.com/games/castlevania/belmonts_curse/tc/';
   const { elements: e } = await display('?igdb=366896', sample({ releases: [officialRelease({
     official_source_url: sourceURL, official_source_name: 'KONAMI 亞洲',
   })] }));
-  assert.match(sourceText(e), /Nintendo Switch 2 版發售日：來源 KONAMI 亞洲。已確認台灣上市日/);
-  assert.doesNotMatch(sourceText(e), /尚未另行確認|IGDB 平台發售資料/);
-  assert.equal(sourceLinks(e)[0].href, sourceURL);
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣官方');
 });
 
-test('merged profiles retain official Nintendo dates and source separately from the Steam date', async () => {
+test('merged profiles keep official Nintendo dates separately from the Steam date', async () => {
   const nintendo = crossPlatformSample();
   nintendo.games[0].releases = [officialRelease()];
   const { elements: e } = await display('?appid=632950', nintendo, steamCatalog());
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15'], ['NS2', '2027-01-16']]);
   assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣官方還有 104 天');
-  assert.match(sourceText(e), /Steam 版發售日：來源 Steam 台灣商店。.*Nintendo Switch 2 版發售日：來源 Nintendo 台灣。已確認台灣上市日/);
   nintendo.games[0].releases = [
     { date: '2027-01-15', platform: 'NS2', precision: 'day', region: 'japan', source: 'IGDB' },
     officialRelease({ date: '2027-01-15' }),
@@ -633,8 +585,6 @@ test('merged profiles retain official Nintendo dates and source separately from 
   // The verified Taiwan date replaces the unconfirmed IGDB date of the same version.
   assert.equal(versionCell(versionRow(same, 'NS2'), 'dates').textContent, '2027/01/15（五）台灣官方');
   assert.equal(same.get('gameHeroNote').textContent, '兩個平台同一天');
-  assert.equal(sourceItems(same).filter(item => item.textContent.startsWith('Nintendo Switch 2 版發售日')).length, 1);
-  assert.doesNotMatch(sourceText(same), /日本/);
   const { elements: native } = await display('?igdb=366896', nintendo);
   assert.deepEqual(versionDates(native), [['NS2', '2027-01-15']]);
   assert.equal(native.get('gameHeroLabel').textContent, '預定發售・台灣時間');
@@ -661,10 +611,6 @@ test('merged language detail shows Steam and NS2 support separately, including c
   // The cell names Chinese and English only; the list is in 資料來源與說明.
   assert.equal(ns2.children.length, 1);
   assert.doesNotMatch(ns2.textContent, /繁中|種語言/);
-  assert.match(sourceText(e), /Steam 版語言：Steam 商店標示同時支援繁中與簡中/);
-  assert.match(sourceText(e), /Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
-  assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 台灣').href, 'https://www.nintendo.com/tw/games/switch2/example/');
-  assert.match(sourceText(e), /各平台、地區版本的語言分開確認；中文名稱不代表遊戲支援中文。/);
 });
 
 // 2026-12-05, the owner: a Switch version's 遊玩方式 follows its Nintendo Japan eShop
@@ -680,14 +626,10 @@ test('a store-listed play mode names its store and counts; the language column i
   // IGDB lists a single-player mode too (2026-12-06: 「單人、多人」).
   assert.equal(versionCell(ns2, 'modes').textContent, '單人、多人');
   assert.equal(versionCell(ns2, 'languages').dataset.label, '語言');
-  assert.equal(sourceNote(e, 'Nintendo Switch 2 版遊玩方式：').textContent,
-    'Nintendo Switch 2 版遊玩方式：來源 Nintendo 日本 eShop 的商品頁（本機 1 人、線上最多 4 人）。');
-  assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 日本 eShop 的商品頁').href, japan);
   // Without the store's counts: IGDB's single player, named as IGDB's.
   delete payload.games[0].platform_play_modes;
   const { elements: igdb } = await display('?appid=632950', payload, steamCatalog());
   assert.equal(versionCell(versionRow(igdb, 'NS2'), 'modes').textContent, '單人');
-  assert.equal(sourceNote(igdb, 'Nintendo Switch 2 版遊玩方式：').textContent, 'Nintendo Switch 2 版遊玩方式：來源 IGDB 遊戲模式。');
 });
 
 test('partial generic Chinese never invents a script or unsupported language claim', async () => {
@@ -697,9 +639,7 @@ test('partial generic Chinese never invents a script or unsupported language cla
   const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
   assert.deepEqual(versionDates(e), [['NS2', '2027-01-15']]);
   assert.deepEqual(languageChips(versionRow(e, 'NS2')), ['中文（繁簡待確認）']);
-  assert.match(sourceText(e), /Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。已公布語言：中文。官方僅標示中文，尚未區分繁體／簡體字體。/);
   assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /繁中|簡中|無中文/);
-  assert.doesNotMatch(sourceText(e), /未列繁體|未列簡體|繁中|簡中/);
 });
 
 test('a version names Chinese and English only and calls any other list 其他語言', async () => {
@@ -724,7 +664,6 @@ test('a version names Chinese and English only and calls any other list 其他�
   catalog.games[0].language_support = { tchinese: false, schinese: false, english: false, other_languages: ['日文'] };
   const { elements: steam } = await display('?appid=632950', null, catalog);
   assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['其他語言']);
-  assert.match(sourceText(steam), /Steam 版語言：Steam 商店未標示支援繁中、簡中或英文/);
 });
 
 // 2026-12-06, the owner (SOMBRAS): no Chinese but English is 「英文」, from a complete or a partial list.
@@ -742,10 +681,9 @@ test('a version without Chinese but with English says 英文 whether its list is
   catalog.games[0].language_support = { tchinese: false, schinese: false, english: true };
   const { elements: steam } = await display('?appid=632950', null, catalog);
   assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['英文']);
-  assert.match(sourceText(steam), /Steam 版語言：Steam 商店未標示支援繁中或簡中，但有支援英文。/);
 });
 
-test('separate NS and NS2 versions retain platform-specific official language sources', async () => {
+test('separate NS and NS2 versions keep their own dates and regions', async () => {
   const payload = sample({ platforms: [{ id: 130, code: 'NS' }, { id: 508, code: 'NS2' }],
     releases: [{ platform: 'NS', date: '2027-01-15', precision: 'day', source: 'IGDB' },
       { platform: 'NS2', date: '2027-01-15', precision: 'day', source: 'IGDB' }],
@@ -753,23 +691,16 @@ test('separate NS and NS2 versions retain platform-specific official language so
       source_url: 'https://www.nintendo.com/us/store/products/example/' }), NS2: languageSupport() } });
   const { elements: e } = await display('?igdb=366896', payload);
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-01-15']]);
-  assert.match(sourceNote(e, 'Nintendo Switch 版語言：').textContent, /北美版本，來源 Nintendo 北美（10\/04 確認）。.*台灣販售版本的語言是否相同仍待確認/);
-  assert.match(sourceNote(e, 'Nintendo Switch 2 版語言：').textContent, /台灣版本，來源 Nintendo 台灣/);
-  assert.doesNotMatch(sourceNote(e, 'Nintendo Switch 2 版語言：').textContent, /台灣販售版本.*待確認/);
-  assert.equal(sourceLinks(e).find(link => link.textContent === 'Nintendo 北美').href, 'https://www.nintendo.com/us/store/products/example/');
   // IGDB rows that name no region say so instead of inventing one.
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・地區未確認的日期（IGDB）');
   assert.equal(e.get('gameHeroNote').textContent, '兩個平台同一天・台灣上市日待確認');
   assert.equal(versionCell(versionRow(e, 'NS'), 'dates').textContent, '2027/01/15（五）地區未確認・台灣待確認');
-  assert.match(sourceText(e), /Nintendo Switch 版、Nintendo Switch 2 版發售日：來源 IGDB。來源未標示發售地區；/);
 });
 
-test('pure Steam detail keeps only the Steam version and its language source', async () => {
+test('pure Steam detail keeps only the Steam version', async () => {
   const { elements: e } = await display('?appid=632950', null, steamCatalog());
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15']]);
   assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['語言待確認']);
-  assert.match(sourceText(e), /Steam 版語言：Steam 尚未提供足以確認的語言資訊/);
-  assert.doesNotMatch(sourceText(e), /Nintendo|PlayStation|各平台、地區版本的語言分開確認/);
   assert.equal(e.get('gameVersionsAlso').hidden, true);
 });
 
@@ -780,7 +711,7 @@ function edition(fields = {}) {
     checked_at: '2026-10-04T08:00:00Z', ...fields };
 }
 
-test('every merged game entry point keeps the game title and shows the edition, official title and regional source in its version', async () => {
+test('every merged game entry point keeps the game title and shows the edition and official title in its version', async () => {
   const payload = crossPlatformSample();
   payload.games[0].platform_editions = { NS2: edition() };
   const catalog = steamCatalog();
@@ -803,14 +734,6 @@ test('every merged game entry point keeps the game title and shows the edition, 
     assert.doesNotMatch(versionRow(e, 'Steam').textContent, /Re Mind|原版|本體/);
     assert.equal(versionCell(versionRow(e, 'NS2'), 'platform').textContent,
       'NS2Nintendo Switch 2 版本體＋Re Mind DLC商店名稱：KINGDOM HEARTS III + Re Mind');
-    const note = sourceNote(e, 'Nintendo Switch 2 版販售版本：');
-    assert.match(note.textContent, /官方商品名稱「KINGDOM HEARTS III \+ Re Mind」，香港版本，來源 Nintendo 官方商品頁。此平台發售的是包含本體與追加內容的版本。.*台灣販售版本是否相同仍待確認/);
-    const link = note.children[0];
-    assert.equal(link.href, 'https://ec.nintendo.com/HK/zh/titles/70010000117242');
-    assert.equal(link.rel, 'noopener noreferrer');
-    assert.equal(link.target, '_blank');
-    for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
-      assert.doesNotMatch(item.textContent, /Re Mind|官方商品名稱/);
   }
 });
 
@@ -830,15 +753,11 @@ test('Nintendo-only expansion and Deluxe releases keep their own confirmed editi
     assert.equal(versionCell(versionRow(e, 'NS2'), 'platform').textContent,
       `NS2 獨佔Nintendo Switch 2 版${version.label}商店名稱：${version.title}`);
     assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球日期・台灣待確認');
-    const note = sourceNote(e, 'Nintendo Switch 2 版販售版本：').textContent;
-    assert.ok(note.includes(`官方商品名稱「${version.title}」，澳洲版本，來源 Nintendo 官方商品頁。`));
-    assert.ok(note.includes(version.type === 'deluxe' ? '此平台發售的是上述 Deluxe 版本。' : '此平台發售的是包含本體與追加內容的版本。'));
-    assert.match(note, /發售日期對應上述版本與內容組合。版本內容依此地區商品頁確認；台灣販售版本是否相同仍待確認。/);
-    assert.doesNotMatch(e.get('gameVersionRows').textContent + sourceText(e), /Steam|重製|高畫質|原版/);
+    assert.doesNotMatch(e.get('gameVersionRows').textContent, /Steam|重製|高畫質|原版/);
   }
 });
 
-test('a NS2 content bundle does not become a label on an ordinary NS release or its language source', async () => {
+test('a NS2 content bundle does not become a label on an ordinary NS release', async () => {
   const payload = sample({ platforms: [{ id: 130, code: 'NS' }, { id: 508, code: 'NS2' }],
     known_platforms: [{ id: 130, code: 'NS' }, { id: 508, code: 'NS2' }], exclusivity: { status: 'multi_platform' },
     releases: [{ platform: 'NS', date: '2027-01-15', precision: 'day', source: 'IGDB' },
@@ -850,10 +769,6 @@ test('a NS2 content bundle does not become a label on an ordinary NS release or 
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-03-19']]);
   assert.doesNotMatch(versionRow(e, 'NS').textContent, /本體|Re Mind|DLC/);
   assert.match(versionCell(versionRow(e, 'NS2'), 'platform').textContent, /本體＋Re Mind DLC/);
-  assert.deepEqual(sourceItems(e).filter(item => item.textContent.includes('販售版本：'))
-    .map(item => item.textContent.split('販售版本：')[0]), ['Nintendo Switch 2 版']);
-  for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
-    assert.doesNotMatch(item.textContent, /本體|Re Mind|DLC/);
 });
 
 test('missing or unverified edition records never produce an edition or base-version claim', async () => {
@@ -861,7 +776,7 @@ test('missing or unverified edition records never produce an edition or base-ver
     edition({ type: 'remaster' }), edition({ checked_at: '2026-10-04T08:00:00' })]) {
     const { elements: e } = await display('?igdb=366896', sample({ platform_editions: { NS2: entry } }));
     assert.doesNotMatch(e.get('gamePlatforms').textContent, /本體|Re Mind|原版|重製/);
-    assert.doesNotMatch(e.get('gameVersionRows').textContent + sourceText(e), /官方商品名稱|商店名稱|販售版本|本體|Re Mind|原版|重製/);
+    assert.doesNotMatch(e.get('gameVersionRows').textContent, /官方商品名稱|商店名稱|販售版本|本體|Re Mind|原版|重製/);
     assert.equal(e.get('gameTitle').textContent, "Fire Emblem: Fortune's Weave");
   }
 });
@@ -909,7 +824,6 @@ test('PS5 native detail uses its PlayStation shop and confirmed Taiwan release w
   assert.deepEqual(versionDates(e), [['PS5', '2027-01-16']]);
   assert.deepEqual(titleChips(e), ['即將上市', 'PS5']);
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '2027/01/16（六） 00:00台灣官方');
-  assert.match(sourceText(e), /PlayStation 5 版發售日：來源 PlayStation 台灣。已確認台灣上市日/);
   assert.equal(e.get('gameSteam').href, ps5StoreURL);
   assert.equal(e.get('gameSteam').textContent, '前往 PlayStation 商店↗');
   assert.equal(e.get('gameSteamMobile').textContent, 'PlayStation 商店 ↗');
@@ -917,7 +831,6 @@ test('PS5 native detail uses its PlayStation shop and confirmed Taiwan release w
   assert.equal(shopLink(e, 'PS5').textContent, 'PlayStation 商店 ↗');
   assert.equal(shopLink(e, 'PS5').href, ps5StoreURL);
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
   assert.doesNotMatch(e.get('gameFootnote').textContent + pageText(e), /任天堂|Nintendo/);
   assert.equal(document.body.dataset.gameSource, 'nintendo');
   e.get('gameSave').listeners.click({ currentTarget: e.get('gameSave') });
@@ -940,7 +853,6 @@ test('Sony official release instant crosses midnight into the next Taiwan calend
   assert.equal(e.get('gameHeroCountdown').textContent, '還有 10 天');
   assert.equal(e.get('gameHeroNote').textContent, '02:00（台灣時間）');
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '2026/10/14（三） 02:00台灣官方');
-  assert.match(sourceText(e), /台灣時間 2026\/10\/14 02:00（UTC\+8），依官方發售時間換算。官方原始時間：2026-10-13 18:00 UTC/);
 });
 
 test('merged Steam and PS5 detail keeps both versions and official shops with independent language support', async () => {
@@ -965,8 +877,6 @@ test('merged Steam and PS5 detail keeps both versions and official shops with in
     assert.equal(e.get('gameVersionsAlso').hidden, true);
     assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['繁中', '簡中']);
     assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['簡中']);
-    assert.match(sourceText(e), /PlayStation 5 版語言：台灣版本，來源 PlayStation 台灣（10\/04 確認）。已公布語言：簡體中文、英文。官方完整語言列表未列繁體中文。/);
-    assert.doesNotMatch(sourceText(e), /Nintendo/);
   }
 });
 
@@ -977,7 +887,6 @@ test('unconfirmed PS5 language stays unknown even when Steam supports Chinese', 
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.deepEqual(languageChips(versionRow(e, 'Steam')), ['繁中', '簡中']);
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
 });
 
 test('PS5 evidence rejects lookalike hosts, foreign Taiwan claims and mismatched language product identity', async () => {
@@ -994,14 +903,12 @@ test('PS5 evidence rejects lookalike hosts, foreign Taiwan claims and mismatched
     assert.equal(e.get('gameTitle').textContent, '');
     assert.equal(e.get('gameSteam').href, undefined);
     assert.equal(versionRows(e).length, 0);
-    assert.doesNotMatch(sourceText(e), /已確認台灣上市日/);
     assert.match(e.get('detailStatusTitle').textContent, /不在公開清單/);
   }
   const { elements: e } = await display('?igdb=366896', ps5Sample({
     platform_language_support: { PS5: ps5LanguageSupport({ product_id: '10008888' }) },
   }));
   assert.deepEqual(languageChips(versionRow(e, 'PS5')), ['語言待確認']);
-  assert.match(sourceText(e), /PlayStation 5 版語言：尚無可確認的官方語言資料。/);
 });
 
 test('PS5 Deluxe edition title and product evidence stay distinct from the Steam base version', async () => {
@@ -1018,11 +925,6 @@ test('PS5 Deluxe edition title and product evidence stay distinct from the Steam
     assert.equal(versionCell(versionRow(e, 'PS5'), 'platform').textContent,
       'PS5PlayStation 5 版Deluxe 版商店名稱：PS5 Future Game Deluxe Edition');
     assert.doesNotMatch(versionRow(e, 'Steam').textContent, /Deluxe/);
-    const note = sourceNote(e, 'PlayStation 5 版販售版本：');
-    assert.match(note.textContent, /官方商品名稱「PS5 Future Game Deluxe Edition」，台灣版本，來源 PlayStation 官方商品頁。此平台發售的是上述 Deluxe 版本。.*版本內容依台灣官方商品頁確認。/);
-    assert.equal(note.children[0].href, source_url);
-    for (const item of sourceItems(e).filter(item => item.textContent.includes('語言：')))
-      assert.doesNotMatch(item.textContent, /Deluxe|DLC/);
   }
 });
 
@@ -1038,7 +940,7 @@ test('NS detail admitted by IGDB PopScore shows its rank instead of a hypes coun
   assert.doesNotMatch(e.get('gameFootnote').textContent, /hypes/);
 });
 
-test('one source note covers every version it applies to, so the same sentence never repeats', async () => {
+test('versions sharing a day and languages each show them in their own row, with one shop button', async () => {
   const support = languageSupport();
   const payload = sample({ platforms: [{ id: 130, code: 'NS' }, { id: 508, code: 'NS2' }],
     known_platforms: [{ id: 130, code: 'NS' }, { id: 508, code: 'NS2' }], exclusivity: { status: 'multi_platform' },
@@ -1046,13 +948,6 @@ test('one source note covers every version it applies to, so the same sentence n
       { platform: 'NS2', date: '2027-01-15', precision: 'day', region: 'worldwide', source: 'IGDB' }],
     platform_language_support: { NS: support, NS2: support } });
   const { elements: e } = await display('?igdb=366896', payload);
-  const notes = sourceItems(e).map(item => item.textContent);
-  assert.deepEqual(notes.filter(text => text.includes('發售日：')).map(text => text.split('：')[0]),
-    ['Nintendo Switch 版、Nintendo Switch 2 版發售日']);
-  assert.match(notes.find(text => text.includes('語言：')), /^Nintendo Switch 版、Nintendo Switch 2 版語言：台灣版本，來源 Nintendo 台灣（10\/04 確認）。/);
-  assert.equal(notes.filter(text => text.includes('語言：')).length, 1);
-  assert.equal(sourceLinks(e).filter(link => link.textContent === 'Nintendo 台灣').length, 1);
-  assert.equal(notes.filter(text => text.startsWith('各平台、地區版本的語言分開確認')).length, 1);
   // Each row still shows its own date and languages.
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-01-15']]);
   assert.deepEqual(languageChips(versionRow(e, 'NS')), ['簡中']);
@@ -1091,6 +986,19 @@ test('platforms the radar does not track are named once and outlined, and the St
   const { elements: merged } = await display('?appid=632950', crossPlatformSample(), steamCatalog());
   assert.deepEqual(titleChips(merged), ['即將上市', 'Steam', 'NS2']);
   assert.equal(merged.get('gameVersionsAlso').hidden, true);
+});
+
+test('PS4 is never named; other platforms the radar does not track still are, and the page lists no sources', async () => {
+  // 2026-12-06, the owner: 「PS4 不額外追蹤 相關字樣標籤都拿掉」 (Xbox stays), 「刪除 資料來源與說明 區塊」.
+  const known = ids => ids.map(id => ({ id, name: { 48: 'PlayStation 4', 49: 'Xbox One', 508: 'Nintendo Switch 2' }[id] }));
+  const { elements: both } = await display('?igdb=366896', sample({ known_platforms: known([48, 49, 508]), exclusivity: { status: 'multi_platform' } }));
+  assert.deepEqual(titleChips(both), ['即將上市', 'NS2', 'Xbox']);
+  assert.equal(both.get('gameVersionsAlso').textContent, '也在 Xbox 推出；本站沒有追蹤這個平台的日期與語言。');
+  const { elements: ps4 } = await display('?igdb=366896', sample({ known_platforms: known([48, 508]), exclusivity: { status: 'multi_platform' } }));
+  assert.ok(!titleChips(ps4).some(chip => chip.includes('PS4')));
+  assert.equal(ps4.get('gameVersionsAlso').hidden, true);
+  assert.equal(ps4.get('gameVersionSourceList'), undefined);
+  assert.equal(ps4.get('gameVersionSources'), undefined);
 });
 
 test('a released game says so in the title card and never calls its date overdue', async () => {
@@ -1227,7 +1135,7 @@ const eshopURL = 'https://ec.nintendo.com/HK/zh/titles/70010000105918';
 const consolePrice = (overrides = {}) => ({ currency: 'HKD', free: false, final_cents: 18700, status: 'onsale',
   source: '任天堂 eShop 香港', source_url: eshopURL, checked_at: '2026-10-03T00:30:00Z', ...overrides });
 
-test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ sale in two lines, its check time in the sources', async () => {
+test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ sale in two lines', async () => {
   const payload = sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({
     original_cents: 37400, discount_pct: 50, discount_ends_at: '2026-10-10T15:59:59Z' }) } });
   const { elements: e } = await display('?igdb=366896', payload);
@@ -1245,7 +1153,6 @@ test('a Switch 2 version opens the Hong Kong eShop and shows its HK$ sale in two
   assert.deepEqual(regular.children.map(part => [part.tagName.toLowerCase(), part.className, part.textContent]), [
     ['span', 'sr-only', '原價 '], ['s', '', 'HK$ 374'], ['span', 'game-version-keep', '特價到 10/10 23:59']]);
   assert.equal(store.children.length, 3);  // No 「確認」 line: the sources say where and when.
-  assert.equal(sourceNote(e, 'Nintendo Switch 2 版價格').textContent, 'Nintendo Switch 2 版價格：任天堂 eShop 香港，10/3 08:30 確認。');
 });
 
 test('a Switch product not on sale yet shows its listed price alone', async () => {
@@ -1273,14 +1180,11 @@ test('prices show for every version together until 30 days after the latest vers
   // The Switch 2 version is coming: the 2023 Switch version's price shows again beside it.
   let { elements: e } = await display('?igdb=366896', both('2027-01-15', old));
   assert.deepEqual(prices(e), ['HK$ 298', 'HK$ 187']);
-  assert.equal(sourceNote(e, 'Nintendo Switch 版、Nintendo Switch 2 版價格').textContent,
-    'Nintendo Switch 版、Nintendo Switch 2 版價格：任天堂 eShop 香港，10/3 08:30 確認。');
   // Out 9/4: the last day is 10/4 (today); out 9/3: no price on either, nor its source.
   ({ elements: e } = await display('?igdb=366896', both('2026-09-04', old)));
   assert.deepEqual(prices(e), ['HK$ 298', 'HK$ 187']);
   ({ elements: e } = await display('?igdb=366896', both('2026-09-03', old)));
   assert.deepEqual(prices(e), [null, null]);
-  assert.ok(!sourceText(e).includes('價格'));
 });
 
 test('a pre-order price says so, and a price that does not hold up is not shown', async () => {
@@ -1304,5 +1208,4 @@ test('a PS5 version shows its Taiwan PlayStation Store price in NT$', async () =
   const store = versionCell(versionRow(e, 'PS5'), 'store');
   assert.equal(store.children.find(child => child.className === 'game-version-price').textContent, 'NT$ 1,790');
   assert.equal(store.children.at(-1).className, 'game-version-price');
-  assert.equal(sourceNote(e, 'PlayStation 5 版價格').textContent, 'PlayStation 5 版價格：PlayStation Store 台灣，10/4 21:00 確認。');
 });

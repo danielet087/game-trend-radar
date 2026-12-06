@@ -1,5 +1,5 @@
 // Known platforms, completeness evidence and platform badge presentation.
-import { nativePlatformIDs, cardPlatformNames } from './constants.mjs';
+import { nativePlatformIDs, cardPlatformNames, hiddenPlatformIDs } from './constants.mjs';
 
 export function normalizeKnownPlatforms(rows) {
   const records = new Map();
@@ -28,7 +28,7 @@ export function knownPlatformCompleteness(raw) {
 // platforms and the native versions this site tracks.
 function platformEvidence(game) {
   const native = (game?.platforms || []).filter(platform => Object.hasOwn(nativePlatformIDs, platform));
-  const known = normalizeKnownPlatforms(game?.knownPlatforms);
+  const known = normalizeKnownPlatforms(game?.knownPlatforms).filter(row => !hiddenPlatformIDs.has(row.id));
   const ids = new Set(known.map(row => row.id));
   const nativeListed = native.every(platform => ids.has(nativePlatformIDs[platform]));
   for (const platform of native) ids.add(nativePlatformIDs[platform]);
@@ -48,7 +48,7 @@ function platformEvidence(game) {
     (!steam || known.some(row => cardPlatformNames[row.id]?.type === "pc"));
   const names = [];
   if (steam) names.push("PC（Steam）");
-  for (const id of [6, 14, 3, 48, 167, 49, 169, 130, 508, 39, 34])
+  for (const id of [6, 14, 3, 167, 49, 169, 130, 508, 39, 34])
     if (ids.has(id) && !(steam && id === 6)) names.push(cardPlatformNames[id].label);
   for (const platform of known)
     if (!cardPlatformNames[platform.id] && platform.name) names.push(`${platform.name}（類型待確認）`);
@@ -77,13 +77,13 @@ export function cardPlatformBadge(game) {
 }
 
 // Short platform names for chips, in display order, with their color family.
-const chipCodes = { 6: "PC", 14: "PC", 3: "PC", 508: "NS2", 130: "NS", 167: "PS5", 48: "PS4", 169: "Xbox", 49: "Xbox", 39: "手機", 34: "手機" };
-export const platformChipOrder = Object.freeze(["Steam", "PC", "NS2", "NS", "PS5", "PS4", "Xbox", "手機"]);
+const chipCodes = { 6: "PC", 14: "PC", 3: "PC", 508: "NS2", 130: "NS", 167: "PS5", 169: "Xbox", 49: "Xbox", 39: "手機", 34: "手機" };
+export const platformChipOrder = Object.freeze(["Steam", "PC", "NS2", "NS", "PS5", "Xbox", "手機"]);
 export const platformFullNames = Object.freeze({ Steam: "Steam", PC: "PC", NS2: "Nintendo Switch 2", NS: "Nintendo Switch",
-  PS5: "PlayStation 5", PS4: "PlayStation 4", Xbox: "Xbox", 手機: "手機" });
+  PS5: "PlayStation 5", Xbox: "Xbox", 手機: "手機" });
 export function platformFamily(code) {
   return code === "Steam" ? "steam" : code === "NS2" || code === "NS" ? "nintendo"
-    : code === "PS5" || code === "PS4" ? "playstation" : code === "Xbox" ? "xbox" : "other";
+    : code === "PS5" ? "playstation" : code === "Xbox" ? "xbox" : "other";
 }
 
 /** Every platform the game is known on today, as named chips. A game first seen

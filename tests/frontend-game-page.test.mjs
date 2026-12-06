@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { steamMedia } from '../src/features/detail/media.js';
 import { newsItems, chartModel, followerChanges, prelaunchText, weekday } from '../src/features/detail/radar.js';
 import { highlightTags, playModes } from '../src/features/detail/overview.js';
-import { advanceAccessText, deckText, money, priceText, ratingText, saleParts, steamReleaseAt, storeFacts, taipeiTime } from '../src/features/detail/store.js';
+import { advanceAccessParts, deckText, money, priceText, ratingText, saleParts, steamReleaseAt, storeFacts, taipeiTime } from '../src/features/detail/store.js';
 import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/site-data/${name}`, import.meta.url), 'utf8'));
@@ -178,6 +178,7 @@ test('Steam Advance Access says how many days early, from when, and in the past 
   assert.equal(steamReleaseAt({ releases: [{ platform: 'NS2', date: '2026-12-05' }] }), null);
   const at = value => Date.parse(value);
   // The day first, like the release day (2026-12-06); open or not yet, the same words; nothing once out.
+  const advanceAccessText = (...args) => { const parts = advanceAccessParts(...args); return parts ? `${parts.when} 豪華版 ${parts.lead}` : ''; };
   assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-11-25T00:00:00Z')), '2026/12/02（三） 01:00 豪華版 提前 3 天開放');
   assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-02T00:00:00Z')), '2026/12/02（三） 01:00 豪華版 提前 3 天開放');
   assert.equal(advanceAccessText(store.advanceAccess, release, at('2026-12-05T00:00:00Z')), '');

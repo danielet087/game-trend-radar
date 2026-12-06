@@ -137,7 +137,7 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(facts['開發商'], 'EmilJoes Games');
   // Platforms and the price belong to 平台版本, not the info card.
   assert.ok(!('平台' in facts) && !('售價' in facts));
-  // The Steam row carries the Taiwan price in two lines; when Steam confirmed it is in the sources.
+  // The Steam row carries the Taiwan price in two lines (no 「確認」 line, and no sources list: 2026-12-06).
   assert.ok(requests.includes('store_facts'));
   const steam = e.get('gameVersionRows').children.find(row => row.dataset.platform === 'Steam');
   const store = steam.children.find(cell => cell.classList.contains('game-version-store'));
@@ -148,8 +148,7 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(regular.textContent, '原價 NT$ 561・特價到 12/1 02:00');
   assert.equal(regular.children.at(-1).className, 'game-version-keep');
   assert.equal(store.children.length, 3);
-  const sources = e.get('gameVersionSourceList').children.map(item => item.textContent);
-  assert.ok(sources.includes('Steam 版價格：Steam 台灣商店，11/18 19:30 確認。'));
+  assert.equal(e.get('gameVersionSourceList'), undefined);
   // Rating and Steam Deck stay game facts.
   assert.equal(facts['分級'], '輔15級（暴力、不當言語）');
   assert.equal(facts['Steam Deck'], '已驗證');

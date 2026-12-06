@@ -1,15 +1,16 @@
 // 平台版本: one row per tracked platform (a table on wide screens, cards on
 // phones). Every platform-specific fact is said here once — date, Chinese,
-// play modes, edition, store and the store's price — and all provenance goes to
-// a single collapsed "資料來源與說明" list, each distinct note only once.
+// play modes, edition, store and the store's price. The sources stay in the
+// data; the page no longer lists them (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
 import { playModes } from './overview.js';
 import { weekday } from './radar.js';
-import { advanceAccessParts, advanceAccessText, demoURL, priceText, saleParts, steamReleaseAt, taipeiTime } from './store.js';
+import { advanceAccessParts, demoURL, priceText, saleParts, steamReleaseAt } from './store.js';
+import { hiddenPlatformIDs } from '../../domain/constants.mjs';
 
 const VERSION_NAMES = { Steam: 'Steam 版', NS: 'Nintendo Switch 版', NS2: 'Nintendo Switch 2 版', PS5: 'PlayStation 5 版' };
 const PLATFORM_ORDER = ['Steam', 'NS', 'NS2', 'PS5'];
 // Known platforms the radar does not follow, by IGDB platform ID.
-const OTHER_PLATFORM_NAMES = { 6: 'PC', 14: 'Mac', 3: 'Linux', 48: 'PS4', 49: 'Xbox', 169: 'Xbox', 39: 'iOS', 34: 'Android' };
+const OTHER_PLATFORM_NAMES = { 6: 'PC', 14: 'Mac', 3: 'Linux', 49: 'Xbox', 169: 'Xbox', 39: 'iOS', 34: 'Android' };
 const PC_PLATFORM_IDS = new Set([6, 14, 3]);
 // Prices are shown for all versions together until this many days after the
 // latest version's day (2026-12-06, the owner: 「以最新平台一個月後 就刪掉遊戲價格」):
@@ -25,7 +26,7 @@ export function otherPlatforms(game) {
   const tracked = new Set(game?.platforms || []);
   const names = [];
   for (const row of Array.isArray(game?.knownPlatforms) ? game.knownPlatforms : []) {
-    if (row?.code && tracked.has(row.code)) continue;
+    if ((row?.code && tracked.has(row.code)) || hiddenPlatformIDs.has(row?.id)) continue;
     // The Windows/Mac/Linux build is the Steam version when Steam is tracked.
     if (tracked.has('Steam') && PC_PLATFORM_IDS.has(row?.id)) continue;
     const name = row?.code || OTHER_PLATFORM_NAMES[row?.id] || (typeof row?.name === 'string' ? row.name.trim().slice(0, 40) : '');
@@ -43,19 +44,10 @@ export function versionDayText(days) {
   return days !== null && days < 0 ? '已發售' : releaseDayText(days);
 }
 
-// "11/20 確認": when a source was last checked, in Taiwan time.
-const checkedDay = value => {
-  const time = typeof value === 'string' ? Date.parse(value) : NaN;
-  if (!Number.isFinite(time)) return '';
-  const day = new Date(time + 8 * 3600000).toISOString().slice(5, 10);
-  return `${day.replace('-', '/')} 確認`;
-};
-
 export function createDetailVersions(ctx, policy) {
   const { $, node, D, today } = ctx;
-  const { nativePlatforms, regionLabel, regionDateLabel, publicSourceURL, officialReleaseClock, unifiedIGDBRelease,
-    taiwanOfficialRelease, hongKongOfficialRelease, japanOfficialRelease, nativeOfficialRelease, releaseSourceName,
-    releaseDateNote, detailReleaseRows } = policy;
+  const { regionDateLabel, publicSourceURL, officialReleaseClock, unifiedIGDBRelease,
+    taiwanOfficialRelease, hongKongOfficialRelease, japanOfficialRelease, detailReleaseRows } = policy;
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
@@ -165,7 +157,7 @@ export function createDetailVersions(ctx, policy) {
     const chips = node('div', 'game-version-chips');
     // Only Chinese and English are named; any other list is 「其他語言」. A version
     // without Chinese says 「英文」 or 「其他語言」 whether its list is complete or
-    // partial (the owner, 2026-12-06); 資料來源與說明 says which.
+    // partial (the owner, 2026-12-06).
     chips.append(...(info.languageBadges || []).map(badge => {
       const text = badge.status === 'traditional' ? '繁中' : badge.status === 'simplified' ? '簡中'
         : badge.status === 'chinese' ? '中文（繁簡待確認）'
@@ -200,7 +192,7 @@ export function createDetailVersions(ctx, policy) {
 
   // A price in at most two lines (2026-12-06, the owner: 「盡量縮減到兩行」): the
   // price with its sale's cut and 預購; then the struck regular price and when
-  // the sale ends. Where and when it was read is in 資料來源與說明.
+  // the sale ends.
   function priceLines(price) {
     const row = node('p', 'game-version-price', priceText(price));
     const sale = saleParts(price);
@@ -214,10 +206,7 @@ export function createDetailVersions(ctx, policy) {
   }
 
   // Steam's price from its Taiwan store, a console's from its own store (platformPrices).
-  function versionPrice(game, code, store) {
-    if (code !== 'Steam') return game.platformPrices?.[code] || null;
-    return store?.price ? { ...store.price, source: 'Steam 台灣商店', checkedAt: store.checkedAt } : null;
-  }
+  const versionPrice = (game, code, store) => (code === 'Steam' ? store?.price : game.platformPrices?.[code]) || null;
 
   function storeCell(game, code, store, priced) {
     const cell = node('td', 'game-version-store');
@@ -254,124 +243,6 @@ export function createDetailVersions(ctx, policy) {
       cell.append(box);
     }
     return cell;
-  }
-
-  // 「本機 1 人、線上最多 4 人」: the most players each way a store lists.
-  function playerCounts(players) {
-    const count = (label, value) => value ? `${label}${value === 1 ? ' 1 人' : `最多 ${value} 人`}` : '';
-    return [count('本機', players.local), count('本地通訊', players.wireless), count('線上', players.online)]
-      .filter(Boolean).join('、');
-  }
-
-  // Provenance: each distinct sentence once, with the platforms it covers.
-  function sourceNotes(game, rowsByPlatform, store = null, priced = false) {
-    const notes = new Map();
-    const add = (key, platforms, build) => {
-      if (!notes.has(key)) notes.set(key, { platforms: [], build });
-      for (const code of platforms) if (!notes.get(key).platforms.includes(code)) notes.get(key).platforms.push(code);
-    };
-    const prefix = (platforms, topic) => `${platforms.map(versionName).join('、')}${topic}：`;
-    for (const [code, rows] of rowsByPlatform) {
-      if (code === 'Steam') {
-        // A planned clock time is the developer's setting on Steam, so it can still move.
-        const planned = rows.some(row => days(row.date) >= 0 && D.releaseClock?.(row));
-        // The Store page shows the publisher's day; one day off Taiwan's is a time zone.
-        const store = rows.find(row => row.store_date);
-        const storeNote = store ? `Steam 商店頁標示 ${store.store_date.replaceAll('-', '/')}（發行商公告的日期），` +
-          `依 Steam 發售時間換算，台灣是 ${store.date.replaceAll('-', '/')}。` : '';
-        if (rows.length) add(`date:steam${planned ? ':clock' : ''}${store ? `:${store.store_date}` : ''}`, [code], platforms => [
-          prefix(platforms, '發售日'),
-          `來源 Steam 台灣商店。${storeNote}${planned ? '時間是開發商在 Steam 設定的發售時間，換算成台灣時間（UTC+8）；發售前仍可能調整。' : ''}`]);
-        continue;
-      }
-      for (const row of rows) {
-        const sourceURL = nativeOfficialRelease(row) || japanOfficialRelease(row)
-          ? publicSourceURL(row.official_source_url) : publicSourceURL(row.source);
-        const name = releaseSourceName(row), note = releaseDateNote(row);
-        add(`date:${name}|${sourceURL}|${note}`, [code], platforms => [prefix(platforms, '發售日'), '來源 ',
-          sourceURL ? link(name, sourceURL) : name, `。${note}`]);
-      }
-    }
-    for (const code of rowsByPlatform.keys()) {
-      if (code === 'Steam') {
-        const both = game.languages?.tchinese === true && game.languages?.schinese === true;
-        const text = both ? 'Steam 商店標示同時支援繁中與簡中；介面、字幕與配音的細項請以商店為準。'
-          : game.languageStatus === 'traditional' ? 'Steam 商店標示支援繁中；介面、字幕與配音的細項請以商店為準。'
-            : game.languageStatus === 'simplified' ? 'Steam 商店標示支援簡中；尚未標示繁中支援。'
-              : game.languageStatus === 'english' ? 'Steam 商店未標示支援繁中或簡中，但有支援英文。'
-                : game.languageStatus === 'other' ? 'Steam 商店未標示支援繁中、簡中或英文，請至商店查看其他支援語言。'
-                  : 'Steam 尚未提供足以確認的語言資訊，請以官方商店語言表為準。';
-        add(`lang:steam:${text}`, [code], platforms => [prefix(platforms, '語言'), text]);
-        continue;
-      }
-      const info = support(game, code);
-      if (info.status === 'unknown') {
-        add('lang:unknown', [code], platforms => [prefix(platforms, '語言'), '尚無可確認的官方語言資料。']);
-        continue;
-      }
-      const facts = [];
-      if (info.languages.chinese === true && info.languages.tchinese === null && info.languages.schinese === null)
-        facts.push('官方僅標示中文，尚未區分繁體／簡體字體。');
-      if (info.complete && info.languages.tchinese === false) facts.push('官方完整語言列表未列繁體中文。');
-      if (info.complete && info.languages.schinese === false) facts.push('官方完整語言列表未列簡體中文。');
-      if (info.region !== 'taiwan') facts.push('台灣販售版本的語言是否相同仍待確認。');
-      const region = info.region === 'worldwide' ? '全球公告' : `${regionLabel(info.region)}版本`;
-      const listed = `已公布語言：${info.supported_languages.map(row => row.name).join('、')}。`;
-      const checked = checkedDay(info.checked_at);
-      add(`lang:${info.source}|${info.source_url}|${region}|${listed}|${facts.join('')}|${checked}`, [code], platforms => [
-        prefix(platforms, '語言'), `${region}，來源 `, link(info.source, info.source_url),
-        `${checked ? `（${checked}）` : ''}。${listed}${facts.join('')}`]);
-    }
-    for (const code of rowsByPlatform.keys()) {
-      const version = code !== 'Steam' && edition(game, code);
-      if (!version) continue;
-      const unified = (rowsByPlatform.get(code) || []).some(unifiedIGDBRelease);
-      const content = version.type === 'deluxe' ? '此平台發售的是上述 Deluxe 版本。' : '此平台發售的是包含本體與追加內容的版本。';
-      const scope = version.region === 'taiwan' ? '版本內容依台灣官方商品頁確認。'
-        : '版本內容依此地區商品頁確認；台灣販售版本是否相同仍待確認。';
-      add(`edition:${code}`, [code], platforms => [prefix(platforms, '販售版本'),
-        `官方商品名稱「${version.title}」，${regionLabel(version.region)}版本，來源 `,
-        link(`${code === 'PS5' ? 'PlayStation' : 'Nintendo'} 官方商品頁`, publicSourceURL(version.source_url)),
-        `。${content}${unified ? '發售日期採 IGDB 平台資料。' : '發售日期對應上述版本與內容組合。'}${scope}`]);
-    }
-    if (rowsByPlatform.has('Steam') && advanceAccessText(store?.advanceAccess, steamReleaseAt(game), ctx.now?.() ?? Date.now()))
-      add('early', ['Steam'], platforms => [prefix(platforms, '提前玩'),
-        '來源 Steam 台灣商店的 Advance Access：買標示的版本可以在正式上市前先玩，開始時間由 Steam 設定，換算成台灣時間（UTC+8）。']);
-    const playstation = game.platformEarlyAccess?.PS5;
-    if (rowsByPlatform.has('PS5') && playstation)
-      add('early-ps5', ['PS5'], platforms => [prefix(platforms, '提前玩'), '來源 ',
-        link('PlayStation Store 台灣的商品頁', playstation.url),
-        `：${playstation.editions[0] || '這個版本'}的發售時間比本體早，買它可以在正式上市前先玩（台灣時間 ${taipeiTime(playstation.startsAt)} 起，本體 ${taipeiTime(playstation.releaseAt)}）。`]);
-    const trial = game.platformDemos?.PS5;
-    if (rowsByPlatform.has('PS5') && trial)
-      add('demo-ps5', ['PS5'], platforms => [prefix(platforms, '免費 Demo'), '來源 ', link('PlayStation Store 台灣的 Demo 頁', trial.url),
-        `：${taipeiTime(trial.releasedAt)}（台灣時間）上架。`]);
-    // Each version's play mode names where it comes from: Steam's categories,
-    // IGDB's game modes, or its store's player counts (2026-12-05: the PS5
-    // version's Taiwan store, a Switch version's Nintendo Japan eShop).
-    for (const mode of playModes(game)) {
-      const store = Boolean(mode.url && mode.players);
-      const name = mode.source === 'Steam' ? 'Steam 遊玩類別'
-        : store ? `${mode.source}${/[A-Za-z]$/.test(mode.source) ? ' ' : ''}的商品頁` : 'IGDB 遊戲模式';
-      const counts = store ? playerCounts(mode.players) : '';
-      add(`modes:${name}|${store ? mode.url : ''}|${counts}`, [mode.platform], platforms => [prefix(platforms, '遊玩方式'),
-        '來源 ', store ? link(name, mode.url) : name, counts ? `（${counts}）。` : '。']);
-    }
-    // Each version's price: its store and when it was read (2026-12-06: 「Steam 版價格：
-    // Steam 台灣商店，12/5 17:07 確認。」), only while prices are shown.
-    for (const code of priced ? rowsByPlatform.keys() : []) {
-      const price = versionPrice(game, code, store);
-      if (!price) continue;
-      const text = `${price.source}，${taipeiTime(price.checkedAt)} 確認。`;
-      add(`price:${text}`, [code], platforms => [prefix(platforms, '價格'), text]);
-    }
-    if ([...rowsByPlatform.keys()].some(code => nativePlatforms.includes(code)))
-      add('policy', [], () => ['各平台、地區版本的語言分開確認；中文名稱不代表遊戲支援中文。']);
-    return [...notes.values()].map(({ platforms, build }) => {
-      const item = node('li');
-      item.append(...build(platforms).map(part => typeof part === 'string' ? ctx.document.createTextNode(part) : part));
-      return item;
-    });
   }
 
   /** Renders the section and returns the store targets for the page's buy buttons. */
@@ -414,7 +285,6 @@ export function createDetailVersions(ctx, policy) {
     $('gameVersionsAlso').hidden = !others.length;
     $('gameVersionsAlso').textContent = others.length
       ? `也在 ${others.join('、')} 推出；本站沒有追蹤${others.length > 1 ? '這些' : '這個'}平台的日期與語言。` : '';
-    $('gameVersionSourceList').replaceChildren(...sourceNotes(game, rowsByPlatform, store, priced));
     $('gameVersions').hidden = !platforms.length;
     return targets;
   }
