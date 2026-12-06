@@ -15,6 +15,10 @@ export const LAUNCH_RULES = Object.freeze({
   holding: 0.5, // third day against the first day: audience still there
   darkHorse: 1, // third day at least the first day
   burning: 2, // a week on, still twice the first day
+  // A first day under firstDay is watched for a dark horse once a whole day
+  // reached firstDay and this many times the first day (2026-12-06, the owner:
+  // 「改」; Playrooms: 153 viewers on its first day, then 1,071–2,947 a day).
+  lateStart: 2,
   burningFrom: 7, // first day index (0-based) of "a week on"
   candidateUntil: 6, // last day index that can still show a fresh candidate
   labelUntil: 13, // labels only cover the first two weeks
@@ -390,9 +394,17 @@ function darkHorse(days, first) {
     ? { kind: 'burning', ratio: latest.median / first, day: latest.index } : null;
 }
 
+/** A first day under the bar that took off later: a whole day at the bar and lateStart times the first day. */
+function tookOff(days, first) {
+  return days.some(day => day.index >= 1 && day.median !== null && day.median >= LAUNCH_RULES.firstDay &&
+    day.median >= first * LAUNCH_RULES.lateStart);
+}
+
 /**
  * Trial advice for a game that never reached the popular threshold, and the
  * dark-horse label for any launch: first 24 hours, then the latest whole day.
+ * A first day under the bar keeps the trial advice's 先不用排, but once the game
+ * took off (tookOff) the same dark-horse rules apply (`late`, with its first day).
  * Without a release instant, `fallback` (the latest whole Taiwan day) decides.
  * Inside the first 24 hours, `rows` (hourly, worldwide) give the launch-day
  * call as `early` (earlyCall).
@@ -412,7 +424,9 @@ export function launchAdvice({ days = [], releaseAt = null, now, fallback = null
     if (!latest) return { stage: 'insufficient', darkHorse: null };
     return { stage: latest.median >= rule.trialDay ? 'trial' : 'skip', basis: 'no_first_day', latest, darkHorse: null };
   }
-  const horse = first >= rule.firstDay ? darkHorse(days, first) : null;
+  const late = first < rule.firstDay && tookOff(days, first);
+  const found = first >= rule.firstDay || late ? darkHorse(days, first) : null;
+  const horse = found && late ? { ...found, late: true, first } : found;
   const base = { first, third, darkHorse: horse, peer: peerComparison(days, first) };
   if (first < rule.firstDay) return { ...base, stage: 'skip', basis: 'first_day' };
   if (days.length < 3) return { ...base, stage: 'wait' };

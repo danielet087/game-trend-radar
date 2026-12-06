@@ -69,14 +69,36 @@ export function darkHorseLaunches(launches) {
   }).filter(l => l.days.length >= 14 || l.dark);
 }
 
-/** The dark-horse rule (day 3 at least the first day) for launches whose first day reached `floor`. */
+/**
+ * Whether a launch whose first day was under the bar was ever labelled: on some
+ * whole day L (3rd to 14th) a day so far reached the bar and lateStart times the
+ * first, and day L kept the label's rule (launchAdvice: candidate to day 7, burning after).
+ */
+export function lateDarkHorse(l, floor = LAUNCH_RULES.firstDay) {
+  const first = l.value(0), R = LAUNCH_RULES;
+  if (!(first > 0) || first >= floor || l.value(2) === null) return false;
+  for (let L = 2; L <= R.labelUntil; L++) {
+    const latest = l.value(L);
+    if (latest === null) continue;
+    const off = Array.from({ length: L }, (_, k) => l.value(k + 1)).some(v => v !== null && v >= floor && v >= first * R.lateStart);
+    if (!off) continue;
+    if (L <= R.candidateUntil ? l.value(2) >= first * R.darkHorse && latest >= first : L >= R.burningFrom && latest >= first * R.burning) return true;
+  }
+  return false;
+}
+
+/** The dark-horse rule (day 3 at least the first day) for launches whose first day reached `floor`;
+ * `late`: those under it that took off later (2026-12-06), counted on their own. */
 export function darkHorseOutcome(watched, floor = LAUNCH_RULES.firstDay) {
   const dark = watched.filter(l => l.dark);
   const flagged = watched.filter(l => l.value(0) >= floor && l.value(2) >= l.value(0) * LAUNCH_RULES.darkHorse);
   const caught = flagged.filter(l => l.dark);
+  const lateFlagged = watched.filter(l => lateDarkHorse(l, floor));
   return { watched: watched.length, dark: dark.length, lasting: dark.filter(l => l.lasting).length,
     eligible: dark.filter(l => l.value(0) >= floor).length, flagged: flagged.length, caught: caught.length,
-    caughtLasting: caught.filter(l => l.lasting).length };
+    caughtLasting: caught.filter(l => l.lasting).length,
+    late: { eligible: dark.filter(l => l.value(0) < floor).length, flagged: lateFlagged.length,
+      caught: lateFlagged.filter(l => l.dark).length } };
 }
 
 /** Cooldown calls by the fixed 3,000 rule and the own-peak rule on the game page's worldwide days. */

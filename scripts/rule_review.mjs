@@ -61,7 +61,8 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
   checks.push({ id: 'dark_horse', title: '黑馬候選',
     rule: `首日 ${LAUNCH_RULES.firstDay} 人以上、上市第 3 天不低於首日 → 黑馬候選`,
     status: status(dark.eligible >= R.darkHorse.min, dark.caught / dark.eligible < R.darkHorse.caught),
-    summary: `看滿兩週的 ${dark.watched} 款裡 ${dark.dark} 款黑馬（後來衝到首日 2 倍），首日 ${LAUNCH_RULES.firstDay} 人以上的 ${dark.eligible} 款標出 ${dark.caught} 款；共標出 ${dark.flagged} 款。`,
+    summary: `看滿兩週的 ${dark.watched} 款裡 ${dark.dark} 款黑馬（後來衝到首日 2 倍），首日 ${LAUNCH_RULES.firstDay} 人以上的 ${dark.eligible} 款標出 ${dark.caught} 款；共標出 ${dark.flagged} 款。`
+      + (dark.late ? `首日不到 ${LAUNCH_RULES.firstDay} 人、後來衝起來的（2026-12-06 起）另列：黑馬 ${dark.late.eligible} 款標出 ${dark.late.caught} 款，共標出 ${dark.late.flagged} 款。` : ''),
     baseline: BASELINES.darkHorse,
     advice: '首日 300 人以上的黑馬有超過四分之一沒標出時，第 3 天的條件要重看。' });
   for (const [id, key, title, rule, back] of [
