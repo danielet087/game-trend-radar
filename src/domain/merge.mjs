@@ -78,6 +78,7 @@ export function mergePlatformGames(steamRows, nintendoRows, steamReference = ste
         const prices = rows.map(row => row.platformPrices?.[code]).filter(Boolean);
         return prices.length && prices.every(price => JSON.stringify(price) === JSON.stringify(prices[0])) ? [[code, prices[0]]] : [];
       })),
+      exchangeRates: nintendo.exchangeRates || {},
       // A console version's demo and early edition, when its rows agree (offers.mjs).
       ...Object.fromEntries(['platformDemos', 'platformEarlyAccess'].map(field => [field,
         Object.fromEntries(nativePlatformOrder.flatMap(code => {
