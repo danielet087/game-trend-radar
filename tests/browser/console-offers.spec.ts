@@ -39,10 +39,15 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(tab.locator('#gameHeroEarly a, #gameHeroDemo a')).toHaveCount(0);
   const [earlyBox, demoBox] = await Promise.all([early.locator('.game-hero-offer-tags').boundingBox(), demo.locator('.game-hero-offer-tags').boundingBox()]);
   expect(Math.abs(earlyBox!.x - demoBox!.x)).toBeLessThan(1);
-  // 平台版本: the PS5 row is 綠 (its edition opens within 7 days), the gold bar under it.
+  // 平台版本: the PS5 row is white in a thin outline, its tag in the leaf color of its
+  // own day (2026-12-06 21:36), the gold bar under it.
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
-  await expect(row).toHaveAttribute('data-leaf', 'bud');
-  await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgb(214, 235, 187)');
+  await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(row.locator('td').first()).toHaveCSS('border-top-color', 'rgb(235, 231, 222)');
+  const tag = row.locator('.game-version-tag');
+  await expect(tag).toHaveText('還有 9 天');
+  await expect(tag).toHaveCSS('background-color', 'rgb(242, 248, 234)');
+  await expect(tag).toHaveCSS('color', 'rgb(63, 106, 46)');
   const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
   await expect(bar).toBeVisible();
   await expect(bar).toHaveCSS('background-color', 'rgb(255, 241, 201)');
@@ -61,11 +66,13 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(row.locator('.game-version-early.is-demo')).toHaveText('Demo試玩 ↗');
   await expect(row.locator('.game-version-early.is-demo a')).toHaveAttribute('href', page(DEMO));
   await expect(row.locator('.game-version-early.is-demo a')).toHaveCSS('color', 'rgb(43, 106, 46)');
-  // A phone keeps the bar in the PS5 card, under the date, the card in its leaf color.
+  // A phone keeps the bar in the PS5 card, under the date; the card is white, the tag keeps its color.
   await tab.setViewportSize({ width: 390, height: 844 });
   await expect(bar).toBeHidden();
   await expect(row.locator('.game-version-promo')).toBeVisible();
-  await expect(row).toHaveCSS('background-color', 'rgb(214, 235, 187)');
+  await expect(row).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(row.locator('th')).toHaveCSS('border-left-width', '0px');
+  await expect(tag).toHaveCSS('background-color', 'rgb(242, 248, 234)');
   expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   // No 資料來源與說明 under the table any more (2026-12-06, the owner: 「刪除 資料來源與說明 區塊」).
   await expect(tab.locator('#gameVersionSourceList')).toHaveCount(0);
@@ -185,9 +192,10 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('單人、多人');
   await expect(ns2.locator('.game-version-modes')).toHaveText('單人、多人');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
-  // Out already: its date and color say so, 已發售 only to a screen reader (2026-12-06 20:10).
-  await expect(ns2.locator('.game-version-countdown')).toHaveCount(0);
-  await expect(ns2.locator('.game-version-date .sr-only')).toHaveText('已發售');
+  // Out over a month: a quiet 已發售 tag (2026-12-06 21:36), read aloud as it is shown.
+  await expect(ns2.locator('.game-version-tag')).toHaveText('已發售');
+  await expect(ns2.locator('.game-version-tag')).toHaveClass(/is-fallen/);
+  await expect(ns2.locator('.game-version-date .sr-only')).toHaveCount(0);
   await expect(ns2.locator('.game-version-languages')).toContainText('簡中');
   await expect(tab.locator('#gameHeroOthers')).toContainText('NS2 版2025.06.05（四）已發售');
   await expect(tab.locator('#gameVersionRows')).not.toContainText('日期未收錄');

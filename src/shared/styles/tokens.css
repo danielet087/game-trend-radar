@@ -16,18 +16,31 @@
   --mint: #e3f3eb;
   --lavender: #ece9fa;
   --line: #e2dfd6;
-  /* 平台版本's leaf colors (2026-12-06 17:48, the owner's 方向一: 新芽最鮮、枯葉最淡):
-     each version's row by how far it is from its launch, the most vivid about to
-     come out or just out (新芽綠, 暖杏), fading the longer it has been out. */
-  --leaf-sprout: #f2f8ea; /* 淡綠: more than 7 days ahead */
-  --leaf-bud: #d6ebbb; /* 新芽綠: within 7 days, or an early edition opening within 7 */
-  --leaf-new: #fde3c0; /* 暖杏: out 0–7 days, or an early edition open */
-  --leaf-turning: #fbf3e5; /* 淡麥: out 8–30 days */
-  --leaf-fallen: #faf8f3; /* 近白: out longer */
+  /* 平台版本's leaf colors (2026-12-06 17:48, the owner's 方向一: 新芽最鮮、枯葉最淡), on
+     each row's tag since 21:36 (「底色我要拿掉 是把底色的色號拿去給TAG用」): the most vivid
+     about to come out or just out (新芽綠, 暖杏), fading the longer it has been out. Each
+     has a darker word (at least 5.1:1) and a thin edge, so it reads on the white row. */
+  --leaf-sprout: #f2f8ea; /* 淡綠: 還有 N 天, more than 3 days ahead */
+  --leaf-sprout-ink: #3f6a2e;
+  --leaf-sprout-edge: #d5e6c3;
+  --leaf-bud: #d6ebbb; /* 新芽綠: 還有 N 小時, within 3 days */
+  --leaf-bud-ink: #2f5a1c;
+  --leaf-bud-edge: #b9d99a;
+  --leaf-new: #fde3c0; /* 暖杏: 今天發售, 新上市 for 7 days */
+  --leaf-new-ink: #9a3412;
+  --leaf-new-edge: #f3c48f;
+  --leaf-turning: #fbf3e5; /* 淡麥: 已發售 8–30 days */
+  --leaf-turning-ink: #7a4b16;
+  --leaf-turning-edge: #ecd9b8;
+  --leaf-fallen: #faf8f3; /* 近白: 已發售 longer */
+  --leaf-fallen-ink: #646b78;
+  --leaf-fallen-edge: #e5e1d8;
   --leaf-unknown: #f3f2ee; /* 灰: no day (日期未定, a delay, 日期未收錄) */
-  /* Quiet text on a leaf row (at least 5.9:1 on each). */
+  --leaf-unknown-edge: #e3e1da; /* also the edge of a source badge (台灣官方…) */
+  /* Quiet text in 平台版本 (at least 5.9:1 on each leaf color); the gray tag's word. */
   --leaf-text: #4a5366;
-  /* A phone card's outline on its leaf color. */
+  /* A version row's outline on white; a phone card's. */
+  --leaf-row-edge: #ebe7de;
   --leaf-card-edge: var(--ink-a12);
   /* 豪華版提前玩's gold bar and tag (2026-12-06). */
   --gold-edge: #e3bf62;

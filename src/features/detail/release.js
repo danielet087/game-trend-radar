@@ -74,7 +74,7 @@ export function createReleasePresenter(ctx, policy) {
     ].filter(Boolean).join("・");
     $("gameHeroNote").hidden = !$("gameHeroNote").textContent;
     renderOthers(others);
-    return { days, date: valid ? date : "" };
+    return { days };
   }
 
   // Steam moved the game to a later day, month, quarter or year.
@@ -90,7 +90,7 @@ export function createReleasePresenter(ctx, policy) {
     $("gameHeroNote").textContent = `原定 ${delay.from.replaceAll("-", ".")}；Steam 公布確定日期後才放回月曆`;
     $("gameHeroNote").hidden = false;
     renderOthers([]);
-    return { days: null, date: "" };
+    return { days: null };
   }
 
   // The other platforms, so a later or earlier version is never read as this day;
