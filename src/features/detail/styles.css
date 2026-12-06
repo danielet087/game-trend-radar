@@ -988,6 +988,14 @@ body.motion-on .game-description.is-pending {
   color: var(--game-ink);
   font-weight: 800;
 }
+/* No price in the price window (2026-12-06): quieter than a price. */
+.game-version-noprice {
+  color: var(--muted);
+  font-weight: 400;
+}
+.game-version-shop + .game-version-noprice {
+  margin-top: 8px;
+}
 /* A sale's cut beside the price (2026-12-06: 兩行). */
 .game-version-cut {
   display: inline-block;

@@ -3,15 +3,17 @@
 // (HK$; Taiwan has no eShop of its own). Each carries its last check; the
 // backend publishes a price only while that check is at most a week old. A
 // Switch product not on sale yet whose price is listed (unreleased) shows that
-// price alone (2026-12-06, the owner: 「未發售但已標價 "HK$148" 就好」).
+// price alone (2026-12-06, the owner: 「未發售但已標價 "HK$148" 就好」). A Switch
+// version sold in neither Taiwan nor Hong Kong shows the Japan eShop's price in
+// yen (2026-12-06, the owner: 「用日圓」).
 import { awareTime } from './dates.mjs';
 import { platformURL } from './storefronts.mjs';
 
-const CURRENCY = { PS5: 'TWD', NS: 'HKD', NS2: 'HKD' };
+const CURRENCIES = { PS5: ['TWD'], NS: ['HKD', 'JPY'], NS2: ['HKD', 'JPY'] };
 const cents = value => Number.isSafeInteger(value) && value >= 0;
 
 export function consolePrice(value, platform) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || value.currency !== CURRENCY[platform]) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !CURRENCIES[platform]?.includes(value.currency)) return null;
   if (!['onsale', 'preorder', 'unreleased'].includes(value.status) || typeof value.free !== 'boolean' || !cents(value.final_cents)) return null;
   const checkedAt = awareTime(value.checked_at);
   const sourceURL = platformURL(value.source_url, platform);

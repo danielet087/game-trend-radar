@@ -345,3 +345,25 @@ test('a console version out before the calendar keeps its day, merged with Steam
   const dated = native({releases:[native().games[0].releases[0]],earlier_releases:[ps5]});
   assert.deepEqual(D.datasets({games:[]},null,dated).games[0].earlierReleases, []);
 });
+
+// 2026-12-06, the owner: 「PS商店頁 沒寫日期 那就是日期未定」 — the backend's mark, merged with Steam or not.
+test('a PS5 version its Taiwan store lists without a day is 日期未定 on cards and the calendar, merged with Steam or not', () => {
+  const undated = {platform:'PS5',precision:'undated',region:'taiwan',source:'official_registry',date_basis:'taiwan_store_undated',
+    store_release_type:'COMING_SOON',official_source_url:'https://store.playstation.com/zh-hant-tw/concept/10008772',
+    official_source_name:'PlayStation Store 台灣',official_verified_at:'2026-10-01T00:00:00Z',official_product_id:null,official_concept_id:'10008772'};
+  const ns2 = {...native().games[0].releases[0],platform:'NS2',date:'2027-04-22',source_date:'2027-04-22'};
+  const rows = native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ns2],undated_releases:[undated]});
+  const alone = D.datasets({games:[]},null,rows).games[0];
+  assert.deepEqual(alone.undatedPlatforms, ['PS5']);
+  assert.deepEqual(D.otherPlatformPhrases(D.otherPlatformReleases(alone, ['NS2'], '2026-12-06'), '2027-04-22'), ['PS5 日期未定']);
+  assert.deepEqual(D.releaseStatusGroups(alone, '2026-12-06'), [{state:'upcoming',platforms:['NS2']},{state:'undated',platforms:['PS5']}]);
+  const merged = D.datasets({games:[raw({release_time_utc:'2027-04-22T01:00:00Z',release_start:'2027-04-22'})]},null,rows).games
+    .find(row => row.releasePlatforms?.includes('NS2'));
+  assert.deepEqual(merged.undatedPlatforms, ['PS5']);
+  assert.deepEqual(D.otherPlatformPhrases(D.otherPlatformReleases(merged, ['Steam','NS2'], '2026-12-06'), '2027-04-22'), ['PS5 日期未定']);
+  // Not a forged mark, nor one beside a PS5 day.
+  for (const forged of [{...undated,official_source_name:'IGDB'},{...undated,region:'worldwide'},{...undated,official_source_url:'https://example.com/'}])
+    assert.deepEqual(D.datasets({games:[]},null,native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ns2],undated_releases:[forged]})).games[0].undatedPlatforms, []);
+  const both = native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ns2,{...ns2,platform:'PS5'}],undated_releases:[undated]});
+  assert.deepEqual(D.datasets({games:[]},null,both).games[0].undatedPlatforms, []);
+});

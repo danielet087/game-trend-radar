@@ -63,6 +63,14 @@ export function nintendoGames(payload) {
     const earlierReleases = (Array.isArray(raw.earlier_releases) ? raw.earlier_releases : []).filter(release =>
       release?.precision === "day" && validDate(release.date) && platforms.includes(release.platform) &&
       !admittedReleases.some(other => other.platform === release.platform) && nintendoReleaseAudited(release));
+    // A PS5 version its Taiwan PlayStation Store page lists without a day
+    // (2026-12-06, the owner: 「PS商店頁 沒寫日期 那就是日期未定」): 日期未定, never IGDB's day.
+    const undatedPlatforms = (Array.isArray(raw.undated_releases) ? raw.undated_releases : []).filter(release =>
+      release?.platform === "PS5" && platforms.includes("PS5") && release.source === "official_registry" &&
+      release.region === "taiwan" && release.official_source_name === "PlayStation Store 台灣" &&
+      !!platformURL(release.official_source_url, "PS5") &&
+      ![...admittedReleases, ...earlierReleases].some(other => other.platform === release.platform))
+      .map(release => release.platform).filter((code, index, list) => list.indexOf(code) === index);
     for (const [date, releases] of grouped) {
       const releasePlatforms = platforms.filter(code => releases.some(release => release.platform === code));
       const exclusive = raw.exclusivity || {};
@@ -106,7 +114,7 @@ export function nintendoGames(payload) {
         name, nameEn, nameTw, nameCn, nameOriginalTw: raw.name_zh_tw || "", nameOriginalCn: raw.name_zh_cn || "",
         nameSearchAliases: [...new Set([...(wrapped !== name ? [wrapped] : []),
           ...Object.values(platformEditions).flatMap(edition => [edition.title, edition.label])])],
-        date, releases: [...grouped.values()].flat(), earlierReleases, dateReleases: releases, dateRegion: releases[0]?.region || "",
+        date, releases: [...grouped.values()].flat(), earlierReleases, undatedPlatforms, dateReleases: releases, dateRegion: releases[0]?.region || "",
         dateSource: releases[0]?.source || "IGDB", releasePlatforms, platforms,
         platformShort, platformLabel, platformBadges: [
           ...platforms.map(code => ({ label: confirmed ? `${code} 獨佔` : code,

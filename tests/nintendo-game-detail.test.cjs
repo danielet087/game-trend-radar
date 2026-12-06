@@ -1062,12 +1062,18 @@ test('a console game shows its IGDB genres, tags, companies, artwork, screenshot
   assert.equal(plain.get('gameHeroArt').dataset.kind, 'cover');
 });
 
-test('a version without a verified shop leaves its store cell empty and the buy button falls back to the IGDB page', async () => {
+test('a version without a verified shop has no shop button and the buy button falls back to the IGDB page', async () => {
   const { elements: e } = await display('?igdb=366896', sample({ nintendo_url: null,
     exclusivity: { status: 'listed_only', platform: 'NS2' } }));
   const store = versionCell(versionRow(e, 'NS2'), 'store');
-  assert.equal(store.children.length, 0);
-  assert.ok(store.classList.contains('is-empty'));
+  // In the price window it says 暫無價格 on its own (2026-12-06); past it, nothing.
+  assert.deepEqual(store.children.map(child => child.className), ['game-version-noprice']);
+  const { elements: late } = await display('?igdb=366896', sample({ nintendo_url: null,
+    exclusivity: { status: 'listed_only', platform: 'NS2' },
+    releases: [{ date: '2026-08-01', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
+  const empty = versionCell(versionRow(late, 'NS2'), 'store');
+  assert.equal(empty.children.length, 0);
+  assert.ok(empty.classList.contains('is-empty'));
   assert.equal(e.get('gameSteam').href, 'https://www.igdb.com/games/fire-emblem-fortunes-weave');
   assert.equal(e.get('gameSteam').textContent, '前往 IGDB 遊戲頁↗');
   assert.equal(e.get('gameSteamMobile').textContent, 'IGDB 遊戲頁 ↗');
@@ -1201,6 +1207,9 @@ test('prices show for every version together until 30 days after the latest vers
   assert.deepEqual(prices(e), ['HK$ 298', 'HK$ 187']);
   ({ elements: e } = await display('?igdb=366896', both('2026-09-03', old)));
   assert.deepEqual(prices(e), [null, null]);
+  // Past the window the site no longer follows prices: nothing, not 暫無價格.
+  assert.ok(['NS', 'NS2'].every(code => !versionCell(versionRow(e, code), 'store').children
+    .some(child => child.className === 'game-version-noprice')));
 });
 
 test('a pre-order price says so, and a price that does not hold up is not shown', async () => {
@@ -1224,4 +1233,70 @@ test('a PS5 version shows its Taiwan PlayStation Store price in NT$', async () =
   const store = versionCell(versionRow(e, 'PS5'), 'store');
   assert.equal(store.children.find(child => child.className === 'game-version-price').textContent, 'NT$ 1,790');
   assert.equal(store.children.at(-1).className, 'game-version-price');
+});
+
+// 2026-12-06, the owner (奇塔利亞童話 2): 「PS5遊戲日期 但有商店頁 日期就幫我標未定」, 「這遊戲沒標價格 就幫我標暫無價格」.
+const undatedPS5 = (overrides = {}) => ({ platform: 'PS5', precision: 'undated', region: 'taiwan', source: 'official_registry',
+  date_basis: 'taiwan_store_undated', store_release_type: 'COMING_SOON', official_source_url: 'https://store.playstation.com/zh-hant-tw/concept/10008772',
+  official_source_name: 'PlayStation Store 台灣', official_verified_at: '2026-10-03T15:00:00Z', official_product_id: null,
+  official_concept_id: '10008772', ...overrides });
+const kitaria = (overrides = {}) => sample({
+  name_en: 'Kitaria Fables 2', name_zh_tw: '奇塔利亞童話 2', nintendo_url: null,
+  platforms: [{ id: 167, name: 'PlayStation 5', code: 'PS5' }, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }],
+  known_platforms: [{ id: 167, name: 'PlayStation 5', code: 'PS5' }, { id: 508, name: 'Nintendo Switch 2', code: 'NS2' }],
+  exclusivity: { status: 'multi_platform' },
+  releases: [{ date: '2027-04-22', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }],
+  undated_releases: [undatedPS5()],
+  playstation_url: 'https://store.playstation.com/zh-hant-tw/concept/10008772',
+  platform_urls: { PS5: 'https://store.playstation.com/zh-hant-tw/concept/10008772' },
+  ...overrides,
+});
+
+test('a PS5 version its Taiwan store lists without a day says 日期未定, and versions without a price say 暫無價格', async () => {
+  const { elements: e } = await display('?igdb=366896&date=2027-04-22', kitaria());
+  assert.equal(e.get('gameHeroLabel').textContent, 'Nintendo Switch 2 版發售・全球日期（IGDB）');
+  assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), ['PS5 版日期未定']);
+  assert.deepEqual(versionDates(e), [['NS2', '2027-04-22'], ['PS5', undefined]]);
+  assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '日期未定');
+  // In the price window, a version without a price says so: under its shop button, or alone.
+  const ps5 = versionCell(versionRow(e, 'PS5'), 'store');
+  assert.deepEqual(ps5.children.map(child => [child.className, child.textContent]),
+    [['game-version-shop', 'PlayStation 商店 ↗'], ['game-version-noprice', '暫無價格']]);
+  const ns2 = versionCell(versionRow(e, 'NS2'), 'store');
+  assert.deepEqual(ns2.children.map(child => [child.className, child.textContent]), [['game-version-noprice', '暫無價格']]);
+  assert.equal(ns2.classList.contains('is-empty'), false);
+  // Only the backend's own word counts: a forged row leaves the version 日期未收錄.
+  for (const forged of [undatedPS5({ official_source_name: 'IGDB' }), undatedPS5({ source: 'IGDB' }),
+    undatedPS5({ official_source_url: 'https://example.com/ps5' }), undatedPS5({ platform: 'NS2' })]) {
+    const { elements: shown } = await display('?igdb=366896&date=2027-04-22', kitaria({ undated_releases: [forged] }));
+    assert.equal(versionCell(versionRow(shown, 'PS5'), 'dates').textContent, '日期未收錄');
+  }
+  // A dated PS5 row wins over the mark.
+  const { elements: dated } = await display('?igdb=366896&date=2027-04-22', kitaria({ releases: [
+    { date: '2027-04-22', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' },
+    { date: '2027-05-20', platform: 'PS5', precision: 'day', region: 'worldwide', source: 'IGDB', date_basis: 'igdb_calendar_day',
+      time_zone: 'Asia/Taipei', timezone_status: 'date_only', source_date: '2027-05-20', source_region: 'worldwide',
+      taiwan_release_confirmed: false }] }));
+  assert.deepEqual(versionDates(dated), [['NS2', '2027-04-22'], ['PS5', '2027-05-20']]);
+});
+
+test('a Switch version only the Japan eShop sells shows its price in yen', async () => {
+  // 2026-12-06, the owner: 「用日圓」 (Coral Island's Switch 2 version, sold in neither Taiwan nor Hong Kong).
+  const japan = 'https://store-jp.nintendo.com/item/software/D70010000128617';
+  const yen = (overrides = {}) => ({ currency: 'JPY', free: false, final_cents: 297000, status: 'unreleased',
+    source: '任天堂 eShop 日本', source_url: japan, checked_at: '2026-10-03T00:30:00Z', ...overrides });
+  const { elements: e } = await display('?igdb=366896', sample({ platform_urls: { NS2: japan }, platform_prices: { NS2: yen() } }));
+  const store = versionCell(versionRow(e, 'NS2'), 'store');
+  assert.equal(shopLink(e, 'NS2').textContent, '任天堂 eShop（日本） ↗');
+  assert.equal(store.children.find(child => child.className === 'game-version-price').textContent, 'JP¥ 2,970');
+  const { elements: sale } = await display('?igdb=366896', sample({ platform_urls: { NS2: japan }, platform_prices: { NS2: yen({
+    status: 'onsale', final_cents: 207900, original_cents: 297000, discount_pct: 30, discount_ends_at: '2026-10-10T14:59:59Z' }) } }));
+  const [, price, regular] = versionCell(versionRow(sale, 'NS2'), 'store').children;
+  assert.equal(price.textContent, 'JP¥ 2,079-30%');
+  assert.equal(regular.textContent, '原價 JP¥ 2,970・特價到 10/10 22:59');
+  // Yen is a Switch eShop's currency only.
+  const product = 'https://store.playstation.com/zh-hant-tw/product/JP0005-PPSA23593_00-APPLICATION00000';
+  const { elements: ps5 } = await display('?igdb=366896&date=2027-01-16', ps5Sample({ playstation_url: product,
+    platform_urls: { PS5: product }, platform_prices: { PS5: yen({ source: 'PlayStation Store 台灣', source_url: product }) } }));
+  assert.ok(!versionCell(versionRow(ps5, 'PS5'), 'store').children.some(child => child.className === 'game-version-price'));
 });
