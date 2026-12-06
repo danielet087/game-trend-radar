@@ -21,7 +21,7 @@ import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { PLAN_SCHEMA, analyzeGame, earlyStarts, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
+import { PLAN_SCHEMA, analyzeGame, consoleOpenings, earlyStarts, launchTimes, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -88,7 +88,10 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   const date = dayOf(now), yesterday = dayOf(dateStart(date) - 1);
   // Early play's openings stand in for the launch until it (store_facts.json; without it, none).
-  const times = releaseTimes(snapshot), early = earlyStarts(read('store_facts.json', true)), channel = { ...SLOT_DEFAULTS };
+  // A console version playable before Steam counts from its own opening (nintendo_upcoming.json, 2026-12-06).
+  const openings = consoleOpenings(read('nintendo_upcoming.json', true));
+  const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), openings);
+  const channel = { ...SLOT_DEFAULTS };
   const games = {}, groups = {}, befores = [];
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
@@ -113,7 +116,7 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
   return {
     schema_version: PLAN_SCHEMA, date, now, computed_at: computedAt,
     snapshot_generated_at: snapshot.generated_at, index_generated_at: index.generated_at,
-    channel, previous: previousGroups(previous, date, yesterday, befores, read), groups, games,
+    channel, previous: previousGroups(previous, date, yesterday, befores, read), groups, games, openings,
   };
 }
 

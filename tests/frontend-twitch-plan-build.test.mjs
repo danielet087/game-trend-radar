@@ -4,7 +4,8 @@ import { buildPlan, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { analyzeGame, earlyStarts, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { analyzeGame, consoleOpenings, earlyStarts, launchTimes, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { launchAnchor } from '../src/features/twitch/launch-model.js';
 import { adviceOf } from '../src/features/twitch/trend-verdict.js';
 
 // The hourly deploy's 開台選題 list (scripts/build_twitch_plan.mjs) on
@@ -159,4 +160,49 @@ test('a game whose early play has opened leaves 快上市 and is judged from the
   // Without store facts it stays 快上市, and nobody streaming it keeps it hidden, as before its release.
   assert.ok(judge(opening + 2.5 * HOUR, null).plan.pre);
   assert.equal(judge(opening + 2.5 * HOUR, early, false).state, 'hidden');
+});
+
+// 2026-12-06, the owner: 開台選題用最早能玩的平台 「改」 — 進擊的巨人３ plays on PS5 at 00:00 and on
+// Steam at 09:00 Taiwan time, and its PS5 deluxe edition three days before at 00:00.
+const titanPS5 = { date:'2026-12-10', platform:'PS5', precision:'day', region:'taiwan', source:'official_registry',
+  date_basis:'taiwan_official_calendar_day', source_date:'2026-12-10', source_timestamp:null, source_region:'taiwan',
+  time_zone:'Asia/Taipei', timestamp_taipei_date:null, timezone_status:'taiwan_official_date', taiwan_release_confirmed:true,
+  official_source_url:'https://store.playstation.com/zh-hant-tw/product/JP0106-PPSA25406_00-APP052554D424C45',
+  official_source_name:'PlayStation Store 台灣', official_verified_at:'2026-12-05T16:00:39Z',
+  official_product_id:'JP0106-PPSA25406_00-APP052554D424C45', official_concept_id:null, official_release_time_utc:'2026-12-09T16:00:00Z' };
+const titanEarly = { edition:'數位豪華版', title:'進擊的巨人３ 數位豪華版', url:'https://store.playstation.com/zh-hant-tw/product/JP0106-PPSA25406_00-AOT3DLCDDX000001',
+  starts_at:'2026-12-06T16:00:00Z', release_time_utc:'2026-12-09T16:00:00Z', source:'PlayStation Store 台灣', checked_at:'2026-12-05T16:00:39Z' };
+const titan = (changes = {}) => ({ schema_version:1, games:[{ id:'igdb:404715', igdb_id:404715,
+  websites:[{ url:'https://store.steampowered.com/app/2916700' }], releases:[titanPS5], platform_early_access:{ PS5:titanEarly }, ...changes }] });
+
+test('a console version playable before Steam opens the launch, and its early edition early play', () => {
+  assert.deepEqual(consoleOpenings(titan()), { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z' } });
+  // Only the Taiwan store's audited time, an early edition that holds up, and one Steam game.
+  assert.deepEqual(consoleOpenings(titan({ releases:[{ ...titanPS5, official_release_time_utc:'2026-12-11T16:00:00Z' }], platform_early_access:{} })), {});
+  assert.deepEqual(consoleOpenings(titan({ websites:[{ url:'https://store.steampowered.com/app/2916700' }, { url:'https://store.steampowered.com/app/1' }] })), {});
+  assert.deepEqual(consoleOpenings(null), {});
+  const steam = new Map([['2916700', '2026-12-10T01:00:00Z']]), steamEarly = new Map([['2916700', Date.parse('2026-12-07T01:00:00Z')]]);
+  const { times, early } = launchTimes(steam, steamEarly, consoleOpenings(titan()));
+  assert.deepEqual(times.get('2916700'), ['2026-12-10T01:00:00Z', '2026-12-09T16:00:00Z']);
+  assert.equal(early.get('2916700'), Date.parse('2026-12-06T16:00:00Z'));
+  assert.equal(launchTimes(steam, null, {}).early, null);
+  // The launch counts from PS5's 00:00, early play from the PS5 edition's.
+  const record = { release_reference:{ date:'2026-12-10', precision:'day', source:'Steam 台灣商店', steam_appid:'2916700' } };
+  const at = launchAnchor(record, [], Date.parse('2026-12-10T05:00:00Z'), times.get('2916700'), early.get('2916700'));
+  assert.deepEqual([at.kind, stamp(at.launchAt)], ['release', '2026-12-09T16:00:00Z']);
+  const before = launchAnchor(record, [], Date.parse('2026-12-07T00:00:00Z'), times.get('2916700'), early.get('2916700'));
+  assert.deepEqual([before.kind, stamp(before.launchAt), stamp(before.releaseAt)], ['early_play', '2026-12-06T16:00:00Z', '2026-12-09T16:00:00Z']);
+  // Steam alone counted from 09:00.
+  assert.equal(stamp(launchAnchor(record, [], Date.parse('2026-12-10T05:00:00Z'), steam.get('2916700'), null).launchAt), '2026-12-10T01:00:00Z');
+});
+
+test('the deploy carries the console openings it used, and the list works the same with them', () => {
+  const data = { ...files(), 'nintendo_upcoming.json':titan() }, read = reader(data);
+  const plan = buildPlan(read, { now:NOW, computedAt:'2026-11-30T05:31:00Z' });
+  assert.equal(validPlan(plan), true);
+  assert.deepEqual(plan.openings, { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z' } });
+  assert.deepEqual(buildPlan(reader(files()), { now:NOW, computedAt:'2026-11-30T05:31:00Z' }).openings, {});
+  // A list from before the openings still reads.
+  assert.equal(validPlan({ ...plan, openings:undefined }), true);
+  assert.equal(validPlan({ ...plan, openings:[] }), false);
 });

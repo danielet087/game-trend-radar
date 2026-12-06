@@ -16,6 +16,7 @@ import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './trend-verdict.js';
 import { demoStreamText, storeFacts } from '../detail/store.js';
+import { PLAN_PATH, validPlan } from './plan-file.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -50,7 +51,7 @@ export function initTwitchDetail() {
     game.tracking_status === 'ended' ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
   let index, game, window, rows = [], fullHistoryLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
   let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
-  let releaseTime = null, heat = null;
+  let releaseTime = null, opening = null, heat = null;
   bindInfoNotes($('mainContent'), events.signal);
   const backView = new URLSearchParams(back).get('view');
   // Every way back lands on 開台選題: its list, or its history archive tab.
@@ -76,8 +77,20 @@ export function initTwitchDetail() {
       trackingStatus: game.tracking_status, lastHour: game.last_hour, latestHour: new Date(window.latest).toISOString(),
       generatedAt: index.generated_at, releaseReference: currentLaunch(game, Date.now()), launchRecord: game };
   }
+  // A console version playable before Steam (2026-12-06, the owner: 開台選題用最早能玩的平台
+  // 「改」): its opening, from the console openings the published list carries (plan-list.js
+  // consoleOpenings), for the game's own AppID.
+  async function consoleOpening(appid) {
+    if (!appid) return null;
+    if (opening?.appid !== appid) {
+      const result = await RadarStorage.readJSONResult(PLAN_PATH, validPlan, { allowStale: false }).catch(() => null);
+      opening = { appid, value: result?.data?.openings?.[appid] ?? null };
+    }
+    return opening.value;
+  }
   // Steam's release time to the hour lives in the game's own file; without it
-  // the launch rules count from 00:00 Taiwan time of the release date.
+  // the launch rules count from 00:00 Taiwan time of the release date. A console
+  // version's time comes with it: the launch counts from the earlier (launchInstant).
   async function steamReleaseTime() {
     const appid = steamAppOf(game);
     if (!appid) return null;
@@ -85,7 +98,8 @@ export function initTwitchDetail() {
       const file = await RadarStorage.loadGame(appid, { allowStale: false }).catch(() => null);
       releaseTime = { appid, value: file?.release_time_utc ?? null };
     }
-    return releaseTime.value;
+    const other = await consoleOpening(appid).catch(() => null);
+    return [releaseTime.value, other?.release_at].filter(Boolean);
   }
   // Early play's opening (Steam Advance Access, data/store_facts.json) stands in
   // for the launch until it (launch-model.js launchAnchor): read around a launch
@@ -93,8 +107,11 @@ export function initTwitchDetail() {
   async function steamEarlyPlay(now) {
     const appid = steamAppOf(game), launch = currentLaunch(game, now);
     if (!appid || !(dateStart(launch?.date) + 2 * 24 * HOUR > now)) return null;
-    const document = await RadarStorage.loadStoreFacts({ allowStale: false });
-    return storeFacts(document, appid)?.advanceAccess?.startsAt ?? null;
+    const [document, other] = await Promise.all([RadarStorage.loadStoreFacts({ allowStale: false }).catch(() => null),
+      consoleOpening(appid).catch(() => null)]);
+    // The earlier of Steam's and a console edition's early play.
+    const starts = [storeFacts(document, appid)?.advanceAccess?.startsAt, Date.parse(other?.early_at)].filter(Number.isFinite);
+    return starts.length ? Math.min(...starts) : null;
   }
   // A Steam demo (data/store_facts.json): streams before the launch may be of it.
   async function steamDemo() {
