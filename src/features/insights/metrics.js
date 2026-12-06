@@ -1,6 +1,7 @@
 /* Exact dated observations: missing history never becomes zero growth. */
 import { dailyFollowerPoints as points, followerDay as taipeiDay } from '../../domain/followers.mjs';
 import { releaseWindowText } from '../../domain/dates.mjs';
+import { unwrapTitle } from '../../domain/names.mjs';
 const DAY = 86400000;
 const day = value => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -46,7 +47,7 @@ function activityEvent(value) {
       ![null, "day", "month", "quarter", "year"].includes(value.precision ?? null))) return null;
   const update_reason = typeof value.update_reason === "string" && Object.hasOwn(ACTIVITY_REASONS, value.update_reason)
     ? value.update_reason : value.update_reason === undefined && source === "nintendo" ? "igdb_update" : "legacy_unrecorded";
-  const event = { source, type: value.type, name: value.name.trim(), date: value.date, at: value.at, update_reason };
+  const event = { source, type: value.type, name: unwrapTitle(value.name), date: value.date, at: value.at, update_reason };
   if (value.type === "release_date" || value.type === "delayed") event.previous_date = value.previous_date;
   if (value.type === "delayed") event.precision = value.precision ?? null;
   if (source === "nintendo") {

@@ -4,6 +4,7 @@ import { decimalID } from '../domain/identity.mjs';
 import { normalizeKnownPlatforms, knownPlatformCompleteness } from '../domain/platforms.mjs';
 import { steamMultiplayer } from '../domain/multiplayer.mjs';
 import { descriptionRecord } from '../domain/descriptions.mjs';
+import { unwrapTitle } from '../domain/names.mjs';
 
 export function imageURL(value, appid) {
   if (typeof value !== "string" || !value.trim()) return "";
@@ -234,7 +235,7 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   // Storefront title localization and the game's supported languages are
   // independent. Prefer an available official Traditional Chinese title,
   // then a Simplified title converted into Traditional, then English.
-  const name = String(
+  const wrapped = String(
     raw.display_name ||
     translated?.display_name ||
     nameTw ||
@@ -242,6 +243,7 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
     nameEnDisplay ||
     `Steam App ${appid}`,
   ).trim();
+  const name = unwrapTitle(wrapped);
   // Independent badges: a game supporting both Chinese scripts gets BOTH.
   // Steam's supported_languages flags describe the game itself, not the
   // translated Store page or which language its marketing title uses.
@@ -329,6 +331,7 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
     // Keep source spellings searchable even when shown as Traditional.
     nameOriginalTw: raw.name_zh_tw || translated?.name_zh_tw || "",
     nameOriginalCn: raw.name_zh_cn || translated?.name_zh_cn || "",
+    nameSearchAliases: wrapped !== name ? [wrapped] : [],
     languages,
     languageBadges,
     languageBadge,

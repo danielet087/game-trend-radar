@@ -14,6 +14,7 @@ import { unique } from '../domain/collections.mjs';
 import { descriptionRecord } from '../domain/descriptions.mjs';
 import { popscoreTop } from '../domain/interest.mjs';
 import { consoleProfile } from '../domain/console-profile.mjs';
+import { unwrapTitle } from '../domain/names.mjs';
 
 export function nintendoGames(payload) {
   if (!payload || payload.schema_version !== 1 || !Array.isArray(payload.games)) return [];
@@ -41,7 +42,8 @@ export function nintendoGames(payload) {
     const nameEn = String(raw.name_en || raw.name || "").trim();
     const nameTw = String(raw.name_zh_tw_traditional || raw.name_zh_tw || "").trim();
     const nameCn = String(raw.name_zh_cn_traditional || "").trim();
-    const name = String(raw.display_name || nameTw || nameCn || raw.name_en_traditional || nameEn || `IGDB ${id}`).trim();
+    const wrapped = String(raw.display_name || nameTw || nameCn || raw.name_en_traditional || nameEn || `IGDB ${id}`).trim();
+    const name = unwrapTitle(wrapped);
     const steamAppid = nintendoSteamIdentity(raw);
     const grouped = new Map();
     const admittedReleases = raw.releases.filter(release => release?.precision === "day" &&
@@ -102,7 +104,8 @@ export function nintendoGames(payload) {
         platformDemos: consoleDemos(raw, platforms), platformEarlyAccess: consoleEarlyAccesses(raw, platforms),
         multiPlatform, knownPlatforms, platformDataComplete: knownPlatformCompleteness(raw),
         name, nameEn, nameTw, nameCn, nameOriginalTw: raw.name_zh_tw || "", nameOriginalCn: raw.name_zh_cn || "",
-        nameSearchAliases: [...new Set(Object.values(platformEditions).flatMap(edition => [edition.title, edition.label]))],
+        nameSearchAliases: [...new Set([...(wrapped !== name ? [wrapped] : []),
+          ...Object.values(platformEditions).flatMap(edition => [edition.title, edition.label])])],
         date, releases: [...grouped.values()].flat(), earlierReleases, dateReleases: releases, dateRegion: releases[0]?.region || "",
         dateSource: releases[0]?.source || "IGDB", releasePlatforms, platforms,
         platformShort, platformLabel, platformBadges: [
