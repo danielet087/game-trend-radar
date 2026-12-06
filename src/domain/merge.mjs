@@ -93,6 +93,10 @@ export function mergePlatformGames(steamRows, nintendoRows, steamReference = ste
         return found.length && !releases.some(release => release.platform === code) &&
           found.every(release => JSON.stringify(release) === JSON.stringify(found[0])) ? [found[0]] : [];
       }),
+      // A version its store lists without a day (native.mjs), when no row dates it.
+      undatedPlatforms: nativePlatformOrder.filter(code => rows.some(row => row.undatedPlatforms?.includes(code)) &&
+        !releases.some(release => release.platform === code) &&
+        !rows.some(row => (row.earlierReleases || []).some(release => release.platform === code))),
       platformMultiplayer: Object.fromEntries(platforms.map(code => [code,
         code === "Steam" ? steam.platformMultiplayer?.Steam || unknownMultiplayer("Steam")
           : mergeMultiplayerEvidence(rows.filter(row => row.platforms.includes(code)), code)])),

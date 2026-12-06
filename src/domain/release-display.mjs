@@ -104,7 +104,8 @@ export function releaseState(date, today) {
  * Each tracked platform of the game with its first known release day (or
  * null). `listed` is false when the data has no release at all for that
  * platform — often a version that came out before the radar followed it —
- * so its day is unknown here, not "to be announced".
+ * so its day is unknown here, not "to be announced". A version its store
+ * lists without a day (undatedPlatforms) is listed: 日期未定.
  */
 export function platformFirstReleases(game) {
   const tracked = releasePlatformOrder.filter(code => (game?.platforms || []).includes(code));
@@ -124,6 +125,9 @@ export function platformFirstReleases(game) {
     listed.add(row.platform);
     first.set(row.platform, row);
   }
+  // A version its store lists without a day (undatedPlatforms, 2026-12-06): 日期未定.
+  for (const code of Array.isArray(game?.undatedPlatforms) ? game.undatedPlatforms : [])
+    if (tracked.includes(code)) listed.add(code);
   return tracked.map(platform => ({ platform, row: first.get(platform) || null, listed: listed.has(platform) }));
 }
 

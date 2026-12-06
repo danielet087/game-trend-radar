@@ -219,6 +219,9 @@ export function createDetailVersions(ctx, policy) {
     }
     const price = priced && versionPrice(game, code, store);
     if (price) cell.append(...priceLines(price));
+    // In the price window without a price (2026-12-06, the owner: 「沒標價格 就幫我標暫無價格」);
+    // Steam's only once its store facts are in, so it does not flash before them.
+    else if (priced && (code !== 'Steam' || store)) cell.append(node('p', 'game-version-noprice', '暫無價格'));
     if (!cell.children.length) cell.classList.add('is-empty');
     return { cell, target };
   }
@@ -271,7 +274,7 @@ export function createDetailVersions(ctx, policy) {
       if (selected?.platform === code) line.dataset.selected = 'true';
       const { cell, target } = storeCell(game, code, store, priced);
       if (target) targets.push(target);
-      const listed = (game.releases || []).some(row => row?.platform === code);
+      const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
       const early = code === 'Steam' ? [...earlyLines(game, store?.advanceAccess),
           ...demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')]
         : code === 'PS5' ? [...(game.platformEarlyAccess?.PS5 ? earlyLines(game, game.platformEarlyAccess.PS5, game.platformEarlyAccess.PS5.releaseAt) : []),
