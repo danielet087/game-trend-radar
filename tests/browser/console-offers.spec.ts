@@ -182,7 +182,9 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   await expect(tab.locator('#gameVersionRows tr[data-platform="PS5"] .game-version-modes')).toHaveText('單人、多人');
   await expect(ns2.locator('.game-version-modes')).toHaveText('單人、多人');
   await expect(ns2.locator('.game-version-date time')).toHaveText('2025/06/05（四）');
-  await expect(ns2.locator('.game-version-countdown')).toHaveText('已發售');
+  // Out already: its date and color say so, 已發售 only to a screen reader (2026-12-06 20:10).
+  await expect(ns2.locator('.game-version-countdown')).toHaveCount(0);
+  await expect(ns2.locator('.game-version-date .sr-only')).toHaveText('已發售');
   await expect(ns2.locator('.game-version-languages')).toContainText('簡中');
   await expect(tab.locator('#gameHeroOthers')).toContainText('NS2 版2025.06.05（四）已發售');
   await expect(tab.locator('#gameVersionRows')).not.toContainText('日期未收錄');

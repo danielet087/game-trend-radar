@@ -4,8 +4,10 @@ import type { CatalogAPI, CatalogGame } from './types';
 // Steam demos on the calendar (2026-12-04, the owner: 「在月曆上標註是TAG上架日期」):
 // a Steam game whose free demo is out also sits on the day the demo went up,
 // marked Demo in place of the platform, in 月曆, its list and 每日發售; its
-// launch keeps its own day. 近期新作 lists launches only. Read from
-// data/store_facts.json, which the calendar and the day page wait for.
+// launch keeps its own day. Only until that version's launch day (2026-12-06
+// 20:30, the owner: 「正式出了以後 提前玩 跟 DEMO 幫我從月曆上拿掉」). 近期新作 lists
+// launches only. Read from data/store_facts.json, which the calendar and the
+// day page wait for.
 
 /** `platform`: the store, Steam unless PS5 (2026-12-05); a PS5 demo carries its store page. */
 export interface DemoEvent { appid?: number; releasedAt: number; platform?: string; url?: string }
@@ -19,12 +21,15 @@ export const isDemoEvent = (game: CatalogGame) => !!(game as { demo?: DemoEvent 
  * listed day. A console game's Steam version gets none, as it gets no Steam
  * calendar day.
  */
-export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
+export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAPI,
+  today: string = D.todayInTaipei()): CatalogGame[] {
   if (!document) return [];
+  // Before the version's own launch day (Taiwan); a game without one keeps its demo.
+  const ahead = (game: CatalogGame) => !game.date || today < game.date;
   const seen = new Set<number>();
   const steam = games.flatMap(game => {
     const appid = Number(game.appid);
-    if (game.source === 'nintendo' || !(game.releasePlatforms || []).includes('Steam') || seen.has(appid)) return [];
+    if (game.source === 'nintendo' || !(game.releasePlatforms || []).includes('Steam') || seen.has(appid) || !ahead(game)) return [];
     const demo = Number.isSafeInteger(appid) && appid > 0 ? storeFacts(document, appid)?.demo : null;
     if (!demo) return [];
     seen.add(appid);
@@ -40,7 +45,7 @@ export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAP
   const playstation = games.flatMap(game => {
     const key = String(game.identityKey || game.appid);
     const demo = (game.releasePlatforms || []).includes('PS5') ? (game as any).platformDemos?.PS5 : null;
-    if (!demo || consoles.has(key)) return [];
+    if (!demo || consoles.has(key) || !ahead(game)) return [];
     consoles.add(key);
     const day: string = taipeiDate(demo.releasedAt);
     if (day === game.date) return [];

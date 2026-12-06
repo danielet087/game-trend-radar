@@ -51,10 +51,13 @@ export function gameEarlyPlay(document: unknown, game: CatalogGame, D: CatalogAP
  * 月曆, its list, 每日發售 and 近期新作 (11-30 evening, the owner's ask): the
  * Steam version of a game whose edition plays early sits on the day it opens,
  * marked 提前玩; versions on the other platforms keep their own day, so a day
- * the Steam version shared with consoles splits in two. It stays there after
- * the launch. The link still opens the game page on its listed day.
+ * the Steam version shared with consoles splits in two. On its launch day
+ * (Taiwan) it is back there as any release (2026-12-06 20:30, the owner: 「正式
+ * 出了以後 提前玩 跟 DEMO 幫我從月曆上拿掉」). The link still opens the game page
+ * on its listed day. `today`: Taiwan's date.
  */
-export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogAPI): CatalogGame[] {
+export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogAPI,
+  today: string = D.todayInTaipei()): CatalogGame[] {
   if (!document) return games;
   return games.flatMap(game => {
     const platforms = game.releasePlatforms || [];
@@ -64,7 +67,7 @@ export function earlyEvents(games: CatalogGame[], document: unknown, D: CatalogA
       ['Steam', found ? earlyWindow(found.access, found.releaseAt, found.names) as EarlyWindow | null : null],
       ['PS5', platforms.includes('PS5') ? playstationEarlyWindow(game) as EarlyWindow | null : null],
     ] as const).flatMap(([code, span]) => span && platforms.includes(code) && D.todayInTaipei(new Date(span.startsAt)) < game.date
-      ? [{ ...span, platform: code }] : []);
+      && (!game.date || today < game.date) ? [{ ...span, platform: code }] : []);
     if (!windows.length) return [game];
     // Stores opening the same Taiwan day are one event there (the owner, 12-05: 進擊的巨人３
     // was two cards on 12/07), at the earliest store's hour; the other versions keep their day.

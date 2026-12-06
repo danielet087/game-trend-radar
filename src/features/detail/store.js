@@ -39,7 +39,8 @@ function validRating(rating) {
 
 // Steam Advance Access: buyers of some editions play before the full release.
 // With the edition's price when the backend found it (2026-12-06, the owner:
-// 「豪華版價錢也附上」): Taiwan dollars, 預購 while the game is not out.
+// 「豪華版價錢也附上」): Taiwan dollars; `preorder` while the game is not out, kept
+// though not shown (20:27: 「"預購" 這個字眼拿掉」).
 function validAdvanceAccess(access) {
   const startsAt = isRecord(access) ? time(access.starts_at) : null;
   if (startsAt === null) return null;

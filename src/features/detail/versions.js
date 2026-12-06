@@ -126,12 +126,12 @@ export function createDetailVersions(ctx, policy) {
       top.append(button);
     }
     buy.append(top);
-    // The edition's price under the button, as a version's under its shop: 預購 until it opens.
+    // The edition's price under the button, as a version's under its shop; no 預購
+    // (2026-12-06 20:27, the owner: 「"預購" 這個字眼拿掉」).
     if (access.price) {
       const price = node('p', 'game-version-promo-price', priceText(access.price));
       const sale = saleParts(access.price);
       if (sale) price.append(node('span', 'game-version-promo-cut', sale.cut));
-      if (access.price.preorder && !play.open) price.append(node('span', 'game-version-promo-note', '預購'));
       buy.append(price);
     }
     bar.append(crown, words, buy);
@@ -203,8 +203,12 @@ export function createDetailVersions(ctx, policy) {
       }
       const badge = dateBadge(row);
       if (badge) line.append(node('span', 'game-version-badge', badge));
-      // The title card already counts down to its own date.
-      if (row.date !== heroDate) line.append(node('span', 'game-version-countdown', versionDayText(days(row.date))));
+      // The title card already counts down to its own date. A version already out says so by
+      // its date and color, aloud only (2026-12-06 20:10, the owner: 「已發售 這三個字可以拿掉了／用顏色表示」).
+      if (row.date !== heroDate) {
+        const left = days(row.date);
+        line.append(node('span', left < 0 ? 'sr-only' : 'game-version-countdown', versionDayText(left)));
+      }
       cell.append(line);
     }
     cell.append(...early);
@@ -258,13 +262,12 @@ export function createDetailVersions(ctx, policy) {
 
 
   // A price in at most two lines (2026-12-06, the owner: 「盡量縮減到兩行」): the
-  // price with its sale's cut and 預購; then the struck regular price and when
-  // the sale ends.
+  // price with its sale's cut, no 預購 (20:27: 「"預購" 這個字眼拿掉」); then the
+  // struck regular price and when the sale ends.
   function priceLines(price, rates) {
     const row = node('p', 'game-version-price', priceText(price));
     const sale = saleParts(price);
     if (sale) row.append(node('span', 'game-version-cut', sale.cut));
-    if (price.preorder) row.append(node('span', 'game-version-note', '預購'));
     // HK$ and yen: about how much in Taiwan dollars, last on the first line; not
     // from a rate over a week old.
     const rate = rates?.[price.currency];
@@ -291,6 +294,15 @@ export function createDetailVersions(ctx, policy) {
     if (target) {
       const button = link(`${target.label} ↗`, target.url, 'game-version-shop');
       button.setAttribute('aria-label', `在 ${target.label}開啟 ${game.name}（另開分頁）`);
+      cell.append(button);
+    } else if (code !== 'Steam') {
+      // No store page for this platform (2026-12-06 20:33, the owner: 「沒有遊戲頁 至少要能去
+      // IGDB頁查一下資訊」): the game's IGDB page, else an IGDB search; quieter than a
+      // store, and not one (no target: 選擇平台購買 does not count it).
+      const page = publicSourceURL(game.igdbLink);
+      const url = page || `https://www.igdb.com/search?type=1&q=${encodeURIComponent(game.nameEn || game.name)}`;
+      const button = link(page ? 'IGDB 遊戲頁 ↗' : 'IGDB 搜尋 ↗', url, 'game-version-shop is-igdb');
+      button.setAttribute('aria-label', page ? `在 IGDB 開啟 ${game.name} 的遊戲資料（另開分頁）` : `在 IGDB 搜尋 ${game.name}（另開分頁）`);
       cell.append(button);
     }
     const price = priced && versionPrice(game, code, store);

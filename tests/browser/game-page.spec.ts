@@ -335,7 +335,7 @@ test('while a console version is coming every version shows its price, a sale in
     const row = page.locator('#gameVersionRows tr[data-platform="NS2"]');
     await expect(row.locator('.game-version-shop')).toHaveText('任天堂 eShop（香港） ↗');
     await expect(row.locator('.game-version-shop')).toHaveAttribute('href', eshop);
-    await expect(row.locator('.game-version-price')).toHaveText('HK$ 223-25%預購');
+    await expect(row.locator('.game-version-price')).toHaveText('HK$ 223-25%');
     await expect(row.locator('.game-version-cut')).toHaveText('-25%');
     await expect(row.locator('.game-version-was')).toHaveText('原價 HK$ 298・特價到 1/7 23:59');
     await expect(row.locator('.game-version-was s')).toHaveText('HK$ 298');

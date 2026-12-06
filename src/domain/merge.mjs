@@ -111,6 +111,8 @@ export function mergePlatformGames(steamRows, nintendoRows, steamReference = ste
       identityKey: `steam:${appid}`, steamAppid: appid, steamLink: steam.link,
       savedAliases: [appid, ...igdbIds.map(id => `igdb:${id}`)],
       nintendoLink: nintendo.link, nintendoLinkLabel: nintendo.linkLabel,
+      // The game's IGDB page, for a platform without a store page (2026-12-06, 平台版本).
+      igdbLink: rows.map(row => row.igdbLink).find(Boolean) || "",
       platformLinks: Object.fromEntries(nativePlatformOrder.flatMap(code => {
         const links = rows.map(row => row.platformLinks?.[code]).filter(Boolean);
         return links.length && links.every(link => link.url === links[0].url) ? [[code, links[0]]] : [];

@@ -160,10 +160,12 @@ export function initCatalogPage(context: CatalogContext = {}) {
   }
   // 月曆, its list, 每日發售 and 近期新作 put a Steam version whose edition
   // plays early on the day it opens (early-play.ts); 月曆, its list and 每日發售
-  // add the day a Steam demo went up (demo.ts).
-  const shift = () => storeDocument.value ? (games: CatalogGame[]) => earlyEvents(games, storeDocument.value, D) : null;
+  // add the day a Steam demo went up (demo.ts). Both until the version's launch
+  // day (2026-12-06 20:30, the owner: 「讓月曆乾淨一點」).
+  const shift = () => storeDocument.value ? (games: CatalogGame[]) => earlyEvents(games, storeDocument.value, D, today) : null;
   const withDemos = () => storeDocument.value
-    ? (games: CatalogGame[]) => [...earlyEvents(games, storeDocument.value, D), ...demoEvents(games, storeDocument.value, D)] : null;
+    ? (games: CatalogGame[]) => [...earlyEvents(games, storeDocument.value, D, today),
+      ...demoEvents(games, storeDocument.value, D, today)] : null;
   function renderHome() {
     if (mode !== 'home' || !state.viewModel) return;
     home?.render(state.viewModel, today, shift()?.(state.viewModel.games));

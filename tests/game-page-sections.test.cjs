@@ -286,7 +286,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   const shown = parts(bar(under));
   assert.deepEqual(shown, { crown: 'game-version-promo-crown', title: 'Steam 豪華版 12/07（一）09:00 起可以先玩 3 天',
     sub: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus", subTitle: "適用：Poopy's Playland 數位豪華版 with Pre-purchase Bonus",
-    count: '還有 17 小時開放', button: '看豪華版 ↗', href: 'https://store.steampowered.com/app/3926930/', target: '_blank', price: 'NT$ 2,670預購' });
+    count: '還有 17 小時開放', button: '看豪華版 ↗', href: 'https://store.steampowered.com/app/3926930/', target: '_blank', price: 'NT$ 2,670' });
   // The date column keeps the date (and a demo) only; a phone's copy of the bar sits at its end.
   const dates = row.children.find(cell => cell.classList.contains('game-version-dates'));
   assert.doesNotMatch(dates.textContent.replace(dates.children.at(-1).textContent, ''), /豪華版|適用/);
@@ -311,7 +311,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   assert.deepEqual([parts(bar(versionLines(plain)[1])).sub, parts(bar(versionLines(plain)[1])).price], [undefined, undefined]);
   const { e: sale } = await display('?appid=3926930', deluxe(steamFiles(), { price: { free: false, final_cents: 213600,
     original_cents: 267000, discount_pct: 20, preorder: true } }), { today: '2026-12-06', now: '2026-12-06T08:00:00Z' });
-  assert.equal(parts(bar(versionLines(sale)[1])).price, 'NT$ 2,136-20%預購');
+  assert.equal(parts(bar(versionLines(sale)[1])).price, 'NT$ 2,136-20%');
   // Two days ahead it counts in days; under an hour, 快開放了; once out, no bar.
   for (const [now, count] of [['2026-12-04T08:00:00Z', '還有 2 天開放'], ['2026-12-07T00:30:00Z', '快開放了']]) {
     const { e: soon } = await display('?appid=3926930', deluxe(steamFiles()), { today: now.slice(0, 10), now });
