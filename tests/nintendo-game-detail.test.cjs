@@ -506,6 +506,48 @@ test('Nintendo Japan days show as Japan official, keep Taiwan pending and add no
   assert.doesNotMatch(pageText(e), /已確認台灣上市日|23:00|00:00/);
 });
 
+test('Japan\'s own day loses 台灣待確認 from its launch day, on 平台版本 and the title card', async () => {
+  // The owner, 2026-12-06 21:05: 「"日本官方・台灣待確認" 如果到了發售日 都還沒有台灣、香港商店頁 就先拿掉」.
+  const jp = date => officialRelease({ date, region: 'japan', source_date: date, timestamp_taipei_date: date, source_timestamp: null,
+    date_basis: 'japan_official_calendar_day', timezone_status: 'japan_official_date', taiwan_release_confirmed: false,
+    official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770', official_source_name: 'Nintendo 日本 eShop',
+    official_verified_at: '2026-09-05T00:30:00Z', official_release_time_utc: null, official_product_id: null, official_concept_id: null });
+  for (const [date, label, text] of [['2026-10-04', '今天發售・日本官方日期', '2026/10/04（日）'], ['2026-10-01', '發售日・日本官方日期', '2026/10/01（四）']]) {
+    const { elements: e } = await display(`?igdb=366896&date=${date}`, sample({ releases: [jp(date)] }));
+    assert.equal(e.get('gameHeroLabel').textContent, label);
+    assert.equal(e.get('gameHeroNote').hidden, true);
+    assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent.replace(/已發售$/, ''), text);
+  }
+  // The day before, still pending.
+  const { elements: before } = await display('?igdb=366896&date=2026-10-05', sample({ releases: [jp('2026-10-05')] }));
+  assert.equal(versionCell(versionRow(before, 'NS2'), 'dates').textContent, '2026/10/05（一）日本官方・台灣待確認');
+  assert.equal(before.get('gameHeroNote').textContent, '台灣上市日待確認');
+});
+
+test('Taiwan\'s and Hong Kong\'s own days lose their tag once the version is out, not on its launch day', async () => {
+  // The owner, 2026-12-06 21:01: 「如果已發售 "台灣官方" 這個TAG就可以拿掉」.
+  const tw = date => officialRelease({ date, source_date: date, timestamp_taipei_date: date });
+  const { elements: out } = await display('?igdb=366896&date=2026-10-01', sample({ releases: [tw('2026-10-01')] }));
+  assert.equal(versionCell(versionRow(out, 'NS2'), 'dates').textContent, '2026/10/01（四）');
+  const { elements: today } = await display('?igdb=366896&date=2026-10-04', sample({ releases: [tw('2026-10-04')] }));
+  assert.equal(versionCell(versionRow(today, 'NS2'), 'dates').textContent, '2026/10/04（日）台灣官方');
+});
+
+test('past the price window each version out says prices are not followed, and one without a day does not', async () => {
+  // The owner, 2026-12-06 20:46: 「上市滿一個月，不再追蹤價格」＋「請點上方商店查看」.
+  const { elements: e } = await display('?igdb=366896&date=2026-08-01', kitaria({
+    releases: [{ date: '2026-08-01', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }],
+    platform_urls: { PS5: 'https://store.playstation.com/zh-hant-tw/concept/10008772', NS2: eshopURL } }));
+  const note = code => versionCell(versionRow(e, code), 'store').children.find(child => child.className === 'game-version-pricenote');
+  assert.deepEqual(note('NS2').children.map(line => line.textContent), ['上市滿一個月，不再追蹤價格', '請點上方商店查看']);
+  assert.equal(note('PS5'), undefined);
+  // Within the window: its price or 暫無價格, no note.
+  const { elements: inside } = await display('?igdb=366896&date=2026-09-20', kitaria({
+    releases: [{ date: '2026-09-20', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }],
+    platform_urls: { PS5: 'https://store.playstation.com/zh-hant-tw/concept/10008772', NS2: eshopURL } }));
+  assert.ok(!versionCell(versionRow(inside, 'NS2'), 'store').children.some(child => child.className === 'game-version-pricenote'));
+});
+
 test('audited IGDB dates say Taiwan is unconfirmed without inventing an unlock time', async () => {
   const release = { date: '2027-01-15', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB',
     source_date: '2027-01-15', source_timestamp: 1800057600, source_region: 'worldwide',
@@ -1088,8 +1130,10 @@ test('a version without a verified shop links to the game\'s IGDB page, not a st
   const { elements: late } = await display('?igdb=366896', sample({ nintendo_url: null,
     exclusivity: { status: 'listed_only', platform: 'NS2' },
     releases: [{ date: '2026-08-01', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
+  // Past the price window, the visitor looks it up; above is not a store (2026-12-06 20:46).
   const alone = versionCell(versionRow(late, 'NS2'), 'store');
-  assert.deepEqual(alone.children.map(child => child.className), ['game-version-shop is-igdb']);
+  assert.deepEqual(alone.children.map(child => [child.className, child.children.map(line => line.textContent)]),
+    [['game-version-shop is-igdb', []], ['game-version-pricenote', ['上市滿一個月，不再追蹤價格', '請自行到商店查詢']]]);
   // Without an IGDB page, an IGDB search by the English name.
   const { elements: unlisted } = await display('?igdb=366896', sample({ nintendo_url: null, url: null,
     exclusivity: { status: 'listed_only', platform: 'NS2' } }));

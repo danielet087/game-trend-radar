@@ -200,7 +200,7 @@ test('the game page shows 豪華版先玩 as a tag and a gold bar under the Stea
   await expect(page.locator('#gameHeroEarly .game-hero-offer-label')).toHaveText('豪華版先玩');
   await expect(page.locator('#gameHeroEarly .game-hero-early-tag')).toHaveText('Steam 還有 1 天 11 小時');
   const bar = page.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
-  await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版 10/17（六）23:00 起可以先玩 3 天');
+  await expect(bar.locator('.game-version-promo-title')).toHaveText('Steam 豪華版 10/17（六）23:00提前玩 3 天');
   await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：Nomad Drive Deluxe Edition');
   await expect(bar.locator('.game-version-promo-count')).toHaveText('還有 1 天 11 小時開放');
   await expect(bar.locator('.game-version-promo-shop')).toHaveAttribute('href', 'https://store.steampowered.com/app/2223980/');

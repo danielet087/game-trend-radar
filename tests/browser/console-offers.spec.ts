@@ -46,7 +46,10 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');
   await expect(bar).toBeVisible();
   await expect(bar).toHaveCSS('background-color', 'rgb(255, 241, 201)');
-  await expect(bar.locator('.game-version-promo-title')).toHaveText('PS5 豪華版 12/12（六）00:00 起可以先玩 2 天');
+  // The time, then a 提前玩 N 天 tag that stays whole (2026-12-06 20:53).
+  await expect(bar.locator('.game-version-promo-title')).toHaveText('PS5 豪華版 12/12（六）00:00提前玩 2 天');
+  await expect(bar.locator('.game-version-promo-lead')).toHaveText('提前玩 2 天');
+  await expect(bar.locator('.game-version-promo-lead')).toHaveCSS('white-space', 'nowrap');
   await expect(bar.locator('.game-version-promo-sub')).toHaveText('適用：數位豪華版');
   await expect(bar.locator('.game-version-promo-count')).toHaveText('還有 6 天開放');
   await expect(bar.locator('.game-version-promo-shop')).toHaveText('看豪華版 ↗');

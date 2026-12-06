@@ -998,6 +998,21 @@ body.motion-on .game-description.is-pending {
   font-weight: 900;
   line-height: 1.6;
 }
+/* 「提前玩 N 天」 after the time (2026-12-06 20:53): a tag, whole on its next line when it does not fit. */
+.game-version-promo-lead {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--gold-edge);
+  border-radius: var(--radius-sm);
+  background: var(--gold-paper);
+  color: var(--gold-ink);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 2px;
+}
 /* 「適用：…」 on one line, cut with …; the whole text on hover or a tap. */
 .game-version-promo-sub {
   margin: 2px 0 0;
@@ -1156,6 +1171,19 @@ body.motion-on .game-description.is-pending {
   font-weight: 400;
 }
 .game-version-shop + .game-version-noprice {
+  margin-top: 8px;
+}
+/* Past the price window (2026-12-06 20:46): two small lines under the shop, each its own. */
+.game-version-pricenote {
+  color: var(--leaf-text);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.game-version-pricenote span {
+  display: block;
+}
+.game-version-shop + .game-version-pricenote {
   margin-top: 8px;
 }
 /* A sale's cut beside the price (2026-12-06: 兩行). */

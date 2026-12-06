@@ -69,11 +69,16 @@ export function createDetailVersions(ctx, policy) {
 
   function dateBadge(row) {
     if (row.platform === 'Steam') return '';
+    const left = days(row.date);
     // The same words as the calendar and the cards: whose day it is, and that Taiwan is unconfirmed.
     if (unifiedIGDBRelease(row)) return `${regionDateLabel(row.region)}・台灣待確認`;
-    if (taiwanOfficialRelease(row)) return '台灣官方';
-    if (hongKongOfficialRelease(row)) return '香港官方';
-    if (japanOfficialRelease(row)) return '日本官方・台灣待確認';
+    // Whose day it is says nothing once the version is out; its launch day keeps it
+    // (2026-12-06 21:01, the owner: 「如果已發售 "台灣官方" 這個TAG就可以拿掉」).
+    if (taiwanOfficialRelease(row)) return left < 0 ? '' : '台灣官方';
+    if (hongKongOfficialRelease(row)) return left < 0 ? '' : '香港官方';
+    // Japan's day alone, from its launch day (21:05: 「"日本官方・台灣待確認" 如果到了發售日
+    // 都還沒有台灣、香港商店頁 就先拿掉」).
+    if (japanOfficialRelease(row)) return left <= 0 ? '' : '日本官方・台灣待確認';
     return row.region === 'taiwan' ? '台灣日期待確認' : `${regionDateLabel(row.region)}・台灣待確認`;
   }
 
@@ -110,8 +115,12 @@ export function createDetailVersions(ctx, policy) {
     const crown = node('span', 'game-version-promo-crown');
     crown.append(crownIcon(ctx.document, 20));
     const words = node('div', 'game-version-promo-text');
-    words.append(node('p', 'game-version-promo-title', play.open ? `${code} 豪華版提前玩開放中`
-      : `${code} 豪華版 ${taipeiDay(play.startsAt)}（${taipeiWeekday(play.startsAt)}）${taipeiHour(play.startsAt)} 起可以先玩 ${play.lead}`));
+    // Before it opens: when, then a tag with how early (2026-12-06 20:53, the owner:
+    // 「"起可以先玩 2 天" 改成一個小標 "提前玩 2 天"」).
+    const title = node('p', 'game-version-promo-title', play.open ? `${code} 豪華版提前玩開放中`
+      : `${code} 豪華版 ${taipeiDay(play.startsAt)}（${taipeiWeekday(play.startsAt)}）${taipeiHour(play.startsAt)}`);
+    if (!play.open) title.append(node('span', 'game-version-promo-lead', `提前玩 ${play.lead}`));
+    words.append(title);
     if (access.editions.length) words.append(appliesLine(`適用：${access.editions.join('、')}`));
     const buy = node('div', 'game-version-promo-buy');
     const top = node('div', 'game-version-promo-row');
@@ -287,7 +296,7 @@ export function createDetailVersions(ctx, policy) {
   // Steam's price from its Taiwan store, a console's from its own store (platformPrices).
   const versionPrice = (game, code, store) => (code === 'Steam' ? store?.price : game.platformPrices?.[code]) || null;
 
-  function storeCell(game, code, store, priced) {
+  function storeCell(game, code, store, priced, untracked = false) {
     const cell = node('td', 'game-version-store');
     cell.dataset.label = '商店';
     const target = storeLink(game, code);
@@ -310,6 +319,13 @@ export function createDetailVersions(ctx, policy) {
     // In the price window without a price (2026-12-06, the owner: 「沒標價格 就幫我標暫無價格」);
     // Steam's only once its store facts are in, so it does not flash before them.
     else if (priced && (code !== 'Steam' || store)) cell.append(node('p', 'game-version-noprice', '暫無價格'));
+    // Past the price window (2026-12-06 20:46, the owner: 「上市滿一個月，不再追蹤價格」＋「請點上方
+    // 商店查看」): the visitor looks it up; without a store page above, on the store.
+    else if (untracked) {
+      const note = node('p', 'game-version-pricenote');
+      note.append(node('span', '', '上市滿一個月，不再追蹤價格'), node('span', '', target ? '請點上方商店查看' : '請自行到商店查詢'));
+      cell.append(note);
+    }
     if (!cell.children.length) cell.classList.add('is-empty');
     return { cell, target };
   }
@@ -352,6 +368,7 @@ export function createDetailVersions(ctx, policy) {
     const latest = [...rowsByPlatform.values()].flat().map(row => row.date).sort().at(-1);
     const since = latest ? days(latest) : null;
     const priced = since !== null && since >= -PRICE_DAYS_AFTER_RELEASE;
+    const lapsed = since !== null && since < -PRICE_DAYS_AFTER_RELEASE;
     const selected = rows[0];
     const targets = [];
     // Any row with a clock time keeps the time's box on every dated row.
@@ -362,7 +379,10 @@ export function createDetailVersions(ctx, policy) {
       const dates = rowsByPlatform.get(code);
       if (dates[0]) line.dataset.date = dates[0].date;
       if (selected?.platform === code) line.dataset.selected = 'true';
-      const { cell, target } = storeCell(game, code, store, priced);
+      // Past the window, a version with its own day says prices are not followed; one
+      // without a day (日期未定, 日期未收錄, a delay) is not out.
+      const out = !!dates[0] && !(code === 'Steam' && game.delayed) && days(dates[0].date) < 0;
+      const { cell, target } = storeCell(game, code, store, priced, lapsed && out);
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
       const early = versionEarly(game, code, store);
