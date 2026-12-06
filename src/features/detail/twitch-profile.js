@@ -144,6 +144,14 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
     img.src = source;
   }
 
+  // The last day a row can mean: its day, or the end of its month, quarter or year.
+  const periodEnd = row => {
+    if (row.precision === 'day') return row.date;
+    const [year, month] = row.date.split('-').map(Number);
+    const last = row.precision === 'month' ? month : row.precision === 'quarter' ? Math.ceil(month / 3) * 3 : 12;
+    return new Date(Date.UTC(year, last, 0)).toISOString().slice(0, 10);
+  };
+
   function renderRelease(view) {
     const { date, precision, rows } = view.release;
     const exact = precision === 'day' && D.validDate(date);
@@ -162,8 +170,10 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
     $('gameHeroCountdown').dataset.state = days === null ? 'unknown' : days > 0 ? 'upcoming' : days === 0 ? 'today' : 'released';
     $('gameHeroNote').textContent = 'IGDB 的日期，不一定是台灣上市日';
     $('gameHeroNote').hidden = !date;
-    // The other platforms: a later day or no date yet.
-    $('gameHeroOthers').replaceChildren(...others.map(row => {
+    // The other platforms: a later day or no date yet; newest first (2026-12-06), 日期未定 last.
+    const unknown = row => row.precision === 'unknown';
+    const sorted = [...others].sort((a, b) => unknown(a) - unknown(b) || (unknown(a) ? 0 : periodEnd(b).localeCompare(periodEnd(a))));
+    $('gameHeroOthers').replaceChildren(...sorted.map(row => {
       const item = node('li', `game-hero-other is-${row.precision === 'unknown' ? 'undated' : 'upcoming'}`);
       item.append(node('strong', '', `${label(row.platformId)} 版`));
       item.append(row.precision === 'unknown' ? node('span', 'game-hero-other-state', '日期未定')

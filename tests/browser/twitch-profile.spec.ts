@@ -40,6 +40,22 @@ async function mock(page, { profiles = { [ID]:profile }, games = { [ID]:record }
     schema_version:1, timezone:'Asia/Taipei', generated_at:'2026-11-29T08:10:00Z', months:{}, games } }));
 }
 
+test('the other platforms go newest first, a month or year by its last day, undated last', async ({ page }) => {
+  // 2026-12-06, the owner: 「日期排序 由上到下 由新到舊」.
+  const releases = [
+    { platform_id:6, date:'2026-11-26', precision:'day', region:'japan', status:'Full Release' },
+    { platform_id:167, date:null, precision:'unknown', region:'worldwide', status:null },
+    { platform_id:34, date:'2027-01-01', precision:'year', region:'korea', status:null },
+    { platform_id:39, date:'2027-03-01', precision:'month', region:'korea', status:null },
+    { platform_id:508, date:'2027-03-20', precision:'day', region:'worldwide', status:null }];
+  const platforms = [...profile.platforms, { id:508, name:'Nintendo Switch 2' }];
+  await mock(page, { profiles:{ [ID]:{ ...profile, platforms, releases } } });
+  await page.goto(`game.html?twitch=${ID}`);
+  await expect(page.locator('#gameHeroDate')).toHaveText('2026.11.26');
+  // 2027 (its last day 12/31), 2027/3 (3/31), 2027/3/20, then the one with no date.
+  await expect(page.locator('#gameHeroOthers li')).toHaveText(['Android 版2027 年', 'iOS 版2027 年 3 月', 'NS2 版2027.03.20（六）', 'PS5 版日期未定']);
+});
+
 test('a Twitch-only game shows IGDB facts, its release, official links and its Twitch record', async ({ page }) => {
   await mock(page);
   await page.goto(`game.html?twitch=${ID}`);

@@ -95,7 +95,8 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
 
   // Under it (2026-12-04, the owner: 遊戲頁也會標註有DEMO可以試玩): the free
   // Steam demo, then the free PS5 demo on the Taiwan PlayStation Store
-  // (2026-12-05), once it is up — one line each, 「Steam Demo試玩 ↗」 (2026-12-06).
+  // (2026-12-05), once it is up — in one line, 「Demo 試玩」 and a small button
+  // per platform (2026-12-06, the owner: 「設計成能一行表達」, 「建議：小按鈕」).
   function renderHeroDemo(game, store) {
     const line = $("gameHeroDemo");
     if (!line) return;
@@ -105,16 +106,15 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
         playstationDemo(game, ctx.now?.() ?? Date.now()))),
     ];
     line.hidden = !offers.length;
-    line.replaceChildren(...offers.map(({ url, platform, shop }) => {
-      const row = node("span", "game-hero-demo-row");
-      const link = node("a", "game-hero-demo-link", "Demo試玩 ↗");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", `在 ${shop} 試玩 ${game.name} 的 Demo（另開分頁）`);
-      row.append(`${platform} `, link);
-      return row;
-    }));
+    line.replaceChildren(...(offers.length ? [node("span", "game-hero-demo-label", "Demo 試玩")] : []),
+      ...offers.map(({ url, platform, shop }) => {
+        const link = node("a", "game-hero-demo-link", `${platform} ↗`);
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-label", `在 ${shop} 試玩 ${game.name} 的 Demo（另開分頁）`);
+        return link;
+      }));
   }
 
   function render(game, data, pending = false, extras = {}) {

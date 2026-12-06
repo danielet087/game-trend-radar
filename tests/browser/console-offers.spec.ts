@@ -30,8 +30,9 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   await expect(tab.locator('#gameTitle')).toHaveText('白銀之城');
   await expect(tab.locator('#gameHeroEarly')).toHaveText('PS5 數位豪華版 12/12 00:00 起可提前玩（早 2 天）');
   const demo = tab.locator('#gameHeroDemo');
-  // 2026-12-06, the owner: one line per platform, 「PS5 Demo試玩 ↗」.
-  await expect(demo).toHaveText('PS5 Demo試玩 ↗');
+  // 2026-12-06, the owner: one line, 「Demo 試玩」 and a button per platform.
+  await expect(demo.locator('.game-hero-demo-label')).toHaveText('Demo 試玩');
+  await expect(demo.locator('.game-hero-demo-link')).toHaveText(['PS5 ↗']);
   await expect(demo.locator('a')).toHaveAttribute('href', page(DEMO));
   await expect(demo.locator('a')).toHaveAttribute('aria-label', '在 PlayStation Store 試玩 白銀之城 的 Demo（另開分頁）');
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');

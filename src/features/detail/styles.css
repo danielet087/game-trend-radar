@@ -371,31 +371,34 @@ body[data-game-hero]::after {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-/* The free Steam demo, and a link to download it. */
+/* The free demos in one line (2026-12-06): 「Demo 試玩」, then a small button
+   per platform; a button that does not fit moves to the next line whole. */
 .game-hero-demo {
   display: flex;
-  flex-direction: column;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  width: fit-content;
-  margin-top: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--game-edge);
-  border-radius: var(--radius-sm);
-  background: var(--game-light);
-  color: var(--game-accent);
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.game-hero-demo-row {
-  display: block;
+.game-hero-demo-label {
+  color: var(--muted);
 }
 .game-hero-demo-link {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px;
+  border: 1px solid var(--game-edge);
+  border-radius: var(--radius-pill);
+  background: var(--game-light);
+  color: var(--game-accent);
+  text-decoration: none;
   white-space: nowrap;
+}
+.game-hero-demo-link:hover {
+  border-color: var(--game-accent);
 }
 /* Other platforms' days under the big date: never read as the same day. */
 .game-hero-others {
