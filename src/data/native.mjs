@@ -152,7 +152,7 @@ export function consoleData(payload) {
         platformMultiplayer: nativeMultiplayer(raw, platforms),
         ...nintendoCardLanguages(platformLanguages, releasePlatforms),
         art, artSources: art ? [art] : [], art2x: "", artVariants: {}, hasVerifiedHeader: !!art,
-        recent: false, darkHorse: false, link,
+        recent: false, darkHorse: false, link, igdbLink: igdbLink || "",
         linkLabel: eventLink?.label || (igdbLink ? "IGDB 遊戲資料" : "IGDB 官網"),
         updated: raw.checked_at || payload.generated_at || null, exclusivity: exclusive,
         firstObservedAt: typeof raw.first_observed_at === "string" ? raw.first_observed_at : null,

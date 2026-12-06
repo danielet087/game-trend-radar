@@ -373,7 +373,9 @@ test('Steam\'s planned launch time shows in Taiwan time until launch and says it
   const { elements: e } = await display('?appid=632950', null, catalog);
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
   assert.equal(e.get('gameHeroDate').dateTime, '2027-01-14T17:00:00.000Z');
-  assert.equal(e.get('gameHeroNote').textContent, '01:00（台灣時間）・Steam 預定');
+  // The time follows the date; the label says 台灣時間 (2026-12-06 20:35).
+  assert.deepEqual([e.get('gameHeroTime').textContent, e.get('gameHeroTime').hidden], ['01:00', false]);
+  assert.equal(e.get('gameHeroNote').textContent, 'Steam 預定');
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五） 01:00');
   // The Store page's own day, one day off Taiwan's, is explained once.
   const evening = steamCatalog();
@@ -417,7 +419,8 @@ test('a day Steam shares with a console stays a Taiwan day, and only the console
   catalog.games[0].release_time_utc = '2027-01-14T17:00:00Z';
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
-  assert.equal(e.get('gameHeroNote').textContent, '01:00（台灣時間）・Steam 預定・兩個平台同一天・NS2 為全球日期，台灣上市日待確認');
+  assert.equal(e.get('gameHeroTime').textContent, '01:00');
+  assert.equal(e.get('gameHeroNote').textContent, 'Steam 預定・兩個平台同一天・NS2 為全球日期，台灣上市日待確認');
   assert.equal(e.get('gameHeroOthers').hidden, true);
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam', 'NS2']);
 });
@@ -483,7 +486,9 @@ test('Hong Kong official Nintendo dates show their real region without claiming 
     official_release_time_utc: '2027-01-15T18:00:00Z' }] }));
   assert.equal(timed.get('gameHeroDate').textContent, '2027.01.16');
   assert.equal(timed.get('gameHeroDate').dateTime, '2027-01-15T18:00:00.000Z');
-  assert.equal(timed.get('gameHeroNote').textContent, '02:00（台灣時間）・台灣上市日待確認');
+  // A label that is not Taiwan's day leaves 台灣時間 with the time.
+  assert.equal(timed.get('gameHeroTime').textContent, '02:00（台灣時間）');
+  assert.equal(timed.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(versionCell(versionRow(timed, 'NS2'), 'dates').textContent, '2027/01/16（六） 02:00香港官方');
 });
 
@@ -873,7 +878,8 @@ test('Sony official release instant crosses midnight into the next Taiwan calend
   assert.equal(e.get('gameHeroDate').dateTime, '2026-10-13T18:00:00.000Z');
   assert.equal(e.get('gameHeroWeekday').textContent, '（三）');
   assert.equal(e.get('gameHeroCountdown').textContent, '還有 10 天');
-  assert.equal(e.get('gameHeroNote').textContent, '02:00（台灣時間）');
+  assert.equal(e.get('gameHeroTime').textContent, '02:00');
+  assert.equal(e.get('gameHeroNote').hidden, true);
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '2026/10/14（三） 02:00台灣官方');
 });
 
@@ -1068,18 +1074,27 @@ test('a console game shows its IGDB genres, tags, companies, artwork, screenshot
   assert.equal(plain.get('gameHeroArt').dataset.kind, 'cover');
 });
 
-test('a version without a verified shop has no shop button and the buy button falls back to the IGDB page', async () => {
+test('a version without a verified shop links to the game\'s IGDB page, not a store, and the buy button falls back to it', async () => {
   const { elements: e } = await display('?igdb=366896', sample({ nintendo_url: null,
     exclusivity: { status: 'listed_only', platform: 'NS2' } }));
   const store = versionCell(versionRow(e, 'NS2'), 'store');
-  // In the price window it says 暫無價格 on its own (2026-12-06); past it, nothing.
-  assert.deepEqual(store.children.map(child => child.className), ['game-version-noprice']);
+  // The game's IGDB page in the shop's place (2026-12-06 20:33, the owner: 「沒有遊戲頁 至少要能去
+  // IGDB頁查一下資訊」), then 暫無價格 in the price window; past it, the link alone.
+  assert.deepEqual(store.children.map(child => [child.className, child.textContent]),
+    [['game-version-shop is-igdb', 'IGDB 遊戲頁 ↗'], ['game-version-noprice', '暫無價格']]);
+  const igdb = store.children[0];
+  assert.deepEqual([igdb.href, igdb.target], ['https://www.igdb.com/games/fire-emblem-fortunes-weave', '_blank']);
+  assert.match(igdb.getAttribute('aria-label'), /^在 IGDB 開啟 .+ 的遊戲資料（另開分頁）$/);
   const { elements: late } = await display('?igdb=366896', sample({ nintendo_url: null,
     exclusivity: { status: 'listed_only', platform: 'NS2' },
     releases: [{ date: '2026-08-01', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
-  const empty = versionCell(versionRow(late, 'NS2'), 'store');
-  assert.equal(empty.children.length, 0);
-  assert.ok(empty.classList.contains('is-empty'));
+  const alone = versionCell(versionRow(late, 'NS2'), 'store');
+  assert.deepEqual(alone.children.map(child => child.className), ['game-version-shop is-igdb']);
+  // Without an IGDB page, an IGDB search by the English name.
+  const { elements: unlisted } = await display('?igdb=366896', sample({ nintendo_url: null, url: null,
+    exclusivity: { status: 'listed_only', platform: 'NS2' } }));
+  const search = versionCell(versionRow(unlisted, 'NS2'), 'store').children[0];
+  assert.deepEqual([search.textContent, search.href.startsWith('https://www.igdb.com/search?type=1&q=')], ['IGDB 搜尋 ↗', true]);
   assert.equal(e.get('gameSteam').href, 'https://www.igdb.com/games/fire-emblem-fortunes-weave');
   assert.equal(e.get('gameSteam').textContent, '前往 IGDB 遊戲頁↗');
   assert.equal(e.get('gameSteamMobile').textContent, 'IGDB 遊戲頁 ↗');
@@ -1218,11 +1233,12 @@ test('prices show for every version together until 30 days after the latest vers
     .some(child => child.className === 'game-version-noprice')));
 });
 
-test('a pre-order price says so, and a price that does not hold up is not shown', async () => {
+test('a pre-order price is the price alone, and a price that does not hold up is not shown', async () => {
   const preorder = sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: consolePrice({ status: 'preorder', final_cents: 42900 }) } });
   const { elements: e } = await display('?igdb=366896', preorder);
   const price = versionCell(versionRow(e, 'NS2'), 'store').children.find(child => child.className === 'game-version-price');
-  assert.equal(price.children[0].textContent, '預購');
+  // No 預購 (2026-12-06 20:27, the owner: 「"預購" 這個字眼拿掉」).
+  assert.doesNotMatch(price.textContent, /預購/);
   for (const bad of [consolePrice({ currency: 'TWD' }), consolePrice({ status: 'free' }), consolePrice({ checked_at: 'yesterday' }),
     consolePrice({ source_url: 'https://example.com/shop' }), consolePrice({ final_cents: -1 })]) {
     const { elements: shown } = await display('?igdb=366896', sample({ platform_prices: { NS2: bad } }));
@@ -1271,7 +1287,8 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
   assert.deepEqual(ps5.children.map(child => [child.className, child.textContent]),
     [['game-version-shop', 'PlayStation 商店 ↗'], ['game-version-noprice', '暫無價格']]);
   const ns2 = versionCell(versionRow(e, 'NS2'), 'store');
-  assert.deepEqual(ns2.children.map(child => [child.className, child.textContent]), [['game-version-noprice', '暫無價格']]);
+  assert.deepEqual(ns2.children.map(child => [child.className, child.textContent]),
+    [['game-version-shop is-igdb', 'IGDB 遊戲頁 ↗'], ['game-version-noprice', '暫無價格']]);
   assert.equal(ns2.classList.contains('is-empty'), false);
   // Only the backend's own word counts: a forged row leaves the version 日期未收錄.
   for (const forged of [undatedPS5({ official_source_name: 'IGDB' }), undatedPS5({ source: 'IGDB' }),

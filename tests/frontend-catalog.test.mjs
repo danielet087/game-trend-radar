@@ -168,7 +168,7 @@ const EARLY_FACTS = {schema_version:1,games:{42:{checked_at:'2026-10-08T00:00:00
   advance_access:{starts_at:'2026-10-09T01:00:00Z',editions:['遊戲範例 豪華版']}}}};
 test('the calendar puts a Steam version on the day its edition opens, and the consoles keep their day', async () => {
   const data=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,native());
-  const shift=games=>earlyEvents(games,EARLY_FACTS,D), shifted=shift(data.games);
+  const shift=games=>earlyEvents(games,EARLY_FACTS,D,TODAY), shifted=shift(data.games);
   // The link still opens the game page on the listed day.
   assert.deepEqual(shifted.map(g=>[g.date,g.releasePlatforms,g.early?.from??null,D.detailURL(g)]),
     [['2026-10-09',['Steam'],'2026-10-10','./game.html?appid=42&date=2026-10-10'],['2026-10-18',['PS5'],null,'./game.html?appid=42&date=2026-10-18']]);
@@ -177,10 +177,15 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
     native({releases:[{...native().games[0].releases[0],date:'2026-10-10',source_date:'2026-10-10'}]}));
   assert.deepEqual(together.games.map(g=>[g.date,g.releasePlatforms]),[['2026-10-10',['Steam','PS5']]]);
   assert.deepEqual(shift(together.games).map(g=>[g.date,g.releasePlatforms,!!g.early]),[['2026-10-09',['Steam'],true],['2026-10-10',['PS5'],false]]);
+  // On its launch day it is back there as any release (2026-12-06 20:30, the owner: 「正式出了以後
+  // 提前玩 跟 DEMO 幫我從月曆上拿掉」); the day before it is still moved.
+  assert.deepEqual(earlyEvents(data.games,EARLY_FACTS,D,'2026-10-09').map(g=>[g.date,!!g.early]),[['2026-10-09',true],['2026-10-18',false]]);
+  assert.deepEqual(earlyEvents(data.games,EARLY_FACTS,D,'2026-10-10').map(g=>[g.date,g.releasePlatforms,!!g.early]),
+    [['2026-10-10',['Steam'],false],['2026-10-18',['PS5'],false]]);
   // Nothing moves without the store file or for an edition opening on the launch day.
-  assert.equal(earlyEvents(data.games,null,D),data.games);
+  assert.equal(earlyEvents(data.games,null,D,TODAY),data.games);
   const sameDay={schema_version:1,games:{42:{...EARLY_FACTS.games[42],advance_access:{starts_at:'2026-10-10T00:00:00Z',editions:[]}}}};
-  assert.deepEqual(earlyEvents(data.games,sameDay,D).map(g=>g.date),['2026-10-10','2026-10-18']);
+  assert.deepEqual(earlyEvents(data.games,sameDay,D,TODAY).map(g=>g.date),['2026-10-10','2026-10-18']);
   // 每日發售 picks by the moved day; 月曆 has it there once.
   const day=date=>filters('date',`date=${date}`);
   assert.deepEqual(selectCatalog(data,day('2026-10-09'),D,R,new Set(),shift).items.map(g=>[g.date,g.releasePlatforms]),[['2026-10-09',['Steam']]]);
@@ -207,19 +212,19 @@ test('stores whose editions open the same day are one event there, at the earlie
   const both=startsAt=>D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,
     native({releases:[{...day,date:'2026-10-10',source_date:'2026-10-10'}],platform_early_access:PS5_EARLY(startsAt)}));
   // Steam 10/09 09:00 and PS5 10/09 00:00: one event on 10/09, both stores, PS5's hour first.
-  const [moved,...rest]=earlyEvents(both('2026-10-08T16:00:00Z').games,EARLY_FACTS,D);
+  const [moved,...rest]=earlyEvents(both('2026-10-08T16:00:00Z').games,EARLY_FACTS,D,TODAY);
   assert.equal(rest.length,0);
   assert.deepEqual([moved.date,moved.releasePlatforms,moved.early.from,moved.early.platform,moved.early.stores.map(s=>s.platform)],
     ['2026-10-09',['Steam','PS5'],'2026-10-10','PS5',['PS5','Steam']]);
   assert.equal(moved.early.startsAt,Date.parse('2026-10-08T16:00:00Z'));
   assert.deepEqual(selectCatalog(both('2026-10-08T16:00:00Z'),filters('date','date=2026-10-09'),D,R,new Set(),
-    games=>earlyEvents(games,EARLY_FACTS,D)).items.length,1);
+    games=>earlyEvents(games,EARLY_FACTS,D,TODAY)).items.length,1);
   const card=await renderCard(moved,{event:true},'date');
   const detail='買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 1 天；買 Steam 豪華版，這天 09:00 起就能玩，比正式上市早 1 天';
   assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-08T16:00:00.000Z" title="提前玩開始（台灣時間 PS5 00:00、Steam 09:00）">2026/10/09 00:00</time>`));
   assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
   // On different days each store keeps its own day.
-  const apart=earlyEvents(both('2026-10-07T16:00:00Z').games,EARLY_FACTS,D);
+  const apart=earlyEvents(both('2026-10-07T16:00:00Z').games,EARLY_FACTS,D,TODAY);
   assert.deepEqual(apart.map(g=>[g.date,g.releasePlatforms,g.early?.stores??null]),[['2026-10-09',['Steam'],null],['2026-10-08',['PS5'],null]]);
 });
 
@@ -229,18 +234,21 @@ test('stores whose editions open the same day are one event there, at the earlie
 const DEMO_FACTS = {schema_version:1,games:{42:{checked_at:'2026-10-08T00:00:00Z',demo:{appid:4242,released_at:'2026-10-02T01:00:00Z'}}}};
 test('the calendar adds the day a Steam demo went up, tagged Demo, and the launch keeps its day', async () => {
   const data=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,native());
-  const added=demoEvents(data.games,DEMO_FACTS,D);
+  const added=demoEvents(data.games,DEMO_FACTS,D,TODAY);
   // The link opens the game page on the listed day.
   assert.deepEqual(added.map(g=>[g.date,g.releasePlatforms,g.demo,isDemoEvent(g),D.detailURL(g)]),
     [['2026-10-02',['Steam'],{appid:4242,releasedAt:Date.parse('2026-10-02T01:00:00Z')},true,'./game.html?appid=42&date=2026-10-10']]);
   assert.equal(data.games.some(isDemoEvent),false);
+  // Only until the Steam version's launch day (2026-12-06 20:30, the owner: 「讓月曆乾淨一點」).
+  assert.equal(demoEvents(data.games,DEMO_FACTS,D,'2026-10-09').length,1);
+  assert.deepEqual(demoEvents(data.games,DEMO_FACTS,D,'2026-10-10'),[]);
   // None without the store file, for a demo that went up on the launch day, or for a console game's day.
-  assert.deepEqual(demoEvents(data.games,null,D),[]);
+  assert.deepEqual(demoEvents(data.games,null,D,TODAY),[]);
   const sameDay={schema_version:1,games:{42:{...DEMO_FACTS.games[42],demo:{appid:4242,released_at:'2026-10-10T00:00:00Z'}}}};
-  assert.deepEqual(demoEvents(data.games,sameDay,D),[]);
-  assert.deepEqual(demoEvents(data.games.filter(g=>!g.releasePlatforms.includes('Steam')),DEMO_FACTS,D),[]);
+  assert.deepEqual(demoEvents(data.games,sameDay,D,TODAY),[]);
+  assert.deepEqual(demoEvents(data.games.filter(g=>!g.releasePlatforms.includes('Steam')),DEMO_FACTS,D,TODAY),[]);
   // 月曆 has the demo day besides both launches; 每日發售 picks it by its day.
-  const both=games=>[...earlyEvents(games,DEMO_FACTS,D),...demoEvents(games,DEMO_FACTS,D)];
+  const both=games=>[...earlyEvents(games,DEMO_FACTS,D,TODAY),...demoEvents(games,DEMO_FACTS,D,TODAY)];
   assert.deepEqual(selectCatalog(data,filters('home','month=2026-10'),D,R,new Set(),both).items.map(g=>[g.date,g.releasePlatforms,isDemoEvent(g)]),
     [['2026-10-02',['Steam'],true],['2026-10-10',['Steam'],false],['2026-10-18',['PS5'],false]]);
   const day=date=>filters('date',`date=${date}`);

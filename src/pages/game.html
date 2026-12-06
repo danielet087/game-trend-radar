@@ -71,14 +71,16 @@
                 ></div>
               </div>
               <div class="game-hero-release">
-                <p class="game-hero-label" id="gameHeroLabel">發售日</p>
+                <!-- The countdown at the top right, the label beside it (2026-12-06 20:35). -->
+                <div class="game-hero-head">
+                  <p class="game-hero-label" id="gameHeroLabel">發售日</p>
+                  <span class="game-hero-countdown" id="gameHeroCountdown"></span>
+                </div>
                 <p class="game-hero-date">
-                  <time id="gameHeroDate"></time><span id="gameHeroWeekday"></span>
+                  <time id="gameHeroDate"></time><span id="gameHeroWeekday"></span
+                  ><span class="game-hero-time" id="gameHeroTime" hidden></span>
                 </p>
-                <p class="game-hero-status">
-                  <span class="game-hero-countdown" id="gameHeroCountdown"></span
-                  ><span class="game-hero-note" id="gameHeroNote" hidden></span>
-                </p>
+                <p class="game-hero-note" id="gameHeroNote" hidden></p>
                 <p class="game-hero-early" id="gameHeroEarly" hidden></p>
                 <p class="game-hero-demo" id="gameHeroDemo" hidden></p>
                 <ul class="game-hero-others" id="gameHeroOthers" aria-label="其他平台的發售日" hidden></ul>

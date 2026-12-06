@@ -24,6 +24,13 @@ export function createReleasePresenter(ctx, policy) {
     return new Set(first.values()).size === 1 ? `${count}平台同一天` : "各平台日期不同，見平台版本";
   }
 
+  function heroTime(text) {
+    const time = $("gameHeroTime");
+    if (!time) return;
+    time.textContent = text;
+    time.hidden = !text;
+  }
+
   /** Fills the title card's date block and returns the day count (null when undated). */
   function renderHeroRelease(game) {
     if (game.delayed) return renderDelayed(game.delayed);
@@ -51,10 +58,14 @@ export function createReleasePresenter(ctx, policy) {
     const clock = days !== null && days >= 0 ? dayRows.map(D.releaseClock).find(Boolean) : null;
     $("gameHeroDate").dateTime = clock?.utc || (valid ? date : "");
     $("gameHeroWeekday").textContent = valid ? `（${weekday(date)}）` : "";
+    // The time after the date, in the weekday's size (2026-12-06 20:35, the owner: 「18:00 移到
+    // 2027.01.21（四）後面加小字」); 台灣時間 is in the label, else it follows the time.
+    heroTime(clock ? `${clock.time}${basis === "台灣時間" ? "" : "（台灣時間）"}` : "");
     $("gameHeroCountdown").textContent = versionDayText(days);
     $("gameHeroCountdown").dataset.state = days === null ? "unknown" : days > 0 ? "upcoming" : days === 0 ? "today" : "released";
+    // The rest under the date, small: whose time, the platforms' days, what awaits Taiwan's.
     $("gameHeroNote").textContent = [
-      clock ? `${clock.time}（台灣時間）${clock.source === "steam" ? "・Steam 預定" : ""}` : "",
+      clock?.source === "steam" ? "Steam 預定" : "",
       others.length ? "" : sameDayNote(firstDates(rows)),
       pendingNote,
     ].filter(Boolean).join("・");
@@ -70,6 +81,7 @@ export function createReleasePresenter(ctx, policy) {
     $("gameHeroDate").textContent = window;
     $("gameHeroDate").dateTime = delay.precision === "day" ? delay.to : "";
     $("gameHeroWeekday").textContent = "";
+    heroTime("");
     $("gameHeroCountdown").textContent = "延期";
     $("gameHeroCountdown").dataset.state = "unknown";
     $("gameHeroNote").textContent = `原定 ${delay.from.replaceAll("-", ".")}；Steam 公布確定日期後才放回月曆`;
