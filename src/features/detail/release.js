@@ -79,7 +79,9 @@ export function createReleasePresenter(ctx, policy) {
   }
 
   // The other platforms, so a later or earlier version is never read as this day;
-  // versions with the same day and state share one line.
+  // versions with the same day and state share one line. Newest day first
+  // (2026-12-06, the owner: 「日期排序 由上到下 由新到舊」), a day's lines in the
+  // platform order; 日期未定, then 日期未收錄, last.
   function renderOthers(others) {
     const list = $("gameHeroOthers");
     if (!list) return;
@@ -90,7 +92,9 @@ export function createReleasePresenter(ctx, policy) {
       if (!groups.has(key)) groups.set(key, { ...entry, platforms: [] });
       groups.get(key).platforms.push(entry.platform);
     }
-    list.replaceChildren(...[...groups.values()].map(entry => {
+    const rank = entry => entry.state === "undated" ? 1 : entry.state === "unlisted" ? 2 : 0;
+    const lines = [...groups.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) ? 0 : b.date.localeCompare(a.date)));
+    list.replaceChildren(...lines.map(entry => {
       const item = ctx.node("li", `game-hero-other is-${entry.state}`);
       item.append(ctx.node("strong", "", `${entry.platforms.join("、")} 版`));
       if (entry.state === "undated" || entry.state === "unlisted") {

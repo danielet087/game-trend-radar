@@ -331,6 +331,22 @@ test('platforms on different days each say where they stand, and the big date na
     ['NS2 版2027.03.19（五）還有 166 天日本日期・台灣待確認']);
 });
 
+test('the other platforms under the big date go newest first, undated last', async () => {
+  // 2026-12-06, the owner: 「日期排序 由上到下 由新到舊」 (深巖銀河：倖存者: PS5 10/7 above Steam 2025/9/17).
+  const catalog = { version: 3, generated_at: '2026-10-03T15:56:37Z',
+    games: [{ appid: 632950, name: 'Steam Game', followers: 6000, release_start: '2025-09-17' }] };
+  const all = [{ id: 6, name: 'PC' }, { id: 130, code: 'NS' }, { id: 508, code: 'NS2' }, { id: 167, code: 'PS5' }];
+  const payload = sample({ platforms: all.slice(1), known_platforms: all, exclusivity: { status: 'multi_platform' },
+    websites: [{ url: 'https://store.steampowered.com/app/632950/Steam_Game/' }],
+    releases: [{ date: '2026-10-22', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' },
+      { date: '2026-10-07', platform: 'NS', precision: 'day', region: 'worldwide', source: 'IGDB' }] });
+  const { elements: e } = await display('?appid=632950&date=2026-10-22', payload, catalog);
+  assert.equal(e.get('gameHeroLabel').textContent, 'Nintendo Switch 2 版發售・全球日期（IGDB）');
+  // Before: Steam, NS, PS5 — the platform order.
+  assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent.replace(/（.）.*$/, '')),
+    ['NS 版2026.10.07', 'Steam 版2025.09.17', 'PS5 版日期未收錄']);
+});
+
 test('a tracked version with no release in the data says its day is not recorded, not that it is undecided', async () => {
   const payload = sample({ platforms: [{ id: 167, code: 'PS5' }, { id: 508, code: 'NS2' }],
     known_platforms: [{ id: 167, code: 'PS5' }, { id: 508, code: 'NS2' }], exclusivity: { status: 'multi_platform' } });
