@@ -11,8 +11,9 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.install({ time: new Date('2026-12-01T02:00:00Z') });
     let current: Record<string, unknown> | null = review('2026-12-01T00:17:00Z', ['ok', 'watch']);
-    const errors: string[] = [];
+    const errors: string[] = [], hosts: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => hosts.push(new URL(request.url()).hostname));
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.pathname.endsWith('/scheduler_queue_status.json')) return route.fulfill({ json: {
@@ -26,6 +27,9 @@ for (const width of [1280, 390]) {
       return route.continue();
     });
     await page.goto('scheduler.html');
+    // The queue is the site's copy, synced from the database; the backend's Git copy is not read (2026-12-07).
+    await expect(page.locator('#sourceFreshness')).toContainText('網站快照');
+    expect(hosts).not.toContain('raw.githubusercontent.com');
     const notice = page.locator('#reviewNotice');
     await expect(notice).toBeVisible();
     await expect(notice).toHaveClass(/is-watch/);

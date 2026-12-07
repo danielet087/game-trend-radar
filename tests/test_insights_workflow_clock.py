@@ -120,7 +120,6 @@ class InsightsWorkflowClockTests(unittest.TestCase):
                 patch.object(publication, "DatabaseWorkspace", Workspace), \
                 patch.object(publication, "datetime", Clock), \
                 patch.object(publication.primary, "read_json", side_effect=queue_read), \
-                patch.object(publication.queue, "fetch_snapshot", side_effect=AssertionError("no Git queue")), \
                 patch.object(subprocess, "run", side_effect=run), redirect_stdout(stream):
             try:
                 publication.main()

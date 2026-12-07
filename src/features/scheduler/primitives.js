@@ -1,6 +1,5 @@
 const HOUR = 3600000, DAY = 24 * HOUR, ACTION_REFRESH = 5 * 60000;
 const OWNER = "danielet087";
-const RAW = "https://raw.githubusercontent.com/" + OWNER + "/";
 const JOBS = Object.freeze([
   { id: "steam_daily", name: "每日候選更新", repo: "game-trend-radar-backend", workflow: "steam-two-phase.yml", hours: [0, 6, 12, 18], minute: 0, oncePerDay: true, note: "00:00／06:00／12:00／18:00 · 今日成功後略過" },
   { id: "steam_rechecks", name: "Follower 回查盤點", repo: "game-trend-radar-backend", workflow: null, hours: [], minute: 0, note: "候選更新後 · 顯示最近盤點時間" },
@@ -39,4 +38,4 @@ const runUrl = (job, id) => appid(id) || /^[1-9]\d{0,19}$/.test(String(id)) ? `h
 const steamUrl = id => `https://store.steampowered.com/app/${appid(id)}/`;
 const UNRESOLVED_GROUP_STATUSES = new Set(["not_found", "missing_api_key", "api_rate_limited", "api_forbidden", "network_error", "api_error", "invalid_response"]);
 
-export { HOUR, DAY, ACTION_REFRESH, OWNER, RAW, JOBS, LANES, ACTIVE, num, appid, instant, day, dateLabel, clockLabel, esc, runUrl, steamUrl, UNRESOLVED_GROUP_STATUSES };
+export { HOUR, DAY, ACTION_REFRESH, OWNER, JOBS, LANES, ACTIVE, num, appid, instant, day, dateLabel, clockLabel, esc, runUrl, steamUrl, UNRESOLVED_GROUP_STATUSES };

@@ -73,6 +73,12 @@ class QueueSyncTests(unittest.TestCase):
             self.assertEqual(M.sync_snapshot(output, fetcher=lambda: data), "unchanged")
             self.assertEqual(list(Path(directory).glob("*.tmp")), [])
 
+    def test_the_backend_git_copy_is_never_read(self):
+        # git-free plan, 2026-12-07: the insights job reads the queue from the database.
+        source = (Path(__file__).parents[1] / "scripts/sync_scheduler_queue_status.py").read_text(encoding="utf-8")
+        self.assertNotIn("raw.githubusercontent", source)
+        self.assertFalse(hasattr(M, "fetch_snapshot"))
+
     def test_delayed_older_source_cannot_roll_back_a_newer_remote_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "queue.json"

@@ -1,4 +1,4 @@
-import { RAW, OWNER, JOBS, HOUR, ACTIVE, ACTION_REFRESH, day, instant, clockLabel } from "./primitives.js";
+import { OWNER, JOBS, HOUR, ACTIVE, ACTION_REFRESH, day, instant, clockLabel } from "./primitives.js";
 import { normalizeRun, validateQueue } from "./data.js";
 import { isRecord } from "../../data/contracts.ts";
 export function createSchedulerLoader(state) {
@@ -11,13 +11,11 @@ async function fetchJson(url) {
   const body = await response.text(); if (body.length > 2500000) throw new Error("response_too_large");
   return JSON.parse(body);
 }
+// The queue comes from the published site, synced from the database each hour by
+// radar-insights; the backend's Git copy is no longer read (git-free plan, 2026-12-07).
 async function snapshotLoad() {
-  let last;
-  for (const [url, label] of [[RAW + "game-trend-radar-backend/main/data/scheduler_queue_status.json", "後端最新快照"], ["./data/scheduler_queue_status.json", "前端備份快照"]]) {
-    try { state.queue = validateQueue(await fetchJson(url + "?v=" + Math.floor(Date.now() / 60000))); state.queueSource = label; state.queueFetched = Date.now(); return; }
-    catch (e) { last = e; }
-  }
-  throw last;
+  state.queue = validateQueue(await fetchJson("./data/scheduler_queue_status.json?v=" + Math.floor(Date.now() / 60000)));
+  state.queueSource = "網站快照"; state.queueFetched = Date.now();
 }
 // Receipts come from the published site: the data is built from the database at
 // each deploy and is not kept in Git. The minute query skips stale CDN copies.
