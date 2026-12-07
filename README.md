@@ -106,7 +106,7 @@ node --test tests/*.test.cjs
 
 IGDB 主機工作在同一時間軸列出每日台灣 08:30 的既有 `collect-nintendo.yml` 執行，名稱顯示「IGDB 主機新作」。控制器仍使用原 `nintendo_daily` 工作 ID、原 Cron 與既有 Secrets；PS5 放入同一收集與發布流程，不增設另一套排程。頁面另讀取 `nintendo_refresh_status.json` 的實際候選、公開與待處理數，以及收集與發布時間；這些數量不計入 Steam Followers 待查佇列，缺少回條時保留未知。
 
-`scripts/sync_scheduler_queue_status.py` 隨 `radar-insights.yml` 更新本站佇列備份：每次執行從資料庫讀一次 Steam 後端的 `data/scheduler_queue_status.json`，驗證動態總數、實際名單、Twitch 優先數與時間。讀不到或格式不符時這一輪不發布，原備份及其原始時間不變；較舊來源不覆蓋較新備份。發布衝突時重讀資料庫裡本站的最新內容，再套用同一份備份，不增加 Cron，也不查詢 Steam。
+`scripts/sync_scheduler_queue_status.py` 隨 `radar-insights.yml` 更新本站佇列快照（排程頁只讀這份，不讀後端 Git；2026-12-07 起）：每次執行從資料庫讀一次 Steam 後端的 `data/scheduler_queue_status.json`，驗證動態總數、實際名單、Twitch 優先數與時間。讀不到或格式不符時這一輪不發布，原備份及其原始時間不變；較舊來源不覆蓋較新備份。發布衝突時重讀資料庫裡本站的最新內容，再套用同一份備份，不增加 Cron，也不查詢 Steam。
 
 已核對的 Nintendo 本體加 DLC、擴充合輯及 Deluxe 版本另由 `platform_editions` 提供實際商品名稱、內容版本、來源地區與官方網址。卡片、月曆與詳情頁直接在遊戲標題中顯示該次發售的版本，英文原名採用完整商品名稱，不另加版本標籤；Steam 原版日期保留原版名稱。同日包含原版與其他平台的不同版本時，標題註明版本所屬平台。詳情頁按平台列出商品內容與日期；未確認的商品不預設為純本體版本。主機單獨發售事件使用該平台的語言證據，仍不沿用 Steam 語言。
 

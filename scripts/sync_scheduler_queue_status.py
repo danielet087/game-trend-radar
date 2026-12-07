@@ -1,26 +1,19 @@
-"""Keep the URL-only scheduler page's public queue fallback current.
+"""Keep the site's copy of the backend queue status, which the scheduler page reads.
 
-Reads one published backend snapshot. Never queries Steam or changes the queue.
+The insights job reads the backend's snapshot once from the database
+(``publish_radar_insights.frozen_queue``) and hands it to ``sync_snapshot``; the
+backend's Git copy is never read. Never queries Steam or changes the queue.
 An unavailable, invalid or older source cannot replace an existing valid backup.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
-import sys
 import tempfile
-from urllib.request import Request, urlopen
 
 SOURCE_REPOSITORY = "danielet087/game-trend-radar-backend"
-SOURCE_URL = (
-    f"https://raw.githubusercontent.com/{SOURCE_REPOSITORY}/main/"
-    "data/scheduler_queue_status.json"
-)
-DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "data/scheduler_queue_status.json"
-MAX_BYTES = 8 * 1024 * 1024
 TAIPEI = timezone(timedelta(hours=8))
 
 
@@ -95,22 +88,6 @@ def validate_snapshot(data):
     return data
 
 
-def fetch_snapshot():
-    request = Request(SOURCE_URL, headers={
-        "Accept": "application/json",
-        "User-Agent": "GameTrendRadar-QueueSnapshot/1.0",
-        "Cache-Control": "no-cache",
-    })
-    with urlopen(request, timeout=20) as response:
-        # urllib may follow redirects; only this fixed public snapshot is allowed.
-        if response.geturl() != SOURCE_URL:
-            raise ValueError("Unexpected snapshot redirect")
-        body = response.read(MAX_BYTES + 1)
-    if len(body) > MAX_BYTES:
-        raise ValueError("Queue snapshot exceeds the size limit")
-    return json.loads(body.decode("utf-8"))
-
-
 def read_valid_backup(output):
     try:
         return validate_snapshot(json.loads(output.read_text(encoding="utf-8")))
@@ -139,7 +116,7 @@ def atomic_write(output, data):
     return True
 
 
-def sync_snapshot(output=DEFAULT_OUTPUT, *, fetcher=fetch_snapshot):
+def sync_snapshot(output, *, fetcher):
     output = Path(output)
     backup = read_valid_backup(output)
     try:
@@ -151,25 +128,3 @@ def sync_snapshot(output=DEFAULT_OUTPUT, *, fetcher=fetch_snapshot):
     if backup is not None and timestamp(incoming["generated_at"]) < timestamp(backup["generated_at"]):
         return "retained_newer"
     return "updated" if atomic_write(output, incoming) else "unchanged"
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    args = parser.parse_args()
-    try:
-        result = sync_snapshot(args.output)
-    except (OSError, ValueError, TypeError):
-        print("::error::Queue snapshot sync failed; existing file was not replaced.", file=sys.stderr)
-        return 1
-    if result == "retained_after_error":
-        print("::warning::Queue source unavailable or invalid; retained the existing valid backup and its original timestamp.")
-    elif result == "retained_newer":
-        print("Queue source is older; retained the newer valid backup.")
-    else:
-        print(f"Public queue backup: {result}.")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

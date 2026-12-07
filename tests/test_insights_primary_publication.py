@@ -95,7 +95,6 @@ def assert_primary_queue_failure(self, invalid):
             return {"schema_version": 1, "queue": []}
         raise StorageError("NETWORK_ERROR")
     self.patch_object(primary, "read_json", primary_read)
-    self.patch_object(publication.queue, "fetch_snapshot", lambda: self.fail("Git is not the queue authority"))
     self.patch_object(publication.queue, "read_valid_backup", lambda *args: self.fail("No stale queue fallback"))
     self.patch_object(publication, "publish", lambda *args, **kwargs: self.fail("Must fail before publication"))
     with self.assertRaises((StorageError, ValueError)):
@@ -114,7 +113,6 @@ def assert_real_builder_replay(self, tmp_path):
             reads.append(args)
             return original_read(*args, **kwargs)
         self.patch_object(primary, "read_json", read_once)
-        self.patch_object(publication.queue, "fetch_snapshot", lambda: self.fail("Retry must not fetch Git queue"))
         frozen = publication.frozen_queue()
         expected_queue = deepcopy(frozen)
         builder_clocks = []
