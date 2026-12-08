@@ -38,7 +38,7 @@ export function attachPageVersions(rows, pages) {
   });
 }
 
-/** The game as its page shows it: with its pageVersions (日期未定) among its versions. */
+/** The game as its page shows it: with its pageVersions (日期未定, or out before the calendar) among its versions. */
 export function withPageVersions(game) {
   const page = game?.pageVersions;
   const codes = (page?.platforms || []).filter(code => !game.platforms?.includes(code));
@@ -49,6 +49,7 @@ export function withPageVersions(game) {
   return {
     ...game, platforms, hasNativePlatforms: true, hasPlayStation: !!game.hasPlayStation || codes.includes("PS5"),
     undatedPlatforms: [...new Set([...(game.undatedPlatforms || []), ...codes.filter(code => page.undatedPlatforms?.includes(code))])],
+    earlierReleases: [...(game.earlierReleases || []), ...(page.earlierReleases || []).filter(release => codes.includes(release.platform))],
     platformLinks: add("platformLinks"), platformPrices: add("platformPrices"), platformDemos: add("platformDemos"),
     platformEarlyAccess: add("platformEarlyAccess"), platformLanguages: add("platformLanguages"),
     platformEditions: add("platformEditions"), platformMultiplayer: add("platformMultiplayer"),

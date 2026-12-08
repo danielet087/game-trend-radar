@@ -1198,6 +1198,33 @@ class NintendoInsightTests(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 self.update(document=igdb_catalog(row))
 
+    def test_games_listed_at_the_owners_request_are_accepted_whatever_their_interest_type_or_day(self):
+        # 2026-12-08: the IGDB backend lists the games the owner asked for (REQUESTED_GAMES)
+        # and says so (listed_on_request): any interest or game type, a day after the
+        # window, or only a version out before the calendar (The Witcher 3 Remastered).
+        request = {"listed_on_request": True, "popularity_basis": "owner_request"}
+        quiet = nintendo_game(2, releases={"PS5": "2026-11-05"}, hypes=None, hypes_status="missing",
+                              popularity_status="unknown", **request)
+        later = nintendo_game(3, releases={"PS5": "2028-01-20"}, hypes=6, popularity_status="below_threshold", **request)
+        earlier = {**nintendo_game(4, releases={"NS2": "2026-11-05"}), "releases": [], "game_type": "update",
+                   "hypes": 20, "popularity_status": "observe", "popularity_basis": "igdb_popscore",
+                   "listed_on_request": True,
+                   "earlier_releases": [{"platform": "NS2", "date": "2026-09-29", "precision": "day"}]}
+        state = self.update(document=igdb_catalog(nintendo_game(), quiet, later, earlier))
+        records = state["nintendo_records"]
+        self.assertEqual({key: row["active"] for key, row in records.items()},
+                         {"igdb:1": True, "igdb:2": True, "igdb:3": True, "igdb:4": True})
+        self.assertEqual([records[key]["current_releases"] for key in ("igdb:2", "igdb:3", "igdb:4")],
+                         [{"PS5": "2026-11-05"}, {"PS5": "2028-01-20"}, {}])
+        self.assertEqual(sorted(event["game_id"] for event in state["events"] if event.get("source") == "nintendo"),
+                         ["igdb:1", "igdb:2", "igdb:3"])
+        unmarked = {key: value for key, value in quiet.items() if key != "listed_on_request"}
+        for row in (unmarked, {**quiet, "listed_on_request": "yes"}, {**later, "popularity_status": "observe"},
+                    {**later, "listed_on_request": False}, {**earlier, "earlier_releases": []},
+                    {**earlier, "listed_on_request": False}, {**earlier, "game_type": ""}):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                self.update(document=igdb_catalog(row))
+
     def test_bounded_history_and_projection_age_use_real_instants_not_string_sorting(self):
         state = self.update(document=nintendo_catalog(nintendo_game()))
         steam = {"id": "steam-later", "appid": 1, "type": "added", "name": "Test", "date": "2026-11-05", "at": "2026-10-04T02:00:00Z"}

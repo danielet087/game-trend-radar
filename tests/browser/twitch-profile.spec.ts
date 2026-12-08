@@ -122,3 +122,22 @@ test('an unknown Twitch game or a malformed ID says so instead of an empty page'
   await page.goto('game.html?twitch=abc');
   await expect(page.locator('#detailStatusTitle')).toHaveText('找不到這款遊戲');
 });
+
+test('a Twitch game whose IGDB lists one Steam page moves to that Steam version\'s page', async ({ page }) => {
+  // 2026-12-08, the owner's 34 Twitch games: 舊網址 game.html?twitch=… 轉到新頁.
+  await mock(page);
+  const art = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3669200/header.jpg?t=1';
+  await page.route('**/data/steam_references.json', route => route.fulfill({ json:{ schema_version:1,
+    generated_at:'2026-11-29T08:00:00Z', games:[{ appid:3669200, name:'Azur Promilia', name_en:'Azur Promilia',
+      display_name:'Azur Promilia', display_name_source:'english', steam_type:'game', followers:null,
+      sexual_content_screened:true, release_start:'2026-11-26', release_precision:'day', release_coming_soon:false,
+      release_date_timezone:'Asia/Taipei', header_image:art, main_capsule_image:art,
+      language_support:{ english:true }, short_description:'A fantasy world RPG.', short_description_language:'en',
+      reference:{ method:'igdb_console_steam_link_v1', igdb_ids:[292809], console_titles:[], twitch_game_ids:[ID],
+        twitch_titles:['Azur Promilia'], title_match:'exact' } }] } }));
+  await page.goto(`game.html?twitch=${ID}`);
+  await expect(page).toHaveURL(/game\.html\?appid=3669200$/);
+  await expect(page.locator('#gameTitle')).toHaveText('Azur Promilia');
+  await expect(page.locator('#gameInterestCaption')).toHaveText('Steam 版不在雷達的 Steam 清單，沒有量 Followers');
+});
+

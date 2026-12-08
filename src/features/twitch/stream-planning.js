@@ -802,8 +802,12 @@ export function initStreamPlanningPage() {
     // Today's list as the deploy worked it out (plan-list.js); other dates are worked out here, also
     // with the console openings it carries (launchTimes).
     const published = readPublishedPlan(force).catch(() => null);
+    // A Twitch game whose IGDB lists one Steam page links that Steam version's page
+    // (2026-12-08, the owner's 34 Twitch games), not the simple one.
+    const referenced = RadarStorage.loadSteamReferences({ force })
+      .then(value => RadarData.twitchReferencePages(value)).catch(() => new Map());
     try {
-      const [snapshotData, archive, plan] = await Promise.all([getSnapshot(date, today, force), source, published]);
+      const [snapshotData, archive, plan, referencePages] = await Promise.all([getSnapshot(date, today, force), source, published, referenced]);
       if (!active()) return;
       loaded = archive;
       if (archive) $('archiveCount').textContent = fmt(archive.games.length);
@@ -820,7 +824,8 @@ export function initStreamPlanningPage() {
       }));
       const entryOf = game => {
         const record = archive?.index.games[game.game_id];
-        const profileHref = steamStoreLinks(game).map(item => steamPages.get(item.steam_appid)).find(Boolean) ?? null;
+        const profileHref = steamStoreLinks(game).map(item => steamPages.get(item.steam_appid)).find(Boolean)
+          ?? referencePages.get(String(game.game_id)) ?? null;
         return { game, record, date, state: 'loading', profileHref, consoleId: profileHref ? null : canonicalID(game.igdb_id),
           href: record?.archive_eligible === true && Array.isArray(record.months) && record.months.length ? heatHref(game.game_id, date, record) : null };
       };

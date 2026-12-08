@@ -132,3 +132,94 @@ test('a Steam product titled with an edition keeps the game name; the Store titl
   assert.equal(same.platformEditions.Steam, undefined);
   assert.equal(data().games[0].name, '王國之心 III + Re Mind (DLC)');
 });
+
+// 2026-12-08, the owner's 34 Twitch games: a Twitch game whose IGDB lists one Steam page
+// gets that Steam version's page, as a console game's Steam reference.
+const art = appid => ({
+  header_image: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg?t=1`,
+  main_capsule_image: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/capsule_616x353.jpg?t=1`,
+});
+const twitchReference = (changes = {}) => reference({
+  appid: 3669200, name: 'Guildrun', name_en: 'Guildrun', display_name: 'Guildrun', display_name_source: 'english',
+  name_zh_tw: null, release_start: '2026-11-20', release_time_utc: '2026-11-20T17:00:00Z', ...art(3669200),
+  reference: { method: 'igdb_console_steam_link_v1', igdb_ids: [410290], console_titles: [],
+    twitch_game_ids: ['415998825'], twitch_titles: ['Guildrun'], title_match: 'exact' },
+  ...changes,
+});
+const ps5Day = date => ({ date, platform: 'PS5', precision: 'day', source: 'IGDB', date_basis: 'igdb_calendar_day',
+  time_zone: 'Asia/Taipei', timezone_status: 'date_only', source_date: date, region: 'worldwide',
+  source_region: 'worldwide', taiwan_release_confirmed: false });
+
+test('a Twitch game\'s Steam version is a page of its own, never a list row', () => {
+  const result = data({ references: [twitchReference()], consoles: [] });
+  assert.deepEqual([result.games.length, result.recent.length], [0, 0]);
+  assert.equal(result.pageOnly.length, 1);
+  const page = result.pageOnly[0];
+  assert.equal(page.appid, 3669200);
+  assert.equal(page.steamReference, true);
+  assert.equal(page.followers, null);
+  assert.deepEqual(page.referenceTwitchIds, ['415998825']);
+  assert.deepEqual(page.releases.map(row => [row.platform, row.date, row.reference]), [['Steam', '2026-11-20', true]]);
+  assert.equal(D.detailURL(page), './game.html?appid=3669200');
+  // The Twitch pages' links (開台選題, the old game.html?twitch= address) go there.
+  const pages = D.twitchReferencePages(payload([twitchReference(), reference()]));
+  assert.deepEqual([...pages], [['415998825', './game.html?appid=3669200']]);
+  assert.deepEqual([...D.twitchReferencePages(null)], []);
+  // A console game's reference is no page; a catalog row wins; bad Twitch ids are dropped.
+  assert.deepEqual(data({ consoles: [] }).pageOnly, []);
+  assert.deepEqual(data({ references: [twitchReference()], consoles: [],
+    steam: [steamGame({ appid: 3669200, name_en: 'Guildrun' })] }).pageOnly, []);
+  const odd = twitchReference({ reference: { ...twitchReference().reference, twitch_game_ids: ['0', 'x', 7, '415998825', '415998825'] } });
+  assert.deepEqual(data({ references: [odd], consoles: [] }).pageOnly[0].referenceTwitchIds, ['415998825']);
+  const none = twitchReference({ reference: { ...twitchReference().reference, twitch_game_ids: ['x'] } });
+  assert.deepEqual(data({ references: [none], consoles: [] }).pageOnly, []);
+});
+
+test('a Twitch game listed on the console list merges with its Steam version, as a console game does', () => {
+  // Hazard Levels: listed at the owner's request, with its PS5 day.
+  const hazard = consoleGame({ id: 'igdb:371097', igdb_id: 371097, name_en: 'Hazard Levels', display_name: '危險等級',
+    hypes: null, popularity_basis: 'owner_request', listed_on_request: true, platforms: [{ id: 167, code: 'PS5' }],
+    known_platforms: [{ id: 6, name: 'PC' }, { id: 167, code: 'PS5' }], releases: [ps5Day('2026-11-12')],
+    websites: [{ url: 'https://store.steampowered.com/app/1374680/' }] });
+  const steam = twitchReference({ appid: 1374680, name: 'Hazard Levels', name_en: 'Hazard Levels', display_name: '危險等級',
+    release_start: '2026-11-12', release_time_utc: '2026-11-12T09:00:00Z', ...art(1374680),
+    reference: { ...twitchReference().reference, igdb_ids: [371097], console_titles: ['Hazard Levels'],
+      twitch_game_ids: ['1377036571'], twitch_titles: ['Hazard Levels'] } });
+  const result = data({ references: [steam], consoles: [hazard] });
+  const game = result.games.find(row => row.appid === 1374680);
+  assert.deepEqual(game.platforms, ['Steam', 'PS5']);
+  assert.equal(game.popularityBasis, 'owner_request');
+  assert.deepEqual(game.releases.map(row => row.platform), ['Steam', 'PS5']);
+  assert.deepEqual(D.twitchReferencePages(payload([steam])).get('1377036571'), './game.html?appid=1374680');
+});
+
+test('a requested game with versions out before the calendar shows them on its Steam version\'s page only', () => {
+  // The Witcher 3: Wild Hunt Remastered: IGDB names the 2015 Steam product; PS5 and NS2 out 2026-09-29.
+  const day = '2026-09-29';
+  const witcher = consoleGame({ id: 'igdb:415005', igdb_id: 415005, name_en: 'The Witcher 3: Wild Hunt Remastered',
+    display_name: '巫師3：狂獵 — 重製版', hypes: 20, popularity_basis: 'igdb_popscore', listed_on_request: true,
+    game_type: 'update', platforms: [{ id: 167, code: 'PS5' }, { id: 508, code: 'NS2' }],
+    known_platforms: [{ id: 6, name: 'PC' }, { id: 167, code: 'PS5' }, { id: 508, code: 'NS2' }],
+    releases: [], earlier_releases: [{ ...ps5Day(day), platform: 'NS2' }, ps5Day(day)],
+    websites: [{ url: 'https://store.steampowered.com/app/292030/' }] });
+  const steam = twitchReference({ appid: 292030, name: 'The Witcher 3: Wild Hunt', name_en: 'The Witcher 3: Wild Hunt',
+    display_name: 'The Witcher 3: Wild Hunt', release_start: '2015-05-19', release_time_utc: '2015-05-18T23:00:00Z',
+    ...art(292030), reference: { ...twitchReference().reference, igdb_ids: [415005], twitch_game_ids: ['1254042066'],
+      twitch_titles: ['The Witcher 3: Wild Hunt Remastered'], title_match: 'remaster' } });
+  const result = data({ references: [steam], consoles: [witcher] });
+  assert.deepEqual([result.games.length, result.recent.length], [0, 0]);
+  const page = D.withPageVersions(result.pageOnly[0]);
+  assert.deepEqual(page.platforms, ['Steam', 'NS2', 'PS5']);
+  assert.deepEqual(page.earlierReleases.map(row => [row.platform, row.date]), [['NS2', day], ['PS5', day]]);
+  // The page keeps the Twitch game's title; the Store's stays on the Steam row.
+  assert.equal(page.name, 'The Witcher 3: Wild Hunt Remastered');
+  assert.deepEqual(page.platformEditions.Steam, { label: '', title: 'The Witcher 3: Wild Hunt',
+    source_url: 'https://store.steampowered.com/app/292030/' });
+  // An official Chinese Store title names it as before; so does an exact match.
+  const chinese = { ...steam, display_name: '巫師 3：狂獵', display_name_source: 'tchinese', name_zh_tw: '巫師 3：狂獵' };
+  assert.equal(data({ references: [chinese], consoles: [witcher] }).pageOnly[0].name, '巫師 3：狂獵');
+  // A console version out before the calendar without the owner's request is not listed (no page either).
+  const { listed_on_request, ...unrequested } = witcher;
+  assert.equal(D.withPageVersions(data({ references: [steam], consoles: [{ ...unrequested, popularity_basis: null, hypes: 20 }] })
+    .pageOnly[0]).platforms.join(), 'Steam');
+});

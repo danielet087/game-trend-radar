@@ -1,6 +1,6 @@
 // Public dataset coordination and per-source update provenance.
 import { awareTime } from '../domain/dates.mjs';
-import { unique } from '../domain/collections.mjs';
+import { detailURL, unique } from '../domain/collections.mjs';
 import { attachPageVersions, mergePlatformGames } from '../domain/merge.mjs';
 import { normalize, normalizeReference } from './steam.mjs';
 import { consoleData } from './native.mjs';
@@ -15,6 +15,30 @@ export function latestSourceUpdate(...values) {
 export function steamReferences(payload) {
   if (!payload || typeof payload !== "object" || payload.schema_version !== 1 || !Array.isArray(payload.games)) return [];
   return unique(payload.games.map(normalizeReference).filter(Boolean));
+}
+
+/**
+ * The game page of a Twitch game whose IGDB lists one Steam page (2026-12-08,
+ * the owner's 34 Twitch games): that Steam version, by Twitch category id.
+ * Its link (detailURL) or null.
+ */
+export function twitchReferencePages(payload) {
+  const pages = new Map();
+  for (const row of steamReferences(payload))
+    for (const id of row.referenceTwitchIds) if (!pages.has(id)) pages.set(id, detailURL(row));
+  return pages;
+}
+
+/**
+ * A Steam product titled with an edition or subtitle does not rename the Twitch
+ * game (as a console game's, merge.mjs): its page keeps the Twitch title, and
+ * the Store title stays on the Steam row.
+ */
+function twitchTitled(row) {
+  const title = row.referenceTwitchTitles?.length === 1 ? row.referenceTwitchTitles[0] : "";
+  if (!title || row.referenceTitleMatch === "exact" || /[\u3400-\u9fff]/.test(row.name) || title === row.nameEn) return row;
+  return { ...row, name: title, nameEn: title,
+    platformEditions: { ...(row.platformEditions || {}), Steam: { label: "", title: row.nameEn || row.name, source_url: row.link } } };
 }
 
 /**
@@ -70,6 +94,12 @@ export function datasets(official, preview, nintendo = null, references = null, 
     // Versions without a day of a Steam game's console version: for its page only.
     games: attachPageVersions(mergePlatformGames(steamGames, nintendoRows, steamReference), pages),
     recent: attachPageVersions(mergePlatformGames(steamRecent, nintendoRows, steamReference), pages),
+    // A Twitch game's Steam version (referenceTwitchIds): its own page only, with
+    // its console versions out before the calendar or without a day; no list,
+    // calendar, ranking or radar activity shows it. A catalog game wins.
+    pageOnly: attachPageVersions(steamReferences(references).filter(row => row.referenceTwitchIds.length &&
+      !steamGames.some(game => game.appid === row.appid) && !steamRecent.some(game => game.appid === row.appid))
+      .map(twitchTitled), pages),
     updated: latestSourceUpdate(steamUpdated, nintendoUpdated),
     steamUpdated,
     recentUpdated: chosen?.generated_at || preview?.generated_at || nintendo?.generated_at || null,

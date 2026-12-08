@@ -36,8 +36,8 @@ test('ES modules keep the public adapter API and read every published dataset co
     "platformEdition", "platformFamily", "platformFirstReleases", "platformFullNames", "platformLanguageSupport", "platformURL",
     "platformsOnDate", "popscoreTop", "popularityCompare", "releaseCardNames", "releaseClock", "releaseDisplayNames",
     "releaseEditionBadges", "releaseEvidence", "releaseState", "releaseStateText", "releaseStatusGroups", "releaseWindowText",
-    "saveID", "savedID", "selectGames", "shortReleaseDay", "storeLabel", "todayInTaipei", "unique", "unlistedReleaseNote", "validDate",
-    "withPageVersions"]);
+    "saveID", "savedID", "selectGames", "shortReleaseDay", "storeLabel", "todayInTaipei", "twitchReferencePages", "unique",
+    "unlistedReleaseNote", "validDate", "withPageVersions"]);
   const read = name => JSON.parse(fs.readFileSync(path.join(repo, 'tests', 'fixtures', 'site-data', name), 'utf8'));
   const official = read('steam_upcoming.json');
   const preview = read('steam_preview.json');

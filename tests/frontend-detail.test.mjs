@@ -182,6 +182,48 @@ test('late catalog exclusion hides a previously displayed old direct record', as
   assert.match(f.elements.get('detailStatusTitle').textContent,/公開清單/);
 });
 
+// 2026-12-08, the owner's 34 Twitch games: the old simple page's address moves to the Steam version's page.
+test('a Twitch game with a Steam version moves its old address to that page', async () => {
+  const references = { schema_version:1, games:[] };
+  const twitch = { loads:[], async load(id) { this.loads.push(id); return true; } };
+  const fixture = (storage, pages) => {
+    const f = loaderFixture(storage);
+    const replaced = [];
+    const ctx = { ...f.ctx, twitchRoute:true, twitchId:'415998825', appid:null,
+      location:{ ...f.ctx.location, replace:url => replaced.push(url) },
+      D:{ ...f.ctx.D, twitchReferencePages:value => value === references ? pages : new Map() } };
+    twitch.loads = [];
+    const loader = createDetailLoader(ctx, () => {}, {updateSaveControls(){}}, {showMessage(){}}, twitch);
+    return { loader, replaced };
+  };
+  const moved = fixture({ loadSteamReferences:async()=>references }, new Map([['415998825','./game.html?appid=3669200']]));
+  await moved.loader.load();
+  assert.deepEqual(moved.replaced, ['./game.html?appid=3669200']);
+  assert.deepEqual(twitch.loads, []);
+  // Another game, or no references: the simple page as before.
+  for (const storage of [{ loadSteamReferences:async()=>references }, { loadSteamReferences:async()=>{ throw new Error('offline'); } }, {}]) {
+    const kept = fixture(storage, new Map([['1','./game.html?appid=1']]));
+    await kept.loader.load();
+    assert.deepEqual(kept.replaced, []);
+    assert.deepEqual(twitch.loads, ['415998825']);
+  }
+});
+
+test('a Twitch game\'s Steam version shows from the references when no list has it', async () => {
+  const page = { appid:42, name:'Guildrun', source:'steam', steamReference:true, referenceTwitchIds:['415998825'],
+    date:'2026-11-20', releases:[], dateReleases:[] };
+  const f = loaderFixture({ loadGame:async()=>null,
+    loadSources:async()=>({ catalog:{ games:[] }, preview:null, references:{ schema_version:1, games:[] } }),
+    loadNintendo:async()=>null });
+  f.ctx.D.datasets = catalog => catalog ? { games:[], recent:[], pageOnly:[page] } : null;
+  const loader = createDetailLoader(f.ctx, (game,data,pending,extras)=>f.renders.push({game,data,pending,extras}),
+    {updateSaveControls(){}}, {showMessage(){}});
+  await loader.load();
+  assert.equal(f.renders.at(-1).game.name, 'Guildrun');
+  assert.equal(f.renders.at(-1).game.steamReference, true);
+  assert.notEqual(f.elements.get('detailPage')?.hidden, true);
+});
+
 test('late official growth history refreshes detail Followers without blocking the hero', async () => {
   const history = deferred();
   const row = { ...raw('Hero'), followers:78, follower_checked_at:'2026-10-01T00:00:00Z' };
