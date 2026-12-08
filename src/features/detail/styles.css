@@ -577,7 +577,6 @@ body[data-page="game"] .button.primary:hover {
   letter-spacing: -0.02em;
   color: var(--ink);
 }
-.game-section-note,
 .game-section-heading div > p:not(.eyebrow) {
   font-size: var(--text-sm);
   line-height: 1.8;
@@ -1586,12 +1585,6 @@ body.motion-on .game-description.is-pending {
     var(--text-xs)/1.5 Arial,
     sans-serif;
 }
-.game-heat-chart figcaption {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.7;
-}
 .game-twitch-icon {
   display: grid;
   place-items: center;
@@ -2347,9 +2340,6 @@ body.motion-on .art-dialog[open] {
     margin-top: 4px;
     font-size: var(--text-xl);
     line-height: 1.35;
-  }
-  .game-section-note {
-    font-size: var(--text-sm);
   }
   .game-story-inner {
     gap: 14px;
