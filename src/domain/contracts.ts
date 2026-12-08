@@ -3,7 +3,7 @@ export type PlatformCode = 'Steam' | 'NS' | 'NS2' | 'PS5';
 export type Provider = 'Steam' | 'IGDB' | 'Twitch';
 export type DatasetSource = 'official' | 'preview' | 'native';
 export type GameId = `steam:${number}` | `igdb:${number}`;
-export type LanguageStatus = 'traditional' | 'simplified' | 'english' | 'other' | 'unknown' | 'chinese';
+export type LanguageStatus = 'traditional' | 'simplified' | 'english' | 'japanese' | 'other' | 'unknown' | 'chinese';
 
 /** Date-only values deliberately have no UTC offset and are never shifted. */
 export type CalendarDate = string;

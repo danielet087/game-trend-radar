@@ -1134,6 +1134,7 @@ body.motion-on .game-description.is-pending {
 }
 .game-version-lang.is-chinese,
 .game-version-lang.is-english,
+.game-version-lang.is-japanese,
 .game-version-lang.is-other {
   border-color: var(--yellow-86);
   background: var(--yellow-92);

@@ -30,6 +30,7 @@ export function platformLanguageSupport(raw, platform = "NS") {
   const traditional = [...codes].some(code => /^zh-(?:hant(?:-|$)|tw$|hk$|mo$)/.test(code));
   const simplified = [...codes].some(code => /^zh-(?:hans(?:-|$)|cn$|sg$)/.test(code));
   const english = [...codes].some(code => /^en(?:-|$)/.test(code));
+  const japanese = [...codes].some(code => /^ja(?:-|$)/.test(code));
   const complete = raw.complete === true;
   const expected = {
     tchinese: traditional ? true : genericChinese ? null : complete ? false : null,
@@ -46,9 +47,14 @@ export function platformLanguageSupport(raw, platform = "NS") {
   if (expected.tchinese === true) badges.push({ label: "支援繁中", status: "traditional" });
   if (expected.schinese === true) badges.push({ label: "支援簡中", status: "simplified" });
   if (expected.chinese === true && !badges.length) badges.push({ label: "中文（繁簡待確認）", status: "chinese" });
-  if (!badges.length && expected.english === true) badges.push({ label: "支援英文", status: "english" });
+  // Without Chinese, English and Japanese are each named (the owner, 2026-12-08: 日文 same rule as 英文).
+  if (!badges.length) {
+    if (expected.english === true) badges.push({ label: "支援英文", status: "english" });
+    if (japanese) badges.push({ label: "支援日文", status: "japanese" });
+  }
   if (!badges.length && rows.length) badges.push({ label: "其他語言", status: "other" });
-  return { status: raw.status, region: raw.region, languages: expected, supported_languages: rows, complete,
+  const supported = { ...expected, japanese: japanese ? true : complete ? false : null };
+  return { status: raw.status, region: raw.region, languages: supported, supported_languages: rows, complete,
     source: raw.source.trim().slice(0, 120), source_url: sourceURL, checked_at: raw.checked_at,
     evidence_type: raw.evidence_type, ...(product ? { product_id: product.id } : {}),
     languageBadges: badges.length ? badges : unknown.languageBadges };
@@ -63,7 +69,7 @@ export function nintendoCardLanguages(platformLanguages = {}, platforms = []) {
     title: support.status === "unknown" ? `${platform} 版本語言支援待確認`
       : `${platform} 版本 · ${languageRegionNames[support.region]}來源；${support.source}。介面、字幕與配音請以該版本官方語言表為準。${support.region !== "taiwan" ? "尚未確認台灣販售版本是否相同。" : ""}`,
   })));
-  const languages = Object.fromEntries(["tchinese", "schinese", "english", "chinese"].map(key =>
+  const languages = Object.fromEntries(["tchinese", "schinese", "english", "japanese", "chinese"].map(key =>
     [key, selected.length && selected.every(({ support }) => support.languages[key] === true) ? true : null]));
   return { languages, languageBadges: badges, languageBadge: badges.map(badge => badge.label).join("・"),
     languageStatus: badges[0]?.status || "unknown" };

@@ -766,8 +766,12 @@ test('partial generic Chinese never invents a script or unsupported language cla
   assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /繁中|簡中|無中文/);
 });
 
-test('a version names Chinese and English only and calls any other list 其他語言', async () => {
+// 2026-12-08, the owner: 日文 is split out of 「其他語言」, same rule as 英文.
+test('a version names Chinese, English and Japanese and calls any other list 其他語言', async () => {
   const japanese = [{ code: 'ja', name: '日文' }, { code: 'ko', name: '韓文' }];
+  const korean = [{ code: 'ko', name: '韓文' }, { code: 'fr', name: '法文' }];
+  const koreanOnly = languageSupport({ supported_languages: korean,
+    languages: { tchinese: false, schinese: false, english: false, chinese: false } });
   const complete = languageSupport({ supported_languages: japanese,
     languages: { tchinese: false, schinese: false, english: false, chinese: false } });
   const partial = languageSupport({ status: 'partial', complete: false, supported_languages: japanese,
@@ -778,21 +782,24 @@ test('a version names Chinese and English only and calls any other list 其他�
     languages: { tchinese: true, schinese: true, english: true, chinese: true },
     supported_languages: [{ code: 'ja', name: '日文' }, { code: 'en', name: '英文' }, { code: 'ko', name: '韓文' },
       { code: 'zh-Hans', name: '簡體中文' }, { code: 'zh-Hant', name: '繁體中文' }] });
-  // Complete or partial, a list without Chinese or English is 「其他語言」 (2026-12-06).
-  for (const [row, chips] of [[complete, ['其他語言']], [partial, ['其他語言']], [scripts, ['繁中', '簡中']]]) {
+  // Complete or partial, a list without Chinese, English or Japanese is 「其他語言」 (2026-12-06).
+  for (const [row, chips] of [[complete, ['日文']], [partial, ['日文']], [koreanOnly, ['其他語言']], [scripts, ['繁中', '簡中']]]) {
     const { elements: e } = await display('?igdb=366896', sample({ platform_language_support: { NS2: row } }));
     assert.deepEqual(languageChips(versionRow(e, 'NS2')), chips);
-    assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /種語言|日文|韓文/);
+    assert.doesNotMatch(versionCell(versionRow(e, 'NS2'), 'languages').textContent, /種語言|韓文/);
   }
   const catalog = steamCatalog();
   catalog.games[0].language_support = { tchinese: false, schinese: false, english: false, other_languages: ['日文'] };
   const { elements: steam } = await display('?appid=632950', null, catalog);
-  assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['其他語言']);
+  assert.deepEqual(languageChips(versionRow(steam, 'Steam')), ['日文']);
+  catalog.games[0].language_support = { tchinese: false, schinese: false, english: false, other_languages: ['法文'] };
+  const { elements: steamOther } = await display('?appid=632950', null, catalog);
+  assert.deepEqual(languageChips(versionRow(steamOther, 'Steam')), ['其他語言']);
 });
 
 // 2026-12-06, the owner (SOMBRAS): no Chinese but English is 「英文」, from a complete or a partial list.
 test('a version without Chinese but with English says 英文 whether its list is complete or partial', async () => {
-  const english = [{ code: 'en', name: '英文' }, { code: 'ja', name: '日文' }];
+  const english = [{ code: 'en', name: '英文' }, { code: 'fr', name: '法文' }];
   const complete = languageSupport({ supported_languages: english,
     languages: { tchinese: false, schinese: false, english: true, chinese: false } });
   const partial = languageSupport({ status: 'partial', complete: false, supported_languages: english,

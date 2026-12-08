@@ -448,7 +448,8 @@
   background: var(--blue-light);
   color: var(--blue-dark);
 }
-.release-card-badge.badge-english {
+.release-card-badge.badge-english,
+.release-card-badge.badge-japanese {
   border-color: var(--yellow-85);
   background: var(--sand-93);
   color: var(--orange-39);

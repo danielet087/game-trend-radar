@@ -6,6 +6,8 @@ import { steamMultiplayer } from '../domain/multiplayer.mjs';
 import { descriptionRecord } from '../domain/descriptions.mjs';
 import { unwrapTitle } from '../domain/names.mjs';
 
+const JAPANESE_NAMES = new Set(['日文', '日語', '日语', 'Japanese']);
+
 export function imageURL(value, appid) {
   if (typeof value !== "string" || !value.trim()) return "";
   try {
@@ -212,7 +214,12 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   ).trim();
   // Language support comes from Steam's game-level supported_languages,
   // not from which language the Store description was translated into.
-  const languages = raw.language_support || translated?.language_support || null;
+  const rawLanguages = raw.language_support || translated?.language_support || null;
+  // 日文 is named like 英文 (the owner, 2026-12-08); Steam lists it among other_languages.
+  const otherLanguages = Array.isArray(rawLanguages?.other_languages) ? rawLanguages.other_languages : [];
+  const languages = rawLanguages && typeof rawLanguages.japanese !== "boolean" &&
+    otherLanguages.some(name => JAPANESE_NAMES.has(String(name).trim()))
+    ? { ...rawLanguages, japanese: true } : rawLanguages;
   // Display text is script-converted, but Steam's original tchinese/schinese
   // names stay untouched for provenance and searching in either script.
   const nameTw = String(
@@ -255,8 +262,11 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   if (!languageBadges.length) {
     if (languages?.english === true)
       languageBadges.push({ label: "支援英文", status: "english" });
-    else if (Array.isArray(languages?.other_languages) &&
-      languages.other_languages.length)
+    if (languages?.japanese === true)
+      languageBadges.push({ label: "支援日文", status: "japanese" });
+    if (languageBadges.length) {
+      // English and/or Japanese is named (the owner, 2026-12-08).
+    } else if (otherLanguages.length)
       languageBadges.push({ label: "其他語言", status: "other" });
     else
       languageBadges.push({
