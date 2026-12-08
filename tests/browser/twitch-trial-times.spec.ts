@@ -71,6 +71,13 @@ test(`plans from the list to the game page with a past date, a stream slot and o
         timezone_status:'date_only', time_zone:'Asia/Taipei', taiwan_release_confirmed:false }],
     }],
   } }));
+  // 遊戲 4: a Twitch game whose IGDB lists one Steam page (2026-12-08, the owner's 34 Twitch games).
+  await page.route('**/data/steam_references.json', route => route.fulfill({ json:{
+    schema_version:1, generated_at:generated, games:[{ appid:88004, name:'Game 4', name_en:'Game 4', display_name:'Game 4',
+      steam_type:'game', followers:null, sexual_content_screened:true, release_start:'2026-11-20', release_precision:'day',
+      reference:{ method:'igdb_console_steam_link_v1', igdb_ids:[404], console_titles:[], twitch_game_ids:['4'],
+        twitch_titles:['Game 4'], title_match:'exact' } }],
+  } }));
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json:{
     schema_version:1, timezone:'Asia/Taipei', generated_at:'2026-11-11T03:15:00Z', months:{ '2026-11':indexHours },
     games:{ '1':{ name:'試播遊戲', archive_eligible:true, tracking_status:'active', months:['2026-11'],
@@ -152,7 +159,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   expect(seriesRequests.includes('2026-11.json')).toBe(!servesHeat);
   const consoleProfile = page.locator('.tw-plan-card[data-game="3"]').getByRole('link', { name:'遊戲頁（遊戲 3）', exact:true });
   await expect(consoleProfile).toHaveAttribute('href', './game.html?igdb=303&date=2026-11-20');
-  await expect(page.locator('.tw-plan-card[data-game="4"]').getByRole('link')).toHaveCount(0);
+  await expect(page.locator('.tw-plan-card[data-game="4"]').getByRole('link', { name:'遊戲頁（遊戲 4）', exact:true }))
+    .toHaveAttribute('href', './game.html?appid=88004');
   await expect(page.locator('.tw-plan-card[data-game="5"]').getByRole('link', { name:'遊戲頁（遊戲 5）', exact:true }))
     .toHaveAttribute('href', './game.html?twitch=5');
   for (const width of [320, 390, 1280]) {

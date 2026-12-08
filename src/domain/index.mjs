@@ -13,7 +13,7 @@ import { releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirst
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases } from './release-display.mjs';
 import { imageURL, exactReleaseDate, hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed } from '../data/steam.mjs';
 import { nintendoGames } from '../data/native.mjs';
-import { datasets } from '../data/datasets.mjs';
+import { datasets, twitchReferencePages } from '../data/datasets.mjs';
 import { withPageVersions } from './merge.mjs';
 
 // Migration facade: legacy pages can keep their established API while modules
@@ -34,7 +34,7 @@ export const RadarData = {
   consoleInterest, consoleInterestCompare, popscoreTop,
   releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
-  withPageVersions,
+  withPageVersions, twitchReferencePages,
 };
 
 export {
@@ -51,7 +51,7 @@ export {
   consoleInterest, consoleInterestCompare, popscoreTop,
   releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
-  withPageVersions,
+  withPageVersions, twitchReferencePages,
 };
 export { nintendoReleaseAudited as nativeReleaseAudited } from './release-audit.mjs';
 export { nintendoCardLanguages as nativeCardLanguages } from './languages.mjs';

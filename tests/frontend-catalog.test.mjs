@@ -385,6 +385,36 @@ test('a Steam game whose console version has no day keeps it for its page, not t
   assert.equal(D.datasets({games:[steam]},null,forged).games[0].pageVersions, undefined);
 });
 
+// 2026-12-07, the owner: 「如果有主機頁 但主機頁沒有 公布日期 就表示日期未定」 — NS/NS2 under Nintendo Taiwan's 發售日未定.
+test('an NS or NS2 version Nintendo Taiwan lists without a day is 日期未定 too', () => {
+  const undated = {platform:'NS2',precision:'undated',region:'taiwan',source:'official_registry',date_basis:'taiwan_official_undated',
+    store_release_type:'TBD',official_source_url:'https://www.nintendo.com/tw/search?k=Example',
+    official_source_name:'任天堂台灣官網',official_verified_at:'2026-10-01T00:00:00Z',official_product_id:null,official_concept_id:null};
+  const ps5 = native().games[0].releases[0];
+  const rows = native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'},{id:130,code:'NS'}],releases:[ps5],
+    undated_releases:[undated,{...undated,platform:'NS'}]});
+  const game = D.datasets({games:[]},null,rows).games[0];
+  assert.deepEqual(game.undatedPlatforms, ['NS','NS2']);
+  assert.deepEqual(D.releaseStatusGroups(game, '2026-10-01'), [{state:'upcoming',platforms:['PS5']},{state:'undated',platforms:['NS','NS2']}]);
+  // Not under another source's name, nor PlayStation's for a Nintendo version.
+  for (const forged of [{...undated,official_source_name:'PlayStation Store 台灣'},{...undated,official_source_url:'https://example.com/'}])
+    assert.deepEqual(D.datasets({games:[]},null,native({platforms:[{id:167,code:'PS5'},{id:508,code:'NS2'}],releases:[ps5],
+      undated_releases:[forged]})).games[0].undatedPlatforms, []);
+});
+
+// 2026-12-08: the IGDB backend lists the games the owner asked for (REQUESTED_GAMES) and says so.
+test('a game listed at the owner\'s request shows whatever its interest, only when the backend says so', () => {
+  const asked = {hypes:6,popularity_basis:'owner_request',listed_on_request:true};
+  const game = D.datasets({games:[]},null,native(asked)).games[0];
+  assert.equal(game.popularityBasis, 'owner_request');
+  assert.equal(game.hypes, 6);
+  for (const changes of [{listed_on_request:undefined},{listed_on_request:'yes'},{popularity_basis:null},{hypes:-1}])
+    assert.deepEqual(D.datasets({games:[]},null,native({...asked,...changes})).games, []);
+  // A day after the calendar's window shows, as the backend lists it.
+  const later = {...native().games[0].releases[0],date:'2028-01-20',source_date:'2028-01-20'};
+  assert.equal(D.datasets({games:[]},null,native({...asked,releases:[later]})).games[0].date, '2028-01-20');
+});
+
 // 2026-12-06, the owner: 「PS商店頁 沒寫日期 那就是日期未定」 — the backend's mark, merged with Steam or not.
 test('a PS5 version its Taiwan store lists without a day is 日期未定 on cards and the calendar, merged with Steam or not', () => {
   const undated = {platform:'PS5',precision:'undated',region:'taiwan',source:'official_registry',date_basis:'taiwan_store_undated',

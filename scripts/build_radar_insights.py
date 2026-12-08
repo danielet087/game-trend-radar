@@ -425,14 +425,24 @@ def accepted_nintendo(catalog, now):
         # platform check below keeps that path to NS/NS2 games.
         by_popscore = (status not in {None, "qualified"} and row.get("popularity_basis") == "igdb_popscore"
                        and row.get("popularity_status") == status)
+        # A game the owner asked to list says so (the IGDB backend's REQUESTED_GAMES,
+        # 2026-12-08: the console versions of the 34 Twitch games, Exterminauts' PS5
+        # version): whatever its interest or game type, with a day after the window
+        # on the calendar too, or only a version out before it (earlier_releases).
+        requested = row.get("listed_on_request") is True
+        by_request = (requested and row.get("popularity_basis") == "owner_request"
+                      and row.get("popularity_status") == status)
+        earlier = row.get("earlier_releases")
         if (not isinstance(igdb_id, int) or isinstance(igdb_id, bool) or igdb_id <= 0
                 or row.get("id") != key or key in result or igdb_id in unavailable
-                or not (by_hypes or by_popscore)
+                or not (by_hypes or by_popscore or by_request)
                 or row.get("hypes_status") != ("missing" if hypes is None else "available")
                 or row.get("calendar_eligible") is not True or row.get("sexual_content_screened") is not True
-                or row.get("game_type") not in NINTENDO_GAME_TYPES
+                or (row.get("game_type") not in NINTENDO_GAME_TYPES
+                    and not (requested and isinstance(row.get("game_type"), str) and row["game_type"]))
                 or not isinstance(row.get("platforms"), list) or not row["platforms"]
-                or not isinstance(row.get("releases"), list) or not row["releases"]):
+                or not isinstance(row.get("releases"), list)
+                or not (row["releases"] or (requested and isinstance(earlier, list) and earlier))):
             raise ValueError("Qualified, uniquely identified IGDB public rows required")
         platforms = set()
         for platform in row["platforms"]:
@@ -450,7 +460,8 @@ def accepted_nintendo(catalog, now):
             if (not isinstance(release, dict) or release.get("platform") not in platforms
                     or release.get("platform") in releases or release.get("precision") != "day"
                     or not day(release.get("date")) or not accepted_nintendo_release_source(release)
-                    or not first_day <= day(release["date"]) < end):
+                    or not first_day <= day(release["date"])
+                    or not (day(release["date"]) < end or requested)):
                 raise ValueError("Exact, unique IGDB platform release dates in the source window required")
             releases[release["platform"]] = release["date"]
         name = row.get("display_name") or row.get("name_zh_tw") or row.get("name_en")

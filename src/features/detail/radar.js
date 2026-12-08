@@ -215,8 +215,12 @@ export function createDetailRadar(ctx) {
     if (!isNativeConsole(game)) {
       if (!Number.isSafeInteger(game.appid)) return null;
       const appid = String(game.appid);
-      return rows.filter(({ entry }) => Array.isArray(entry.steam_appids) && entry.steam_appids.map(String).includes(appid))
-        .sort((a, b) => (b.entry.peak_viewer_count || 0) - (a.entry.peak_viewer_count || 0))[0] || null;
+      // A Twitch game's Steam version names its Twitch game (2026-12-08: the 34 Twitch games' pages keep their Twitch heat).
+      const named = Array.isArray(game.referenceTwitchIds) ? game.referenceTwitchIds : [];
+      return rows.filter(({ id, entry }) => named.includes(id) ||
+        (Array.isArray(entry.steam_appids) && entry.steam_appids.map(String).includes(appid)))
+        .sort((a, b) => named.includes(b.id) - named.includes(a.id) ||
+          (b.entry.peak_viewer_count || 0) - (a.entry.peak_viewer_count || 0))[0] || null;
     }
     const fold = value => typeof value === 'string' ? value.trim().toLocaleLowerCase('en') : '';
     const names = new Set([game.nameEn, game.name].map(fold).filter(Boolean));

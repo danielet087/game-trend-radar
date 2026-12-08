@@ -16,6 +16,9 @@ import { popscoreTop } from '../domain/interest.mjs';
 import { consoleProfile } from '../domain/console-profile.mjs';
 import { unwrapTitle } from '../domain/names.mjs';
 
+// The Taiwan store whose page says a version has no day yet (undated_releases).
+const UNDATED_SOURCES = { PS5: "PlayStation Store 台灣", NS: "任天堂台灣官網", NS2: "任天堂台灣官網" };
+
 export function nintendoGames(payload) {
   return consoleData(payload).games;
 }
@@ -25,6 +28,9 @@ export function nintendoGames(payload) {
  * all list without a day but that have a Steam version (pages, from the backend's
  * undated_games): those versions show on the Steam game's page only, never in the
  * lists or the calendar (2026-12-06, the owner: 「PS5版月曆不出現 只出現在遊戲頁那邊」).
+ * So do a listed game's versions when none has a calendar day, only one from
+ * before the calendar (a game listed at the owner's request, 2026-12-08: The
+ * Witcher 3: Wild Hunt Remastered's PS5 and NS2 versions, out 2026-09-29).
  */
 export function consoleData(payload) {
   if (!payload || payload.schema_version !== 1 || !Array.isArray(payload.games)) return { games: [], pages: [] };
@@ -45,7 +51,11 @@ export function consoleData(payload) {
     const byPopscore = !byHypes && raw.popularity_basis === 'igdb_popscore' &&
       platforms.some(code => code === 'NS' || code === 'NS2') &&
       (raw.hypes === null || (Number.isSafeInteger(raw.hypes) && raw.hypes >= 0));
-    if (!byHypes && !byPopscore) continue;
+    // A game the owner asked for (2026-12-07, the 34 Twitch games' 7 console games
+    // and Exterminauts): listed whatever its interest; the backend says so.
+    const byRequest = !byHypes && !byPopscore && raw.popularity_basis === 'owner_request' &&
+      raw.listed_on_request === true && (raw.hypes === null || (Number.isSafeInteger(raw.hypes) && raw.hypes >= 0));
+    if (!byHypes && !byPopscore && !byRequest) continue;
     const platformLanguages = Object.fromEntries(platforms.map(code =>
       [code, platformLanguageSupport(raw.platform_language_support?.[code], code)]));
     const platformEditions = Object.fromEntries(platforms.flatMap(code => {
@@ -77,28 +87,34 @@ export function consoleData(payload) {
     const earlierReleases = (Array.isArray(raw.earlier_releases) ? raw.earlier_releases : []).filter(release =>
       release?.precision === "day" && validDate(release.date) && platforms.includes(release.platform) &&
       !admittedReleases.some(other => other.platform === release.platform) && nintendoReleaseAudited(release)).map(japanInTaipei);
-    // A PS5 version its Taiwan PlayStation Store page lists without a day
-    // (2026-12-06, the owner: 「PS商店頁 沒寫日期 那就是日期未定」): 日期未定, never IGDB's day.
-    const undatedPlatforms = (Array.isArray(raw.undated_releases) ? raw.undated_releases : []).filter(release =>
-      release?.platform === "PS5" && platforms.includes("PS5") && release.source === "official_registry" &&
-      release.region === "taiwan" && release.official_source_name === "PlayStation Store 台灣" &&
-      !!platformURL(release.official_source_url, "PS5") &&
-      ![...admittedReleases, ...earlierReleases].some(other => other.platform === release.platform))
-      .map(release => release.platform).filter((code, index, list) => list.indexOf(code) === index);
+    // A version its Taiwan store page lists without a day: 日期未定, never IGDB's day.
+    // PS5 on the Taiwan PlayStation Store (2026-12-06, the owner: 「PS商店頁 沒寫日期
+    // 那就是日期未定」); NS/NS2 under Nintendo Taiwan's 發售日未定 (2026-12-07: 「如果有
+    // 主機頁 但主機頁沒有 公布日期 就表示日期未定」).
+    const undatedMarks = (Array.isArray(raw.undated_releases) ? raw.undated_releases : []).filter(release =>
+      platforms.includes(release?.platform) && release.source === "official_registry" &&
+      release.region === "taiwan" && release.official_source_name === UNDATED_SOURCES[release.platform] &&
+      !!platformURL(release.official_source_url, release.platform) &&
+      ![...admittedReleases, ...earlierReleases].some(other => other.platform === release.platform));
+    const undatedPlatforms = nativePlatformOrder.filter(code => undatedMarks.some(release => release.platform === code));
     const platformLinks = Object.fromEntries(platforms.flatMap(code => {
       const url = platformURL(raw.platform_urls?.[code] ||
         (code === "PS5" ? raw.playstation_url : raw.nintendo_url), code);
       return url ? [[code, { url, label: storeLabel(url, code) }]] : [];
     }));
-    if (pageOnly) {
-      // Only versions without a day, of a game with a Steam version (undated_games).
-      if (steamAppid && undatedPlatforms.length && !grouped.size && !earlierReleases.length) {
-        const only = record => Object.fromEntries(undatedPlatforms.flatMap(code => record?.[code] ? [[code, record[code]]] : []));
-        pages.push({ igdbId: Number(id), steamAppid, platforms: undatedPlatforms, undatedPlatforms,
-          platformLinks: only(platformLinks), platformPrices: consolePrices(raw, undatedPlatforms), exchangeRates: rates,
-          platformDemos: consoleDemos(raw, undatedPlatforms), platformEarlyAccess: consoleEarlyAccesses(raw, undatedPlatforms),
+    if (pageOnly || !grouped.size) {
+      // Only versions without a day (undated_games), or a listed game's versions out
+      // before the calendar or without a day, of a game with a Steam version.
+      const codes = nativePlatformOrder.filter(code => undatedPlatforms.includes(code) ||
+        (!pageOnly && earlierReleases.some(release => release.platform === code)));
+      if (steamAppid && codes.length && !grouped.size && (pageOnly ? !earlierReleases.length : earlierReleases.length)) {
+        const only = record => Object.fromEntries(codes.flatMap(code => record?.[code] ? [[code, record[code]]] : []));
+        pages.push({ igdbId: Number(id), steamAppid, platforms: codes, undatedPlatforms,
+          earlierReleases: pageOnly ? [] : earlierReleases,
+          platformLinks: only(platformLinks), platformPrices: consolePrices(raw, codes), exchangeRates: rates,
+          platformDemos: consoleDemos(raw, codes), platformEarlyAccess: consoleEarlyAccesses(raw, codes),
           platformLanguages: only(platformLanguages), platformEditions: only(platformEditions),
-          platformMultiplayer: nativeMultiplayer(raw, undatedPlatforms), knownPlatforms: normalizeKnownPlatforms(raw.known_platforms) });
+          platformMultiplayer: nativeMultiplayer(raw, codes), knownPlatforms: normalizeKnownPlatforms(raw.known_platforms) });
       }
       continue;
     }
@@ -148,7 +164,7 @@ export function consoleData(payload) {
               : code === "PS5" ? "playstation" : "nintendo", title: platformTitle })),
           ...(multiPlatform ? [{ label: "多平台", status: "multi", title: platformTitle }] : []),
         ],
-        hypes: raw.hypes, popularityBasis: byHypes ? 'hypes' : 'igdb_popscore',
+        hypes: raw.hypes, popularityBasis: byHypes ? 'hypes' : byPopscore ? 'igdb_popscore' : 'owner_request',
         popscoreTop: popscoreTop(raw.popscore?.top_percent), followers: null, platformLanguages, platformEditions,
         platformMultiplayer: nativeMultiplayer(raw, platforms),
         ...nintendoCardLanguages(platformLanguages, releasePlatforms),

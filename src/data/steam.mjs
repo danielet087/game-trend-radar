@@ -186,7 +186,10 @@ function storeDay(raw, date) {
 /**
  * The Steam version of a public console game (data/steam_references.json).
  * It is only a merge target for the console games it names: it has no
- * Followers, no Steam calendar event and no Steam admission of its own.
+ * Followers, no Steam calendar event and no Steam admission of its own. One
+ * that also names Twitch games (referenceTwitchIds, 2026-12-08: the owner's 34
+ * Twitch games whose IGDB lists one Steam page) is their game page too
+ * (datasets' pageOnly), never a list row.
  */
 export function normalizeReference(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -201,7 +204,12 @@ export function normalizeReference(raw) {
   // The Steam version's own day, shown on the game page but never a radar event,
   // with its time as a radar Steam game's (Advance Access counts from it).
   const releases = date ? [{ ...steamDayRow(raw, date), reference: true }] : [];
-  return { ...row, steamReference: true, referenceIgdbIds: igdbIds, releaseComingSoon: raw.release_coming_soon === true,
+  const twitchIds = Array.isArray(reference.twitch_game_ids)
+    ? [...new Set(reference.twitch_game_ids.filter(id => typeof id === "string" && /^[1-9][0-9]{0,15}$/.test(id)))] : [];
+  const twitchTitles = twitchIds.length && Array.isArray(reference.twitch_titles)
+    ? [...new Set(reference.twitch_titles.filter(title => typeof title === "string" && title.trim()).map(title => title.trim()))] : [];
+  return { ...row, steamReference: true, referenceIgdbIds: igdbIds, referenceTwitchIds: twitchIds, referenceTwitchTitles: twitchTitles,
+    releaseComingSoon: raw.release_coming_soon === true,
     referenceTitleMatch: typeof reference.title_match === "string" ? reference.title_match : "",
     releases, dateReleases: releases, releasePlatforms: date ? ["Steam"] : [] };
 }

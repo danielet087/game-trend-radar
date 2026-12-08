@@ -122,6 +122,15 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         setStatus("找不到這款遊戲", "連結沒有有效的 Twitch 分類 ID，請返回 Twitch 頁重新選擇。");
         return;
       }
+      // A Twitch game whose IGDB lists one Steam page has that Steam version's page
+      // (2026-12-08, the owner's 34 Twitch games: 舊網址 game.html?twitch=… 轉到新頁).
+      const moved = await Promise.resolve(storage.loadSteamReferences?.({ force }))
+        .then(value => D.twitchReferencePages?.(value)?.get(twitchId) || null).catch(() => null);
+      if (!active()) return;
+      if (moved && typeof location?.replace === 'function') {
+        location.replace(moved);
+        return;
+      }
       try {
         const shown = await twitch.load(twitchId, { force, active });
         if (active() && !shown) setStatus("這款遊戲目前沒有資料",
@@ -168,8 +177,14 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       const same = [...data.games, ...data.recent].filter(entry => entry.appid === appid);
       const matches = same.filter(entry => !requestedDate || entry.date === requestedDate);
       const pick = list => list.find(entry => entry.dateReleases?.some(row => row.platform === "Steam")) || list[0];
+      // A Twitch game's Steam version (2026-12-08, the owner's 34 Twitch games): a page
+      // of its own that no list shows, with its console versions without a calendar day.
+      const twitchReference = () => {
+        const row = (data.pageOnly || []).find(entry => entry.appid === appid);
+        return row ? R.enrich({ games: [row], recent: [] }, official, preview, references).games[0] : null;
+      };
       // The link's day first; then the game on its day now; then a game Steam delayed.
-      const game = pick(matches) || pick(same) || delayedGame(official);
+      const game = pick(matches) || pick(same) || delayedGame(official) || twitchReference();
       const movedFrom = !matches.length && requestedDate && game && !game.delayed ? requestedDate : '';
       if (!game) {
         // The late catalog may remove an initially displayed old direct record.
