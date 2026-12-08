@@ -176,7 +176,8 @@
   background: var(--blue-light);
   border-color: var(--slate-88);
 }
-.language-english {
+.language-english,
+.language-japanese {
   color: var(--orange-45);
   background: var(--sand-94);
   border-color: var(--yellow-86);

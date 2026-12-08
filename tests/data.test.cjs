@@ -255,9 +255,27 @@ test("Store title priority is Traditional > converted Simplified > English, inde
       other_languages: ["日文", "法文"],
     },
   }));
-  // Neither Chinese nor English: one label, without naming the language.
-  assert.equal(other.languageBadge, "其他語言");
-  assert.deepEqual(other.languageBadges, [{ label: "其他語言", status: "other" }]);
+  // Neither Chinese nor English, but Japanese: 日文 is named like 英文 (2026-12-08).
+  assert.equal(other.languageBadge, "支援日文");
+  assert.deepEqual(other.languageBadges, [{ label: "支援日文", status: "japanese" }]);
+  const otherOnly = D.normalize(game({
+    ...base,
+    language_support: {
+      tchinese: false, schinese: false, english: false,
+      other_languages: ["法文", "德文"],
+    },
+  }));
+  // Neither Chinese, English nor Japanese: one label, without naming the language.
+  assert.equal(otherOnly.languageBadge, "其他語言");
+  assert.deepEqual(otherOnly.languageBadges, [{ label: "其他語言", status: "other" }]);
+  const englishJapanese = D.normalize(game({
+    ...base,
+    language_support: {
+      tchinese: false, schinese: false, english: true,
+      other_languages: ["日文"],
+    },
+  }));
+  assert.deepEqual(englishJapanese.languageBadges, [{ label: "支援英文", status: "english" }, { label: "支援日文", status: "japanese" }]);
   const noKnownLanguage = D.normalize(game({
     ...base,
     language_support: { tchinese: false, schinese: false, english: false },

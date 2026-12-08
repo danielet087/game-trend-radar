@@ -255,14 +255,13 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   if (!languageBadges.length) {
     if (languages?.english === true)
       languageBadges.push({ label: "支援英文", status: "english" });
-    else if (Array.isArray(languages?.other_languages) &&
-      languages.other_languages.length)
-      languageBadges.push({ label: "其他語言", status: "other" });
-    else
-      languageBadges.push({
-        label: "語言支援待確認",
-        status: "unknown",
-      });
+    // 日文 is named like 英文 (the owner, 2026-12-08); Steam lists it among other_languages.
+    if (languages?.other_languages?.includes?.("日文"))
+      languageBadges.push({ label: "支援日文", status: "japanese" });
+    if (!languageBadges.length)
+      languageBadges.push(languages?.other_languages?.length
+        ? { label: "其他語言", status: "other" }
+        : { label: "語言支援待確認", status: "unknown" });
   }
   const languageBadge = languageBadges.map((badge) => badge.label).join("・");
   const languageStatus = languageBadges[0].status;

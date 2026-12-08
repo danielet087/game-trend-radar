@@ -233,14 +233,14 @@ export function createDetailVersions(ctx, policy) {
     cell.dataset.label = '語言';
     const info = support(game, code);
     const chips = node('div', 'game-version-chips');
-    // Only Chinese and English are named; any other list is 「其他語言」. A version
-    // without Chinese says 「英文」 or 「其他語言」 whether its list is complete or
-    // partial (the owner, 2026-12-06).
+    // Only Chinese, English and Japanese are named; any other list is 「其他語言」. A
+    // version without Chinese says 「英文」／「日文」 or 「其他語言」 whether its list is
+    // complete or partial (the owner, 2026-12-06; 日文 added 2026-12-08).
     chips.append(...(info.languageBadges || []).map(badge => {
       const text = badge.status === 'traditional' ? '繁中' : badge.status === 'simplified' ? '簡中'
         : badge.status === 'chinese' ? '中文（繁簡待確認）'
           : badge.status === 'unknown' ? '語言待確認'
-            : badge.status === 'english' ? '英文' : '其他語言';
+            : badge.status === 'english' ? '英文' : badge.status === 'japanese' ? '日文' : '其他語言';
       return node('span', `game-version-lang is-${badge.status}`, text);
     }));
     cell.append(chips);
