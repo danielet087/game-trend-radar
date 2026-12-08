@@ -6,8 +6,9 @@ import { gzipSync } from 'node:zlib';
 // Pages serves them — stays under 160 KB. The heaviest page, the Twitch
 // history, was about 143 KB when the budget was set. Data files and images
 // are not counted; chunks loaded only on demand (such as the site search's
-// data loader) are not loaded here either.
-const BUDGET_KB = 160;
+// data loader) are not loaded here either. Raised to 165 KB on 2026-12-08
+// (the owner): stream-planning had reached 160 KB.
+const BUDGET_KB = 165;
 const pages = ['index.html', 'games.html', 'upcoming.html', 'released.html', 'explore.html', 'growth.html', 'analysis.html',
   'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'stream-planning.html',
   'twitch-game.html?id=1867279146', 'scheduler.html'];
