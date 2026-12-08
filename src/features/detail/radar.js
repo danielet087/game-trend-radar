@@ -237,6 +237,7 @@ export function createDetailRadar(ctx) {
       const { id, entry } = match;
       const peak = Number.isSafeInteger(entry.peak_viewer_count) ? number.format(entry.peak_viewer_count) : null;
       const last = followerDay(entry.last_hour), first = followerDay(entry.first_hour);
+      $('gameTwitchText').hidden = false;
       $('gameTwitchText').textContent = (peak
         ? `雷達記錄到的最高觀看是 ${peak} 人${first && last ? `（${first.replaceAll('-', '/')}～${last.replaceAll('-', '/')}，${number.format(entry.sample_count || 0)} 個小時）` : ''}。`
         : '雷達有這款遊戲的 Twitch 每小時紀錄。') + prelaunchFull(entry, isNativeConsole(game) ? null : steamReleaseAt(game));
@@ -248,9 +249,12 @@ export function createDetailRadar(ctx) {
       link.textContent = '看 Twitch 每小時紀錄 ↗';
       return;
     }
-    $('gameTwitchText').textContent = isNativeConsole(game)
+    // 2026-12-08, the owner: Steam games without a record drop the recording-rule text (nobody reads it).
+    const text = $('gameTwitchText');
+    text.textContent = isNativeConsole(game)
       ? 'Twitch 觀看人數達到 7,000 人、而且確認是新作的遊戲，會開始每小時記錄觀看人數與實況主數。'
-      : 'Steam 上市前 14 天到上市後 30 天，或 Twitch 觀看人數達到 7,000 人的新作，會每小時記錄觀看人數與實況主數；搶先體驗和正式上市各記一段。';
+      : '';
+    text.hidden = !text.textContent;
     status.textContent = twitchIndex === null ? '目前：Twitch 資料暫時讀不到' : twitchIndex ? '目前：還沒有紀錄' : '正在讀取 Twitch 紀錄…';
     status.dataset.state = 'waiting';
   }
