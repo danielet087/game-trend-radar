@@ -192,7 +192,6 @@ export function createDetailRadar(ctx) {
     plot.setAttribute('aria-label', `關注數折線圖：${model.first.day.replaceAll('-', '/')} ${number.format(model.first.followers)} 人，` +
       `到 ${model.latest.day.replaceAll('-', '/')} ${number.format(model.latest.followers)} 人；共 ${model.points.length} 次量測` +
       (model.gaps ? `，其中 ${model.gaps} 段超過 ${CHART_GAP_DAYS} 天沒有量測` : ''));
-    $('gameHeatCaption').textContent = `每個點都是一次實際量測（台灣日期）。超過 ${CHART_GAP_DAYS} 天沒有量測的地方用虛線連起來，不補數字。`;
   }
 
   function renderChanges(game, history) {
@@ -249,12 +248,10 @@ export function createDetailRadar(ctx) {
       link.textContent = '看 Twitch 每小時紀錄 ↗';
       return;
     }
-    // 2026-12-08, the owner: Steam games without a record drop the recording-rule text (nobody reads it).
+    // 2026-12-08, the owner: no recording-rule text without a record (nobody reads it).
     const text = $('gameTwitchText');
-    text.textContent = isNativeConsole(game)
-      ? 'Twitch 觀看人數達到 7,000 人、而且確認是新作的遊戲，會開始每小時記錄觀看人數與實況主數。'
-      : '';
-    text.hidden = !text.textContent;
+    text.textContent = '';
+    text.hidden = true;
     status.textContent = twitchIndex === null ? '目前：Twitch 資料暫時讀不到' : twitchIndex ? '目前：還沒有紀錄' : '正在讀取 Twitch 紀錄…';
     status.dataset.state = 'waiting';
   }
