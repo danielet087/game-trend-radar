@@ -243,6 +243,7 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
   function renderTwitch(view) {
     const record = view.record, link = $('gameTwitchLink'), status = $('gameTwitchStatus');
     link.hidden = false;
+    $('gameTwitchText').hidden = false;
     link.href = `./twitch-game.html?game=${view.twitchId}`;
     link.textContent = '看 Twitch 詳細分析 ↗';
     if (!record) {
