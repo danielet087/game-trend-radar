@@ -6,8 +6,6 @@ import { steamMultiplayer } from '../domain/multiplayer.mjs';
 import { descriptionRecord } from '../domain/descriptions.mjs';
 import { unwrapTitle } from '../domain/names.mjs';
 
-const JAPANESE_NAMES = new Set(['日文', '日語', '日语', 'Japanese']);
-
 export function imageURL(value, appid) {
   if (typeof value !== "string" || !value.trim()) return "";
   try {
@@ -214,12 +212,7 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   ).trim();
   // Language support comes from Steam's game-level supported_languages,
   // not from which language the Store description was translated into.
-  const rawLanguages = raw.language_support || translated?.language_support || null;
-  // 日文 is named like 英文 (the owner, 2026-12-08); Steam lists it among other_languages.
-  const otherLanguages = Array.isArray(rawLanguages?.other_languages) ? rawLanguages.other_languages : [];
-  const languages = rawLanguages && typeof rawLanguages.japanese !== "boolean" &&
-    otherLanguages.some(name => JAPANESE_NAMES.has(String(name).trim()))
-    ? { ...rawLanguages, japanese: true } : rawLanguages;
+  const languages = raw.language_support || translated?.language_support || null;
   // Display text is script-converted, but Steam's original tchinese/schinese
   // names stay untouched for provenance and searching in either script.
   const nameTw = String(
@@ -262,17 +255,13 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
   if (!languageBadges.length) {
     if (languages?.english === true)
       languageBadges.push({ label: "支援英文", status: "english" });
-    if (languages?.japanese === true)
+    // 日文 is named like 英文 (the owner, 2026-12-08); Steam lists it among other_languages.
+    if (languages?.other_languages?.includes?.("日文"))
       languageBadges.push({ label: "支援日文", status: "japanese" });
-    if (languageBadges.length) {
-      // English and/or Japanese is named (the owner, 2026-12-08).
-    } else if (otherLanguages.length)
-      languageBadges.push({ label: "其他語言", status: "other" });
-    else
-      languageBadges.push({
-        label: "語言支援待確認",
-        status: "unknown",
-      });
+    if (!languageBadges.length)
+      languageBadges.push(languages?.other_languages?.length
+        ? { label: "其他語言", status: "other" }
+        : { label: "語言支援待確認", status: "unknown" });
   }
   const languageBadge = languageBadges.map((badge) => badge.label).join("・");
   const languageStatus = languageBadges[0].status;

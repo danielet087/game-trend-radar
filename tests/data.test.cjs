@@ -258,7 +258,6 @@ test("Store title priority is Traditional > converted Simplified > English, inde
   // Neither Chinese nor English, but Japanese: 日文 is named like 英文 (2026-12-08).
   assert.equal(other.languageBadge, "支援日文");
   assert.deepEqual(other.languageBadges, [{ label: "支援日文", status: "japanese" }]);
-  assert.equal(other.languages.japanese, true);
   const otherOnly = D.normalize(game({
     ...base,
     language_support: {

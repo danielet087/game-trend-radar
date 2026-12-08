@@ -39,7 +39,7 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
     (minimum === 0 || (game.source !== 'nintendo' && game.followers >= minimum)) &&
     (mode !== 'explore' || discovery.matchesTags(game, f.tags)) &&
     (!period || (period === 'future' ? game.date >= today : game.date < today)) &&
-    (!language || game.languages?.[language] === true) && (!f.savedOnly || domain.isSaved(game, saved))));
+    (!language || game.languages?.[language] === true || game.languageBadges?.some((badge: { status: string }) => badge.status === language)) && (!f.savedOnly || domain.isSaved(game, saved))));
   const eventScoped = mode === 'home' || mode === 'date';
   const items: CatalogGame[] = eventScoped ? [...events] : domain.cardGames(events,
     f.sort === 'newest' || mode === 'released' ? 'latest' : 'earliest');
