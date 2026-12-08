@@ -1,4 +1,5 @@
 import { HOUR, num, appid, instant, dateLabel, UNRESOLVED_GROUP_STATUSES } from "./primitives.js";
+import { languageRegionNames } from "../../domain/constants.mjs";
 function queueGameState(game, snapshot, now = Date.now(), parked = false) {
   const hasGroupField = Object.prototype.hasOwnProperty.call(game, "group_id64");
   const groupId = typeof game.group_id64 === "string" && /^[1-9]\d{0,19}$/.test(game.group_id64) ? game.group_id64 : null;
@@ -36,6 +37,27 @@ function groupQueueCounts(snapshot) {
   if (ready === null || awaiting === null || ready + awaiting !== num(summary?.ready_pending)) return null;
   return { followersReady: ready, awaitingGroup: awaiting };
 }
+// The published NS/NS2 versions without a language list (the game page's 「語言待確認」)
+// and the regions the others' lists come from (nintendo_languages, 2026-12-08).
+function switchLanguageSummary(value) {
+  if (value?.schema_version !== 1 || !value.platforms || typeof value.platforms !== "object") return null;
+  const rows = [];
+  for (const code of ["NS", "NS2"]) {
+    const row = value.platforms[code];
+    const versions = num(row?.version_count), unknown = num(row?.unknown_count);
+    const regions = row?.regions && typeof row.regions === "object" && !Array.isArray(row.regions) ? Object.entries(row.regions) : null;
+    if (versions === null || unknown === null || !regions || regions.some(([, count]) => num(count) === null) ||
+        regions.reduce((sum, [, count]) => sum + count, unknown) !== versions) return null;
+    const named = {};
+    for (const [region, count] of regions) {
+      const label = Object.hasOwn(languageRegionNames, region) ? languageRegionNames[region] : "其他";
+      named[label] = (named[label] || 0) + count;
+    }
+    rows.push({ code, versions, unknown, regions: named });
+  }
+  return rows;
+}
+
 function igdbReceiptSummary(receipt, now = Date.now()) {
   const platforms = receipt?.source?.platform_ids_verified;
   if (receipt?.schema_version !== 1 || receipt.source?.provider !== "IGDB" ||
@@ -77,7 +99,8 @@ function igdbReceiptSummary(receipt, now = Date.now()) {
   return { platforms: platforms.includes(167) ? "NS／NS2／PS5" : "NS／NS2", published, persisted, partial: partial && persisted,
     generatedAt: instant(receipt.generated_at), publishedAt: published ? instant(receipt.published_at) : null,
     committedAt: persisted ? committedAt : null,
-    candidateCount: receipt.candidate_count, publicCount: receipt.public_count, pendingCount: receipt.pending_count };
+    candidateCount: receipt.candidate_count, publicCount: receipt.public_count, pendingCount: receipt.pending_count,
+    languages: switchLanguageSummary(receipt.nintendo_languages) };
 }
 
 function validateQueue(data) {

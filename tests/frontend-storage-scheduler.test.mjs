@@ -196,6 +196,25 @@ test('IGDB publication counts come from valid receipts and missing or partial re
   assert.equal(igdbReceiptSummary(null), null);
 });
 
+test('the IGDB receipt says how many NS/NS2 versions still wait for their languages', () => {
+  const receipt = { schema_version: 1, generated_at: '2026-10-03T00:31:00Z', published_at: '2026-10-03T00:34:00Z',
+    complete: true, status: 'published', candidate_count: 6000, public_count: 23, pending_count: 0,
+    source: { provider: 'IGDB', complete: true, platform_ids_verified: [130, 167, 508] },
+    nintendo_languages: { schema_version: 1, platforms: {
+      NS: { version_count: 10, unknown_count: 2, regions: { taiwan: 5, hong_kong: 1, japan: 1, north_america: 1 } },
+      NS2: { version_count: 4, unknown_count: 1, regions: { taiwan: 2, made_up: 1 } } } } };
+  assert.deepEqual(igdbReceiptSummary(receipt).languages, [
+    { code: 'NS', versions: 10, unknown: 2, regions: { 台灣: 5, 香港: 1, 日本: 1, 北美: 1 } },
+    { code: 'NS2', versions: 4, unknown: 1, regions: { 台灣: 2, 其他: 1 } }]);
+  // Counts that do not add up, or no counts: nothing is said.
+  for (const languages of [undefined, null, { schema_version: 2, platforms: receipt.nintendo_languages.platforms },
+    { schema_version: 1, platforms: { NS: receipt.nintendo_languages.platforms.NS } },
+    { schema_version: 1, platforms: { ...receipt.nintendo_languages.platforms, NS: { version_count: 10, unknown_count: 3, regions: { taiwan: 5 } } } },
+    { schema_version: 1, platforms: { ...receipt.nintendo_languages.platforms, NS: { version_count: 1, unknown_count: 0, regions: { taiwan: '1' } } } }]) {
+    assert.equal(igdbReceiptSummary({ ...receipt, nintendo_languages: languages }).languages, null);
+  }
+});
+
 function persistedIgdbReceipt() {
   return { schema_version: 1, generated_at: '2026-10-03T00:31:00Z', committed_at: '2026-10-03T00:34:00Z',
     target_slot: '2026-10-03T00:30:00Z', run_id: '37105223144', storage_backend: 'turso', state_persisted: true,
@@ -236,6 +255,13 @@ test('IGDB saved data is rendered as saved without a Git publication claim', con
   renderer.render();
   assert.match($('sourcesDetails').innerHTML, /資料已保存於/);
   assert.doesNotMatch($('sourcesDetails').innerHTML, /完整發布於/);
+  assert.doesNotMatch($('sourcesDetails').innerHTML, /NS／NS2 語言/);
+  state.igdb.nintendo_languages = { schema_version: 1, platforms: {
+    NS: { version_count: 3, unknown_count: 1, regions: { taiwan: 1, north_america: 1 } },
+    NS2: { version_count: 1, unknown_count: 1, regions: {} } } };
+  renderer.render();
+  assert.match($('sourcesDetails').innerHTML,
+    /NS／NS2 語言<\/strong> NS 3 個版本，語言待確認 1 個（台灣 1、北美 1）；NS2 1 個版本，語言待確認 1 個。/);
   state.igdb.state_persisted = false;
   renderer.render();
   assert.match($('sourcesDetails').innerHTML, /最近回報尚未確認完成/);
