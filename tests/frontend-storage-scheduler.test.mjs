@@ -215,6 +215,29 @@ test('the IGDB receipt says how many NS/NS2 versions still wait for their langua
   }
 });
 
+test('the IGDB receipt says how many console versions still have no store page', () => {
+  const receipt = { schema_version: 1, generated_at: '2026-10-03T00:31:00Z', published_at: '2026-10-03T00:34:00Z',
+    complete: true, status: 'published', candidate_count: 6000, public_count: 23, pending_count: 0,
+    source: { provider: 'IGDB', complete: true, platform_ids_verified: [130, 167, 508] },
+    store_pages: { schema_version: 1, platforms: {
+      NS: { version_count: 10, without_store_count: 3, without_store_soon_count: 1, us_store_count: 2 },
+      NS2: { version_count: 4, without_store_count: 0, without_store_soon_count: 0, us_store_count: 0 },
+      PS5: { version_count: 6, without_store_count: 2, without_store_soon_count: 2, us_store_count: 1 } } } };
+  assert.deepEqual(igdbReceiptSummary(receipt).storePages, [
+    { code: 'NS', versions: 10, without: 3, soon: 1, us: 2 },
+    { code: 'NS2', versions: 4, without: 0, soon: 0, us: 0 },
+    { code: 'PS5', versions: 6, without: 2, soon: 2, us: 1 }]);
+  // Counts that do not add up, or no counts: nothing is said.
+  const platforms = receipt.store_pages.platforms;
+  for (const storePages of [undefined, null, { schema_version: 2, platforms },
+    { schema_version: 1, platforms: { NS: platforms.NS, NS2: platforms.NS2 } },
+    { schema_version: 1, platforms: { ...platforms, NS: { ...platforms.NS, without_store_soon_count: 4 } } },
+    { schema_version: 1, platforms: { ...platforms, NS: { ...platforms.NS, us_store_count: 8 } } },
+    { schema_version: 1, platforms: { ...platforms, PS5: { ...platforms.PS5, version_count: '6' } } }]) {
+    assert.equal(igdbReceiptSummary({ ...receipt, store_pages: storePages }).storePages, null);
+  }
+});
+
 function persistedIgdbReceipt() {
   return { schema_version: 1, generated_at: '2026-10-03T00:31:00Z', committed_at: '2026-10-03T00:34:00Z',
     target_slot: '2026-10-03T00:30:00Z', run_id: '37105223144', storage_backend: 'turso', state_persisted: true,
@@ -262,6 +285,15 @@ test('IGDB saved data is rendered as saved without a Git publication claim', con
   renderer.render();
   assert.match($('sourcesDetails').innerHTML,
     /NS／NS2 語言<\/strong> NS 3 個版本，語言待確認 1 個（台灣 1、北美 1）；NS2 1 個版本，語言待確認 1 個。/);
+  assert.doesNotMatch($('sourcesDetails').innerHTML, /主機商店頁/);
+  state.igdb.store_pages = { schema_version: 1, platforms: {
+    NS: { version_count: 3, without_store_count: 1, without_store_soon_count: 1, us_store_count: 1 },
+    NS2: { version_count: 1, without_store_count: 0, without_store_soon_count: 0, us_store_count: 0 },
+    PS5: { version_count: 2, without_store_count: 0, without_store_soon_count: 0, us_store_count: 2 } } };
+  renderer.render();
+  assert.match($('sourcesDetails').innerHTML, new RegExp('主機商店頁</strong> NS 3 個版本，沒有商店頁 1 個（30 天內上市 1 個），' +
+    '用美國商店頁 1 個；NS2 1 個版本，沒有商店頁 0 個（30 天內上市 0 個），用美國商店頁 0 個；' +
+    'PS5 2 個版本，沒有商店頁 0 個（30 天內上市 0 個），用美國商店頁 2 個。'));
   state.igdb.state_persisted = false;
   renderer.render();
   assert.match($('sourcesDetails').innerHTML, /最近回報尚未確認完成/);

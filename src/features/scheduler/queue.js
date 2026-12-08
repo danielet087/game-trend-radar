@@ -58,6 +58,22 @@ function switchLanguageSummary(value) {
   return rows;
 }
 
+// Each console version's shop on its game page (store_pages, 2026-12-08): the
+// versions with no shop page (the game page links IGDB's instead), those of them
+// out within 30 days, and those whose shop is a US store page.
+function storePageSummary(value) {
+  if (value?.schema_version !== 1 || !value.platforms || typeof value.platforms !== "object") return null;
+  const rows = [];
+  for (const code of ["NS", "NS2", "PS5"]) {
+    const row = value.platforms[code];
+    const versions = num(row?.version_count), without = num(row?.without_store_count),
+      soon = num(row?.without_store_soon_count), us = num(row?.us_store_count);
+    if ([versions, without, soon, us].some(count => count === null) || soon > without || without + us > versions) return null;
+    rows.push({ code, versions, without, soon, us });
+  }
+  return rows;
+}
+
 function igdbReceiptSummary(receipt, now = Date.now()) {
   const platforms = receipt?.source?.platform_ids_verified;
   if (receipt?.schema_version !== 1 || receipt.source?.provider !== "IGDB" ||
@@ -100,7 +116,7 @@ function igdbReceiptSummary(receipt, now = Date.now()) {
     generatedAt: instant(receipt.generated_at), publishedAt: published ? instant(receipt.published_at) : null,
     committedAt: persisted ? committedAt : null,
     candidateCount: receipt.candidate_count, publicCount: receipt.public_count, pendingCount: receipt.pending_count,
-    languages: switchLanguageSummary(receipt.nintendo_languages) };
+    languages: switchLanguageSummary(receipt.nintendo_languages), storePages: storePageSummary(receipt.store_pages) };
 }
 
 function validateQueue(data) {
