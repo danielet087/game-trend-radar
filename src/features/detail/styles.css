@@ -746,6 +746,7 @@ body.motion-on .game-description.is-pending {
 .description-source {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 16px;
   margin: 16px 0 0;
   color: var(--game-accent);
