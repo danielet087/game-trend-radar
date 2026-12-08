@@ -205,6 +205,14 @@ test("a Japan eShop link is labelled Japan's, and the PS5 store's play mode come
   assert.equal(D.storeLabel('https://store-jp.nintendo.com/item/software/D70010000128617', 'NS2'), '任天堂 eShop（日本）');
   assert.equal(D.storeLabel('https://store-jp.nintendo.com/list/software/', 'NS2'), 'Nintendo 官網');
   assert.equal(D.storeLabel('https://ec.nintendo.com/HK/zh/titles/70010000112022', 'NS'), '任天堂 eShop（香港）');
+  // 2026-12-08, the owner (Wish Upon A Llama): the US stores when Taiwan, Hong Kong and Japan sell none.
+  assert.equal(D.storeLabel('https://www.nintendo.com/us/store/products/wish-upon-a-llama-switch/', 'NS'), '任天堂 eShop（美國）');
+  assert.equal(D.storeLabel('https://nintendo.com/us/store/products/hela-of-mice-and-magic-switch-2/', 'NS2'), '任天堂 eShop（美國）');
+  assert.equal(D.storeLabel('https://www.nintendo.com/games/detail/hela-switch/', 'NS'), 'Nintendo 官網');
+  assert.equal(D.storeLabel('https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Hela-2911611.html', 'NS'), 'Nintendo 官網');
+  assert.equal(D.storeLabel('https://store.playstation.com/en-us/concept/10012345', 'PS5'), 'PlayStation 商店（美國）');
+  assert.equal(D.storeLabel('https://store.playstation.com/zh-hant-tw/concept/10012345', 'PS5'), 'PlayStation 商店');
+  assert.equal(D.storeLabel('https://www.playstation.com/en-us/games/a-game/', 'PS5'), 'PlayStation 官網');
   const url = 'https://store.playstation.com/zh-hant-tw/product/UP3864-PPSA17225_00-CORALISLANDPS5NA';
   const raw = { game_modes: [{ id: 1, name: 'Single player' }], multiplayer_modes: [],
     platform_play_modes: { PS5: { status: 'multiplayer', local_players: 1, online_players: 4,
