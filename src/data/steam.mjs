@@ -1,5 +1,5 @@
 // Steam public-record adapter; retains existing admission, localization and artwork policy.
-import { validDate, todayInTaipei, awareTime } from '../domain/dates.mjs';
+import { validDate, todayInTaipei, awareTime, releaseWindowText } from '../domain/dates.mjs';
 import { decimalID } from '../domain/identity.mjs';
 import { normalizeKnownPlatforms, knownPlatformCompleteness } from '../domain/platforms.mjs';
 import { steamMultiplayer } from '../domain/multiplayer.mjs';
@@ -162,6 +162,37 @@ export function normalizeDelayed(raw, today = todayInTaipei()) {
 }
 
 export const REFERENCE_METHOD = "igdb_console_steam_link_v1";
+export const DEMO_LISTING_METHOD = "steam_demo_without_exact_date_v1";
+const ESTIMATE_DISPLAYS = { date_month: "month", date_quarter: "quarter", date_year: "year",
+  text_comingsoon: "unknown", text_tba: "unknown" };
+
+/**
+ * A Twitch game the Steam queue lists for its released free demo while Steam
+ * gives only an estimate (2026-12-07, the owner's approach A): Steam's
+ * estimate (`precision` month/quarter/year, or unknown for 「即將推出」, with
+ * its first and last day) and the demo. Its Steam reference row carries it
+ * (reference.listing) with the Twitch proof it was accepted on; null otherwise.
+ */
+export function demoListing(raw) {
+  const listing = raw?.reference?.listing;
+  const appid = Number(raw?.appid);
+  if (!listing || typeof listing !== "object" || listing.method !== DEMO_LISTING_METHOD) return null;
+  const precision = ESTIMATE_DISPLAYS[listing.release_display_precision];
+  const dated = ["month", "quarter", "year"].includes(precision);
+  if (!precision || listing.release_precision !== precision ||
+    (dated ? !validDate(listing.release_start) || !validDate(listing.release_end) || listing.release_end < listing.release_start
+      : listing.release_start != null || listing.release_end != null) ||
+    typeof listing.release_raw !== "string" || !listing.release_raw.trim() ||
+    !Number.isSafeInteger(listing.demo_appid) || listing.demo_appid <= 0 || awareTime(listing.verified_at) === null ||
+    !hasTwitchAdmission({ appid, twitch_admission: listing.twitch_admission })) return null;
+  return { precision, start: dated ? listing.release_start : null, end: dated ? listing.release_end : null,
+    raw: listing.release_raw.trim(), demoAppid: listing.demo_appid, verifiedAt: listing.verified_at };
+}
+
+/** Steam's estimate in words: 「2027 年第一季」「2027 年」「2027 年 3 月」, or Steam's own text (「即將推出」). */
+export function estimateText(listing) {
+  return !listing ? "" : listing.end ? releaseWindowText(listing.end, listing.precision) : listing.raw;
+}
 
 /**
  * A Steam release row: the developer's release time, kept only when it falls
@@ -208,10 +239,13 @@ export function normalizeReference(raw) {
     ? [...new Set(reference.twitch_game_ids.filter(id => typeof id === "string" && /^[1-9][0-9]{0,15}$/.test(id)))] : [];
   const twitchTitles = twitchIds.length && Array.isArray(reference.twitch_titles)
     ? [...new Set(reference.twitch_titles.filter(title => typeof title === "string" && title.trim()).map(title => title.trim()))] : [];
+  // Listed for its demo (no day of its own): a Steam list game with Steam's estimate and no countdown.
+  const listing = date ? null : demoListing(raw);
   return { ...row, steamReference: true, referenceIgdbIds: igdbIds, referenceTwitchIds: twitchIds, referenceTwitchTitles: twitchTitles,
     releaseComingSoon: raw.release_coming_soon === true,
     referenceTitleMatch: typeof reference.title_match === "string" ? reference.title_match : "",
-    releases, dateReleases: releases, releasePlatforms: date ? ["Steam"] : [] };
+    releases, dateReleases: releases, releasePlatforms: date || listing ? ["Steam"] : [],
+    ...(listing ? { demoListing: listing, twitchAdmission: raw.reference.listing.twitch_admission } : {}) };
 }
 
 function steamRow(raw, { appid, date, followers, recent, translated, twitchQualified }) {

@@ -105,16 +105,24 @@ export function datasets(official, preview, nintendo = null, references = null, 
   // unique() keeps the last row per game: a catalog row wins over a console
   // game's Steam reference, as the complete catalog wins over recent rows.
   const steamReference = unique([...steamReferences(references), ...steamRecent, ...steamGames]);
+  // Versions without a day of a Steam game's console version: for its page only.
+  const games = attachPageVersions(mergePlatformGames(steamGames, nintendoRows, steamReference), pages);
+  const recent = attachPageVersions(mergePlatformGames(steamRecent, nintendoRows, steamReference), pages);
+  // A Twitch game's Steam version (referenceTwitchIds): its own page only, with
+  // its console versions out before the calendar or without a day; no list,
+  // calendar, ranking or radar activity shows it. A catalog game wins.
+  const pageOnly = attachPageVersions(steamReferences(references).filter(row => row.referenceTwitchIds.length &&
+    !steamGames.some(game => game.appid === row.appid) && !steamRecent.some(game => game.appid === row.appid))
+    .map(twitchTitled), pages);
+  const dated = new Set([...games, ...recent].map(row => row.appid));
   return {
-    // Versions without a day of a Steam game's console version: for its page only.
-    games: attachPageVersions(mergePlatformGames(steamGames, nintendoRows, steamReference), pages),
-    recent: attachPageVersions(mergePlatformGames(steamRecent, nintendoRows, steamReference), pages),
-    // A Twitch game's Steam version (referenceTwitchIds): its own page only, with
-    // its console versions out before the calendar or without a day; no list,
-    // calendar, ranking or radar activity shows it. A catalog game wins.
-    pageOnly: attachPageVersions(steamReferences(references).filter(row => row.referenceTwitchIds.length &&
-      !steamGames.some(game => game.appid === row.appid) && !steamRecent.some(game => game.appid === row.appid))
-      .map(twitchTitled), pages),
+    games, recent, pageOnly,
+    // One the Steam queue lists for its free demo while Steam gives only an
+    // estimate (demoListing, 2026-12-07: the owner's approach A) is a list row
+    // too, without a day: the lists' last group 「日期未定・有 Demo」 and its
+    // demo's day on 月曆 (selectCatalog); its page stays pageOnly's. A game
+    // listed with a day wins.
+    demoListed: pageOnly.filter(row => row.demoListing && !dated.has(row.appid)),
     updated: latestSourceUpdate(steamUpdated, nintendoUpdated),
     steamUpdated,
     recentUpdated: chosen?.generated_at || preview?.generated_at || nintendo?.generated_at || null,

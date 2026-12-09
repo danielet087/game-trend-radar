@@ -14,6 +14,8 @@ export interface SearchGame {
   interest: string;
   popularity: number;
   fields: string[];
+  /** A game listed for its free demo with no day: Steam's estimate (「預計 2027 年第一季」), shown for its status. */
+  estimate?: string;
 }
 export interface SearchTag { key: string; label: string; count: number; url: string; fields: string[] }
 export interface SearchIndex {
@@ -99,7 +101,7 @@ export function searchIndex(index: SearchIndex | null, input: string, limits = L
   return {
     query: term,
     games: games.slice(0, limits.games).map(({ game, exact: isExact }) => {
-      const { status, kind } = releaseStatus(index.today, game.date);
+      const { status, kind } = game.estimate ? { status: game.estimate, kind: 'unknown' } : releaseStatus(index.today, game.date);
       return { ...game, exact: isExact, status, statusKind: kind,
         titleParts: highlight(game.name, isExact ? '' : term), subParts: highlight(game.sub, isExact ? '' : term) };
     }),
@@ -123,6 +125,7 @@ interface Domain {
   releaseCardNames?(game: any, platforms?: string[]): { name: string; nameEn: string; edition: string };
   cardPlatformChips(game: any, platforms: string[] | null): { chips: { label: string; family: string }[] };
   consoleInterest(game: any): { text: string } | null;
+  estimateText?(listing: any): string;
 }
 interface Discovery { label(tag: string): string; url(tag?: string): string }
 
@@ -130,7 +133,9 @@ interface Discovery { label(tag: string): string; url(tag?: string): string }
 export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string,
   cardDate: (game: any) => string = game => game.date): SearchIndex {
   const events = D.selectGames(data, 'all', today);
-  const cards = D.cardGames(events);
+  // The Steam games listed for a free demo without a day close 全部遊戲 (selectCatalog), with Steam's estimate.
+  const listed: any[] = (data as { demoListed?: any[] } | null)?.demoListed || [];
+  const cards = [...D.cardGames(events), ...listed];
   const number = new Intl.NumberFormat('zh-TW');
   const games: SearchGame[] = cards.map(game => {
     const names = D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name, nameEn: game.nameEn, edition: '' };
@@ -143,7 +148,9 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
       appid: game.appid ? String(game.appid) : '',
       url: D.detailURL(game),
       art: String(game.art || ''),
-      date: cardDate(game),
+      date: game.demoListing && !game.date ? '' : cardDate(game),
+      ...(game.demoListing && !game.date ? { estimate: game.demoListing.end
+        ? `預計 ${D.estimateText?.(game.demoListing) || ''}` : D.estimateText?.(game.demoListing) || '日期未定' } : {}),
       chips: (D.cardPlatformChips(game, null)?.chips || []).map(chip => ({ label: chip.label, family: chip.family })),
       interest: followers !== null ? `${number.format(followers)} 人關注` : D.consoleInterest(game)?.text || '',
       popularity: followers ?? 0,
@@ -157,7 +164,7 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
     const label = R.label(key);
     return { key, label, count, url: R.url(key), fields: [normalize(label), normalize(key)] };
   });
-  const page = events.map(game => ({
+  const page = [...events, ...listed].map(game => ({
     identity: String(game.identityKey || game.appid),
     text: `${game.name} ${game.nameEn} ${game.nameOriginalTw || ''} ${game.nameOriginalCn || ''} ${(game.nameSearchAliases || []).join(' ')} ${game.appid} ${(game.tags || []).map((tag: string) => `${tag} ${R.label(tag)}`).join(' ')}`.toLocaleLowerCase(),
   }));

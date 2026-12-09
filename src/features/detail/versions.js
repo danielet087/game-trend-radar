@@ -169,6 +169,14 @@ export function createDetailVersions(ctx, policy) {
     return [line];
   }
 
+  // Steam's free demo: the store facts', else the one a demo listing names (Steam
+  // lists only a demo that is out, so it was out when the listing was checked).
+  function steamDemo(game, store) {
+    if (store?.demo) return { url: demoURL(store.demo), releasedAt: store.demo.releasedAt };
+    const listing = game.demoListing;
+    return listing ? { url: demoURL({ appid: listing.demoAppid }), releasedAt: Date.parse(listing.verifiedAt) } : null;
+  }
+
   // A gray tag alone on its line: a version without a day.
   function undatedLine(text) {
     const line = node('p', 'game-version-date');
@@ -182,6 +190,16 @@ export function createDetailVersions(ctx, policy) {
     cell.dataset.label = '發售日（台灣）';
     cell.append(undatedLine(`${D.releaseWindowText(delay.to, delay.precision)}（延期）`),
       node('p', 'game-version-meta', `原定 ${delay.from.replaceAll('-', '/')}`));
+    return cell;
+  }
+
+  // Listed for its free demo with only Steam's estimate (2026-12-07, the owner's
+  // approach A): the estimate in a gray tag, then the demo.
+  function estimateCell(listing, demo) {
+    const cell = node('td', 'game-version-dates');
+    cell.dataset.label = '發售日（台灣）';
+    cell.append(undatedLine(listing.end ? `預計 ${D.estimateText(listing)}` : D.estimateText(listing)),
+      node('p', 'game-version-meta', 'Steam 公布確定日期後放上月曆'), ...demo);
     return cell;
   }
 
@@ -384,9 +402,11 @@ export function createDetailVersions(ctx, policy) {
       if (target) targets.push(target);
       const listed = (game.releases || []).some(row => row?.platform === code) || !!game.undatedPlatforms?.includes(code);
       const early = versionEarly(game, code, store);
-      const demo = code === 'Steam' ? demoLine(store?.demo && { url: demoURL(store.demo), releasedAt: store.demo.releasedAt }, 'Steam')
+      const demo = code === 'Steam' ? demoLine(steamDemo(game, store), 'Steam')
         : code === 'PS5' ? demoLine(game.platformDemos?.PS5, 'PlayStation Store') : [];
-      const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed) : dateCell(dates, listed, demo, aligned);
+      const dateColumn = code === 'Steam' && game.delayed ? delayedCell(game.delayed)
+        : code === 'Steam' && game.demoListing && !dates.length ? estimateCell(game.demoListing, demo)
+        : dateCell(dates, listed, demo, aligned);
       // On a phone the bar stays in the version's card, under its date (the table row below is a desktop one).
       if (early) dateColumn.append(promoBar(game, code, early, true));
       line.append(platformCell(game, code, badges.get(code)), dateColumn, languageCell(game, code), modeCell(game, code), cell);

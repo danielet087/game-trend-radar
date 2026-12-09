@@ -191,6 +191,8 @@ export interface LegacyGame {
 export interface LegacyDataset {
   games: LegacyGame[];
   recent: LegacyGame[];
+  /** Steam games listed for a free demo with only Steam's estimate: no day (`date` null), `demoListing` set. */
+  demoListed?: LegacyGame[];
   updated: AwareTimestamp | null;
   steamUpdated: AwareTimestamp | null;
   nintendoUpdated: AwareTimestamp | null;
