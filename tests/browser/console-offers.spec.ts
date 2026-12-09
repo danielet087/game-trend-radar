@@ -40,12 +40,13 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   const [earlyBox, demoBox] = await Promise.all([early.locator('.game-hero-offer-tags').boundingBox(), demo.locator('.game-hero-offer-tags').boundingBox()]);
   expect(Math.abs(earlyBox!.x - demoBox!.x)).toBeLessThan(1);
   // 平台版本: the PS5 row is white in a thin outline, its tag in the leaf color of its
-  // own day (2026-12-06 21:36), the gold bar under it.
+  // own day (2026-12-06 21:36), the gold bar under it. IGDB has only the worldwide day, so
+  // it counts down to New York's 00:00, 13:00 in Taiwan (2026-12-09, the owner).
   const row = tab.locator('#gameVersionRows tr[data-platform="PS5"]');
   await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(row.locator('td').first()).toHaveCSS('border-top-color', 'rgb(235, 231, 222)');
   const tag = row.locator('.game-version-tag');
-  await expect(tag).toHaveText('全球時間 還有 9 天');
+  await expect(tag).toHaveText('台灣時間 還有 9 天');
   await expect(tag).toHaveCSS('background-color', 'rgb(242, 248, 234)');
   await expect(tag).toHaveCSS('color', 'rgb(63, 106, 46)');
   const bar = tab.locator('#gameVersionRows tr.game-version-promo-line .game-version-promo');

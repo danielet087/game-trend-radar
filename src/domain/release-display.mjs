@@ -5,7 +5,7 @@
 // called a Taiwan date.
 import { validDate, awareTime, todayInTaipei } from './dates.mjs';
 import { nativePlatformOrder } from './constants.mjs';
-import { nintendoReleaseAudited, officialTaiwanReleaseTime } from './release-audit.mjs';
+import { nintendoReleaseAudited, officialTaiwanReleaseTime, usDateInTaipei } from './release-audit.mjs';
 import { platformURL } from './storefronts.mjs';
 
 export const releasePlatformOrder = Object.freeze(['Steam', ...nativePlatformOrder]);
@@ -45,15 +45,23 @@ export function releaseEvidence(row) {
   if (row?.taiwan_release_confirmed === true && row.region === 'taiwan' && row.source === 'official_registry' &&
     row.date_basis === 'taiwan_official_calendar_day' && row.timezone_status === 'taiwan_official_date' &&
     officialSourceURL(row.official_source_url) && nintendoReleaseAudited(row))
-    return { taiwan: true, label: '台灣官方', badge: '台灣官方', short: '', source: 'official', title: '台灣官方公布的上市日' };
+    return { taiwan: true, label: '台灣官方', badge: '台灣官方', short: '', source: 'official',
+      title: row.official_date ? `日本 eShop 日本時間 0 點開放，換算台灣時間（台灣官網 ${row.official_date.replaceAll('-', '/')}）`
+        : '台灣官方公布的上市日' };
   const hongKong = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'hong_kong' &&
     row.timezone_status === 'hong_kong_official_date' && nintendoReleaseAudited(row);
   if (hongKong)
-    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: '香港官方公布的上市日（與台灣同時區）' };
+    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official',
+      title: row.official_date ? `日本 eShop 日本時間 0 點開放，換算台灣時間（香港官網 ${row.official_date.replaceAll('-', '/')}）`
+        : '香港官方公布的上市日（與台灣同時區）' };
   // Nintendo Japan's own day comes before IGDB's while Taiwan's is unknown (2026-12-05).
   if (['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'japan' &&
     row.timezone_status === 'japan_official_taipei_time' && nintendoReleaseAudited(row))
     return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: '日本官方日期（日本 0 點）換算台灣時間' };
+  // Only IGDB's worldwide or North American day: New York's 00:00 (2026-12-09, the owner).
+  if (usDateInTaipei(row) !== null)
+    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'us_eastern',
+      title: 'IGDB 只有美國日期，以美東 0 點換算台灣時間' };
   const source = row?.source === 'IGDB' ? 'IGDB' : 'other';
   // A Taiwan day without a verified official source is still only a claim.
   if (row?.region === 'taiwan')
@@ -94,10 +102,12 @@ export function releaseClock(row) {
     if (instant !== null && todayInTaipei(new Date(instant)) !== row.date) instant = null;
   } else if (releaseEvidence(row).source === 'official') {
     instant = officialTaiwanReleaseTime(row);
+  } else {
+    instant = usDateInTaipei(row);
   }
   if (instant === null) return null;
   return { time: TAIPEI_CLOCK.format(new Date(instant)), utc: new Date(instant).toISOString(),
-    source: row.platform === 'Steam' ? 'steam' : 'official' };
+    source: row.platform === 'Steam' ? 'steam' : releaseEvidence(row).source === 'us_eastern' ? 'us_eastern' : 'official' };
 }
 
 export function releaseState(date, today) {

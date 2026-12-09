@@ -104,6 +104,57 @@ export function japanInTaipei(release) {
     timezone_status: "japan_official_taipei_time", official_release_time_utc: opens.toISOString() };
 }
 
+/**
+ * A Taiwan or Hong Kong official NS/NS2 day carrying Nintendo Japan's (`japan_date`:
+ * the same day or the next one, which the backend checks): Nintendo publishes no
+ * unlock times and each eShop opens at its own region's 00:00, Japan's being the
+ * steadiest (2026-12-08 17:16, the owner), so the version counts down to Japan's
+ * 00:00 in Taiwan time, 23:00 the day before; the calendar shows that day. The
+ * official day stays as `official_date` for its source note.
+ */
+export function officialInJapanTime(release) {
+  if (!["taiwan_official_date", "hong_kong_official_date"].includes(release?.timezone_status) ||
+    !["NS", "NS2"].includes(release.platform) || !validDate(release.date) || !validDate(release.japan_date) ||
+    release.official_release_time_utc != null) return release;
+  const later = (Date.parse(`${release.japan_date}T00:00:00Z`) - Date.parse(`${release.date}T00:00:00Z`)) / 86400000;
+  if (later !== 0 && later !== 1) return release;
+  const opens = new Date(`${release.japan_date}T00:00:00+09:00`);
+  return { ...release, date: todayInTaipei(opens), official_date: release.date, official_release_time_utc: opens.toISOString() };
+}
+
+/** Taiwan and Hong Kong official rows in Japan's time and Japan's own rows, in Taiwan time. */
+export function nintendoInTaipei(release) {
+  return officialInJapanTime(japanInTaipei(release));
+}
+
+const NEW_YORK = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** 00:00 of a day in New York (EST or EDT), or null. */
+export function easternMidnight(day) {
+  if (!validDate(day)) return null;
+  for (const hours of [5, 4]) {
+    const instant = new Date(`${day}T0${hours}:00:00Z`);
+    const parts = Object.fromEntries(NEW_YORK.formatToParts(instant).map(part => [part.type, part.value]));
+    if (`${parts.year}-${parts.month}-${parts.day}` === day && parts.hour === "00" && parts.minute === "00") return instant;
+  }
+  return null;
+}
+
+/**
+ * An NS/NS2/PS5 version with only IGDB's worldwide or North American day (2026-12-09
+ * 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」): it counts down to that day's
+ * 00:00 in New York, 13:00 Taiwan time in winter and 12:00 in summer. The day itself
+ * stays (it is Taiwan's day too); otherwise null.
+ */
+export function usDateInTaipei(release) {
+  if (!["NS", "NS2", "PS5"].includes(release?.platform) || release.source !== "IGDB" ||
+    !["igdb_timestamp_taipei", "igdb_calendar_day"].includes(release.date_basis) ||
+    !["worldwide", "north_america"].includes(release.region) || !nintendoReleaseAudited(release)) return null;
+  const opens = easternMidnight(release.source_date);
+  return opens && todayInTaipei(opens) === release.date ? opens.getTime() : null;
+}
+
 export function officialTaiwanReleaseTime(release) {
   const instant = awareTime(release?.official_release_time_utc);
   return instant !== null && todayInTaipei(new Date(instant)) === release.date ? instant : null;

@@ -490,6 +490,24 @@ const officialRelease = (overrides = {}) => ({
   ...overrides,
 });
 
+// 2026-12-08 17:16, the owner: a Taiwan day carrying Nintendo Japan's same or next day opens at Japan's 00:00.
+test('a Taiwan official day with Japan\'s same or next day counts down to Japan 00:00 in Taiwan time', async () => {
+  const show = async fields => (await display('?igdb=366896', sample({ releases: [officialRelease(fields)] }))).elements;
+  let e = await show({ japan_date: '2027-01-17' });
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16T15:00:00.000Z');
+  assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六） 23:00台灣時間 還有 104 天');
+  // Japan's same day: the evening before here.
+  e = await show({ japan_date: '2027-01-16' });
+  assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15T15:00:00.000Z');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五） 23:00台灣時間 還有 103 天');
+  // Further apart: Taiwan's day as before.
+  e = await show({ japan_date: '2027-01-18' });
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+});
+
 test('official Taiwan dates are 台灣時間 in the title card and their version row', async () => {
   const { elements: e } = await display('?igdb=366896&date=2027-01-16', sample({ releases: [officialRelease()] }));
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.16');
@@ -644,15 +662,22 @@ test('all console versions display unified IGDB Taipei days without synthetic un
   }
 });
 
-test('date-only IGDB rows clearly retain calendar precision without a synthetic timezone conversion', async () => {
-  const payload = sample({ releases: [unifiedRelease({ date: '2027-01-15', date_basis: 'igdb_calendar_day',
-    timezone_status: 'date_only', source_timestamp: null, timestamp_taipei_date: null })] });
-  const { elements: e } = await display('?igdb=366896', payload);
+// 2026-12-09 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」 for a version with only
+// IGDB's worldwide or North American day; another region's day keeps its date only.
+test('date-only IGDB rows count down to New York 00:00 for a US day and keep other regions date only', async () => {
+  const row = (fields = {}) => unifiedRelease({ date: '2027-01-15', date_basis: 'igdb_calendar_day',
+    timezone_status: 'date_only', source_timestamp: null, timestamp_taipei_date: null, ...fields });
+  const { elements: e } = await display('?igdb=366896', sample({ releases: [row()] }));
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
-  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15');
-  assert.equal(e.get('gameHeroLabel').textContent, '預定發售・全球時間（IGDB）');
-  assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球時間 還有 103 天');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15T05:00:00.000Z');
+  assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
+  assert.equal(e.get('gameHeroNote').hidden, true);
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五） 13:00台灣時間 還有 103 天');
+  const { elements: europe } = await display('?igdb=366896', sample({ releases: [row({ region: 'europe', source_region: 'europe' })] }));
+  assert.equal(europe.get('gameHeroDate').dateTime, '2027-01-15');
+  assert.equal(europe.get('gameHeroLabel').textContent, '預定發售・歐洲時間（IGDB）');
+  assert.equal(europe.get('gameHeroNote').textContent, '台灣上市日待確認');
+  assert.equal(versionCell(versionRow(europe, 'NS2'), 'dates').textContent, '2027/01/15（五）歐洲時間 還有 103 天');
 });
 
 test('unified console days remain separate from Steam dates and route to one merged profile', async () => {

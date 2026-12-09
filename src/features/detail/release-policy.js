@@ -35,14 +35,15 @@ export function createReleasePolicy({ D, isNativeConsole }) {
   // other lines (2026-12-06 21:57, the owner: 「都是有轉成台灣時間的話／那就統一用 "台灣時間"」;
   // 21:58 「全球時間」): 台灣時間 for Steam and the Taiwan, Hong Kong and Japan (converted)
   // official days; an IGDB day its region's (全球時間, 日本時間, 台灣時間), 地區未確認 without one.
-  const timeBasis = (row) => row?.platform === "Steam" || nativeOfficialRelease(row) ? "台灣時間" : regionTimeLabel(row?.region);
+  // An IGDB worldwide or North American day counts down to New York's 00:00, in Taiwan time (2026-12-09).
+  const timeBasis = (row) => row?.platform === "Steam" || nativeOfficialRelease(row) || D.usDateInTaipei?.(row) != null
+    ? "台灣時間" : regionTimeLabel(row?.region);
   const unifiedIGDBRelease = (row) => row?.source === "IGDB" &&
     ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(row.date_basis) && D.nativeReleaseAudited?.(row) === true;
   const officialReleasePriority = (row) => unifiedIGDBRelease(row) ? 3
     : taiwanOfficialRelease(row) ? 2 : hongKongOfficialRelease(row) || japanOfficialRelease(row) ? 1 : 0;
   function officialReleaseClock(row) {
-    if (!nativeOfficialRelease(row)) return null;
-    const instant = D.officialTaiwanReleaseTime?.(row);
+    const instant = nativeOfficialRelease(row) ? D.officialTaiwanReleaseTime?.(row) : D.usDateInTaipei?.(row);
     if (instant == null) return null;
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit",
       minute: "2-digit", hourCycle: "h23" }).format(new Date(instant));

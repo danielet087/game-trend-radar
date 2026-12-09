@@ -247,10 +247,26 @@ test('platforms are named in the calendar, on the strip band and under the art i
   const entry = page.locator('.calendar-day .day-game').filter({ hasText: 'Grand Theft Auto VI' });
   await expect(entry.locator('.day-platform')).toHaveText('PS5');
   await expect(entry).toHaveClass(/day-game-playstation/);
-  // IGDB's worldwide day is named as such, never as a Taiwan date.
-  await expect(entry.locator('.day-platform')).toHaveAttribute('title', /^本日發售：PS5（IGDB 全球日期，台灣上市日待確認）。/);
-  await expect(entry.locator('.day-platform')).toHaveClass(/is-unconfirmed/);
+  // IGDB's worldwide day counts from New York's 00:00, 13:00 in Taiwan the same day, so it is
+  // a Taiwan day with no asterisk (2026-12-09, the owner).
+  await expect(entry.locator('.day-platform')).toHaveAttribute('title', /^本日發售：PS5。/);
+  await expect(entry.locator('.day-platform')).not.toHaveClass(/is-unconfirmed/);
   await expect(entry.locator('.day-flag')).toHaveCount(0);
+});
+
+test('a console day IGDB gives only for another region keeps its region and the asterisk', async ({ page }) => {
+  const consoles = JSON.parse(readFileSync(resolve(DATA, 'nintendo_upcoming.json'), 'utf8'));
+  const gta = consoles.games.find((game: any) => game.id === 'igdb:52189');
+  gta.releases = gta.releases.map((row: any) => ({ ...row, region: 'europe', source_region: 'europe' }));
+  await page.clock.install({ time: fixtureTime });
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route('**/data/nintendo_upcoming.json', route => route.fulfill({ json: consoles }));
+  await page.goto('index.html?view=calendar');
+  const entry = page.locator('.calendar-day .day-game').filter({ hasText: 'Grand Theft Auto VI' });
+  await expect(entry.locator('.day-platform')).toHaveText('PS5');
+  // Only a US or worldwide day converts; Europe's is named as such, never as a Taiwan date.
+  await expect(entry.locator('.day-platform')).toHaveAttribute('title', /^本日發售：PS5（IGDB 歐洲日期，台灣上市日待確認）。/);
+  await expect(entry.locator('.day-platform')).toHaveClass(/is-unconfirmed/);
 });
 
 test('an NS2 game listed by IGDB PopScore shows its rank on the strip, the card and the calendar', async ({ page }) => {
