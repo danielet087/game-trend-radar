@@ -314,6 +314,20 @@ class InsightTests(unittest.TestCase):
         self.assertEqual([e["appid"] for e in activity["events"]], [2])
         self.assertEqual([g["appid"] for g in growth["games"]], [2])
 
+    def test_a_game_first_listed_long_after_release_joins_without_an_addition(self):
+        # An owner's backfill (Beetleball, released 2026-09-03, listed 2026-12-09):
+        # listed and on its page, but not news. Taipei's day decides the age.
+        first = M.update(None, catalog(game()), observed_at="2026-12-08T00:00:00Z")
+        backfill = {**twitch_game(), "followers": None, "follower_checked_at": None}
+        rows = catalog(game(), backfill, game(3, release_start="2026-11-09"), game(4, release_start="2026-11-08"))
+        changed = M.update(first, rows, observed_at="2026-12-08T16:30:00Z")
+        self.assertEqual([(event["type"], event["appid"]) for event in changed["events"]], [("added", 3)])
+        self.assertTrue(changed["records"]["2"]["active"] and changed["records"]["4"]["active"])
+        self.assertEqual(changed["records"]["2"]["first_seen_at"], "2026-12-08T16:30:00Z")
+        activity, _ = M.projections(changed, date(2026, 12, 9))
+        self.assertEqual([event["appid"] for event in activity["events"]], [3])
+        self.assertEqual(M.update(changed, rows, observed_at="2026-12-08T17:30:00Z")["events"], changed["events"])
+
     def test_taipei_daily_latest_measurement_and_no_filled_days(self):
         first = M.update(None, catalog(game(release_start="2026-09-05")), observed_at="2026-09-03T00:00:00Z", measurements=[
             {"appid": 1, "at": "2026-09-02T01:00:00Z", "followers": 6200, "source": "steam_community"},

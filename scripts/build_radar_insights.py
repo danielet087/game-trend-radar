@@ -59,6 +59,11 @@ ACTIVITY_REASONS = {
 }
 # A demo is news for the days the activity list shows (projections).
 DEMO_NEWS_DAYS = 14
+# The Steam list takes new games from 30 days before today on. A game first
+# listed more than that after its release is an owner's backfill (Beetleball,
+# 2026-12-09), not a game the radar caught as new: it joins without an
+# addition in the activity list.
+LATE_ADDITION_DAYS = 30
 
 
 def stamp(value):
@@ -760,6 +765,12 @@ def demo_news(state, current, store_facts, now, baseline):
         state["events"].append(event)
 
 
+def late_addition(row, now):
+    """A game first listed more than LATE_ADDITION_DAYS after its Taiwan release day."""
+    released = day(row.get("release_start"))
+    return released is not None and (now.astimezone(TAIPEI).date() - released).days > LATE_ADDITION_DAYS
+
+
 def update(previous, catalog, *, observed_at, measurements=None, nintendo_catalog=None, nintendo_receipt=None,
            origin_ledger=None, store_facts=None):
     now = stamp(observed_at)
@@ -785,7 +796,7 @@ def update(previous, catalog, *, observed_at, measurements=None, nintendo_catalo
             prior = {"appid": int(aid), "first_seen_at": observed_at,
                      "first_seen_basis": "baseline" if baseline else "observed", "history": []}
             state["records"][aid] = prior
-            if not baseline:
+            if not baseline and not late_addition(row, now):
                 event = {"type": "added"}
         elif prior["release_date"] != row["release_start"] and not taiwan_day_move(prior["release_date"], row):
             event = {"type": "release_date", "previous_date": prior["release_date"]}
