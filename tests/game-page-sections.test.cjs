@@ -203,6 +203,27 @@ test('the info card drops invisible format characters Steam sends as whole name 
   assert.equal(facts['開發商'], 'EmilJoes Games');
 });
 
+// 2026-12-09, Beetleball: an owner's backfill joined the Steam list after Twitch stopped
+// tracking it, so the archive never learned its Steam AppID; its admission names the category.
+test('a listed game Twitch admitted keeps its Twitch heat through its admission', async () => {
+  const files = steamFiles();
+  files.catalog.games[0] = { ...files.catalog.games[0], followers: null, follower_checked_at: null,
+    steam_type: 'game', sexual_content_screened: true, release_end: '2026-12-10', release_precision: 'day',
+    release_display_precision: 'date_full', release_date_timezone: 'Asia/Taipei', release_time_utc: '2026-12-09T17:00:00Z',
+    release_timestamp_taipei_date: '2026-12-10', release_date_conflict: false,
+    twitch_admission: { schema_version: 1, method: 'twitch_igdb_external_steam_v1', appid: 3926930, twitch_game_id: '958726331',
+      igdb_id: '347541', checked_at: '2026-10-02T09:57:54Z', source_frontend_commit: 'a'.repeat(40),
+      source_enrollment: { min_viewers: 7000, observed_at: '2026-09-29T00:00:00Z', source: 'igdb_first_release_date', viewer_count: 40682 } } };
+  files.twitch = { schema_version: 1, games: { 958726331: { name: 'Poopy', aliases: [], steam_appids: [], peak_viewer_count: 40682,
+    sample_count: 120, first_hour: '2026-09-29T00:00:00Z', last_hour: '2026-10-04T00:00:00Z', tracking_status: 'ended' } } };
+  const { e } = await display('?appid=3926930', files, { today: '2026-11-19' });
+  assert.equal(e.get('detailPage').hidden, false);
+  assert.equal(e.get('gameTwitchLink').hidden, false);
+  assert.equal(e.get('gameTwitchLink').href, './twitch-game.html?game=958726331');
+  assert.match(e.get('gameTwitchText').textContent, /最高觀看是 40,682 人/);
+  assert.equal(e.get('gameTwitchStatus').textContent, '目前：已停止記錄');
+});
+
 test('without Steam media yet the Store capsule stands in, blurred as the hero and whole in the title card', async () => {
   // 11-20: games admitted at 09:03 had no image of their own until the 13:30 media run.
   const files = { ...steamFiles(), media: null, store: null, twitch: { games: {} } };

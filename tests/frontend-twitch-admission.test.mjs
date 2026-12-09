@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as modular from '../src/data/steam.mjs';
-import { datasets } from '../src/data/datasets.mjs';
+import { datasets, twitchCatalogPages } from '../src/data/datasets.mjs';
 import { detailCatalog } from '../src/data/publication.mjs';
 
 // Saved qualification from the affected public game, independent of changing
@@ -145,4 +145,13 @@ test('database-admitted catalog row survives the same authoritative detail datas
   assert.equal(data.recent.find(game => game.appid === 4024440)?.followers, 2043);
   // A supplemental detail file still cannot restore a game the catalog removed.
   assert.deepEqual(datasets(detailCatalog({ games: [] }, raw, 4024440), null).games, []);
+});
+
+// 2026-12-09, Beetleball: a listed game Twitch admitted has its page under the Twitch
+// category its admission names (the old game.html?twitch=… address moves there).
+test('a listed game Twitch admitted is the page of the Twitch category its admission names', () => {
+  const pages = twitchCatalogPages({ games: [hauntedHeist(), { ...hauntedHeist(), appid: 5, twitch_admission: null }] });
+  assert.deepEqual([...pages], [['2056280692', './game.html?appid=4024440']]);
+  assert.equal(twitchCatalogPages(null).size, 0);
+  assert.equal(twitchCatalogPages({ games: [{ ...hauntedHeist(), steam_type: 'dlc' }] }).size, 0);
 });
