@@ -21,25 +21,48 @@ export function releaseEventGames(games: CatalogGame[]): CatalogGame[] {
   return [...events.values()];
 }
 
+/**
+ * The lists that end with the Steam games listed for a free demo without a day
+ * (datasets' demoListed, 2026-12-07: the owner's approach A), in a last group
+ * 「日期未定・有 Demo」 with no countdown. 月曆 and 每日發售 show them on their
+ * demo's day only; 近期上市 not at all.
+ */
+const UNDATED_MODES: CatalogMode[] = ['upcoming', 'all', 'saved', 'explore'];
+
+/** That group's order: Steam's estimate, the earliest window first, 「即將推出」 last; then the name. */
+export function undatedOrder(games: CatalogGame[]): CatalogGame[] {
+  const end = (game: CatalogGame) => game.demoListing?.end || '9999-12-31';
+  return [...games].sort((a, b) => end(a).localeCompare(end(b)) || a.name.localeCompare(b.name, 'zh-TW'));
+}
+
 /** `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
   discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null) {
   if (!data) return { source: [], items: [], events: [] };
   const f = filters.state, mode: CatalogMode = filters.mode, today = filters.today;
+  const listed: CatalogGame[] = data.demoListed || [];
+  // A listed game without a day joins the calendar's days by its demo only (demo.ts).
   let source: CatalogGame[] = shift && (mode === 'home' || mode === 'date')
-    ? shift(data.games).filter(game => mode !== 'date' || game.date === f.date) : domain.selectGames(data, mode, today, f.date);
+    ? shift([...data.games, ...listed]).filter(game => !!game.date && (mode !== 'date' || game.date === f.date))
+    : domain.selectGames(data, mode, today, f.date);
+  let undated = UNDATED_MODES.includes(mode) ? listed : [];
   if (mode === 'explore') source = source.filter(game => game.date >= today);
   if (mode === 'home') source = source.filter(game => game.date.startsWith(f.month));
-  if (mode === 'saved') source = source.filter(game => domain.isSaved(game, saved));
+  if (mode === 'saved') {
+    source = source.filter(game => domain.isSaved(game, saved));
+    undated = undated.filter(game => domain.isSaved(game, saved));
+  }
   const term = f.term.trim().toLocaleLowerCase(), minimum = Number(f.minimum);
   const period = mode === 'all' ? f.period : '';
   const language = ['all', 'explore'].includes(mode) ? f.language : '';
-  const events = releaseEventGames(source.filter(game =>
+  // A game without a day is still to come, and has no Followers to pass a minimum.
+  const matches = (game: CatalogGame) =>
     (!term || `${game.name} ${game.nameEn} ${game.nameOriginalTw || ''} ${game.nameOriginalCn || ''} ${(game.nameSearchAliases || []).join(' ')} ${game.appid} ${mode === 'all' ? (game.tags || []).map((tag: string) => tag + ' ' + discovery.label(tag)).join(' ') : ''}`.toLocaleLowerCase().includes(term)) &&
     (minimum === 0 || (game.source !== 'nintendo' && game.followers >= minimum)) &&
     (mode !== 'explore' || discovery.matchesTags(game, f.tags)) &&
-    (!period || (period === 'future' ? game.date >= today : game.date < today)) &&
-    (!language || game.languages?.[language] === true || game.languageBadges?.some((badge: { status: string }) => badge.status === language)) && (!f.savedOnly || domain.isSaved(game, saved))));
+    (!period || (!game.date ? period === 'future' : period === 'future' ? game.date >= today : game.date < today)) &&
+    (!language || game.languages?.[language] === true || game.languageBadges?.some((badge: { status: string }) => badge.status === language)) && (!f.savedOnly || domain.isSaved(game, saved));
+  const events = releaseEventGames(source.filter(matches));
   const eventScoped = mode === 'home' || mode === 'date';
   const items: CatalogGame[] = eventScoped ? [...events] : domain.cardGames(events,
     f.sort === 'newest' || mode === 'released' ? 'latest' : 'earliest');
@@ -47,5 +70,8 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
     ? a.name.localeCompare(b.name, 'zh-TW') : f.sort === 'newest'
       ? cardDate(b, domain, eventScoped).localeCompare(cardDate(a, domain, eventScoped)) || domain.popularityCompare(a, b)
       : cardDate(a, domain, eventScoped).localeCompare(cardDate(b, domain, eventScoped)) || domain.popularityCompare(a, b));
-  return { source: eventScoped ? releaseEventGames(source) : domain.cardGames(source), items, events };
+  const rows: CatalogGame[] = eventScoped ? releaseEventGames(source) : domain.cardGames(source);
+  rows.push(...undated);
+  items.push(...undatedOrder(undated.filter(matches)));
+  return { source: rows, items, events };
 }

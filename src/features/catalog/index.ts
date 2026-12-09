@@ -97,6 +97,18 @@ export function initCatalogPage(context: CatalogContext = {}) {
   function replaceCards(area: HTMLElement, games: CatalogGame[], event = false) {
     area.replaceChildren(...cardsFor(area, games, event));
   }
+  /** A list's cards; the Steam games listed for a free demo without a day close it
+      under a heading of their own (selectCatalog, 2026-12-07: the owner's approach A). */
+  function renderList(area: HTMLElement, games: CatalogGame[]) {
+    const nodes: HTMLElement[] = cardsFor(area, games, mode === 'date');
+    const first = games.findIndex(game => !game.date);
+    if (first >= 0) {
+      const heading = node('h3', 'list-group-heading', '日期未定・有 Demo');
+      heading.append(node('small', '', 'Steam 只公布預計時間，已經可以玩免費 Demo；公布確定日期後就排進上面的日期'));
+      nodes.splice(first, 0, heading);
+    }
+    area.replaceChildren(...nodes);
+  }
   /** The month as a dated list, like Nintendo's release schedule. In the current
       month it starts at today; the earlier releases fold into one button. */
   function renderSchedule(area: HTMLElement, items: CatalogGame[]) {
@@ -228,7 +240,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     if (mode === 'home' && view === 'calendar') {
       replaceCards(grid, []); $('loadMoreWrap').hidden = true;
     } else {
-      const listed = mode === 'home' ? renderSchedule(grid, items) : (replaceCards(grid, items.slice(0, state.limit), mode === 'date'), items.length);
+      const listed = mode === 'home' ? renderSchedule(grid, items) : (renderList(grid, items.slice(0, state.limit)), items.length);
       $('loadMoreWrap').hidden = listed <= state.limit;
       if (!items.length) renderEmpty(filters.active);
     }
@@ -313,7 +325,8 @@ export function initCatalogPage(context: CatalogContext = {}) {
       const followers = (sources as { followers?: BoundaryInput['followers'] }).followers ?? null;
       const normalized = normalizeCatalog({ official, preview, native: nintendo, references, followers }, mode, R);
       state.model = normalized.model; state.viewModel = normalized.viewModel;
-      if (mode === 'explore' && state.viewModel) tags!.setCatalog(R.catalog(D.cardGames(state.viewModel.games.filter(game => game.date >= today))));
+      if (mode === 'explore' && state.viewModel) tags!.setCatalog(R.catalog(D.cardGames([
+        ...state.viewModel.games.filter(game => game.date >= today), ...(state.viewModel.demoListed || [])])));
       if (!state.viewModel) {
         $('updateText').textContent = '資料暫時無法讀取'; $('notice').replaceChildren(node('span', '', '暫時連不上遊戲資料，請稍後再試。'));
         const retry = node('button', '', '重新讀取'); retry.addEventListener('click', load); $('notice').append(retry); $('notice').hidden = false;
@@ -321,7 +334,8 @@ export function initCatalogPage(context: CatalogContext = {}) {
           home?.unavailable();
         }
       } else {
-        collection.registerSavedGames([...state.viewModel.games, ...state.viewModel.recent]); status.render(); renderHome(); renderReminder();
+        collection.registerSavedGames([...state.viewModel.games, ...state.viewModel.recent, ...(state.viewModel.demoListed || [])]);
+        status.render(); renderHome(); renderReminder();
         const stale = [];
         if (sources.catalogResult?.status === 'stale' || sources.previewResult?.status === 'stale') stale.push('Steam');
         if (nativeResult.status === 'stale') stale.push('IGDB 主機');

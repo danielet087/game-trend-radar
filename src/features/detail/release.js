@@ -35,6 +35,7 @@ export function createReleasePresenter(ctx, policy) {
   function renderHeroRelease(game) {
     if (game.delayed) return renderDelayed(game.delayed);
     const rows = detailReleaseRows(game);
+    if (game.demoListing && !rows.length) return renderEstimate(game.demoListing);
     const row = rows[0];
     const date = row?.date || game.date;
     const valid = D.validDate(date || "");
@@ -85,6 +86,22 @@ export function createReleasePresenter(ctx, policy) {
     $("gameHeroCountdown").textContent = "延期";
     $("gameHeroCountdown").dataset.state = "unknown";
     $("gameHeroNote").textContent = `原定 ${delay.from.replaceAll("-", ".")}；Steam 公布確定日期後才放回月曆`;
+    $("gameHeroNote").hidden = false;
+    renderOthers([]);
+    return { days: null };
+  }
+
+  // Listed for its free demo while Steam gives only an estimate (2026-12-07, the
+  // owner's approach A): 「預計 2027 年第一季」, or Steam's own 「即將推出」; no countdown.
+  function renderEstimate(listing) {
+    $("gameHeroLabel").textContent = "發售日・Steam";
+    $("gameHeroDate").textContent = listing.end ? `預計 ${D.estimateText(listing)}` : D.estimateText(listing);
+    $("gameHeroDate").dateTime = "";
+    $("gameHeroWeekday").textContent = "";
+    heroTime("");
+    $("gameHeroCountdown").textContent = "日期未定";
+    $("gameHeroCountdown").dataset.state = "unknown";
+    $("gameHeroNote").textContent = "有免費 Demo 可以試玩；Steam 公布確定日期後放上月曆";
     $("gameHeroNote").hidden = false;
     renderOthers([]);
     return { days: null };

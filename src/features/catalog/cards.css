@@ -74,6 +74,11 @@
   color: var(--teal-41);
   background: var(--green-94-a95);
 }
+/* Listed for its free demo with Steam's estimate only: no countdown. */
+.countdown.undated {
+  color: var(--purple-39);
+  background: var(--purple-95);
+}
 .card-body {
   display: flex;
   flex: 1;
@@ -462,6 +467,9 @@
   }
   .games-grid:not(.schedule-list) .card-countdown.released {
     color: var(--teal-41);
+  }
+  .games-grid:not(.schedule-list) .card-countdown.undated {
+    color: var(--purple-39);
   }
   /* The moved card: 提前玩 and its countdown, then its day on a line of its own. */
   .games-grid:not(.schedule-list) .card-early-tag {

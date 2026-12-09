@@ -108,7 +108,8 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
   function renderHeroDemo(game, store) {
     const line = $("gameHeroDemo");
     if (!line) return;
-    const platforms = [store?.demo ? "Steam" : "", playstationDemo(game, ctx.now?.() ?? Date.now()) ? "PS5" : ""].filter(Boolean);
+    // A game listed for its demo (demoListing) has one out on Steam, store facts or not.
+    const platforms = [store?.demo || game.demoListing ? "Steam" : "", playstationDemo(game, ctx.now?.() ?? Date.now()) ? "PS5" : ""].filter(Boolean);
     heroLine(line, "Demo 試玩", platforms.map(platform => node("span", "game-hero-demo-tag", platform)));
   }
 

@@ -287,6 +287,7 @@ function enrich(data, official, preview, references = null) {
     ...data,
     games: data.games.map(attach),
     recent: data.recent.map(attach),
+    ...(Array.isArray(data.demoListed) ? { demoListed: data.demoListed.map(attach) } : {}),
   };
 }
 const hasTag = (game, tag) =>

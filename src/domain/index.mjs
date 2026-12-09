@@ -11,7 +11,8 @@ import { detailURL, popularityCompare, calendarFeatured, unique, cardGames, sele
 import { consoleInterest, consoleInterestCompare, popscoreTop } from './interest.mjs';
 import { releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases } from './release-display.mjs';
-import { imageURL, exactReleaseDate, hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed } from '../data/steam.mjs';
+import { imageURL, exactReleaseDate, hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed,
+  estimateText } from '../data/steam.mjs';
 import { nintendoGames } from '../data/native.mjs';
 import { datasets, twitchReferencePages, twitchCatalogPages } from '../data/datasets.mjs';
 import { withPageVersions } from './merge.mjs';
@@ -20,7 +21,7 @@ import { withPageVersions } from './merge.mjs';
 // and new views import individual domain rules without global dependencies.
 export const RadarData = {
   validDate, todayInTaipei, offsetDate, releaseWindowText, imageURL, exactReleaseDate,
-  hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed,
+  hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed, estimateText,
   savedID, saveID, isSaved, gameKey, nativePlatformIDs, nativePlatformOrder,
   cardPlatformBadge, cardPlatformChips, platformFamily, platformFullNames,
   cardMultiplayerBadge, nintendoSteamIdentity, nintendoURL,
@@ -39,7 +40,7 @@ export const RadarData = {
 
 export {
   validDate, todayInTaipei, offsetDate, releaseWindowText, imageURL, exactReleaseDate,
-  hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed,
+  hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed, estimateText,
   savedID, saveID, isSaved, gameKey, nativePlatformIDs, nativePlatformOrder,
   cardPlatformBadge, cardPlatformChips, platformFamily, platformFullNames,
   cardMultiplayerBadge, nintendoSteamIdentity, nintendoURL,

@@ -49,7 +49,10 @@ export const GameCard = defineComponent({
       const event = options.event ?? env.mode === 'date';
       const model = env.model?.() || null;
       const entity = catalogEntity(game, model);
-      const displayedDate = catalogCardDate(game, D, event, model);
+      // Listed for its free demo with only Steam's estimate (2026-12-07, the owner's
+      // approach A): the estimate in place of a day, and no countdown.
+      const estimate = !game.date && game.demoListing ? game.demoListing : null;
+      const displayedDate = estimate ? '' : catalogCardDate(game, D, event, model);
       const days = Math.round((Date.parse(displayedDate + 'T12:00:00Z') - Date.parse(env.today + 'T12:00:00Z')) / 86400000);
       // Which tracked platforms this date is for, and where the others stand, so a
       // later or earlier version is never read as releasing on this day.
@@ -71,7 +74,8 @@ export const GameCard = defineComponent({
         : days >= 0 && shownPlatforms.length === 1 ? dayRows.map((row: any) => D.releaseClock?.(row)).find(Boolean) : null;
       const dateBasis = unconfirmed ? unconfirmed.mixed ? `${unconfirmed.confirmed.join('、')} 為台灣時間；${unconfirmed.detail}` : unconfirmed.detail
         : clock ? `台灣時間 ${clock.time}${clock.source === 'steam' ? '，Steam 預定' : ''}` : '台灣時間';
-      const dateTitle = demo ? `${demo.platform || 'Steam'} 免費 Demo 上架（${dateBasis}）` : moved ? earlyStartTitle(moved, dateBasis)
+      const dateTitle = estimate ? 'Steam 公布的預計時間；公布確定日期後才放上月曆'
+        : demo ? `${demo.platform || 'Steam'} 免費 Demo 上架（${dateBasis}）` : moved ? earlyStartTitle(moved, dateBasis)
         : `${versionPrefix ? `${versionPrefix}發售日` : event ? '本次平台發售日期' : '最早發售日期'}（${dateBasis}）`;
       // Steam's edition that plays early (or the PS5 one's, 2026-12-05). A card holds
       // one date, its own: on that store's day its chip says how early, on another
@@ -119,11 +123,11 @@ export const GameCard = defineComponent({
         return ['upcoming', 'undated'].includes(entry.state) ? `還沒上市：${phrase}` : phrase;
       };
       const live = !!moved && days < 0 && Date.now() < moved.releaseAt;
-      const word = demo ? days === 0 ? '今天上架' : days > 0 ? `${days} 天後上架` : '可以試玩'
+      const word = estimate ? '日期未定' : demo ? days === 0 ? '今天上架' : days > 0 ? `${days} 天後上架` : '可以試玩'
         : moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後提前玩` : live ? '提前玩中' : '已上市'
         : days === 0 ? '今日登場' : days > 0 ? `${days} 天後登場` : '已上市';
       // Phones put the moved card's 提前玩 (or Demo) in front of it: 「提前玩 1 天後」.
-      const shortWord = demo ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : '可試玩'
+      const shortWord = estimate ? '日期未定' : demo ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : '可試玩'
         : moved ? days === 0 ? '今天' : days > 0 ? `${days} 天後` : live ? '已開放' : '已上市'
         : days === 0 ? '今天' : days > 0 ? `${days} 天後` : '已上市';
       const countdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${word}` : word;
@@ -134,7 +138,7 @@ export const GameCard = defineComponent({
           h('span', { class: 'cover-placeholder', 'aria-hidden': 'true', hidden: loaded.value }),
           game.art && !exhausted.value ? h('img', { ref: image, alt: '', loading: options.eager ? 'eager' : 'lazy', decoding: 'async',
             fetchpriority: options.priority ? 'high' : 'auto', width: 616, height: 353, class: loaded.value ? 'art-loaded' : '' }) : null,
-          h('span', { class: ['countdown', days < 0 && 'released'] }, countdown),
+          h('span', { class: ['countdown', days < 0 && 'released', estimate && 'undated'] }, countdown),
         ]),
         h('div', { class: 'card-body' }, [
           h('a', { class: 'card-names', ...detailAttributes }, [
@@ -152,15 +156,17 @@ export const GameCard = defineComponent({
               h('div', { class: 'card-release-date' }, [
                 demo ? h('span', { class: 'card-early-tag card-demo-tag', title: demoDayDetail(demo) }, 'Demo')
                   : moved ? h('span', { class: 'card-early-tag', title: earlyDayDetail(moved) }, '提前玩') : null,
-                h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
-                displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
+                estimate ? h('time', { title: dateTitle }, estimate.end ? `預計 ${D.estimateText(estimate)}` : D.estimateText(estimate))
+                  : h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
+                    displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
                 unconfirmed ? h('span', { class: 'card-release-basis', title: unconfirmed.detail }, unconfirmed.chip) : null,
                 // Phones show the countdown here instead of over the small art.
-                h('span', { class: ['card-countdown', days < 0 && 'released'] }, shortCountdown)]),
+                h('span', { class: ['card-countdown', days < 0 && 'released', estimate && 'undated'] }, shortCountdown)]),
               early ? h('span', { class: ['card-early', early.open && 'is-open'], title: earlyChipDetail(early, !steamDay, env.today.slice(0, 4)) },
                 earlyChip(early, !steamDay)) : null,
               moved ? h('span', { class: 'card-early-lead', title: earlyDayDetail(moved) }, earlyDayLead(moved)) : null,
               demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, `${demo.platform || 'Steam'} 免費試玩版`) : null,
+              estimate ? h('span', { class: 'card-early-lead card-demo-lead', title: 'Steam 已經推出免費 Demo，現在就能試玩' }, '有免費 Demo 可以玩') : null,
             ]),
             h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
               metric.value, h('small', null, metric.unit),
