@@ -123,9 +123,13 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         return;
       }
       // A Twitch game whose IGDB lists one Steam page has that Steam version's page
-      // (2026-12-08, the owner's 34 Twitch games: 舊網址 game.html?twitch=… 轉到新頁).
-      const moved = await Promise.resolve(storage.loadSteamReferences?.({ force }))
-        .then(value => D.twitchReferencePages?.(value)?.get(twitchId) || null).catch(() => null);
+      // (2026-12-08, the owner's 34 Twitch games: 舊網址 game.html?twitch=… 轉到新頁),
+      // and a listed game Twitch admitted has its own (2026-12-09, Beetleball); the list wins.
+      const page = (load, pages) => Promise.resolve(load?.({ force }))
+        .then(value => pages?.(value)?.get(twitchId) || null).catch(() => null);
+      const [listed, referenced] = await Promise.all([page(storage.loadCatalog, D.twitchCatalogPages),
+        page(storage.loadSteamReferences, D.twitchReferencePages)]);
+      const moved = listed || referenced;
       if (!active()) return;
       if (moved && typeof location?.replace === 'function') {
         location.replace(moved);
