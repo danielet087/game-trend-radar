@@ -9,7 +9,7 @@ import { consolePrices, exchangeRates } from '../domain/prices.mjs';
 import { consoleDemos, consoleEarlyAccesses } from '../domain/offers.mjs';
 import { normalizeKnownPlatforms, knownPlatformCompleteness } from '../domain/platforms.mjs';
 import { nativeMultiplayer } from '../domain/multiplayer.mjs';
-import { japanInTaipei, nintendoReleaseAudited } from '../domain/release-audit.mjs';
+import { nintendoInTaipei, nintendoReleaseAudited } from '../domain/release-audit.mjs';
 import { unique } from '../domain/collections.mjs';
 import { descriptionRecord } from '../domain/descriptions.mjs';
 import { popscoreTop } from '../domain/interest.mjs';
@@ -69,9 +69,10 @@ export function consoleData(payload) {
     const name = unwrapTitle(wrapped);
     const steamAppid = nintendoSteamIdentity(raw);
     const grouped = new Map();
-    // Nintendo Japan's day in Taiwan time, the day before at 23:00 (japanInTaipei, 2026-12-06).
+    // Nintendo Japan's day in Taiwan time, the day before at 23:00 (japanInTaipei, 2026-12-06), and a
+    // Taiwan or Hong Kong day at Japan's 00:00 when Japan lists it too (officialInJapanTime, 2026-12-08).
     const admittedReleases = raw.releases.filter(release => release?.precision === "day" &&
-      validDate(release.date) && platforms.includes(release.platform) && nintendoReleaseAudited(release)).map(japanInTaipei);
+      validDate(release.date) && platforms.includes(release.platform) && nintendoReleaseAudited(release)).map(nintendoInTaipei);
     const officialPriority = release => ["igdb_timestamp_taipei", "igdb_calendar_day"].includes(release.date_basis) ? 3
       : release.timezone_status === "taiwan_official_date" ? 2
       : ["hong_kong_official_date", "japan_official_taipei_time"].includes(release.timezone_status) ? 1 : 0;
@@ -86,7 +87,7 @@ export function consoleData(payload) {
     // the calendar never shows it (earlier_releases, 2026-12-05: Coral Island's PS5 version).
     const earlierReleases = (Array.isArray(raw.earlier_releases) ? raw.earlier_releases : []).filter(release =>
       release?.precision === "day" && validDate(release.date) && platforms.includes(release.platform) &&
-      !admittedReleases.some(other => other.platform === release.platform) && nintendoReleaseAudited(release)).map(japanInTaipei);
+      !admittedReleases.some(other => other.platform === release.platform) && nintendoReleaseAudited(release)).map(nintendoInTaipei);
     // A version its Taiwan store page lists without a day: 日期未定, never IGDB's day.
     // PS5 on the Taiwan PlayStation Store (2026-12-06, the owner: 「PS商店頁 沒寫日期
     // 那就是日期未定」); NS/NS2 under Nintendo Taiwan's 發售日未定 (2026-12-07: 「如果有

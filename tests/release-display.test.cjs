@@ -251,3 +251,55 @@ test("a Switch version's play mode comes from its Japan eShop player counts", ()
   }
   assert.equal(nativeMultiplayer({ ...raw, platform_play_modes: { PS5: together } }, ['PS5']).PS5.source, 'IGDB');
 });
+
+// 2026-12-08 17:16, the owner: Nintendo Japan's eShop opens at 00:00 JST, the steadiest unlock
+// time; a Taiwan or Hong Kong day carrying Japan's same or next day (the backend's japan_date) opens then.
+test('a Taiwan or Hong Kong day carrying Japan\'s same or next day opens at Japan 00:00 in Taiwan time', () => {
+  const next = D.officialInJapanTime(taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-17' }));
+  assert.deepEqual([next.date, next.official_date, next.official_release_time_utc], ['2027-01-16', '2027-01-16', '2027-01-16T15:00:00.000Z']);
+  assert.deepEqual(D.releaseClock(next), { time: '23:00', utc: '2027-01-16T15:00:00.000Z', source: 'official' });
+  assert.deepEqual(summary(D.releaseEvidence(next)), [true, '台灣官方', '台灣官方', '', 'official']);
+  assert.equal(D.releaseEvidence(next).title, '日本 eShop 日本時間 0 點開放，換算台灣時間（台灣官網 2027/01/16）');
+  // The same day in Japan opens the evening before here; the calendar shows that day.
+  const same = D.officialInJapanTime(taiwanOfficial('NS', '2027-01-16', { japan_date: '2027-01-16' }));
+  assert.deepEqual([same.date, same.official_date, D.releaseClock(same).time], ['2027-01-15', '2027-01-16', '23:00']);
+  const hongKong = D.officialInJapanTime(hongKongOfficial({ japan_date: '2027-01-17' }));
+  assert.deepEqual([hongKong.date, D.releaseClock(hongKong).time], ['2027-01-16', '23:00']);
+  assert.equal(D.releaseEvidence(hongKong).title, '日本 eShop 日本時間 0 點開放，換算台灣時間（香港官網 2027/01/16）');
+  // Two days apart, Japan earlier, no Japan product, or a PS5 version: the official day alone, as before.
+  for (const row of [taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-18' }),
+    taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-15' }), taiwanOfficial('NS2', '2027-01-16'),
+    taiwanOfficial('PS5', '2027-01-16', { japan_date: '2027-01-17' })]) {
+    assert.equal(D.officialInJapanTime(row), row);
+    assert.equal(D.releaseClock(row), null);
+  }
+  // A Japan-only version converts as before.
+  assert.equal(D.officialInJapanTime(D.japanInTaipei(japanOfficial())).official_release_time_utc, '2027-01-13T15:00:00.000Z');
+});
+
+// 2026-12-09 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」.
+const igdbDay = (platform, date, region = 'worldwide', extra = {}) => ({ platform, date, precision: 'day', source: 'IGDB',
+  region, source_region: region, source_date: date, date_basis: 'igdb_calendar_day', timezone_status: 'date_only',
+  time_zone: 'Asia/Taipei', source_timestamp: null, timestamp_taipei_date: null, taiwan_release_confirmed: false, ...extra });
+
+test('a version with only IGDB\'s worldwide or North American day opens at New York 00:00 in Taiwan time', () => {
+  const winter = igdbDay('NS2', '2026-12-09');
+  assert.deepEqual(D.releaseClock(winter), { time: '13:00', utc: '2026-12-09T05:00:00.000Z', source: 'us_eastern' });
+  assert.deepEqual(summary(D.releaseEvidence(winter)), [true, '台灣時間', '台灣時間', '', 'us_eastern']);
+  assert.equal(D.releaseEvidence(winter).title, 'IGDB 只有美國日期，以美東 0 點換算台灣時間');
+  assert.equal(D.releaseClock(igdbDay('PS5', '2027-07-01', 'north_america')).time, '12:00');
+  // The days daylight saving time starts and ends: 00:00 is still EST, then still EDT.
+  assert.equal(D.releaseClock(igdbDay('NS', '2027-03-14')).time, '13:00');
+  assert.equal(D.releaseClock(igdbDay('NS', '2027-11-07')).time, '12:00');
+  // Other regions keep their day without a time; so does a day IGDB's timestamp put on the next Taiwan day.
+  for (const row of [igdbDay('NS2', '2026-12-09', 'europe'), igdbDay('NS2', '2026-12-09', 'japan'),
+    igdbDay('NS2', '2026-12-10', 'worldwide', { source_date: '2026-12-09', date_basis: 'igdb_timestamp_taipei',
+      timezone_status: 'converted_to_taipei', source_timestamp: Date.parse('2026-12-09T18:00:00Z') / 1000,
+      timestamp_taipei_date: '2026-12-10' })]) {
+    assert.equal(D.usDateInTaipei(row), null);
+    assert.equal(D.releaseClock(row), null);
+    assert.equal(D.releaseEvidence(row).taiwan, false);
+  }
+  // Official rows are not IGDB's: their own rule.
+  assert.equal(D.usDateInTaipei(taiwanOfficial('NS2', '2026-12-09')), null);
+});
