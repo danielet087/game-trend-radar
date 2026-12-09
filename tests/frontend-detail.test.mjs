@@ -184,14 +184,15 @@ test('late catalog exclusion hides a previously displayed old direct record', as
 
 // 2026-12-08, the owner's 34 Twitch games: the old simple page's address moves to the Steam version's page.
 test('a Twitch game with a Steam version moves its old address to that page', async () => {
-  const references = { schema_version:1, games:[] };
+  const references = { schema_version:1, games:[] }, listed = { games:[] };
   const twitch = { loads:[], async load(id) { this.loads.push(id); return true; } };
   const fixture = (storage, pages) => {
     const f = loaderFixture(storage);
     const replaced = [];
     const ctx = { ...f.ctx, twitchRoute:true, twitchId:'415998825', appid:null,
       location:{ ...f.ctx.location, replace:url => replaced.push(url) },
-      D:{ ...f.ctx.D, twitchReferencePages:value => value === references ? pages : new Map() } };
+      D:{ ...f.ctx.D, twitchReferencePages:value => value === references ? pages : new Map(),
+        twitchCatalogPages:value => value === listed ? new Map([['415998825','./game.html?appid=77']]) : new Map() } };
     twitch.loads = [];
     const loader = createDetailLoader(ctx, () => {}, {updateSaveControls(){}}, {showMessage(){}}, twitch);
     return { loader, replaced };
@@ -200,8 +201,15 @@ test('a Twitch game with a Steam version moves its old address to that page', as
   await moved.loader.load();
   assert.deepEqual(moved.replaced, ['./game.html?appid=3669200']);
   assert.deepEqual(twitch.loads, []);
+  // A listed game Twitch admitted (2026-12-09, Beetleball): its listed page wins over a reference.
+  const listedPage = fixture({ loadSteamReferences:async()=>references, loadCatalog:async()=>listed },
+    new Map([['415998825','./game.html?appid=3669200']]));
+  await listedPage.loader.load();
+  assert.deepEqual(listedPage.replaced, ['./game.html?appid=77']);
+  assert.deepEqual(twitch.loads, []);
   // Another game, or no references: the simple page as before.
-  for (const storage of [{ loadSteamReferences:async()=>references }, { loadSteamReferences:async()=>{ throw new Error('offline'); } }, {}]) {
+  for (const storage of [{ loadSteamReferences:async()=>references }, { loadSteamReferences:async()=>{ throw new Error('offline'); } }, {},
+    { loadCatalog:async()=>{ throw new Error('offline'); } }]) {
     const kept = fixture(storage, new Map([['1','./game.html?appid=1']]));
     await kept.loader.load();
     assert.deepEqual(kept.replaced, []);

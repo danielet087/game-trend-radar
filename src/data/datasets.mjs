@@ -30,6 +30,21 @@ export function twitchReferencePages(payload) {
 }
 
 /**
+ * A listed Steam game Twitch admitted, by the Twitch category its admission
+ * names (2026-12-09: Beetleball, an owner's backfill, joined the list after
+ * Twitch stopped tracking it). Its link (detailURL) by Twitch category id.
+ */
+export function twitchCatalogPages(catalog) {
+  const pages = new Map();
+  for (const raw of Array.isArray(catalog?.games) ? catalog.games : []) {
+    const row = normalize(raw, false);
+    const id = row?.twitchAdmission?.twitch_game_id;
+    if (id != null && !pages.has(String(id))) pages.set(String(id), detailURL(row));
+  }
+  return pages;
+}
+
+/**
  * A Steam product titled with an edition or subtitle does not rename the Twitch
  * game (as a console game's, merge.mjs): its page keeps the Twitch title, and
  * the Store title stays on the Steam row.

@@ -215,8 +215,12 @@ export function createDetailRadar(ctx) {
     if (!isNativeConsole(game)) {
       if (!Number.isSafeInteger(game.appid)) return null;
       const appid = String(game.appid);
-      // A Twitch game's Steam version names its Twitch game (2026-12-08: the 34 Twitch games' pages keep their Twitch heat).
-      const named = Array.isArray(game.referenceTwitchIds) ? game.referenceTwitchIds : [];
+      // A Twitch game's Steam version names its Twitch game (2026-12-08: the 34 Twitch games' pages keep their Twitch heat),
+      // and so does a listed game's Twitch admission (2026-12-09: Beetleball, added after Twitch stopped tracking it,
+      // so the archive never learned its Steam AppID).
+      const admitted = game.twitchAdmission?.twitch_game_id;
+      const named = [...(Array.isArray(game.referenceTwitchIds) ? game.referenceTwitchIds : []),
+        ...(admitted != null ? [String(admitted)] : [])];
       return rows.filter(({ id, entry }) => named.includes(id) ||
         (Array.isArray(entry.steam_appids) && entry.steam_appids.map(String).includes(appid)))
         .sort((a, b) => named.includes(b.id) - named.includes(a.id) ||
