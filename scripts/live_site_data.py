@@ -28,7 +28,16 @@ import time
 import urllib.error
 import urllib.request
 
-LIVE_SITE = "https://danielet087.github.io/game-trend-radar/"
+SITE_CONFIG = Path(__file__).resolve().parent.parent / "config" / "site.json"
+
+
+def site_url() -> str:
+    """The site visitors use (config/site.json); the deploy passes LIVE_SITE_URL."""
+    url = os.environ.get("LIVE_SITE_URL", "").strip() or json.loads(SITE_CONFIG.read_text(encoding="utf-8"))["site_url"]
+    return url.rstrip("/") + "/"
+
+
+LIVE_SITE = site_url()
 RECORD = "site-data.json"
 DRILL = "RADAR_DEPLOY_LIVE_DATA"
 WORKERS = 16
