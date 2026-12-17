@@ -24,6 +24,12 @@ export const LAUNCH_RULES = Object.freeze({
   labelUntil: 13, // labels only cover the first two weeks
   typicalThirdDay: 0.34, // median third day against the first day, all launches (PEER_CURVE[2])
   minHours: 12,
+  // A trial day carried by one stream is not worth a trial (2026-12-16, the
+  // owner: 加這條規則; claude/trial-report-2026-12-16.md, Slotbound 12/05):
+  // the day's median hourly share of the largest stream worldwide, over at
+  // least oneStreamHours hours, the same 80% as 中文區's 一台在播.
+  oneStreamShare: 80,
+  oneStreamHours: 3,
 });
 
 // Launch-day calls, before the first 24 hours are over (2026-10/11 backtest:
@@ -372,6 +378,7 @@ export function launchDays(rows, releaseAt, now) {
   if (!Number.isFinite(releaseAt) || !Number.isFinite(now) || now < releaseAt + DAY) return [];
   const total = Math.floor((now - releaseAt) / DAY);
   const viewers = Array.from({ length: total }, () => []), channels = Array.from({ length: total }, () => []);
+  const shares = Array.from({ length: total }, () => []);
   for (const row of rows) {
     if (row?.status !== 'observed' || Date.parse(row.generated_at) > now) continue;
     const at = Date.parse(row.hour), index = Math.floor((at - releaseAt) / DAY);
@@ -380,12 +387,15 @@ export function launchDays(rows, releaseAt, now) {
     viewers[index].push(value);
     const streams = count(row.streamer_count);
     if (streams !== null) channels[index].push(streams);
+    const largest = count(row.largest_worldwide);
+    if (largest !== null && value > 0 && largest <= value) shares[index].push(largest / value * 100);
   }
   return viewers.map((values, index) => {
     const whole = values.length >= LAUNCH_RULES.minHours;
     return { index, startAt: releaseAt + index * DAY, validHours: values.length,
       median: whole ? quantile(values, .5) : null,
-      channels: whole && channels[index].length ? quantile(channels[index], .5) : null };
+      channels: whole && channels[index].length ? quantile(channels[index], .5) : null,
+      largestShare: shares[index].length >= LAUNCH_RULES.oneStreamHours ? quantile(shares[index], .5) : null };
   });
 }
 
@@ -406,12 +416,18 @@ function tookOff(days, first) {
     day.median >= first * LAUNCH_RULES.lateStart);
 }
 
+/** The trial day's largest-stream share when one stream carried it (oneStreamShare), else null. */
+function oneStream(day) {
+  return Number.isFinite(day?.largestShare) && day.largestShare >= LAUNCH_RULES.oneStreamShare ? { share: day.largestShare } : null;
+}
+
 /**
  * Trial advice for a game that never reached the popular threshold, and the
  * dark-horse label for any launch: first 24 hours, then the latest whole day.
  * A first day under the bar keeps the trial advice's 先不用排, but once the game
  * took off (tookOff) the same dark-horse rules apply (`late`, with its first day).
  * Without a release instant, `fallback` (the latest whole Taiwan day) decides.
+ * A trial day one stream carried (`oneStream`, with its share) is 先不用排.
  * Inside the first 24 hours, `rows` (hourly, worldwide) give the launch-day
  * call as `early` (earlyCall).
  */
@@ -428,7 +444,9 @@ export function launchAdvice({ days = [], releaseAt = null, now, fallback = null
   const latest = days.findLast(day => day.index >= (first === null ? 1 : 2) && day.median !== null) ?? null;
   if (first === null) {
     if (!latest) return { stage: 'insufficient', darkHorse: null };
-    return { stage: latest.median >= rule.trialDay ? 'trial' : 'skip', basis: 'no_first_day', latest, darkHorse: null };
+    const carried = latest.median >= rule.trialDay ? oneStream(latest) : null;
+    return { stage: latest.median >= rule.trialDay && !carried ? 'trial' : 'skip', basis: 'no_first_day', latest, darkHorse: null,
+      ...(carried ? { oneStream: carried } : {}) };
   }
   const late = first < rule.firstDay && tookOff(days, first);
   const found = first >= rule.firstDay || late ? darkHorse(days, first) : null;
@@ -438,6 +456,8 @@ export function launchAdvice({ days = [], releaseAt = null, now, fallback = null
   if (days.length < 3) return { ...base, stage: 'wait' };
   if (!latest) return { ...base, stage: 'insufficient' };
   if (latest.median < rule.trialDay) return { ...base, stage: 'skip', basis: 'latest_day', latest };
+  const carried = oneStream(latest);
+  if (carried) return { ...base, stage: 'skip', basis: 'latest_day', latest, oneStream: carried };
   const trend = third === null || latest.index > rule.labelUntil ? null : third >= first * rule.holding ? 'holding' : 'fading';
   return { ...base, stage: 'trial', basis: 'latest_day', latest, trend };
 }
