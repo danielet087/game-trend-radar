@@ -1,0 +1,19 @@
+// The site's own Worker on Cloudflare (host move, stage 1): static assets only,
+// no Worker script, so requests are not counted against the Free plan's
+// 100,000 Worker requests a day. pages-deploy.yml uploads the same _site as
+// GitHub Pages under game-trend-radar/ (vite.config.mjs keeps that base) with
+// wrangler, which only uploads files whose hash changed.
+{
+  "name": "radar",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    // Filled by scripts/cloudflare_site.py prepare.
+    "directory": "../_cloudflare",
+    // The default would 307 /game.html to /game and change the site's URLs;
+    // _redirects serves the folders' index.html instead.
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

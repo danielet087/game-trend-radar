@@ -29,7 +29,7 @@ on:
         type: string
         default: ''
   pull_request:
-    paths: ['scripts/radar-watchdog.cjs', 'tests/radar-watchdog.test.cjs', '.github/workflows/radar-watchdog.yml']
+    paths: ['scripts/radar-watchdog.cjs', 'tests/radar-watchdog.test.cjs', '.github/workflows/radar-watchdog.yml', 'config/site.json']
 
 permissions:
   # Write only for the scheduler token's reported expiry on radar-notification-state.
@@ -54,6 +54,7 @@ jobs:
           sparse-checkout: |
             scripts/radar-watchdog.cjs
             tests/radar-watchdog.test.cjs
+            config/site.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:

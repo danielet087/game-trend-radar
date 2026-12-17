@@ -1,0 +1,4 @@
+# Built code has content hashes in its names: keep it a year.
+# Everything else keeps Cloudflare's default (public, max-age=0, must-revalidate).
+/game-trend-radar/assets/app/*
+  Cache-Control: public, max-age=31536000, immutable

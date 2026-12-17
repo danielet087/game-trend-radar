@@ -28,7 +28,8 @@ const DAY = 24 * HOUR;
 // Receipts are read from the published site: its data is built from the
 // database at each hourly deploy and is not kept in Git. A receipt's age is
 // therefore what visitors see, including a deploy that stopped.
-const SITE = "https://danielet087.github.io/game-trend-radar/";
+// The site's address lives in config/site.json (one place for the host move).
+const SITE = require("../config/site.json").site_url;
 // Each limit allows at least one missed run, so a single slow run stays quiet.
 const RECEIPTS = [
   { path: "data/twitch_collection_status.json", field: "completed_at", maxHours: 3, label: "Twitch 每小時收集" },

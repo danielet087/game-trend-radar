@@ -1,5 +1,5 @@
 name: Deploy site to Pages
-run-name: "Deploy site to Pages | ${{ inputs.verify_live && 'verify live site' || 'deploy' }}${{ inputs.live_data && ' | live data drill' || '' }} | slot=${{ inputs.target_slot || 'manual' }} | source=${{ inputs.trigger_source || github.event_name }}"
+run-name: "Deploy site to Pages | ${{ inputs.verify_live && format('verify live site ({0})', inputs.verify_site || 'github') || 'deploy' }}${{ inputs.live_data && ' | live data drill' || '' }} | slot=${{ inputs.target_slot || 'manual' }} | source=${{ inputs.trigger_source || github.event_name }}"
 
 # Publishes the committed tree of main exactly as the branch deploy does
 # (git archive of one commit). Deploying through Actions lets a later step add
@@ -50,6 +50,12 @@ on:
         required: false
         type: string
         default: manual
+      verify_site:
+        description: With verify_live, which copy of the site to compare (github = GitHub Pages, cloudflare = the Cloudflare Worker)
+        required: false
+        type: choice
+        options: [github, cloudflare]
+        default: github
 
 permissions:
   contents: read
@@ -132,6 +138,24 @@ jobs:
         with:
           ref: ${{ steps.target.outputs.commit }}
           persist-credentials: false
+      - name: Choose the site address
+        env:
+          VERIFY_SITE: ${{ inputs.verify_live && inputs.verify_site || 'github' }}
+        run: |
+          # One place for the address: config/site.json (a commit published by
+          # verify_live may predate it). SITE_URL is the copy verify compares;
+          # LIVE_SITE_URL the site visitors use (GitHub Pages until the switch).
+          live=https://danielet087.github.io/game-trend-radar
+          cloudflare=https://radar.gametrend.workers.dev/game-trend-radar
+          if [ -f config/site.json ]; then
+            live=$(jq -r .site_url config/site.json); cloudflare=$(jq -r .cloudflare_site_url config/site.json)
+          fi
+          live=${live%/}; cloudflare=${cloudflare%/}
+          site=$live
+          if [ "$VERIFY_SITE" = cloudflare ]; then site=$cloudflare; fi
+          echo "SITE_URL=$site" >> "$GITHUB_ENV"
+          echo "LIVE_SITE_URL=$live" >> "$GITHUB_ENV"
+          echo "Site: $site"
       - name: Assemble the committed tree
         env:
           COMMIT: ${{ steps.target.outputs.commit }}
@@ -167,7 +191,7 @@ jobs:
           if [ "$VERIFY" = true ]; then
             # Rebuild what is live: the database version its site-build.json
             # records, or the Git copy when the live site was built from Git.
-            record=$(curl -fsS "https://danielet087.github.io/game-trend-radar/site-build.json?verify=$GITHUB_RUN_ID" || true)
+            record=$(curl -fsS "$SITE_URL/site-build.json?verify=$GITHUB_RUN_ID" || true)
             digest=$(printf '%s' "$record" | python3 -c 'import json, sys
           try:
               print(json.loads(sys.stdin.read()).get("manifest_digest", ""))
@@ -211,7 +235,7 @@ jobs:
           # judging every game in each visitor's browser. The list the live
           # site shows now holds yesterday's groups for the cards' marks. When
           # this step fails the page works the list out itself, as before.
-          curl -fsS --max-time 30 "https://danielet087.github.io/game-trend-radar/data/twitch_plan.json?run=$GITHUB_RUN_ID" \
+          curl -fsS --max-time 30 "$LIVE_SITE_URL/data/twitch_plan.json?run=$GITHUB_RUN_ID" \
             -o "$RUNNER_TEMP/live-plan.json" || rm -f "$RUNNER_TEMP/live-plan.json"
           node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-plan.json" \
             || echo "::warning::The stream planning list was not worked out; the page works it out in the browser."
@@ -229,7 +253,7 @@ jobs:
           COMMIT: ${{ steps.target.outputs.commit }}
         run: |
           set -o pipefail
-          python3 scripts/verify_pages_tree.py _site "https://danielet087.github.io/game-trend-radar" --report "$RUNNER_TEMP/report.json"
+          python3 scripts/verify_pages_tree.py _site "$SITE_URL" --report "$RUNNER_TEMP/report.json"
           latest=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=1" --jq '.[0].sha')
           : > "$RUNNER_TEMP/changed.txt"
           if [ "$latest" != "$COMMIT" ]; then
@@ -271,3 +295,61 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Stage 1 of the host move: the same _site also goes to the site's own
+  # Cloudflare Worker (cloudflare/wrangler.jsonc). GitHub Pages stays the
+  # site visitors use; a failure here only warns and never holds it back.
+  cloudflare:
+    needs: [source, build]
+    if: needs.source.outputs.deploy == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check the Cloudflare secrets
+        id: secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; the Cloudflare copy was not deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages
+      - name: Lay out the site and check the Free plan limits
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          mkdir _site
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site
+          # The tree's own scripts and Worker settings (the commit just built).
+          python3 _site/scripts/cloudflare_site.py prepare _site _cloudflare
+          cp _site/cloudflare/wrangler.jsonc cloudflare.jsonc
+          sed -i 's#"\.\./_cloudflare"#"_cloudflare"#' cloudflare.jsonc
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: '24'
+      - name: Deploy to the Cloudflare Worker
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          if ! npx --yes wrangler@4.175.0 deploy --config cloudflare.jsonc 2>&1 | tee "$RUNNER_TEMP/wrangler.log"; then
+            echo "::warning::The Cloudflare copy was not deployed; GitHub Pages is not affected."
+            exit 1
+          fi
+          # What this deploy actually uploaded (only files whose hash changed).
+          uploaded=$(grep -Eo 'Uploaded [0-9]+ of [0-9]+ assets' "$RUNNER_TEMP/wrangler.log" | tail -1 || true)
+          echo "Cloudflare upload: ${uploaded:-no new assets}"
+          echo "Cloudflare upload: ${uploaded:-no new assets}" >> "$GITHUB_STEP_SUMMARY"
