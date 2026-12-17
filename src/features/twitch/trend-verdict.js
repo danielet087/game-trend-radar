@@ -246,6 +246,7 @@ function smallVerdict(outlook, launch) {
     case 'skip':
       if (cooled) return verdict('cooled', '已退燒', cooledReason(outlook), '建議收尾或換題');
       if (basis === 'first_day') return verdict('skip', '先不用排', '首日看的人不多，沒過第一關。');
+      if (launch.oneStream) return verdict('skip', '先不用排', `最大一台占 ${Math.round(launch.oneStream.share)}%，像是一台撐。`);
       return verdict('skip', '先不用排', '最近一天看的人不多。');
     case 'wait':
       return verdict('trial', '第 3 天後再確認', '首日過了第一關，第 3 天還有人看就值得試播。');

@@ -39,6 +39,12 @@ test('heat files are accepted only with a known projection and for the requested
   const start = Date.parse(hour);
   assert.deepEqual(seriesRows(index, { '2026-10': heat }, '42', start, start + 3600000).map(row => [row.status, row.viewer_count]),
     [['observed', 0], ['absent', null]]);
+  // The largest stream worldwide comes along as largest_worldwide, only when it fits the total.
+  const largest = { ...heat, hours: { [hour]: { generated_at: generated, viewer_count: 50, streamer_count: 2, largest_stream_viewer_count: 40 } } };
+  assert.equal(seriesRows(index, { '2026-10': largest }, '42', start, start)[0].largest_worldwide, 40);
+  largest.hours[hour].largest_stream_viewer_count = 60;
+  assert.equal(seriesRows(index, { '2026-10': largest }, '42', start, start)[0].largest_worldwide, null);
+  assert.equal(seriesRows(index, { '2026-10': largest }, '42', start, start)[0].largest_stream_viewer_count, undefined);
 });
 
 test('incomplete and unverifiable filtered medians never become valid measurements', () => {

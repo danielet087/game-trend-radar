@@ -202,3 +202,33 @@ test('the latest whole day is compared with same-age launches from the third to 
   assert.deepEqual(launchPeerShort({ verdict: 'fading', day: 9, ratio: 0.03, typical: 0.125 }),
     { label: '掉得比同期快', text: '第 10 天是首日的 3% · 同期一般 13%' });
 });
+
+test('a trial day one stream carried (median largest share at least 80%, 3 hours) is 先不用排', () => {
+  // `largest(day)` is the largest stream worldwide on day k; null leaves it out.
+  const carried = (daily, largest) => series(daily).map(row => {
+    const day = Math.floor((Date.parse(row.hour) - release) / DAY), value = largest(day);
+    return value === null ? row : { ...row, largest_worldwide: value };
+  });
+  const at = (rows, days) => launchAdvice({ days: launchDays(rows, release, release + days * DAY), releaseAt: release, now: release + days * DAY });
+  const one = at(carried([400, 300, 250], day => day === 2 ? 200 : 50), 3);
+  assert.deepEqual([one.stage, one.basis, one.oneStream.share], ['skip', 'latest_day', 80]);
+  const small = { popularAt: null, days: [{ complete: true }], outlook: { signal: 'low', comparison: null, latest: { date: '2026-11-07', median: 250 } } };
+  assert.deepEqual(globalVerdict(small, { ...one, small: true }), { group: 'skip', label: '先不用排', headline: '先不用排',
+    reason: '最大一台占 80%，像是一台撐。' });
+  // Under 80%, or without the largest stream, the trial stays.
+  assert.equal(at(carried([400, 300, 250], () => 199), 3).stage, 'trial');
+  assert.equal(at(carried([400, 300, 250], () => null), 3).stage, 'trial');
+  // The dark-horse label is not touched.
+  const horse = at(carried([400, 300, 450], () => 400), 3);
+  assert.equal(horse.stage, 'skip');
+  assert.equal(horse.darkHorse.kind, 'candidate');
+  // Without a first day (the fallback path) too.
+  const noFirst = carried([400, 300, 250], day => day === 2 ? 240 : null).filter(row => Date.parse(row.hour) >= release + 13 * HOUR);
+  const fallback = at(noFirst, 3);
+  assert.deepEqual([fallback.stage, fallback.basis, Math.round(fallback.oneStream.share)], ['skip', 'no_first_day', 96]);
+  // Fewer than 3 hours with the largest stream: no share, the trial stays.
+  const few = series([400, 300, 250]).map((row, i) => i >= 48 && i < 50 ? { ...row, largest_worldwide: 250 } : row);
+  const short = launchDays(few, release, release + 3 * DAY);
+  assert.equal(short[2].largestShare, null);
+  assert.equal(at(few, 3).stage, 'trial');
+});
