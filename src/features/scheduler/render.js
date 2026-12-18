@@ -1,5 +1,5 @@
 import { HOUR, DAY, JOBS, num, instant, day, dateLabel, clockLabel, esc, steamUrl } from "./primitives.js";
-import { buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, igdbReceiptSummary } from "./data.js";
+import { buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, wishlistQueueCounts, igdbReceiptSummary } from "./data.js";
 import { freshRepositories } from "./state.js";
 import { reviewNotice, reviewPanel, seenReview } from "./review.js";
 export function createSchedulerRenderer(state, $) {
@@ -8,7 +8,7 @@ const badge = (text, kind = "waiting") => `<span class="queue-badge state-${kind
 function gameCard(game, index, parked = false) {
   const title = game.name || "Steam AppID " + game.appid, priority = game.priority === true;
   const progress = queueGameState(game, state.queue, Date.now(), parked);
-  return `<article class="queue-card ${parked ? "is-paused" : priority ? "is-priority" : ""}"><div class="queue-card-head"><span class="queue-rank">${parked ? "暫停" : "#" + (game.position || index + 1)}</span><div class="queue-badges">${badge(priority ? "Twitch 優先" : "一般 Steam", priority ? "priority" : "ordinary")}${parked ? badge("暫停", "interrupted") : ""}${progress.label ? badge(progress.label, progress.kind) : ""}</div></div><h3><a href="${steamUrl(game.appid)}" target="_blank" rel="noopener noreferrer">${esc(title)} <span aria-hidden="true">↗</span></a></h3><p class="queue-meta">AppID ${game.appid} · ${game.release_date ? "上市 " + esc(game.release_date) : "上市日期待確認"}</p><p class="queue-card-note">${esc(progress.detail)}</p>${progress.metadata.length ? `<p class="queue-meta">${esc(progress.metadata.join(" · "))}</p>` : ""}${game.last_attempt_at && instant(game.last_attempt_at) ? `<p class="queue-meta">上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}</p>` : ""}</article>`;
+  return `<article class="queue-card ${parked ? "is-paused" : priority ? "is-priority" : ""}"><div class="queue-card-head"><span class="queue-rank">${parked ? "暫停" : "#" + (game.position || index + 1)}</span><div class="queue-badges">${badge(priority ? "Twitch 優先" : "一般 Steam", priority ? "priority" : "ordinary")}${game.cold === true && !parked ? badge("冷門", "skipped") : ""}${parked ? badge("暫停", "interrupted") : ""}${progress.label ? badge(progress.label, progress.kind) : ""}</div></div><h3><a href="${steamUrl(game.appid)}" target="_blank" rel="noopener noreferrer">${esc(title)} <span aria-hidden="true">↗</span></a></h3><p class="queue-meta">AppID ${game.appid} · ${game.release_date ? "上市 " + esc(game.release_date) : "上市日期待確認"}</p><p class="queue-card-note">${esc(progress.detail)}</p>${progress.metadata.length ? `<p class="queue-meta">${esc(progress.metadata.join(" · "))}</p>` : ""}${game.last_attempt_at && instant(game.last_attempt_at) ? `<p class="queue-meta">上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}</p>` : ""}</article>`;
 }
 function renderQueue() {
   const q = state.queue, search = ($("queueSearch")?.value || "").trim().toLocaleLowerCase(), filter = $("queueFilter")?.value || "all";
@@ -17,7 +17,7 @@ function renderQueue() {
   $("nextQueueNote").textContent = "依後端佇列順序顯示前 6 款；先解析群組 ID，再查 Followers。已取得 ID 的項目直接查 Followers，實際開始仍須通過各自的冷卻與執行鎖。";
   $("pausedQueue").innerHTML = q.parked.length ? q.parked.map((g, i) => gameCard(g, i, true)).join("") : '<p class="empty-state">目前沒有暫停項目。</p>';
   $("pausedQueueNote").textContent = "暫停項目計入總待處理數；尚未取得有效群組 ID 的項目等待解析，成功後由後端恢復至既有佇列。";
-  const rows = [...q.queue.map(g => ({ ...g, parked: false })), ...q.parked.map(g => ({ ...g, parked: true }))].filter(g => (filter === "all" || filter === "paused" && g.parked || filter === "twitch" && !g.parked && g.priority || filter === "ordinary" && !g.parked && !g.priority) && (!search || String(g.name).toLocaleLowerCase().includes(search) || String(g.appid).includes(search)));
+  const rows = [...q.queue.map(g => ({ ...g, parked: false })), ...q.parked.map(g => ({ ...g, parked: true }))].filter(g => (filter === "all" || filter === "paused" && g.parked || filter === "twitch" && !g.parked && g.priority || filter === "ordinary" && !g.parked && !g.priority || filter === "first" && !g.parked && g.cold !== true || filter === "cold" && !g.parked && g.cold === true) && (!search || String(g.name).toLocaleLowerCase().includes(search) || String(g.appid).includes(search)));
   $("queueCount").textContent = `顯示 ${rows.length} / ${q.summary.total_pending} 款`;
   $("pendingQueue").innerHTML = rows.length ? rows.map((g, i) => gameCard(g, i, g.parked)).join("") : '<p class="empty-state">沒有符合搜尋條件的遊戲。</p>';
 }
@@ -76,6 +76,18 @@ function render() {
   $("statusHeadline").textContent = hero.headline; $("statusDetail").textContent = hero.detail;
   $("statusHeadline").closest("section")?.setAttribute("data-status", hero.state);
   for (const [id, key] of [["totalRemaining", "total_pending"], ["ordinaryCount", "normal_pending"], ["twitchCount", "twitch_priority_pending"], ["pausedCount", "parked"]]) $(id).textContent = q ? Number(q.summary[key]).toLocaleString("zh-TW") : "—";
+  // With the wishlist split the big number is 優先待查; the total moves to small print.
+  const wishlist = wishlistQueueCounts(q);
+  if ($("totalLabel")) $("totalLabel").textContent = wishlist ? "優先待查" : "全部未完成";
+  if (wishlist) $("totalRemaining").textContent = wishlist.priority.toLocaleString("zh-TW");
+  if ($("totalSmall")) { $("totalSmall").hidden = !wishlist; $("totalSmall").textContent = wishlist ? `全部 ${Number(q.summary.total_pending).toLocaleString("zh-TW")} 款` : ""; }
+  if ($("coldItem")) {
+    $("coldItem").hidden = !wishlist;
+    $("coldCount").textContent = wishlist ? wishlist.cold.toLocaleString("zh-TW") : "—";
+    $("coldNote").textContent = wishlist ? (wishlist.rankOk
+      ? `不在 Steam 熱門願望清單排名（約 5,000 款）的新遊戲，查到的多半只有個位數；每天 120 次先給優先的，剩下的才查冷門，上市前沒查到就不再查。排名抓於 ${dateLabel(wishlist.rankAt)}。`
+      : "排名過期，照舊順序。") : "";
+  }
   $("currentProgress").textContent = q ? `${q.today_taipei === day(Date.now()) ? "今日" : q.today_taipei + " 快照日"}官方 Followers 查詢 ${num(q.summary.today_attempts) ?? "—"} 次 · 成功 ${num(q.summary.today_successes) ?? "—"} 次 · 429 ${num(q.summary.today_429) ?? "—"} 次` : "今日查詢成果尚未確認";
   const oldDay = q && q.today_taipei !== day(Date.now());
   const incompleteCandidates = q && q.source_status?.status !== "current_day_prefilter_complete";

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateQueue, normalizeRun, runState, buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, igdbReceiptSummary } from '../src/features/scheduler/data.js';
+import { validateQueue, normalizeRun, runState, buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, wishlistQueueCounts, igdbReceiptSummary } from '../src/features/scheduler/data.js';
 import { createSchedulerRenderer } from '../src/features/scheduler/render.js';
 import { createSchedulerState } from '../src/features/scheduler/state.js';
 import { createSchedulerLoader } from '../src/features/scheduler/load.js';
@@ -479,6 +479,27 @@ test('optional group-stage counts keep legacy or null values unknown instead of 
   assert.equal(groupQueueCounts(q), null);
   q.summary.ready_pending = 0;
   assert.deepEqual(groupQueueCounts(q), { followersReady: 0, awaitingGroup: 0 });
+});
+
+test('wishlist split: old snapshots show only the total, new ones split priority and cold', () => {
+  const q = queue();
+  // A snapshot from before backend #95 has no split and still validates.
+  assert.equal(wishlistQueueCounts(q, now), null);
+  assert.doesNotThrow(() => validateQueue(q));
+  const ready = q.summary.ready_pending;
+  q.summary.priority_pending = ready - 1; q.summary.cold_pending = 1; q.summary.wishlist_top_pending = 1;
+  q.source = { ...q.source, wishlist_rank_status: 'ok', wishlist_rank_fetched_at: new Date(now - 3600_000).toISOString() };
+  assert.deepEqual(wishlistQueueCounts(q, now), { priority: ready - 1, cold: 1, top: 1, rankAt: now - 3600_000, rankOk: true });
+  // A rank older than 48 hours, or not ok, is shown as stale (old order).
+  q.source.wishlist_rank_fetched_at = new Date(now - 49 * 3600_000).toISOString();
+  assert.equal(wishlistQueueCounts(q, now).rankOk, false);
+  q.source.wishlist_rank_fetched_at = new Date(now - 3600_000).toISOString(); q.source.wishlist_rank_status = 'stale';
+  assert.equal(wishlistQueueCounts(q, now).rankOk, false);
+  // Counts that do not add up to the ready queue are not shown.
+  q.summary.cold_pending = 5;
+  assert.equal(wishlistQueueCounts(q, now), null);
+  q.summary.cold_pending = null;
+  assert.equal(wishlistQueueCounts(q, now), null);
 });
 
 test('maintenance jobs get their own lanes and the four credential checks share one', () => {
