@@ -54,11 +54,12 @@
           <div class="current-progress" id="currentProgress"></div>
         </div>
         <div class="overview-counts">
-          <div class="count-total"><span>全部未完成</span><strong id="totalRemaining">—</strong><span class="count-unit">款</span></div>
+          <div class="count-total"><span id="totalLabel">全部未完成</span><strong id="totalRemaining">—</strong><span class="count-unit">款</span><small class="count-total-note" id="totalSmall" hidden></small></div>
           <div class="count-breakdown">
             <div class="count-item is-twitch"><span class="count-label"><span aria-hidden="true">↗</span>Twitch 優先</span><strong id="twitchCount">—</strong><small>優先進入處理順序</small></div>
             <div class="count-item is-ordinary"><span class="count-label"><span aria-hidden="true">·</span>一般 Steam</span><strong id="ordinaryCount">—</strong><small>依正式佇列排列</small></div>
             <div class="count-item is-paused"><span class="count-label"><span aria-hidden="true">Ⅱ</span>暫停處理</span><strong id="pausedCount">—</strong><small>需要解決資料問題</small></div>
+            <div class="count-item is-cold" id="coldItem" hidden><span class="count-label"><span aria-hidden="true">…</span>冷門排隊</span><strong id="coldCount">—</strong><small id="coldNote"></small></div>
           </div>
         </div>
         <p class="overview-note" id="queueOverviewNote">數量以最新公開狀態為準。</p>
@@ -116,7 +117,7 @@
         <div class="section-heading"><div><p class="section-kicker">06 / 完整待查清單</p><h2 id="allQueueTitle">每一款，都有自己的位置</h2></div><span class="queue-count" id="queueCount" aria-live="polite">—</span></div>
         <div class="queue-controls">
           <label class="queue-search" for="queueSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg><span class="sr-only">搜尋遊戲名稱或 Steam App ID</span><input id="queueSearch" type="search" placeholder="搜尋遊戲名稱或 App ID" autocomplete="off" /></label>
-          <label class="queue-filter" for="queueFilter"><span class="sr-only">依佇列類別篩選</span><select id="queueFilter"><option value="all">全部待查</option><option value="twitch">Twitch 優先</option><option value="ordinary">一般 Steam</option><option value="paused">暫停處理</option></select></label>
+          <label class="queue-filter" for="queueFilter"><span class="sr-only">依佇列類別篩選</span><select id="queueFilter"><option value="all">全部待查</option><option value="twitch">Twitch 優先</option><option value="ordinary">一般 Steam</option><option value="paused">暫停處理</option><option value="first">優先待查</option><option value="cold">冷門排隊</option></select></label>
         </div>
         <div class="pending-queue" id="pendingQueue"><p class="loading-state">正在讀取完整佇列…</p></div>
       </section>

@@ -37,6 +37,18 @@ function groupQueueCounts(snapshot) {
   if (ready === null || awaiting === null || ready + awaiting !== num(summary?.ready_pending)) return null;
   return { followersReady: ready, awaitingGroup: awaiting };
 }
+// Followers first checks split by the Steam popular wishlist rank (backend
+// #95, 2026-12-17): priority = ranked or likely games, cold = not ranked, only
+// checked when the day's 120 requests have room. Older snapshots have none.
+const WISHLIST_RANK_MAX_AGE = 48 * 3600_000;
+function wishlistQueueCounts(snapshot, now = Date.now()) {
+  const summary = snapshot?.summary;
+  const priority = num(summary?.priority_pending), cold = num(summary?.cold_pending);
+  if (priority === null || cold === null || priority + cold !== num(summary?.ready_pending)) return null;
+  const rankAt = instant(snapshot?.source?.wishlist_rank_fetched_at);
+  const rankOk = snapshot?.source?.wishlist_rank_status === "ok" && rankAt !== null && now - rankAt <= WISHLIST_RANK_MAX_AGE;
+  return { priority, cold, top: num(summary?.wishlist_top_pending) ?? 0, rankAt, rankOk };
+}
 // The published NS/NS2 versions without a language list (the game page's 「語言待確認」)
 // and the regions the others' lists come from (nintendo_languages, 2026-12-08).
 function switchLanguageSummary(value) {
@@ -129,4 +141,4 @@ function validateQueue(data) {
   if (data.queue.filter(g => g.priority === true).length !== s.twitch_priority_pending) throw new Error("queue_priority");
   return data;
 }
-export { queueGameState, groupQueueCounts, igdbReceiptSummary, validateQueue };
+export { queueGameState, groupQueueCounts, wishlistQueueCounts, igdbReceiptSummary, validateQueue };
