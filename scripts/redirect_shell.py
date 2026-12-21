@@ -78,7 +78,8 @@ def page(target: str, name: str) -> str:
 def build(site: Path, out: Path, target: str) -> list[str]:
     if out.exists():
         raise SystemExit(f"{out} already exists")
-    names = sorted(path.name for path in site.glob("*.html"))
+    # Google Search Console's verification file is not a page (it lives on the new address only).
+    names = sorted(path.name for path in site.glob("*.html") if not path.name.startswith("google"))
     if "index.html" not in names:
         raise SystemExit(f"{site} has no index.html")
     out.mkdir(parents=True)
