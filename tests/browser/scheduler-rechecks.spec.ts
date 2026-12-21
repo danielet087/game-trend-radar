@@ -18,7 +18,9 @@ for (const width of [1280, 390]) {
       if (url.hostname !== '127.0.0.1') return route.abort();
       return route.continue();
     });
-    await page.goto('scheduler.html');
+    // The timeline folds away; its address opens it.
+    await page.goto('scheduler.html#timeline');
+    await expect(page.locator('#timeline')).toHaveAttribute('open', '');
     const lane = page.locator('.schedule-lane.is-recheck');
     await expect(lane).toContainText('Follower 回查盤點');
     await expect(lane.locator('.schedule-result')).toHaveText('等待今日盤點');
