@@ -8,6 +8,7 @@ from unittest import mock
 
 from scripts import cloudflare_site as cloudflare
 from scripts import live_site_data as live
+from scripts import redirect_shell as shell
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -57,7 +58,10 @@ class CloudflareSiteTests(unittest.TestCase):
 
     def test_the_site_address_comes_from_one_config(self):
         config = json.loads((ROOT / "config" / "site.json").read_text(encoding="utf-8"))
-        self.assertEqual(config["site_url"], "https://danielet087.github.io/game-trend-radar/")
+        # Host move step 2 (2026-12-21): the Worker is the site; github.io keeps redirect pages.
+        self.assertEqual(config["primary"], "cloudflare")
+        self.assertEqual(config["site_url"], "https://radar.gametrend.workers.dev/game-trend-radar/")
+        self.assertEqual(config["github_site_url"], "https://danielet087.github.io/game-trend-radar/")
         self.assertEqual(live.LIVE_SITE, config["site_url"])
         with mock.patch.dict("os.environ", {"LIVE_SITE_URL": "https://example.test/x"}):
             self.assertEqual(live.site_url(), "https://example.test/x/")
@@ -66,6 +70,66 @@ class CloudflareSiteTests(unittest.TestCase):
         deploy = (ROOT / ".github" / "workflows" / "pages-deploy.yml").read_text(encoding="utf-8")
         for use in ('"$SITE_URL/site-build.json', '"$LIVE_SITE_URL/data/twitch_plan.json', 'verify_pages_tree.py _site "$SITE_URL"'):
             self.assertIn(use, deploy)
+
+
+    def test_the_deploy_puts_the_whole_site_on_the_worker_and_redirects_on_pages(self):
+        deploy = (ROOT / ".github" / "workflows" / "pages-deploy.yml").read_text(encoding="utf-8")
+        cloudflare = deploy[deploy.index("\n  cloudflare:"):]
+        pages = deploy[deploy.index("\n  deploy:"):deploy.index("\n  cloudflare:")]
+        # A Worker failure fails the deploy (only warns while GitHub Pages is primary again).
+        self.assertIn("continue-on-error: ${{ needs.source.outputs.primary == 'github' }}", cloudflare)
+        self.assertIn("name: site", cloudflare)
+        # GitHub Pages waits for the Worker and gets the redirect pages.
+        self.assertIn("needs: [source, build, cloudflare]", pages)
+        self.assertIn("needs.cloudflare.result == 'success'", pages)
+        self.assertIn("artifact_name: ${{ needs.source.outputs.primary == 'github' && 'site' || 'github-pages' }}", pages)
+        self.assertIn("python3 scripts/redirect_shell.py _site _shell", deploy)
+        # The 1 GB Pages limit only applies while Pages carries the whole site.
+        self.assertEqual(deploy.count('if [ "$PRIMARY" = github ]; then\n            [ "$bytes" -lt 1000000000 ]'), 2)
+        self.assertIn("default: cloudflare", deploy)
+
+
+class RedirectShellTests(unittest.TestCase):
+    def build(self, pages=("index.html", "game.html")):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        tmp = Path(temporary.name)
+        (tmp / "_site").mkdir()
+        for name in pages:
+            (tmp / "_site" / name).write_text("<html>", encoding="utf-8")
+        names = shell.build(tmp / "_site", tmp / "out", "https://radar.gametrend.workers.dev/game-trend-radar/")
+        return tmp / "out", names
+
+    def test_one_page_per_site_page_plus_404_each_sending_visitors_and_settings_on(self):
+        out, names = self.build()
+        self.assertEqual(names, ["game.html", "index.html"])
+        self.assertEqual(sorted(p.name for p in out.iterdir()), [".nojekyll", "404.html", "game.html", "index.html"])
+        page = (out / "game.html").read_text(encoding="utf-8")
+        self.assertIn('<link rel="canonical" href="https://radar.gametrend.workers.dev/game-trend-radar/game.html">', page)
+        self.assertIn('<meta name="robots" content="noindex">', page)
+        self.assertIn("location.replace(url.href)", page)
+        self.assertIn("location.pathname.slice(18)", page)
+        self.assertIn("location.search + location.hash", page)
+        for key in shell.CARRIED:
+            self.assertIn(key, page)
+        self.assertIn('url.searchParams.set("radar_carry"', page)
+        # Without JavaScript: a line and a link.
+        self.assertIn('網站搬到新網址了：<a href="https://radar.gametrend.workers.dev/game-trend-radar/game.html">', page)
+        self.assertIn('href="https://radar.gametrend.workers.dev/game-trend-radar/"', (out / "404.html").read_text(encoding="utf-8"))
+
+    def test_the_carried_keys_match_the_new_site(self):
+        carry = (ROOT / "src" / "app" / "carry-settings.ts").read_text(encoding="utf-8")
+        for key in shell.CARRIED:
+            self.assertIn(f"'{key}'", carry)
+        self.assertIn("radar_carry", carry)
+
+    def test_it_never_points_the_redirect_at_github_pages(self):
+        with TemporaryDirectory() as temporary:
+            config = Path(temporary) / "site.json"
+            config.write_text(json.dumps({"site_url": "https://danielet087.github.io/game-trend-radar/"}), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                shell.target_url(config)
+        self.assertEqual(shell.target_url(), "https://radar.gametrend.workers.dev/game-trend-radar/")
 
 
 if __name__ == "__main__":

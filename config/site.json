@@ -1,4 +1,6 @@
 {
-  "site_url": "https://danielet087.github.io/game-trend-radar/",
-  "cloudflare_site_url": "https://radar.gametrend.workers.dev/game-trend-radar/"
+  "primary": "cloudflare",
+  "site_url": "https://radar.gametrend.workers.dev/game-trend-radar/",
+  "cloudflare_site_url": "https://radar.gametrend.workers.dev/game-trend-radar/",
+  "github_site_url": "https://danielet087.github.io/game-trend-radar/"
 }
