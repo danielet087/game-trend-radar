@@ -1,0 +1,1 @@
+import"./carry-settings-BgjJ0ylt.js";/* empty css             *//* empty css               */import{t as e}from"./bootstrap-CXSy-_91.js";e(`released`).catch(e=>{console.error(`Unable to initialize game radar:`,e);let t=document.getElementById(`notice`)||document.getElementById(`dataStatus`);t&&(t.hidden=!1,t.textContent=`網頁暫時無法載入，請重新整理後再試。`)});

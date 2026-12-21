@@ -1,5 +1,7 @@
 import io
 import json
+import shutil
+import subprocess
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -55,6 +57,19 @@ class CloudflareSiteTests(unittest.TestCase):
         self.assertNotIn("main", body)
         self.assertEqual(body["assets"]["html_handling"], "none")
         self.assertNotIn("run_worker_first", body["assets"])
+
+    def test_every_response_gets_security_headers_and_non_pages_get_noindex(self):
+        headers = (ROOT / "cloudflare" / "_headers").read_text(encoding="utf-8")
+        rules = [line for line in headers.splitlines() if line and not line.startswith((" ", "#"))]
+        self.assertLessEqual(len(rules), 100)  # Workers' _headers limit
+        everything = headers.split("\n/*\n")[1].split("\n\n")[0]
+        for name in ("X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "frame-ancestors 'none'",
+                     "Referrer-Policy:", "Permissions-Policy:"):
+            self.assertIn(name, everything)
+        for path in ("/game-trend-radar/data/*", "/game-trend-radar/src/*", "/game-trend-radar/README.md"):
+            self.assertIn(f"{path}\n  X-Robots-Tag: noindex", headers)
+        self.assertNotIn(".html\n  X-Robots-Tag", headers)
+        self.assertNotIn("/game-trend-radar/assets/*\n  X-Robots-Tag", headers)
 
     def test_the_site_address_comes_from_one_config(self):
         config = json.loads((ROOT / "config" / "site.json").read_text(encoding="utf-8"))
@@ -116,6 +131,41 @@ class RedirectShellTests(unittest.TestCase):
         # Without JavaScript: a line and a link.
         self.assertIn('網站搬到新網址了：<a href="https://radar.gametrend.workers.dev/game-trend-radar/game.html">', page)
         self.assertIn('href="https://radar.gametrend.workers.dev/game-trend-radar/"', (out / "404.html").read_text(encoding="utf-8"))
+
+    def run_redirect(self, href, stored=None):
+        """Run the built page's script in node with a fake location and storage; return where it sends."""
+        if shutil.which("node") is None:
+            self.skipTest("node is not installed")
+        out, _ = self.build()
+        script = (out / "404.html").read_text(encoding="utf-8").split("<script>")[1].split("</script>")[0]
+        harness = (
+            "var replaced = null; var location = Object.assign(new URL(%s), {replace: function (u) { replaced = u; }});"
+            "var items = %s; var localStorage = {getItem: function (k) { return k in items ? items[k] : null; }};"
+            "%s\nprocess.stdout.write(String(replaced));"
+        ) % (json.dumps(href), json.dumps(stored or {}), script)
+        return subprocess.run(["node", "-e", harness], capture_output=True, text=True, check=True).stdout
+
+    def test_the_redirect_never_leaves_the_new_address(self):
+        # Security fix 2026-12-21: these paths used to send visitors (and their settings) away or run javascript:.
+        home = "https://radar.gametrend.workers.dev/game-trend-radar/"
+        old = "https://danielet087.github.io/game-trend-radar/"
+        for path in ["//example.org", "///example.org", "javascript:alert(document.domain)//", "https:example.org"]:
+            sent = self.run_redirect(old + path, {"game-trend-radar:saved:v1": '["1"]'})
+            self.assertTrue(sent.startswith(home), (path, sent))
+        # A link's own radar_carry is dropped; nothing saved means nothing carried.
+        self.assertEqual(self.run_redirect(old + "?radar_carry=%7B%7D&x=1"), home + "?x=1")
+        # Ordinary pages keep their path, query and #fragment, and carry the saved settings.
+        sent = self.run_redirect(old + "game.html?appid=123#x", {"game-trend-radar:saved:v1": '["1"]'})
+        self.assertTrue(sent.startswith(home + "game.html?appid=123&radar_carry="), sent)
+        self.assertTrue(sent.endswith("#x"))
+
+    def test_settings_are_taken_in_only_from_the_old_address(self):
+        carry = (ROOT / "src" / "app" / "carry-settings.ts").read_text(encoding="utf-8")
+        old = json.loads((ROOT / "config" / "site.json").read_text(encoding="utf-8"))["github_site_url"]
+        origin = "https://" + old.split("/")[2]
+        self.assertIn(f"const OLD_ORIGIN = '{origin}';", carry)
+        page = (self.build()[0] / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<meta name="referrer" content="origin">', page)
 
     def test_the_carried_keys_match_the_new_site(self):
         carry = (ROOT / "src" / "app" / "carry-settings.ts").read_text(encoding="utf-8")
