@@ -1,3 +1,4 @@
+import './carry-settings.ts';
 import { nextTick } from 'vue';
 import { RadarData } from '../domain/index.mjs';
 import { RadarStorage } from '../data/storage.ts';

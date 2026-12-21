@@ -45,9 +45,11 @@ const SCHEDULED = [
 // it once the Pages source is switched. A run of either that got as far as a
 // result counts; cancelled (superseded) and skipped runs do not.
 const PAGES = ["pages build and deployment", "Deploy site to Pages"];
-// Data reaches the site only through a Pages deploy (hourly at :30), so a
-// deploy that stops leaves the site on old data while every receipt in Git
-// stays fresh. Two missed hours stay quiet; the third alerts.
+// Data reaches the site only through the hourly deploy (:30), so a deploy that
+// stops leaves the site on old data while every receipt in Git stays fresh.
+// The site's own site-data.json says when it was built (since the host move,
+// 2026-12-21, GitHub Pages only serves redirect pages, so its deployments say
+// nothing). Two missed hours stay quiet; the third alerts.
 const DEPLOY_STALE_HOURS = 3;
 const MARKER = /<!-- radar-watchdog keys=(\[.*?\]) -->/;
 
@@ -90,16 +92,16 @@ function pagesProblems(runs) {
       ["success", "failure"].includes(run.conclusion))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   if (finished.length < 2 || finished[0].conclusion !== "failure" || finished[1].conclusion !== "failure") return [];
-  return [{ key: "pages", text: `GitHub Pages：最近兩次部署都失敗（${taipei(Date.parse(finished[0].created_at))}），網站停在舊版` }];
+  return [{ key: "pages", text: `網站：最近兩次部署都失敗（${taipei(Date.parse(finished[0].created_at))}），網站停在舊版` }];
 }
 
-// deployment: the newest github-pages deployment that went live, or null.
+// deployment: the live site's build ({ sha, live_at } from its site-data.json), or null.
 function deployProblems(deployment, now) {
   const at = parseTime(deployment?.live_at);
-  if (!Number.isFinite(at)) return [{ key: "pages-stale", text: "GitHub Pages：最近 10 次部署都沒有成功上線，網站停在舊版" }];
+  if (!Number.isFinite(at)) return [{ key: "pages-stale", text: "網站：`site-data.json` 沒有有效的建置時間，無法確認最近一次部署" }];
   if (now - at <= DEPLOY_STALE_HOURS * HOUR) return [];
   const hours = ((now - at) / HOUR).toFixed(1);
-  return [{ key: "pages-stale", text: `GitHub Pages：最後一次部署上線在 ${hours} 小時前（${taipei(at)}），網站資料停在那時` }];
+  return [{ key: "pages-stale", text: `網站：最後一次部署上線在 ${hours} 小時前（${taipei(at)}），網站資料停在那時` }];
 }
 
 function scheduledProblems(latest) {
@@ -231,8 +233,8 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
   } catch (error) { errors.push(`Pages runs: ${error.message}`); }
   // Left undefined when the check itself fails, so it is reported as unavailable.
   let deployment;
-  try { deployment = await liveDeployment(github); }
-  catch (error) { errors.push(`Pages deployments: ${error.message}`); }
+  try { deployment = await liveBuild(fetchImpl, now); }
+  catch (error) { errors.push(`site-data.json: ${error.message}`); }
   for (const spec of SCHEDULED) {
     try {
       // Cloudflare dispatches these; GitHub's own schedule is only a fallback.
@@ -254,16 +256,10 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
   return { errors, receipts, counters, pages, deployment, latest, credentials, scheduler };
 }
 
-// The newest github-pages deployment whose latest status is success: the one
-// being served. A superseded deployment's status turns inactive.
-async function liveDeployment(github) {
-  const { data } = await github.rest.repos.listDeployments({ owner: OWNER, repo: FRONTEND, environment: "github-pages", per_page: 10 });
-  for (const deployment of data) {
-    const { data: statuses } = await github.rest.repos.listDeploymentStatuses({ owner: OWNER, repo: FRONTEND,
-      deployment_id: deployment.id, per_page: 1 });
-    if (statuses[0]?.state === "success") return { sha: deployment.sha, live_at: statuses[0].created_at };
-  }
-  return null;
+// The build the site serves: site-data.json records its commit and build time.
+async function liveBuild(fetchImpl, now) {
+  const record = await readSite(fetchImpl, "site-data.json", now);
+  return record ? { sha: record.commit ?? null, live_at: record.built_at ?? null } : null;
 }
 
 function findings(inputs, now) {

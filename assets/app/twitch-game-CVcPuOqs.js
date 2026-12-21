@@ -1,0 +1,1 @@
+import"./carry-settings-Cqs1biDW.js";import{t as e}from"./bootstrap-BUXdXsE0.js";/* empty css               */e(`twitch-game`).catch(e=>{console.error(`Unable to initialize Twitch history:`,e);let t=document.getElementById(`historyStatus`);t&&(t.textContent=`頁面暫時無法載入，請重新整理後再試。`)});

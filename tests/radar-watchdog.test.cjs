@@ -6,9 +6,12 @@ const NOW = Date.parse('2026-11-16T10:50:00Z');
 const hoursAgo = hours => new Date(NOW - hours * 3600000).toISOString();
 const spec = W.RECEIPTS[0];
 
-const LIVE = [{ id: 11, sha: 'live', statuses: [{ state: 'success', created_at: '2026-11-16T10:33:00Z' }] }];
+// The live site's build record (site-data.json); since the host move it, not GitHub Pages, says when the site was built.
+const LIVE = { schema_version: 1, commit: 'live', built_at: '2026-11-16T10:33:00Z' };
+const SITE = 'https://radar.gametrend.workers.dev/game-trend-radar/';
 
-function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues = [], deployments = LIVE } = {}) {
+function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues = [], siteData = LIVE } = {}) {
+  files = { 'game-trend-radar@main:site-data.json': siteData, ...files };
   const calls = [];
   const notFound = () => Object.assign(new Error('Not Found'), { status: 404 });
   const github = { rest: {
@@ -21,13 +24,6 @@ function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues =
         return { data: { type: 'file', sha: 'sha-1', content: Buffer.from(JSON.stringify(files[id])).toString('base64') } };
       },
       async createOrUpdateFileContents(args) { calls.push(['write', args]); },
-      async listDeployments({ environment }) {
-        assert.equal(environment, 'github-pages');
-        return { data: deployments.map(({ id, sha }) => ({ id, sha })) };
-      },
-      async listDeploymentStatuses({ deployment_id }) {
-        return { data: deployments.find(item => item.id === deployment_id).statuses };
-      },
     },
     actions: {
       async listWorkflowRunsForRepo() { return { data: { workflow_runs: runs } }; },
@@ -43,7 +39,7 @@ function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues =
   } };
   // Receipts come from the published site, which serves the frontend's data.
   const fetchImpl = async url => {
-    const match = /^https:\/\/danielet087\.github\.io\/game-trend-radar\/(.+)\?watchdog=\d+$/.exec(url);
+    const match = /^https:\/\/radar\.gametrend\.workers\.dev\/game-trend-radar\/(.+)\?watchdog=\d+$/.exec(url);
     if (!match) throw new Error('unexpected URL ' + url);
     const id = `game-trend-radar@main:${match[1]}`;
     calls.push(['site', match[1]]);
@@ -85,23 +81,24 @@ test('a site whose last live deploy is over three hours old alerts', () => {
   const [stale] = W.deployProblems({ sha: 'a', live_at: hoursAgo(3.5) }, NOW);
   assert.equal(stale.key, 'pages-stale');
   assert.match(stale.text, /最後一次部署上線在 3\.5 小時前（2026-11-16 15:20）/);
-  assert.match(W.deployProblems(null, NOW)[0].text, /最近 10 次部署都沒有成功上線/);
+  assert.match(W.deployProblems(null, NOW)[0].text, /^網站：`site-data.json` 沒有有效的建置時間/);
+  assert.match(stale.text, /^網站：/);
   // An unavailable deployment check is reported as unavailable, not as a problem.
   assert.deepEqual(W.findings({ receipts: [], counters: [], pages: [], latest: [] }, NOW), []);
 });
 
-test('the live deployment is the newest one whose latest status is success', async () => {
-  const deployments = [
-    { id: 3, sha: 'failed', statuses: [{ state: 'failure', created_at: hoursAgo(0.2) }] },
-    { id: 2, sha: 'live', statuses: [{ state: 'success', created_at: hoursAgo(4) }] },
-    { id: 1, sha: 'old', statuses: [{ state: 'inactive', created_at: hoursAgo(4) }] },
-  ];
+test("the build time comes from the live site's site-data.json, not GitHub Pages deployments", async () => {
   const files = { ...healthyCredentials(), ...Object.fromEntries(W.RECEIPTS.map(item => [`game-trend-radar@main:${item.path}`, { [item.field]: hoursAgo(1) }])) };
-  const fake = fakeGithub({ files, deployments });
+  const fake = fakeGithub({ files, siteData: { schema_version: 1, commit: 'live', built_at: hoursAgo(4) } });
   await W.run({ ...fake, context, core, now: NOW });
   const created = fake.calls.find(([name]) => name === 'create')[1];
   assert.equal(created.title, '雷達網站監控：1 項異常');
-  assert.match(created.body, /最後一次部署上線在 4\.0 小時前/);
+  assert.match(created.body, /網站：最後一次部署上線在 4\.0 小時前/);
+  assert.ok(fake.calls.some(([name, path]) => name === 'site' && path === 'site-data.json'));
+  // A fresh build is quiet.
+  const fresh = fakeGithub({ files });
+  await W.run({ ...fresh, context, core, now: NOW });
+  assert.equal(fresh.calls.find(([name]) => name === 'create'), undefined);
 });
 
 test('receipts are read from the published site, not from Git', async () => {
@@ -111,8 +108,8 @@ test('receipts are read from the published site, not from Git', async () => {
   const asked = [];
   const fetchImpl = async (url, options) => { asked.push([url, options]); return fake.fetchImpl(url); };
   await W.run({ ...fake, fetchImpl, context, core, now: NOW });
-  assert.deepEqual(asked.map(([url]) => url), W.RECEIPTS.map(item =>
-    `https://danielet087.github.io/game-trend-radar/${item.path}?watchdog=${NOW}`));
+  assert.deepEqual(asked.map(([url]) => url).filter(url => !url.includes('site-data.json')), W.RECEIPTS.map(item =>
+    `${SITE}${item.path}?watchdog=${NOW}`));
   assert.equal(asked[0][1].headers['Cache-Control'], 'no-cache');
   // A receipt the site does not serve is a problem; an unreachable site is an unavailable check.
   assert.match(fake.calls.find(([name]) => name === 'create')[1].body, /Steam 內容更新：`data\/content_refresh_status\.json` 沒有有效的/);
