@@ -30,6 +30,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="origin">
 <link rel="canonical" href="{canonical}">
 <title>網站搬到新網址了｜Game Trend Radar</title>
 <script>
@@ -38,6 +39,9 @@ PAGE = """<!doctype html>
   var keys = {keys};
   var path = location.pathname.indexOf({base}) === 0 ? location.pathname.slice({base_length}) : "";
   var url = new URL(path + location.search + location.hash, target);
+  // A path such as //example.org or javascript:... must not leave the new address.
+  if (url.origin !== new URL(target).origin) url = new URL(target);
+  url.searchParams.delete({param});
   var carry = {{}}, found = false;
   try {{
     for (var i = 0; i < keys.length; i++) {{
