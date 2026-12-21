@@ -50,5 +50,8 @@ export async function bootstrap(page: RadarPage) {
     return initStreamPlanningPage();
   }
   const { initSchedulerPage } = await import('../features/scheduler/index.js');
+  const { mountHomeTickers } = await import('../features/scheduler/tickers.ts');
+  mountHomeTickers({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage, insights: RadarInsights, motion })
+    .catch(error => console.warn('Home tickers unavailable:', error));
   return initSchedulerPage();
 }

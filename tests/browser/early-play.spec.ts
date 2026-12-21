@@ -215,3 +215,21 @@ test('the game page shows 豪華版先玩 as a tag and a gold bar under the Stea
   await expect(page.locator('#gameTitle')).toHaveText('Star Trek: 未知前哨站');
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
 });
+
+// 2026-12-21, the owner: 「排程觀測 補上兩個跑馬燈 這樣我就不用一直切到主頁去看」.
+test('排程觀測 shows the home page\'s two tickers with the same entries', async ({ page }) => {
+  await open(page, 'index.html');
+  await expect(page.locator('#earlyPlay')).toBeVisible();
+  await expect(page.locator('#activityTrack')).not.toHaveText('正在整理最新動態…');
+  const homeEarly = await page.locator('#earlyPlay .flip-ticker-more').textContent();
+  const homeActivity = await page.locator('#activityTrack').textContent();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('scheduler.html');
+  await expect(page.locator('#earlyPlay')).toBeVisible();
+  await expect(page.locator('#earlyPlay .flip-ticker-label')).toHaveText('提前玩');
+  await expect(page.locator('#earlyPlay .flip-ticker-more')).toHaveText(homeEarly!);
+  await expect(page.locator('#activityTrack')).toHaveText(homeActivity!);
+  await expect(page.locator('#statusBar')).toBeVisible();
+  expect(errors).toEqual([]);
+});

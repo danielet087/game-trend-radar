@@ -34,6 +34,16 @@
         </div>
       </section>
 
+      <section class="activity-ticker" id="activityTicker" aria-label="新收錄與發售日期更新">
+        <span class="activity-label"><span aria-hidden="true">✳</span> 雷達動態</span>
+        <div class="activity-viewport" id="activityViewport"><div class="activity-track" id="activityTrack"><span class="activity-empty">正在整理最新動態…</span></div></div>
+        <button class="activity-pause" id="activityPause" type="button" aria-label="暫停雷達動態" aria-pressed="false">Ⅱ</button>
+        <button class="activity-more" id="activityMore" type="button" aria-haspopup="dialog"><span class="activity-more-text">全部動態</span> ↗</button>
+      </section>
+      <dialog class="activity-dialog" id="activityDialog" aria-labelledby="activityDialogTitle"><div class="activity-dialog-head"><div><p class="eyebrow">RADAR UPDATES</p><h2 id="activityDialogTitle">最近的雷達動態</h2></div><button id="activityClose" type="button" aria-label="關閉更新動態">×</button></div><p class="activity-dialog-note">近 14 天的新收錄與公開發售日期更新；日期修正不一定代表遊戲延期。</p><ol id="activityList" class="activity-list"></ol></dialog>
+
+      <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" hidden></section>
+
       <div class="error-message" id="errorMessage" role="alert" hidden></div>
       <noscript><div class="error-message">請啟用 JavaScript，以讀取排程紀錄與待查佇列。</div></noscript>
 
