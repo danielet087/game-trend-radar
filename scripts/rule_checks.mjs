@@ -5,7 +5,7 @@
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart } from '../src/features/twitch/series.js';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
-import { LAUNCH_RULES, PEER_CURVE, earlyCall, peerComparison } from '../src/features/twitch/launch-model.js';
+import { LAUNCH_RULES, PEER_CURVE, doublingViewers, earlyCall, peerComparison } from '../src/features/twitch/launch-model.js';
 import { quantile } from '../src/features/twitch/statistics-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { prereleaseActivity, prereleaseCall } from '../src/features/twitch/plan-prerelease.js';
@@ -73,16 +73,18 @@ export function darkHorseLaunches(launches) {
  * Whether a launch whose first day was under the bar was ever labelled: on some
  * whole day L (3rd to 14th) a day so far reached the bar and lateStart times the
  * first, and day L kept the label's rule (launchAdvice: candidate to day 7, burning after).
+ * The doubling days count without their largest stream (doublingViewers), as the label does.
  */
 export function lateDarkHorse(l, floor = LAUNCH_RULES.firstDay) {
   const first = l.value(0), R = LAUNCH_RULES;
+  const double = k => (l.days ? doublingViewers(l.days[k]) : null) ?? l.value(k);
   if (!(first > 0) || first >= floor || l.value(2) === null) return false;
   for (let L = 2; L <= R.labelUntil; L++) {
     const latest = l.value(L);
     if (latest === null) continue;
-    const off = Array.from({ length: L }, (_, k) => l.value(k + 1)).some(v => v !== null && v >= floor && v >= first * R.lateStart);
+    const off = Array.from({ length: L }, (_, k) => double(k + 1)).some(v => v !== null && v >= floor && v >= first * R.lateStart);
     if (!off) continue;
-    if (L <= R.candidateUntil ? l.value(2) >= first * R.darkHorse && latest >= first : L >= R.burningFrom && latest >= first * R.burning) return true;
+    if (L <= R.candidateUntil ? l.value(2) >= first * R.darkHorse && latest >= first : L >= R.burningFrom && double(L) >= first * R.burning) return true;
   }
   return false;
 }

@@ -232,3 +232,32 @@ test('a trial day one stream carried (median largest share at least 80%, 3 hours
   assert.equal(short[2].largestShare, null);
   assert.equal(at(few, 3).stage, 'trial');
 });
+
+// 2026-12-21, the owner: 加這條 (claude/dark-horse-2026-12-21.md): the two doubling checks count
+// each day without its largest stream, so one big stream's day no longer reads as a dark horse.
+test('the take-off and 延燒中 doubling count the day without its largest stream', () => {
+  const withLargest = (daily, largest) => series(daily).map(row => {
+    const day = Math.floor((Date.parse(row.hour) - release) / DAY), value = largest(day);
+    return value === null ? row : { ...row, largest_worldwide: value };
+  });
+  const at = (rows, days) => launchAdvice({ days: launchDays(rows, release, release + days * DAY), releaseAt: release, now: release + days * DAY });
+  // Put Out The Sun (day 5: 483 viewers, the largest stream 55%, 137 without it; first day 153).
+  const sun = withLargest([153, 160, 170, 180, 483], day => day === 4 ? 346 : 20);
+  assert.equal(launchDays(sun, release, release + 5 * DAY)[4].withoutLargest, 137);
+  assert.equal(at(sun, 5).darkHorse, null);
+  // Am I Nima (first day 567; day 11: 1,894 viewers, 226 without the largest stream): no 延燒中.
+  const nimaDays = [567, 500, 600, 550, 500, 450, 400, 420, 430, 440, 1894];
+  assert.equal(at(withLargest(nimaDays, day => day === 10 ? 1668 : 100), 11).darkHorse, null);
+  // Many streams together, still twice the first without the largest one: labelled as before.
+  const many = withLargest([153, 1071, 1596, 2000], day => day === 0 ? 30 : 200);
+  assert.deepEqual([at(many, 4).darkHorse.kind, at(many, 4).darkHorse.late], ['candidate', true]);
+  const burning = withLargest(nimaDays.map((v, k) => k === 10 ? 1894 : v), day => day === 10 ? 300 : 100);
+  assert.equal(at(burning, 11).darkHorse.kind, 'burning');
+  // No largest-stream record (Playrooms, ROB RUN): the day's median, as before.
+  assert.equal(at(withLargest([153, 1071, 1596, 2000], () => null), 4).darkHorse.kind, 'candidate');
+  assert.equal(at(withLargest(nimaDays, () => null), 11).darkHorse.kind, 'burning');
+  // Fewer than 3 hours with the record: the median decides.
+  const few = series([153, 160, 170, 180, 483]).map((row, i) => i >= 96 && i < 98 ? { ...row, largest_worldwide: 346 } : row);
+  assert.equal(launchDays(few, release, release + 5 * DAY)[4].withoutLargest, null);
+  assert.equal(at(few, 5).darkHorse.kind, 'candidate');
+});

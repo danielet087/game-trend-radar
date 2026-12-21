@@ -30,6 +30,11 @@ export const LAUNCH_RULES = Object.freeze({
   // least oneStreamHours hours, the same 80% as 中文區's 一台在播.
   oneStreamShare: 80,
   oneStreamHours: 3,
+  // The two doubling checks (lateStart's take-off and burning) count a day
+  // without its largest stream: the day's median hourly worldwide viewers
+  // minus the largest stream, over at least oneStreamHours hours, else the
+  // day's median (2026-12-21, the owner: 加這條; claude/dark-horse-2026-12-21.md:
+  // the three #189 labels and Am I Nima's 延燒中 were one big stream's day).
 });
 
 // Launch-day calls, before the first 24 hours are over (2026-10/11 backtest:
@@ -378,7 +383,7 @@ export function launchDays(rows, releaseAt, now) {
   if (!Number.isFinite(releaseAt) || !Number.isFinite(now) || now < releaseAt + DAY) return [];
   const total = Math.floor((now - releaseAt) / DAY);
   const viewers = Array.from({ length: total }, () => []), channels = Array.from({ length: total }, () => []);
-  const shares = Array.from({ length: total }, () => []);
+  const shares = Array.from({ length: total }, () => []), rest = Array.from({ length: total }, () => []);
   for (const row of rows) {
     if (row?.status !== 'observed' || Date.parse(row.generated_at) > now) continue;
     const at = Date.parse(row.hour), index = Math.floor((at - releaseAt) / DAY);
@@ -388,15 +393,25 @@ export function launchDays(rows, releaseAt, now) {
     const streams = count(row.streamer_count);
     if (streams !== null) channels[index].push(streams);
     const largest = count(row.largest_worldwide);
-    if (largest !== null && value > 0 && largest <= value) shares[index].push(largest / value * 100);
+    if (largest !== null && value > 0 && largest <= value) {
+      shares[index].push(largest / value * 100);
+      rest[index].push(value - largest);
+    }
   }
   return viewers.map((values, index) => {
     const whole = values.length >= LAUNCH_RULES.minHours;
     return { index, startAt: releaseAt + index * DAY, validHours: values.length,
       median: whole ? quantile(values, .5) : null,
       channels: whole && channels[index].length ? quantile(channels[index], .5) : null,
-      largestShare: shares[index].length >= LAUNCH_RULES.oneStreamHours ? quantile(shares[index], .5) : null };
+      largestShare: shares[index].length >= LAUNCH_RULES.oneStreamHours ? quantile(shares[index], .5) : null,
+      withoutLargest: whole && rest[index].length >= LAUNCH_RULES.oneStreamHours ? quantile(rest[index], .5) : null };
   });
+}
+
+/** A whole day's viewers for the doubling checks: without its largest stream when known, else the median. */
+export function doublingViewers(day) {
+  if (!day || day.median === null) return null;
+  return Number.isFinite(day.withoutLargest) ? day.withoutLargest : day.median;
 }
 
 function darkHorse(days, first) {
@@ -406,14 +421,17 @@ function darkHorse(days, first) {
     if (third.median < first * LAUNCH_RULES.darkHorse || latest.median < first) return null;
     return { kind: 'candidate', ratio: third.median / first, day: 2, channels: [days[0].channels, third.channels] };
   }
-  return latest.index >= LAUNCH_RULES.burningFrom && latest.median >= first * LAUNCH_RULES.burning
+  return latest.index >= LAUNCH_RULES.burningFrom && doublingViewers(latest) >= first * LAUNCH_RULES.burning
     ? { kind: 'burning', ratio: latest.median / first, day: latest.index } : null;
 }
 
-/** A first day under the bar that took off later: a whole day at the bar and lateStart times the first day. */
+/** A first day under the bar that took off later: a whole day at the bar and lateStart times the first day
+ * (both without the day's largest stream, doublingViewers). */
 function tookOff(days, first) {
-  return days.some(day => day.index >= 1 && day.median !== null && day.median >= LAUNCH_RULES.firstDay &&
-    day.median >= first * LAUNCH_RULES.lateStart);
+  return days.some(day => {
+    const viewers = day.index >= 1 ? doublingViewers(day) : null;
+    return viewers !== null && viewers >= LAUNCH_RULES.firstDay && viewers >= first * LAUNCH_RULES.lateStart;
+  });
 }
 
 /** The trial day's largest-stream share when one stream carried it (oneStreamShare), else null. */
