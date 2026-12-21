@@ -1,30 +1,45 @@
 import { HOUR, DAY, JOBS, num, instant, day, dateLabel, clockLabel, esc, steamUrl } from "./primitives.js";
 import { buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, wishlistQueueCounts, igdbReceiptSummary } from "./data.js";
 import { freshRepositories } from "./state.js";
-import { reviewNotice, reviewPanel, seenReview } from "./review.js";
+import { reviewPanel } from "./review.js";
+import { attentionState, dailyFollowerLimit, jobChips, nextFollowersRun, nextTimelineSlot } from "./overview.js";
+const PAGE = 20;
 export function createSchedulerRenderer(state, $) {
 const freshRepos = () => freshRepositories(state);
 const badge = (text, kind = "waiting") => `<span class="queue-badge state-${kind}">${esc(text)}</span>`;
-function gameCard(game, index, parked = false) {
-  const title = game.name || "Steam AppID " + game.appid, priority = game.priority === true;
-  const progress = queueGameState(game, state.queue, Date.now(), parked);
-  return `<article class="queue-card ${parked ? "is-paused" : priority ? "is-priority" : ""}"><div class="queue-card-head"><span class="queue-rank">${parked ? "暫停" : "#" + (game.position || index + 1)}</span><div class="queue-badges">${badge(priority ? "Twitch 優先" : "一般 Steam", priority ? "priority" : "ordinary")}${game.cold === true && !parked ? badge("冷門", "skipped") : ""}${parked ? badge("暫停", "interrupted") : ""}${progress.label ? badge(progress.label, progress.kind) : ""}</div></div><h3><a href="${steamUrl(game.appid)}" target="_blank" rel="noopener noreferrer">${esc(title)} <span aria-hidden="true">↗</span></a></h3><p class="queue-meta">AppID ${game.appid} · ${game.release_date ? "上市 " + esc(game.release_date) : "上市日期待確認"}</p><p class="queue-card-note">${esc(progress.detail)}</p>${progress.metadata.length ? `<p class="queue-meta">${esc(progress.metadata.join(" · "))}</p>` : ""}${game.last_attempt_at && instant(game.last_attempt_at) ? `<p class="queue-meta">上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}</p>` : ""}</article>`;
+const view = { limit: PAGE, key: "", openJob: null };
+const category = (g, parked) => parked ? ["暫停", "interrupted"] : g.priority === true ? ["Twitch 優先", "priority"] : g.cold === true ? ["冷門", "skipped"] : ["優先", "ordinary"];
+// One table row per game; AppID, GroupID and the last attempt open under it.
+function gameRow(game, index, parked = false) {
+  const title = game.name || "Steam AppID " + game.appid, progress = queueGameState(game, state.queue, Date.now(), parked);
+  const [kind, tone] = category(game, parked), id = `queue-row-${game.appid}`;
+  const facts = [`AppID ${game.appid}`, ...progress.metadata];
+  if (game.last_attempt_at && instant(game.last_attempt_at)) facts.push(`上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}`);
+  return `<tr class="queue-row${parked ? " is-paused" : ""}" data-row="${id}"><td><button class="row-toggle" type="button" aria-expanded="false" aria-controls="${id}" aria-label="展開 ${esc(title)} 的細節">${parked ? "暫停" : game.position || index + 1}</button></td>`
+    + `<td><a href="${steamUrl(game.appid)}" target="_blank" rel="noopener noreferrer">${esc(title)} <span aria-hidden="true">↗</span></a></td>`
+    + `<td>${game.release_date ? esc(game.release_date) : "待確認"}</td><td>${badge(kind, tone)}</td><td>${esc(progress.label || "等待查詢")}</td></tr>`
+    + `<tr class="queue-row-detail" id="${id}" hidden><td colspan="5"><p class="queue-meta">${esc(facts.join(" · "))}</p><p class="queue-card-note">${esc(progress.detail)}</p></td></tr>`;
 }
-function renderQueue() {
+function renderQueue(more = false) {
   const q = state.queue, search = ($("queueSearch")?.value || "").trim().toLocaleLowerCase(), filter = $("queueFilter")?.value || "all";
-  if (!q) { $("nextQueue").innerHTML = '<p class="empty-state">待查清單暫時無法取得。</p>'; $("pausedQueue").innerHTML = '<p class="empty-state">暫停清單尚未確認。</p>'; $("pendingQueue").innerHTML = '<p class="empty-state">保留未知狀態，沒有將待查數量當成 0。</p>'; return; }
-  $("nextQueue").innerHTML = q.queue.length ? q.queue.slice(0, 6).map((g, i) => gameCard(g, i)).join("") : '<p class="empty-state">目前沒有可處理遊戲。</p>';
-  $("nextQueueNote").textContent = "依後端佇列順序顯示前 6 款；先解析群組 ID，再查 Followers。已取得 ID 的項目直接查 Followers，實際開始仍須通過各自的冷卻與執行鎖。";
-  $("pausedQueue").innerHTML = q.parked.length ? q.parked.map((g, i) => gameCard(g, i, true)).join("") : '<p class="empty-state">目前沒有暫停項目。</p>';
-  $("pausedQueueNote").textContent = "暫停項目計入總待處理數；尚未取得有效群組 ID 的項目等待解析，成功後由後端恢復至既有佇列。";
+  const key = search + "|" + filter;
+  if (more === true) view.limit += PAGE; else if (key !== view.key) view.limit = PAGE;
+  view.key = key;
+  if (!q) { $("pendingQueue").innerHTML = '<tr><td colspan="5" class="empty-state">保留未知狀態，沒有將待查數量當成 0。</td></tr>'; $("queueMore").hidden = true; $("queueSummary").textContent = "待查清單暫時無法取得"; return; }
   const rows = [...q.queue.map(g => ({ ...g, parked: false })), ...q.parked.map(g => ({ ...g, parked: true }))].filter(g => (filter === "all" || filter === "paused" && g.parked || filter === "twitch" && !g.parked && g.priority || filter === "ordinary" && !g.parked && !g.priority || filter === "first" && !g.parked && g.cold !== true || filter === "cold" && !g.parked && g.cold === true) && (!search || String(g.name).toLocaleLowerCase().includes(search) || String(g.appid).includes(search)));
-  $("queueCount").textContent = `顯示 ${rows.length} / ${q.summary.total_pending} 款`;
-  $("pendingQueue").innerHTML = rows.length ? rows.map((g, i) => gameCard(g, i, g.parked)).join("") : '<p class="empty-state">沒有符合搜尋條件的遊戲。</p>';
+  const shown = rows.slice(0, view.limit);
+  $("queueCount").textContent = `顯示 ${shown.length} / ${rows.length} 款`;
+  $("pendingQueue").innerHTML = shown.length ? shown.map((g, i) => gameRow(g, i, g.parked)).join("") : '<tr><td colspan="5" class="empty-state">沒有符合搜尋條件的遊戲。</td></tr>';
+  $("queueMore").hidden = rows.length <= shown.length;
+  $("queueSummary").textContent = `${Number(q.summary.total_pending).toLocaleString("zh-TW")} 款 · 可搜尋、可篩選${q.summary.parked ? `，暫停 ${q.summary.parked} 款` : ""}`;
+}
+function slotRows(now = Date.now()) {
+  const snapshot = state.queue ? { ...state.queue, twitchReceipt: state.twitch } : { twitchReceipt: state.twitch };
+  return buildSlots(day(now), state.runs, snapshot, state.growth, now, freshRepos());
 }
 function renderSchedule() {
-  const now = Date.now(), today = day(now), fresh = freshRepos();
-  const snapshot = state.queue ? { ...state.queue, twitchReceipt: state.twitch } : { twitchReceipt: state.twitch };
-  const rows = buildSlots(today, state.runs, snapshot, state.growth, now, fresh), start = Date.parse(today + "T00:00:00+08:00");
+  const now = Date.now(), today = day(now);
+  const rows = slotRows(now), start = Date.parse(today + "T00:00:00+08:00");
   $("scheduleDate").textContent = today.replaceAll("-", "/") + " · 台灣時間";
   const ticks = Array.from({ length: 13 }, (_, i) => `<span style="left:${i / 12 * 100}%">${String(i * 2).padStart(2, "0")}:00</span>`).join("");
   const nowPosition = (now - start) / DAY * 100;
@@ -33,7 +48,9 @@ function renderSchedule() {
     const common = `class="schedule-slot is-${slot.state}" style="left:${(slot.at - start) / DAY * 100}%" title="${esc(label)}" aria-label="${esc(label)}"`;
     return slot.run?.url ? `<a ${common} href="${slot.run.url}" target="_blank" rel="noopener noreferrer"><span class="sr-only">${esc(label)}</span></a>` : `<button ${common} type="button" data-slot-note="${esc(label)}"><span class="sr-only">${esc(label)}</span></button>`;
   }).join("")}</div></div>`).join("");
-  $("scheduleCaption").textContent = `藍線為現在 ${clockLabel(now)}。圓點位置代表原定時段；點選可查看實際開始時間與 Actions。「Follower 回查盤點」顯示最近實際盤點回報的時間與今日筆數，盤點完成後由「官方 Followers」分批查詢。每日候選更新與 Steam 成長追蹤每 6 小時檢查，當日完整成功後略過後續時段。維護工作另保留 GitHub 原生排程作備援，備援執行會記在它涵蓋的原定時段；憑證到期檢查把四個儲存庫合成一點，點選可看各自結果。資料更新觸發的前端動態若在 :17 時還在跑，控制器不再另派，該時段記為那次執行。灰色過去時段代表尚未取得紀錄，不直接判定失敗。`;
+  const upcoming = nextTimelineSlot(rows, now);
+  $("timelineSummary").textContent = `${rows.length} 條工作軌道${upcoming ? ` · 下一個是 ${clockLabel(upcoming.at)} ${upcoming.name}` : " · 今天的排程都過了"}`;
+  $("scheduleHowTo").textContent = `藍線為現在 ${clockLabel(now)}。圓點位置代表原定時段；點選可查看實際開始時間與 Actions。「Follower 回查盤點」顯示最近實際盤點回報的時間與今日筆數，盤點完成後由「官方 Followers」分批查詢。每日候選更新與 Steam 成長追蹤每 6 小時檢查，當日完整成功後略過後續時段。維護工作另保留 GitHub 原生排程作備援，備援執行會記在它涵蓋的原定時段；憑證到期檢查把四個儲存庫合成一點，點選可看各自結果。資料更新觸發的前端動態若在 :17 時還在跑，控制器不再另派，該時段記為那次執行。灰色過去時段代表尚未取得紀錄，不直接判定失敗。`;
 }
 const STATE_LABEL = { success: "已完成", interrupted: "已中斷", running: "進行中", waiting: "等待", skipped: "已略過", unknown: "待確認" };
 function eventItem(e) {
@@ -60,45 +77,89 @@ function renderEvents() {
   const folded = [...groups.values()].map(routineItem);
   const listed = events.filter(e => !e.routine).map(eventItem).concat(folded.length ? ['<li class="timeline-group-label">例行成功（依工作收合，時間為最近一次）</li>', ...folded] : []);
   $("eventTimeline").innerHTML = listed.length ? listed.join("") : '<li class="empty-state">今日執行紀錄尚未取得。原定排程不會被當成實際執行。</li>';
+  $("eventsSummary").textContent = `今天 ${events.filter(e => !e.routine).length} 則事件 · 例行成功 ${groups.size} 組已收合`;
   $("eventTimelineNote").textContent = "由新到舊列出需要注意的事件與手動執行；例行成功依工作收合在最後，點開可看每一次。實際查詢中斷會單獨記錄，即使 Actions 最後顯示成功。";
 }
 function renderReview() {
-  const notice = reviewNotice(state.review, state.reviewSeen ?? seenReview());
-  $("reviewNotice").hidden = !notice;
-  $("reviewNotice").className = "review-notice" + (notice?.watch ? " is-watch" : "");
-  $("reviewNoticeText").textContent = notice?.text ?? "";
   const panel = reviewPanel(state.review);
   $("reviewDate").textContent = panel.date; $("reviewNote").textContent = panel.note; $("reviewChecks").innerHTML = panel.items;
+  $("reviewSummary").textContent = panel.summary;
+}
+const CHIP_TONE = { success: "is-success", running: "is-running", interrupted: "is-interrupted", failed: "is-failed", waiting: "is-waiting", idle: "is-idle" };
+function chipButton(chip) {
+  const open = view.openJob === chip.id;
+  return `<button class="job-chip ${CHIP_TONE[chip.kind]}${open ? " is-open" : ""}" type="button" data-job="${esc(chip.id)}" aria-expanded="${open}" aria-controls="jobDetail"><i class="job-dot" aria-hidden="true"></i><span>${esc(chip.name)}</span><small>${esc(chip.label)}</small></button>`;
+}
+function jobDetail(chip) {
+  const latest = chip.latest ? `最近一次 ${clockLabel(instant(chip.latest.run?.started_at) ?? chip.latest.at)}（${chip.latest.text}）` : "今天還沒有執行紀錄";
+  const next = chip.next ? `下次 ${clockLabel(chip.next.at)}` : "今天沒有下一輪";
+  return `<p><strong>${esc(chip.name)}</strong> · 今天跑 ${chip.runs} 次 · ${esc(latest)} · ${esc(next)}</p><p class="job-links"><a href="#timeline" data-open="timeline">在時間軸看 <span aria-hidden="true">↓</span></a>${chip.actions ? `<a href="${chip.actions}" target="_blank" rel="noopener noreferrer">看 Actions <span aria-hidden="true">↗</span></a>` : ""}</p>`;
+}
+function renderJobs(rows, now) {
+  const chips = jobChips(rows, now);
+  const group = (title, list) => `<div class="job-group"><h3>${title}</h3><div class="job-chips">${list.map(chipButton).join("")}</div></div>`;
+  $("jobChips").innerHTML = group("資料收集", chips.filter(chip => !chip.maintenance)) + group("維護", chips.filter(chip => chip.maintenance));
+  const open = chips.find(chip => chip.id === view.openJob);
+  $("jobDetail").hidden = !open;
+  $("jobDetail").innerHTML = open ? jobDetail(open) : "";
+}
+function toggleJob(id) {
+  view.openJob = view.openJob === id ? null : id;
+  const now = Date.now();
+  renderJobs(slotRows(now), now);
+}
+const count = value => Number(value).toLocaleString("zh-TW");
+function renderStatus(rows, now) {
+  const q = state.queue, status = attentionState({ rows, queue: q, review: state.review, now });
+  $("statusBar").className = "status-bar is-" + status.state;
+  $("statusSummary").textContent = status.headline;
+  $("statusLine").textContent = status.line;
+  const small = [q ? `資料快照 ${dateLabel(instant(q.generated_at))}${now - instant(q.generated_at) > 2 * HOUR ? "（較舊）" : ""}` : "佇列快照尚未取得"];
+  small.push(state.review ? "每月重算 " + reviewPanel(state.review).summary.replace(" · ", "：") : "每月重算尚未取得");
+  if (Object.keys(state.repoErrors).length) small.push("部分執行狀態暫時無法更新");
+  $("statusSmall").textContent = small.join(" · ");
+  $("statusIssues").hidden = !status.issues.length;
+  $("statusIssues").innerHTML = status.issues.map(issue => `<li class="issue is-${issue.kind}"><span class="issue-label">${esc(issue.label)}</span><span>${esc(issue.text)}</span><a href="#${issue.target}" data-open="${issue.target}"${issue.filter ? ` data-filter="${issue.filter}"` : ""}>看細節 <span aria-hidden="true">↓</span></a></li>`).join("");
+}
+function renderFollowers(now) {
+  const q = state.queue, wishlist = wishlistQueueCounts(q);
+  $("totalRemaining").textContent = q ? count(q.summary.total_pending) : "—";
+  const split = [];
+  if (q && wishlist) split.push(`其中優先 ${count(wishlist.priority)} 款、冷門 ${count(wishlist.cold)} 款`);
+  if (q && q.summary.twitch_priority_pending > 0) split.push(`Twitch 優先 ${count(q.summary.twitch_priority_pending)} 款`);
+  if (q && q.summary.parked > 0) split.push(`暫停 ${count(q.summary.parked)} 款`);
+  $("followersSplit").textContent = split.join(" · ");
+  const limit = dailyFollowerLimit(q), attempts = q ? num(q.summary.today_attempts) : null, oldDay = q && q.today_taipei !== day(now);
+  $("todayAttempts").textContent = `${oldDay ? q.today_taipei + " 已查" : "今天已查"} ${attempts ?? "—"} / ${limit}`;
+  const bar = $("todayBar");
+  if (bar?.style) bar.style.width = attempts === null ? "0%" : Math.min(100, attempts / limit * 100) + "%";
+  $("todayResult").textContent = q ? `成功 ${num(q.summary.today_successes) ?? "—"} 次 · 被擋（429）${num(q.summary.today_429) ?? "—"} 次` : "今日查詢成果尚未確認";
+  const first = q?.queue?.[0];
+  $("nextGame").textContent = first ? `下一款 ${first.name || "Steam AppID " + first.appid}${first.release_date ? "（上市 " + first.release_date + "）" : ""}` : q ? "目前沒有可處理遊戲" : "下一款尚未確認";
+  const next = q ? nextFollowersRun(q, now) : null;
+  $("nextRun").textContent = next ? "下一輪 " + clockLabel(next) : "下一輪 —";
 }
 function render() {
-  const q = state.queue, fresh = freshRepos(), hero = dashboardState(q, state.runs, fresh);
-  $("currentTime").textContent = dateLabel(Date.now());
-  $("statusHeadline").textContent = hero.headline; $("statusDetail").textContent = hero.detail;
-  $("statusHeadline").closest("section")?.setAttribute("data-status", hero.state);
-  for (const [id, key] of [["totalRemaining", "total_pending"], ["ordinaryCount", "normal_pending"], ["twitchCount", "twitch_priority_pending"], ["pausedCount", "parked"]]) $(id).textContent = q ? Number(q.summary[key]).toLocaleString("zh-TW") : "—";
-  // With the wishlist split the big number is 優先待查; the total moves to small print.
+  const q = state.queue, fresh = freshRepos(), hero = dashboardState(q, state.runs, fresh), now = Date.now(), rows = slotRows(now);
+  $("currentTime").textContent = dateLabel(now);
+  renderStatus(rows, now); renderFollowers(now); renderJobs(rows, now);
   const wishlist = wishlistQueueCounts(q);
-  if ($("totalLabel")) $("totalLabel").textContent = wishlist ? "優先待查" : "全部未完成";
-  if (wishlist) $("totalRemaining").textContent = wishlist.priority.toLocaleString("zh-TW");
-  if ($("totalSmall")) { $("totalSmall").hidden = !wishlist; $("totalSmall").textContent = wishlist ? `全部 ${Number(q.summary.total_pending).toLocaleString("zh-TW")} 款` : ""; }
-  if ($("coldItem")) {
-    $("coldItem").hidden = !wishlist;
-    $("coldCount").textContent = wishlist ? wishlist.cold.toLocaleString("zh-TW") : "—";
-    $("coldNote").textContent = wishlist ? (wishlist.rankOk
-      ? `不在 Steam 熱門願望清單排名（約 5,000 款）的新遊戲，查到的多半只有個位數；每天 120 次先給優先的，剩下的才查冷門，上市前沒查到就不再查。排名抓於 ${dateLabel(wishlist.rankAt)}。`
-      : "排名過期，照舊順序。") : "";
-  }
-  $("currentProgress").textContent = q ? `${q.today_taipei === day(Date.now()) ? "今日" : q.today_taipei + " 快照日"}官方 Followers 查詢 ${num(q.summary.today_attempts) ?? "—"} 次 · 成功 ${num(q.summary.today_successes) ?? "—"} 次 · 429 ${num(q.summary.today_429) ?? "—"} 次` : "今日查詢成果尚未確認";
-  const oldDay = q && q.today_taipei !== day(Date.now());
+  const oldDay = q && q.today_taipei !== day(now);
   const incompleteCandidates = q && q.source_status?.status !== "current_day_prefilter_complete";
   const awaitingGroups = q ? q.queue.filter(game => queueGameState(game, q).awaitingGroup).length : 0;
   const groupCounts = groupQueueCounts(q);
   const groupBreakdown = groupCounts ? `（${groupCounts.followersReady} 款已取得 ID／${groupCounts.awaitingGroup} 款等待解析）` : awaitingGroups ? `（${awaitingGroups} 款先解析群組 ID）` : "";
-  $("queueOverviewNote").textContent = q ? `${q.summary.ready_pending} 款可處理${groupBreakdown} + ${q.summary.parked} 款暫停。${oldDay ? "快照屬於前一個日期，今日數量尚待更新。" : incompleteCandidates ? "今日候選初篩尚未完成，保留既有佇列；待查可能再增加。" : "數量取自後端實際佇列，會隨處理與新增變動。"}` : "待查數量尚未取得。";
-  $("sourceFreshness").textContent = q ? `${state.queueSource} · 產生於 ${dateLabel(instant(q.generated_at))}${Date.now() - instant(q.generated_at) > 2 * HOUR ? " · 快照較舊，請核對執行紀錄" : ""}` : "佇列來源尚未連上";
+  const overviewNote = q ? `${q.summary.ready_pending} 款可處理${groupBreakdown} + ${q.summary.parked} 款暫停。${oldDay ? "快照屬於前一個日期，今日數量尚待更新。" : incompleteCandidates ? "今日候選初篩尚未完成，保留既有佇列；待查可能再增加。" : "數量取自後端實際佇列，會隨處理與新增變動。"}` : "待查數量尚未取得。";
+  const coldNote = wishlist ? (wishlist.rankOk
+    ? `不在 Steam 熱門願望清單排名（約 5,000 款）的新遊戲，查到的多半只有個位數；每天 ${dailyFollowerLimit(q)} 次先給優先的，剩下的才查冷門，上市前沒查到就不再查。排名抓於 ${dateLabel(wishlist.rankAt)}。`
+    : "排名過期，照舊順序。") : "";
+  $("sourceFreshness").textContent = q ? `${state.queueSource} · 產生於 ${dateLabel(instant(q.generated_at))}${now - instant(q.generated_at) > 2 * HOUR ? " · 快照較舊，請核對執行紀錄" : ""}` : "佇列來源尚未連上";
+  $("sourcesSummary").textContent = q ? `快照 ${dateLabel(instant(q.generated_at))} · 更新頻率與判讀方式` : "佇列快照尚未取得";
   const issues = Object.values(state.repoErrors);
-  $("statusMessage").textContent = issues.length ? "部分執行狀態暫時無法更新；保留已取得紀錄並標示待確認。" : "佇列每分鐘更新；Actions 執行狀態每 5 分鐘更新。";
-  const sources = [q ? `<p><strong>佇列快照</strong> ${esc(q.generated_at)} · ${esc(state.queueSource)}</p>` : "<p>佇列快照無法讀取。</p>", ...[...new Set(JOBS.map(j => j.repo))].map(repo => `<p><strong>${esc(repo)}</strong> · ${state.repoChecks[repo] ? "上次核對 " + dateLabel(state.repoChecks[repo]) : "尚未取得執行紀錄"}${state.repoErrors[repo] ? " · " + esc(state.repoErrors[repo]) : ""}</p>`), `<p>Cloudflare 沿用 <code>0,5,15,17,30 * * * *</code>。原定排程、Actions 執行結果與實際收集成果分開呈現。</p>`, `<p>內容對帳：${state.content ? state.content.complete ? "最近快照已完成對帳" : "仍有未完成內容" : "尚未取得"}。Twitch 最近完整發布：${instant(state.twitch?.completed_at) ? dateLabel(instant(state.twitch.completed_at)) : "尚未確認"}。</p>`];
+  const sources = [`<p><strong>佇列目前狀況</strong> ${esc(hero.headline)}：${esc(hero.detail)}</p>`, `<p><strong>可處理數</strong> ${esc(overviewNote)}</p>`,
+    ...(coldNote ? [`<p><strong>冷門排隊</strong> ${esc(coldNote)}</p>`] : []),
+    `<p><strong>更新頻率</strong> ${issues.length ? "部分執行狀態暫時無法更新；保留已取得紀錄並標示待確認。" : "佇列每分鐘更新；Actions 執行狀態每 5 分鐘更新。"}</p>`,
+    q ? `<p><strong>佇列快照</strong> ${esc(q.generated_at)} · ${esc(state.queueSource)}</p>` : "<p>佇列快照無法讀取。</p>", ...[...new Set(JOBS.map(j => j.repo))].map(repo => `<p><strong>${esc(repo)}</strong> · ${state.repoChecks[repo] ? "上次核對 " + dateLabel(state.repoChecks[repo]) : "尚未取得執行紀錄"}${state.repoErrors[repo] ? " · " + esc(state.repoErrors[repo]) : ""}</p>`), `<p>Cloudflare 沿用 <code>0,5,15,17,30 * * * *</code>。原定排程、Actions 執行結果與實際收集成果分開呈現。</p>`, `<p>內容對帳：${state.content ? state.content.complete ? "最近快照已完成對帳" : "仍有未完成內容" : "尚未取得"}。Twitch 最近完整發布：${instant(state.twitch?.completed_at) ? dateLabel(instant(state.twitch.completed_at)) : "尚未確認"}。</p>`];
   const igdb = igdbReceiptSummary(state.igdb);
   sources.push(igdb ? `<p><strong>IGDB 主機收集（${igdb.platforms}）</strong> ${igdb.partial ? "公開資料已保存於 " + dateLabel(igdb.committedAt) + "，另有歷史候選待查；保留原查詢時間，下次排程再試" : igdb.persisted ? "資料已保存於 " + dateLabel(igdb.committedAt) : igdb.published ? "完整發布於 " + dateLabel(igdb.publishedAt) : "最近回報尚未確認完成"}；收集時間 ${dateLabel(igdb.generatedAt)}；候選 ${igdb.candidateCount.toLocaleString("zh-TW")} 款、公開 ${igdb.publicCount.toLocaleString("zh-TW")} 款、待處理 ${igdb.pendingCount.toLocaleString("zh-TW")} 款。每日 08:30 沿用既有 IGDB 流程，這些數量不計入上方 Steam Followers 待查佇列。</p>` : "<p><strong>IGDB 主機收集（NS／NS2／PS5）</strong> 最近收集與發布回條尚未取得；待處理數量保留未知。每日 08:30 沿用既有 IGDB 流程，與 Steam Followers 待查佇列分開。</p>");
   // How many NS/NS2 versions still show 「語言待確認」, and where the others' lists come from.
@@ -119,5 +180,5 @@ function render() {
   $("sourcesDetails").innerHTML = sources.join("");
   renderQueue(); renderSchedule(); renderEvents(); renderReview();
 }
-return { render, renderQueue };
+return { render, renderQueue, toggleJob };
 }

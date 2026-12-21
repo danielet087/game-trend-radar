@@ -10,7 +10,6 @@ const STATES = Object.freeze({
   ok: Object.freeze({ label: "正常", tone: "state-success" }),
 });
 const ORDER = Object.keys(STATES);
-const SEEN_KEY = "radarRuleReviewSeen";
 const dayLabel = v => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit" }).format(new Date(v));
 const text = value => typeof value === "string" && value.trim() ? value.trim() : null;
 
@@ -40,17 +39,16 @@ export function reviewVerdict(review) {
   return parts.join("；") + "。";
 }
 
-/** The notice for a review the reader has not dismissed yet, or null. */
-export function reviewNotice(review, seen) {
-  if (!review) return null;
-  const seenAt = instant(seen);
-  if (seenAt !== null && seenAt >= review.generatedAt) return null;
-  return { watch: count(review, "watch") > 0, text: `每月重算有更新（${dateLabel(review.generatedAt)}）：${reviewVerdict(review)}` };
+/** The folded row's one-line summary. */
+function reviewSummary(review) {
+  const watch = count(review, "watch"), few = count(review, "few"), total = review.checks.length;
+  const verdict = watch ? `${watch} 項要注意` : few ? `${total - few} 項正常、${few} 項案例不夠` : `${total} 項規則都正常`;
+  return `${dayLabel(review.generatedAt)} · ${verdict}`;
 }
 
-/** The panel's date, note and check cards. */
+/** The row's date, note and one small cell per rule (its name and state; the facts open on click). */
 export function reviewPanel(review) {
-  if (!review) return { date: "尚未重算", note: "每月重算還沒有產生；每月第一次整理動態時會自動執行。",
+  if (!review) return { date: "尚未重算", note: "每月重算還沒有產生；每月第一次整理動態時會自動執行。", summary: "尚未重算",
     items: '<li class="empty-state">還沒有重算結果。</li>' };
   const facts = [`${dateLabel(review.generatedAt)} 重算`];
   if (review.dataThrough !== null) facts.push(`資料到 ${dateLabel(review.dataThrough)}`);
@@ -59,16 +57,10 @@ export function reviewPanel(review) {
   const items = checks.map(check => {
     const state = STATES[check.status];
     const rows = [["這次", check.summary], ["驗證時", check.baseline], ["何時重看", check.advice]].filter(([, value]) => value);
-    return `<li class="review-check is-${check.status}"><div class="review-check-head"><h3>${esc(check.title)}</h3><span class="event-state ${state.tone}">${state.label}</span></div>`
+    return `<li class="review-check is-${check.status}"><details><summary class="review-check-head"><h3>${esc(check.title)}</h3><span class="event-state ${state.tone}">${state.label}</span></summary>`
       + (check.rule ? `<p class="review-rule">${esc(check.rule)}</p>` : "")
-      + `<dl class="review-facts">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></li>`;
+      + `<dl class="review-facts">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></details></li>`;
   });
-  return { date: dayLabel(review.generatedAt) + " 重算", note: facts.join(" · ") + "。" + reviewVerdict(review), items: items.join("") };
-}
-
-export function seenReview() {
-  try { return localStorage.getItem(SEEN_KEY); } catch { return null; }
-}
-export function markReviewSeen(review) {
-  try { localStorage.setItem(SEEN_KEY, review.stamp); } catch {}
+  return { date: dayLabel(review.generatedAt) + " 重算", note: facts.join(" · ") + "。" + reviewVerdict(review), items: items.join(""),
+    summary: reviewSummary(review) };
 }

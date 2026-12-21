@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateReview, reviewVerdict, reviewNotice, reviewPanel } from '../src/features/scheduler/review.js';
+import { validateReview, reviewVerdict, reviewPanel } from '../src/features/scheduler/review.js';
 import { dateLabel } from '../src/features/scheduler/primitives.js';
 
 // The page's own date label (its space between date and time differs between ICU builds).
@@ -30,18 +30,6 @@ test('the verdict names the rules to look at again', () => {
   assert.equal(reviewVerdict(validateReview(review([check('trial', 'few')]))), '1 項案例還不夠，先不判斷。');
 });
 
-test('the notice shows until this review has been dismissed', () => {
-  const current = validateReview(review([check('trial', 'watch'), check('forecast', 'ok')]));
-  assert.equal(reviewNotice(null, null), null);
-  const notice = reviewNotice(current, null);
-  assert.equal(notice.watch, true);
-  assert.equal(notice.text, `每月重算有更新（${at('2026-12-01T00:17:00Z')}）：1 項要注意（小遊戲試播標準），要用回測重看；1 項正常。`);
-  assert.equal(reviewNotice(current, '2026-12-01T00:17:00Z'), null);
-  assert.ok(reviewNotice(current, '2026-11-25T09:00:00Z'));
-  assert.ok(reviewNotice(current, 'not a time'));
-  assert.equal(reviewNotice(validateReview(review([check('trial', 'ok')])), null).watch, false);
-});
-
 test('the panel lists the checks that need a look first and escapes their text', () => {
   const panel = reviewPanel(validateReview(review([check('trial', 'ok'), check('curve', 'few'), check('forecast', 'watch', { summary: '<b>2 倍</b>' })])));
   assert.equal(panel.date, '12/01 重算');
@@ -50,7 +38,12 @@ test('the panel lists the checks that need a look first and escapes their text',
   assert.match(panel.items, /&lt;b&gt;2 倍&lt;\/b&gt;/);
   assert.match(panel.items, /<dt>這次<\/dt><dd>這次 trial<\/dd>/);
   assert.match(panel.items, /<span class="event-state state-interrupted">要注意<\/span>/);
+  // Each rule is a small cell: its name and state, the facts open on click.
+  assert.match(panel.items, /<details><summary class="review-check-head"><h3>forecast<\/h3>/);
+  assert.equal(panel.summary, '12/01 · 1 項要注意');
+  assert.equal(reviewPanel(validateReview(review([check('trial', 'ok'), check('curve', 'ok')]))).summary, '12/01 · 2 項規則都正常');
   const empty = reviewPanel(null);
   assert.equal(empty.date, '尚未重算');
+  assert.equal(empty.summary, '尚未重算');
   assert.match(empty.items, /還沒有重算結果/);
 });

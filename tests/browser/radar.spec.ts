@@ -143,7 +143,7 @@ for (const route of routes) {
     await page.goto(route);
     const scheduler = route.startsWith('scheduler');
     if (scheduler) {
-      await expect(page.locator('#scheduleTimeline')).toBeVisible();
+      await expect(page.locator('#statusBar')).toBeVisible();
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     } else {
       await expect(page.locator('.site-header')).toBeVisible();
@@ -240,7 +240,7 @@ for (const route of [`index.html?month=${month}`, 'games.html', steamRoute, 'str
     else if (route.startsWith('games')) await expect(page.locator('#gamesGrid .game-card')).toHaveCount(36);
     else if (route.startsWith('stream-planning')) await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
     else if (route.startsWith('index')) await expect(page.locator('#resultCount')).not.toContainText('正在');
-    else await expect(page.locator('#scheduleTimeline')).toBeVisible();
+    else await expect(page.locator('#jobChips .job-chip').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }

@@ -12,13 +12,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap" />
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/scheduler-Bxcgq94-.js"></script>
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/scheduler-DdytiW_W.js"></script>
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/modulepreload-polyfill-x2j8sQu_.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-KSDf_x2b.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/storage-BGARuaQH.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-BSk2hL-j.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-gotwpdko.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-oTuMO7h7.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/scheduler-qKtpps0r.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/scheduler-DsK-CkfC.css">
 </head>
   <body data-page="scheduler">
     <a class="skip-link" href="#mainContent">跳到排程觀測</a>
@@ -33,7 +33,6 @@
         <div>
           <p class="eyebrow">SCHEDULE WATCH</p>
           <h1 id="pageTitle">排程觀測<span class="heading-orbit" aria-hidden="true">↗</span></h1>
-          <p class="heading-note">從今天的執行節奏，看到下一款準備處理的遊戲。</p>
         </div>
         <div class="page-actions">
           <p class="clock-label">目前 <time id="currentTime">—</time></p>
@@ -41,97 +40,104 @@
         </div>
       </section>
 
-      <div class="source-strip">
-        <p class="source-freshness" id="sourceFreshness">正在核對資料更新時間…</p>
-        <p class="status-message" id="statusMessage" role="status" aria-live="polite">正在讀取排程與佇列…</p>
-      </div>
       <div class="error-message" id="errorMessage" role="alert" hidden></div>
       <noscript><div class="error-message">請啟用 JavaScript，以讀取排程紀錄與待查佇列。</div></noscript>
-      <div class="review-notice" id="reviewNotice" role="status" hidden>
-        <p id="reviewNoticeText"></p>
-        <div class="review-notice-actions"><a href="#reviewTitle">看重算結果 <span aria-hidden="true">↓</span></a><button type="button" id="reviewNoticeDismiss">知道了</button></div>
-      </div>
 
-      <section class="queue-overview" aria-labelledby="statusHeadline">
-        <div class="overview-current">
-          <p class="section-kicker"><span class="status-dot" aria-hidden="true"></span>佇列目前狀況</p>
-          <h2 id="statusHeadline">正在讀取處理進度</h2>
-          <p class="status-detail" id="statusDetail">執行結果與等待原因會在這裡顯示。</p>
-          <div class="current-progress" id="currentProgress"></div>
-        </div>
-        <div class="overview-counts">
-          <div class="count-total"><span id="totalLabel">全部未完成</span><strong id="totalRemaining">—</strong><span class="count-unit">款</span><small class="count-total-note" id="totalSmall" hidden></small></div>
-          <div class="count-breakdown">
-            <div class="count-item is-twitch"><span class="count-label"><span aria-hidden="true">↗</span>Twitch 優先</span><strong id="twitchCount">—</strong><small>優先進入處理順序</small></div>
-            <div class="count-item is-ordinary"><span class="count-label"><span aria-hidden="true">·</span>一般 Steam</span><strong id="ordinaryCount">—</strong><small>依正式佇列排列</small></div>
-            <div class="count-item is-paused"><span class="count-label"><span aria-hidden="true">Ⅱ</span>暫停處理</span><strong id="pausedCount">—</strong><small>需要解決資料問題</small></div>
-            <div class="count-item is-cold" id="coldItem" hidden><span class="count-label"><span aria-hidden="true">…</span>冷門排隊</span><strong id="coldCount">—</strong><small id="coldNote"></small></div>
+      <section class="status-bar" id="statusBar" aria-labelledby="statusSummary">
+        <div class="status-bar-head">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div>
+            <h2 id="statusSummary">正在讀取排程狀態</h2>
+            <p class="status-line" id="statusLine" role="status" aria-live="polite">正在讀取排程與佇列…</p>
           </div>
         </div>
-        <p class="overview-note" id="queueOverviewNote">數量以最新公開狀態為準。</p>
+        <p class="status-small" id="statusSmall">—</p>
+        <ul class="status-issues" id="statusIssues" hidden></ul>
       </section>
 
-      <section class="panel schedule-panel" aria-labelledby="scheduleTitle">
-        <div class="section-heading">
-          <div><p class="section-kicker">01 / 今天的節奏</p><h2 id="scheduleTitle">一天，沿著排程往前走</h2></div>
-          <span class="date-pill" id="scheduleDate">—</span>
-        </div>
-        <p class="section-description">每一條軌道是一項工作。Follower 回查盤點完成後，會顯示今天需回查的遊戲筆數，再由官方 Followers 分批處理。每日候選更新與 Steam 成長追蹤每 6 小時檢查；當日完整成功後，後續時段直接略過。遊戲簡介另於每 6 小時回查官方中文；尚無中文時顯示英文原文。最下方的維護工作是整體健康檢查、網站部署（各工作的資料更新在每小時 :30 一起上線）、Twitch 歷史封存、資料庫清理與四個儲存庫的憑證到期檢查。</p>
-        <div class="schedule-legend" aria-label="時間軸圖例">
-          <span><i class="legend-dot is-success" aria-hidden="true"></i>已完成</span>
-          <span><i class="legend-dot is-interrupted" aria-hidden="true"></i>中斷 / 受阻</span>
-          <span><i class="legend-dot is-running" aria-hidden="true"></i>執行中</span>
-          <span><i class="legend-dot is-waiting" aria-hidden="true"></i>預定時間</span>
-          <span><i class="legend-dot is-skipped" aria-hidden="true"></i>今日成功後略過</span>
-          <span><i class="legend-dot is-unknown" aria-hidden="true"></i>紀錄待確認</span>
-          <span><i class="legend-line" aria-hidden="true"></i>現在</span>
-        </div>
-        <div class="schedule-scroller" tabindex="0" aria-label="今天的排程時間軸，可左右捲動">
-          <div class="schedule-timeline" id="scheduleTimeline"><p class="loading-state">正在整理今天的執行軌道…</p></div>
-        </div>
-        <p class="schedule-caption" id="scheduleCaption">時間軸將依台灣時間顯示；預定時間不代表已成功執行。</p>
-      </section>
-
-      <div class="detail-grid">
-        <section class="panel next-panel" aria-labelledby="nextTitle">
-          <div class="section-heading"><div><p class="section-kicker">02 / 接下來處理</p><h2 id="nextTitle">輪到哪些遊戲？</h2></div><span class="priority-label">Twitch 優先</span></div>
-          <p class="section-description" id="nextQueueNote">正在依正式佇列排列下一批遊戲…</p>
-          <div class="next-queue" id="nextQueue"><p class="loading-state">正在讀取待查順序…</p></div>
-          <a class="subtle-link" href="#allQueueTitle">查看完整佇列 <span aria-hidden="true">↓</span></a>
+      <div class="home-grid">
+        <section class="panel followers-card" aria-labelledby="followersTitle">
+          <div class="card-head"><h2 id="followersTitle">Steam Followers 佇列</h2><span class="next-run" id="nextRun">下一輪 —</span></div>
+          <p class="followers-total"><strong id="totalRemaining">—</strong><span>款待查</span></p>
+          <p class="followers-split" id="followersSplit"></p>
+          <div class="followers-progress">
+            <p class="progress-label" id="todayAttempts">今天已查 — / —</p>
+            <div class="progress-track" aria-hidden="true"><span id="todayBar"></span></div>
+          </div>
+          <p class="followers-result" id="todayResult">成功 — 次 · 被擋（429）— 次</p>
+          <p class="followers-next" id="nextGame">下一款 —</p>
+          <a class="subtle-link" href="#queue" data-open="queue">看完整清單 <span aria-hidden="true">↓</span></a>
         </section>
-        <section class="panel events-panel" aria-labelledby="eventsTitle">
-          <div class="section-heading"><div><p class="section-kicker">03 / 執行歷程</p><h2 id="eventsTitle">發生了什麼？</h2></div><span class="history-symbol" aria-hidden="true">↶</span></div>
-          <p class="section-description" id="eventTimelineNote">沿時間查看查詢、中斷與後續等待。</p>
-          <ol class="event-timeline" id="eventTimeline" tabindex="0" aria-label="今日實際執行紀錄，可上下捲動"><li class="loading-state">正在讀取實際紀錄…</li></ol>
+        <section class="panel jobs-card" aria-labelledby="jobsTitle">
+          <h2 id="jobsTitle">今天的工作</h2>
+          <div class="job-groups" id="jobChips"><p class="loading-state">正在整理今天的工作…</p></div>
+          <div class="job-detail" id="jobDetail" hidden></div>
         </section>
       </div>
 
-      <section class="panel paused-panel" aria-labelledby="pausedTitle">
-        <div class="section-heading"><div><p class="section-kicker">04 / 需要處理的問題</p><h2 id="pausedTitle"><span class="pause-symbol" aria-hidden="true">Ⅱ</span>暫停的遊戲</h2></div></div>
-        <p class="section-description" id="pausedQueueNote">正在核對群組 ID 與 XML 問題…</p>
-        <div class="paused-queue" id="pausedQueue"><p class="loading-state">正在讀取暫停原因…</p></div>
+      <section class="panel details-card" aria-labelledby="detailsTitle">
+        <h2 class="details-title" id="detailsTitle">細節</h2>
+        <details class="detail-row" id="timeline">
+          <summary><span class="detail-name">今天時間軸</span><span class="detail-summary" id="timelineSummary">—</span><span class="detail-toggle" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <div class="detail-tools"><span class="date-pill" id="scheduleDate">—</span>
+              <details class="how-to"><summary>怎麼看這張圖</summary>
+                <p class="section-description">每一條軌道是一項工作。Follower 回查盤點完成後，會顯示今天需回查的遊戲筆數，再由官方 Followers 分批處理。每日候選更新與 Steam 成長追蹤每 6 小時檢查；當日完整成功後，後續時段直接略過。遊戲簡介另於每 6 小時回查官方中文；尚無中文時顯示英文原文。最下方的維護工作是整體健康檢查、網站部署（各工作的資料更新在每小時 :30 一起上線）、Twitch 歷史封存、資料庫清理與四個儲存庫的憑證到期檢查。</p>
+                <div class="schedule-legend" aria-label="時間軸圖例">
+                  <span><i class="legend-dot is-success" aria-hidden="true"></i>已完成</span>
+                  <span><i class="legend-dot is-interrupted" aria-hidden="true"></i>中斷 / 受阻</span>
+                  <span><i class="legend-dot is-running" aria-hidden="true"></i>執行中</span>
+                  <span><i class="legend-dot is-waiting" aria-hidden="true"></i>預定時間</span>
+                  <span><i class="legend-dot is-skipped" aria-hidden="true"></i>今日成功後略過</span>
+                  <span><i class="legend-dot is-unknown" aria-hidden="true"></i>紀錄待確認</span>
+                  <span><i class="legend-line" aria-hidden="true"></i>現在</span>
+                </div>
+                <p class="section-description" id="scheduleHowTo"></p>
+              </details>
+            </div>
+            <div class="schedule-scroller" tabindex="0" aria-label="今天的排程時間軸，可左右捲動">
+              <div class="schedule-timeline" id="scheduleTimeline"><p class="loading-state">正在整理今天的執行軌道…</p></div>
+            </div>
+            <p class="schedule-caption" id="scheduleCaption" role="status">點時間軸上的圓點，看那一輪的實際時間。</p>
+          </div>
+        </details>
+        <details class="detail-row" id="events">
+          <summary><span class="detail-name">執行紀錄</span><span class="detail-summary" id="eventsSummary">—</span><span class="detail-toggle" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <p class="section-description" id="eventTimelineNote">沿時間查看查詢、中斷與後續等待。</p>
+            <ol class="event-timeline" id="eventTimeline" tabindex="0" aria-label="今日實際執行紀錄，可上下捲動"><li class="loading-state">正在讀取實際紀錄…</li></ol>
+          </div>
+        </details>
+        <details class="detail-row" id="queue">
+          <summary><span class="detail-name">待查清單</span><span class="detail-summary" id="queueSummary">—</span><span class="detail-toggle" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <div class="queue-controls">
+              <label class="queue-search" for="queueSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg><span class="sr-only">搜尋遊戲名稱或 Steam App ID</span><input id="queueSearch" type="search" placeholder="搜尋遊戲名稱或 App ID" autocomplete="off" /></label>
+              <label class="queue-filter" for="queueFilter"><span class="sr-only">依佇列類別篩選</span><select id="queueFilter"><option value="all">全部待查</option><option value="first">優先待查</option><option value="cold">冷門排隊</option><option value="twitch">Twitch 優先</option><option value="ordinary">一般 Steam</option><option value="paused">暫停處理</option></select></label>
+              <span class="queue-count" id="queueCount" aria-live="polite">—</span>
+            </div>
+            <div class="queue-table-wrap"><table class="queue-table">
+              <thead><tr><th scope="col">#</th><th scope="col">遊戲</th><th scope="col">上市</th><th scope="col">類別</th><th scope="col">狀態</th></tr></thead>
+              <tbody id="pendingQueue"><tr><td colspan="5" class="loading-state">正在讀取完整佇列…</td></tr></tbody>
+            </table></div>
+            <button class="more-button" id="queueMore" type="button" hidden>再顯示 20 款</button>
+          </div>
+        </details>
+        <details class="detail-row" id="review">
+          <summary><span class="detail-name">每月重算</span><span class="detail-summary" id="reviewSummary">—</span><span class="detail-toggle" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <p class="review-note"><span class="date-pill" id="reviewDate">—</span> <span id="reviewNote">正在讀取每月重算…</span></p>
+            <ul class="review-checks" id="reviewChecks"><li class="loading-state">正在讀取每月重算…</li></ul>
+          </div>
+        </details>
+        <details class="detail-row" id="sources">
+          <summary><span class="detail-name">資料來源</span><span class="detail-summary" id="sourcesSummary">—</span><span class="detail-toggle" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <p class="source-freshness" id="sourceFreshness">正在核對資料更新時間…</p>
+            <div class="sources-details" id="sourcesDetails"><p>此頁讀取已公開的排程與佇列紀錄；更新時間會分別標示。等待、預定時間與實際成功執行會分開顯示。</p></div>
+          </div>
+        </details>
       </section>
-
-      <section class="panel review-panel" aria-labelledby="reviewTitle">
-        <div class="section-heading"><div><p class="section-kicker">05 / 每月重算</p><h2 id="reviewTitle">Twitch 新作的判斷規則還準嗎？</h2></div><span class="date-pill" id="reviewDate">—</span></div>
-        <p class="section-description">每月第一次整理動態時，用最新資料重跑開台建議、退燒、同期比較與上市後預估的回測，跟 11-25 驗證時的結果並排。網站不會自己改門檻；標「要注意」的規則，要用回測腳本重看一次再決定要不要改。</p>
-        <p class="review-note" id="reviewNote">正在讀取每月重算…</p>
-        <ul class="review-checks" id="reviewChecks"><li class="loading-state">正在讀取每月重算…</li></ul>
-      </section>
-
-      <section class="panel all-queue-panel" aria-labelledby="allQueueTitle">
-        <div class="section-heading"><div><p class="section-kicker">06 / 完整待查清單</p><h2 id="allQueueTitle">每一款，都有自己的位置</h2></div><span class="queue-count" id="queueCount" aria-live="polite">—</span></div>
-        <div class="queue-controls">
-          <label class="queue-search" for="queueSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg><span class="sr-only">搜尋遊戲名稱或 Steam App ID</span><input id="queueSearch" type="search" placeholder="搜尋遊戲名稱或 App ID" autocomplete="off" /></label>
-          <label class="queue-filter" for="queueFilter"><span class="sr-only">依佇列類別篩選</span><select id="queueFilter"><option value="all">全部待查</option><option value="twitch">Twitch 優先</option><option value="ordinary">一般 Steam</option><option value="paused">暫停處理</option><option value="first">優先待查</option><option value="cold">冷門排隊</option></select></label>
-        </div>
-        <div class="pending-queue" id="pendingQueue"><p class="loading-state">正在讀取完整佇列…</p></div>
-      </section>
-
-      <details class="sources-disclosure">
-        <summary>資料來源與狀態判讀 <span aria-hidden="true">＋</span></summary>
-        <div class="sources-details" id="sourcesDetails"><p>此頁讀取已公開的排程與佇列紀錄；更新時間會分別標示。等待、預定時間與實際成功執行會分開顯示。</p></div>
-      </details>
     </main>
     <footer class="scheduler-footer"><span>GAME TREND RADAR</span><p>時間以 Asia/Taipei 顯示。</p></footer>
   </body>
