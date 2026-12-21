@@ -71,6 +71,12 @@ class CloudflareSiteTests(unittest.TestCase):
         self.assertNotIn(".html\n  X-Robots-Tag", headers)
         self.assertNotIn("/game-trend-radar/assets/*\n  X-Robots-Tag", headers)
 
+    def test_the_search_console_file_answers_under_the_base_and_at_the_root(self):
+        name = "google37b4d852b223fac0.html"
+        self.assertEqual((ROOT / name).read_text(encoding="utf-8").strip(), f"google-site-verification: {name}")
+        self.assertIn(f"/{name} /game-trend-radar/{name} 200", (ROOT / "cloudflare" / "_redirects").read_text(encoding="utf-8"))
+        self.assertNotIn(name, (ROOT / "cloudflare" / "_headers").read_text(encoding="utf-8"))
+
     def test_the_site_address_comes_from_one_config(self):
         config = json.loads((ROOT / "config" / "site.json").read_text(encoding="utf-8"))
         # Host move step 2 (2026-12-21): the Worker is the site; github.io keeps redirect pages.
@@ -110,7 +116,7 @@ class RedirectShellTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         tmp = Path(temporary.name)
         (tmp / "_site").mkdir()
-        for name in pages:
+        for name in [*pages, "google0123.html"]:
             (tmp / "_site" / name).write_text("<html>", encoding="utf-8")
         names = shell.build(tmp / "_site", tmp / "out", "https://radar.gametrend.workers.dev/game-trend-radar/")
         return tmp / "out", names
