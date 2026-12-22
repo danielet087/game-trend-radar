@@ -1,4 +1,5 @@
 import { node } from '../catalog/dom';
+import { arrive } from '../../shared/arrive.js';
 import { artShape } from '../../shared/artwork.js';
 import { releaseEventGames } from '../catalog/selectors';
 import type { CatalogAPI, CatalogGame } from '../catalog/types';
@@ -163,7 +164,10 @@ export function createReleaseStrip(root: HTMLElement, context: {
       today = day0;
       days = releaseDays(games, today, D);
       root.hidden = !days.length;
+      const first = scroller.getAttribute('aria-busy') === 'true';
+      scroller.removeAttribute('aria-busy');
       scroller.replaceChildren(...days.map(day));
+      if (first) arrive(...scroller.children);
       for (const button of weeks) button.disabled = !weekTarget(Number(button.dataset.week));
       scrollToDate(openingDay(days, today), false);
       syncWeeks();

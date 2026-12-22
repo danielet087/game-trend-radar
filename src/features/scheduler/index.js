@@ -18,11 +18,13 @@ const on = (target, event, handler) => target.addEventListener(event, handler, {
 const state = createSchedulerState();
 const { snapshotLoad, readReceipt, readRuns } = createSchedulerLoader(state);
 const { render, renderQueue, toggleJob } = createSchedulerRenderer(state, $);
+let drawn;
+const firstDraw = new Promise(resolve => { drawn = resolve; });
 async function refresh() {
   if (state.busy || state.disposed) return; state.busy = true; $("refreshButton").disabled = true; $("errorMessage").hidden = true;
   try { await snapshotLoad(); } catch { if (state.disposed) return; $("errorMessage").hidden = false; $("errorMessage").textContent = state.queue ? "佇列更新失敗，目前保留上次快照。" : "佇列暫時無法讀取；待查數量保留未知，稍後可再更新。"; }
   if (state.disposed) return;
-  render();
+  render(); drawn();
   const results = await Promise.allSettled([readReceipt("growth.json"), readReceipt("content_refresh_status.json"), readReceipt("twitch_collection_status.json"), readReceipt("nintendo_refresh_status.json"), readReceipt("rule_review.json"), ...[...new Set(JOBS.map(j => j.repo))].map(readRuns)]);
   if (state.disposed) return;
   for (const [i, key] of ["growth", "content", "twitch", "igdb"].entries()) if (results[i].status === "fulfilled" && results[i].value) state[key] = results[i].value;
@@ -64,7 +66,7 @@ on(window, "hashchange", fromHash);
 on($("scheduleTimeline"), "click", e => { const button = e.target.closest("[data-slot-note]"); if (button) $("scheduleCaption").textContent = button.dataset.slotNote; });
 const interval = setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 on(document, "visibilitychange", () => { if (!document.hidden) refresh(); });
-const controller = { state, refresh, destroy() {
+const controller = { state, refresh, firstDraw, destroy() {
   if (state.disposed) return;
   state.disposed = true; events.abort(); clearInterval(interval); controllers.delete(anchor); activeControllers.delete(controller);
 } };

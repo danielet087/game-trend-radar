@@ -186,8 +186,9 @@ async function display(events, animated = false, payloadOverrides = {}) {
     performance: { getEntriesByType: () => [] }, URL, setTimeout: callback => { timeouts.push(callback); return timeouts.length; },
     clearTimeout() {}, queueMicrotask, console });
   // The shipped ticker module runs against the same minimal DOM.
-  const source = readFileSync(join(__dirname, '..', 'src/shared/interactions/activity.js'), 'utf8')
-    .replace('export function createActivity', 'function createActivity');
+  const source = ['arrive.js', 'remembered.js', 'interactions/activity.js']
+    .map(file => readFileSync(join(__dirname, '..', 'src/shared', file), 'utf8')).join('\n')
+    .replace(/^import .*$/gm, '').replace(/^export /gm, '');
   vm.runInContext(source, context);
   vm.runInContext(`createActivity({ insights: window.RadarInsights, storage: window.RadarStorage, motion: window.RadarMotion,
     helpers: { make(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className;

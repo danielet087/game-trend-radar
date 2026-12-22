@@ -19,6 +19,7 @@
     <link rel="preconnect" href="https://images.igdb.com" />
     <link rel="dns-prefetch" href="https://cdn.akamai.steamstatic.com" />
     <script type="module" src="./entries/home.ts"></script>
+    <noscript><style>#earlyPlay, #homeHero, #homeReleases { display: none }</style></noscript>
 </head>
   <body data-page="home">
     <a class="skip-link" href="#mainContent">跳到主要內容</a>
@@ -26,20 +27,25 @@
     <main class="page-shell" id="mainContent">
       <section class="activity-ticker" id="activityTicker" aria-label="新收錄與發售日期更新">
         <span class="activity-label"><span aria-hidden="true">✳</span> 雷達動態</span>
-        <div class="activity-viewport" id="activityViewport"><div class="activity-track" id="activityTrack"><span class="activity-empty">正在整理最新動態…</span></div></div>
+        <div class="activity-viewport" id="activityViewport"><div class="activity-track" id="activityTrack"><span class="load-bar"></span></div></div>
         <button class="activity-pause" id="activityPause" type="button" aria-label="暫停雷達動態" aria-pressed="false">Ⅱ</button>
         <button class="activity-more" id="activityMore" type="button" aria-haspopup="dialog"><span class="activity-more-text">全部動態</span> ↗</button>
       </section>
       <dialog class="activity-dialog" id="activityDialog" aria-labelledby="activityDialogTitle"><div class="activity-dialog-head"><div><p class="eyebrow">RADAR UPDATES</p><h2 id="activityDialogTitle">最近的雷達動態</h2></div><button id="activityClose" type="button" aria-label="關閉更新動態">×</button></div><p class="activity-dialog-note">近 14 天的新收錄與公開發售日期更新；日期修正不一定代表遊戲延期。</p><ol id="activityList" class="activity-list"></ol></dialog>
 
-      <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" hidden></section>
-      <section class="home-hero" id="homeHero" aria-roledescription="carousel" aria-label="焦點新作" hidden></section>
+      <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" aria-busy="true">
+        <h2 class="flip-ticker-label" id="earlyPlayTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5v11l7.5-5.5zM12.5 6.5v11l7.5-5.5z" /></svg><span>提前玩</span></h2>
+        <div class="flip-ticker-viewport"><div class="flip-ticker-track"><span class="load-bar"></span></div></div>
+        <button class="flip-ticker-pause" type="button" disabled aria-label="暫停提前玩">Ⅱ</button>
+        <button class="flip-ticker-more" type="button" disabled><span class="flip-ticker-more-text">全部 — 款</span><span> ↗</span></button>
+      </section>
+      <section class="home-hero" id="homeHero" aria-roledescription="carousel" aria-label="焦點新作" aria-busy="true"><div class="home-hero-stage"></div><div class="home-hero-tabs"><span class="home-hero-tab"></span><span class="home-hero-tab"></span><span class="home-hero-tab"></span><span class="home-hero-tab"></span><span class="home-hero-tab"></span></div></section>
       <section class="home-releases" id="homeReleases" aria-labelledby="releasesTitle">
         <div class="section-title">
           <h2 id="releasesTitle">近期新作</h2>
           <span class="section-title-en" lang="en" aria-hidden="true">RELEASES</span>
         </div>
-        <div class="releases-scroller" tabindex="0" role="region" aria-label="近期新作，可左右捲動"></div>
+        <div class="releases-scroller" tabindex="0" role="region" aria-label="近期新作，可左右捲動" aria-busy="true"><div class="releases-loading" aria-hidden="true"></div></div>
         <div class="releases-nav">
           <button class="releases-step" type="button" data-step="-1" aria-label="往前看"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
           <div class="releases-weeks" role="group" aria-label="跳到">
@@ -79,7 +85,7 @@
               <button class="icon-button" id="prevMonth" aria-label="上個月">
                 ←
               </button>
-              <h3 id="monthLabel"></h3>
+              <h3 id="monthLabel">&nbsp;</h3>
               <button class="icon-button" id="nextMonth" aria-label="下個月">
                 →</button
               ><button class="quiet-button" id="todayButton" hidden>本月</button>

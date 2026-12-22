@@ -7,6 +7,8 @@
 // Entries are factories, item(clone) → element: the copy flipping in is
 // hidden from assistive technology and the keyboard until it settles.
 
+import { arrive } from './arrive.js';
+
 const FLIP_MS = 4500;
 const ICON = 'M4 6.5v11l7.5-5.5zM12.5 6.5v11l7.5-5.5z';
 
@@ -53,6 +55,14 @@ export function createFlipTicker(root, { label, shortLabel = '', title, lead = n
   const more = make('button', 'flip-ticker-more');
   more.type = 'button';
   more.setAttribute('aria-haspopup', 'dialog');
+  // A root the page shows from the start holds its line until the first render().
+  if (!root.hidden) {
+    track.append(make('span', 'load-bar is-now'));
+    pause.textContent = 'Ⅱ';
+    more.append(make('span', 'flip-ticker-more-text', `全部 — ${unit}`), make('span', '', ' ↗'));
+    pause.disabled = more.disabled = true;
+    root.setAttribute('aria-busy', 'true');
+  }
   const dialog = make('dialog', 'flip-ticker-dialog');
   dialog.setAttribute('aria-labelledby', `${id}DialogTitle`);
   const head = make('div', 'flip-ticker-dialog-head'), dialogTitle = make('h2', '', title), close = make('button', 'flip-ticker-close', '×');
@@ -73,6 +83,8 @@ export function createFlipTicker(root, { label, shortLabel = '', title, lead = n
   let entries = [];
   /** @type {string | null} */
   let key = null;
+  /** @type {string[] | null} */
+  let ids = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null;
   /** @type {Animation | null} */
@@ -135,19 +147,30 @@ export function createFlipTicker(root, { label, shortLabel = '', title, lead = n
   return {
     /**
      * Shows `items` (factories); the same `itemsKey` as last time keeps the
-     * ticker where it is. `listNodes` replaces the list of the entries.
+     * ticker where it is. `listNodes` replaces the list of the entries. With
+     * `itemIds`, new entries go on from the one on screen when they still have it.
      * @param {Array<(clone: boolean) => HTMLElement>} items
      * @param {string | null} [itemsKey]
      * @param {Node[] | null} [listNodes]
+     * @param {string[] | null} [itemIds]
      */
-    render(items, itemsKey = null, listNodes = null) {
+    render(items, itemsKey = null, listNodes = null, itemIds = null) {
       if (itemsKey !== null && itemsKey === key && entries.length) return;
       key = itemsKey;
       cancelFlip();
+      const first = !entries.length, shown = ids?.[current];
       entries = items;
-      current = 0;
+      current = Math.max(0, shown && itemIds ? itemIds.indexOf(shown) : 0);
+      ids = itemIds;
       root.hidden = !entries.length;
-      track.replaceChildren(...(entries.length ? [entries[0](false)] : []));
+      root.removeAttribute('aria-busy');
+      more.disabled = false;
+      const line = entries.length ? entries[current](false) : null;
+      // The same line stays as it is, with its focus.
+      if (!line || !track.firstElementChild?.isEqualNode?.(line)) {
+        track.replaceChildren(...(line ? [line] : []));
+        if (first && line) arrive(line);
+      }
       more.replaceChildren(make('span', 'flip-ticker-more-text', `全部 ${entries.length} ${unit}`), make('span', '', ' ↗'));
       more.setAttribute('aria-label', `看全部 ${entries.length} ${unit}${label}`);
       if (leadLine && lead) leadLine.textContent = lead(entries.length);

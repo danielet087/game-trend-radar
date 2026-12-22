@@ -9,7 +9,7 @@ import { createDateNavigation } from '../calendar/date-navigation';
 import { createTagExplorer } from '../tags/tag-explorer';
 import { createCatalogFavorites } from '../favorites/catalog-favorites';
 import { createCardFactory } from './GameCard';
-import { REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
+import { REMINDER_MEMORY, REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
 import { demoEvents, isDemoEvent } from './demo';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
 import { selectCatalog } from './selectors';
@@ -56,7 +56,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   // launch ahead to play early.
   const storeDocument = shallowRef<unknown>(null);
   const reminderRoot = REMINDER_TITLES[mode] ? document.getElementById('earlyPlay') : null;
-  const reminder = reminderRoot ? createEarlyPlayReminder(reminderRoot, { D, title: REMINDER_TITLES[mode]! }) : null;
+  const reminder = reminderRoot ? createEarlyPlayReminder(reminderRoot, { D, title: REMINDER_TITLES[mode]!, memory: mode === 'home' ? REMINDER_MEMORY : '' }) : null;
   const cards = createCardFactory({ domain: D, discovery: R, mode, today, model: () => state.model, tags: () => filters.state.tags,
     isSaved: (game, entity) => collection.isSaved({ appid: game.appid, savedAliases: entity?.identity.savedAliases || game.savedAliases }),
     subscribeSaved: listener => collection.subscribeSaved(listener),
@@ -191,9 +191,10 @@ export function initCatalogPage(context: CatalogContext = {}) {
   function loadStoreFacts() {
     if (mode === 'released' || !storage.loadStoreFacts) return null;
     return Promise.resolve(storage.loadStoreFacts()).then(value => {
-      if (disposed || !value) return;
+      if (disposed) return;
+      if (!value) { reminder?.unavailable(); return; }
       storeDocument.value = value; renderReminder();
-    }).catch(() => { /* The chips, the reminder and the early days are optional. */ });
+    }).catch(() => { reminder?.unavailable(); /* The chips, the reminder and the early days are optional. */ });
   }
   function renderEmpty(filtered: boolean) {
     let title = '這裡還有位置，留給下一款好遊戲', text = '目前沒有符合日期與關注人數條件的遊戲，資料會持續更新。';
@@ -333,6 +334,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
         if (mode === 'home') {
           home?.unavailable();
         }
+        reminder?.unavailable();
       } else {
         collection.registerSavedGames([...state.viewModel.games, ...state.viewModel.recent, ...(state.viewModel.demoListed || [])]);
         status.render(); renderHome(); renderReminder();
@@ -347,6 +349,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     } catch (error) {
       if (disposed) return;
       console.error('Unable to render game data', error); state.model = null; state.viewModel = null;
+      home?.unavailable(); reminder?.unavailable();
       $('updateText').textContent = '資料格式暫時無法讀取'; $('notice').textContent = '遊戲資料格式暫時無法讀取，請稍後再試。'; $('notice').hidden = false;
     } finally { state.loading = false; running = false; if (!disposed) render(); }
   }

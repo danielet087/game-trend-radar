@@ -1,4 +1,5 @@
 import { node } from '../catalog/dom';
+import { arrive } from '../../shared/arrive.js';
 import { steamMedia } from '../detail/media.js';
 import type { CatalogAPI, CatalogGame } from '../catalog/types';
 import { daysBetween, dotDate, longDate } from './dates';
@@ -114,7 +115,8 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     if (index === 0) image.fetchPriority = 'high'; else image.loading = 'lazy';
     if (item.hero2x) image.srcset = `${item.hero} 1920w, ${item.hero2x} 3840w`;
     image.sizes = '100vw';
-    image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+    // The art's place stays, so a slide without it is as tall as the others.
+    image.addEventListener('error', () => image.replaceWith(node('span', 'home-hero-art')), { once: true });
     image.src = item.hero;
     const copy = node('div', 'home-hero-copy');
     const when = node('p', 'home-hero-when');
@@ -165,6 +167,8 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
   function render(items: HeroSlide[]) {
     slides = items;
     unsubscribe();
+    const first = root.getAttribute('aria-busy') === 'true';
+    root.removeAttribute('aria-busy');
     if (!slides.length) { root.hidden = true; root.replaceChildren(); clearInterval(timer); return; }
     const stage = node('div', 'home-hero-stage');
     const controls = node('div', 'home-hero-controls');
@@ -191,6 +195,7 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     saveState();
     unsubscribe = favorites.subscribeSaved(saveState);
     schedule();
+    if (first) arrive(stage, tabs);
   }
 
   root.addEventListener('pointerenter', () => { hovering = true; }, listen);
