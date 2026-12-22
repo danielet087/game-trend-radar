@@ -120,27 +120,6 @@ export function launchInstant(reference, releaseTimeUtc) {
 // hours are known; a full release after Early Access never moves.
 export const START_RULES = Object.freeze({ share: 0.25, floor: 300, gap: 12, density: 0.5, days: 14 });
 
-// A start moved by less than this (streams that go live just before the
-// unlock) keeps its computed days but is not called out on the pages.
-export const START_NOTE_HOURS = 3;
-
-/** Hours between the start and the launch when that is worth saying, else null. */
-export function startLead(launchAt, startAt) {
-  const hours = Math.round((launchAt - startAt) / HOUR);
-  return hours >= START_NOTE_HOURS ? hours : null;
-}
-
-/** "5 天" from two days on, otherwise "5 小時". */
-export function leadText(hours) {
-  return hours >= 48 ? `${Math.round(hours / 24)} 天` : `${hours} 小時`;
-}
-
-/** "10/01 23:00" in Taiwan time. */
-export function taipeiHour(at) {
-  const text = new Date(at + 8 * HOUR).toISOString();
-  return `${text.slice(5, 7)}/${text.slice(8, 10)} ${text.slice(11, 16)}`;
-}
-
 function observedViewers(row, now) {
   if (row?.status !== 'observed' || Date.parse(row.generated_at) > now) return null;
   return count(row.viewer_count);
@@ -222,7 +201,7 @@ export const heatStart = anchor => anchor && anchor.kind !== 'full_release' && N
 // the past launches closest in size (the median of those same first hours) are
 // used: the closer half, at least 40. Small launches can lose every viewer by
 // days 7-9 while big ones never did, so a big launch must not inherit a small
-// one's drop to zero. The ratios and sizes come from twitch-launch-curves.json,
+// one's drop to zero. The ratios and sizes come from the launch curves,
 // refitted every day from the launches whose days 7-9 had ended; the builder
 // (scripts/build_twitch_launch_curves.py) picks them the same way, both checked
 // against tests/fixtures/launch-forecast-cases.json. The model's `later` part

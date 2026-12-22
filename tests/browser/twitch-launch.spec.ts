@@ -116,7 +116,7 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
         backtest: { 48: { launches: 25, median_miss: 3.14, within_range: 0.7, thresholds: {} } } } },
   } }));
   const curveReads: string[] = [];
-  page.on('request', request => { if (request.url().includes('twitch-launch-curves')) curveReads.push(request.url()); });
+  page.on('request', request => { if (/twitch-launch-curves|twitch_curves/.test(request.url())) curveReads.push(request.url()); });
   await publishPlans(page);
   await page.goto('stream-planning.html');
   await expect(page.locator('.tw-plan-card[data-game="2"]')).toHaveAttribute('data-group', 'hot');

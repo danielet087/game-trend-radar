@@ -1,4 +1,4 @@
-import { count } from './metrics.js';
+import { count, HOUR } from './metrics.js';
 import { dateStart } from './series.js';
 import { formatCount as fmt } from './number-format.js';
 
@@ -102,4 +102,25 @@ export function steamAppOf(record) {
   if (reference) return String(reference);
   const source = (record?.admission_sources || []).find(value => typeof value === 'string' && value.startsWith('steam:'));
   return source ? source.slice(6) : null;
+}
+
+// A start moved by less than this (streams that go live just before the
+// unlock) keeps its computed days but is not called out on the pages.
+export const START_NOTE_HOURS = 3;
+
+/** Hours between the start and the launch when that is worth saying, else null. */
+export function startLead(launchAt, startAt) {
+  const hours = Math.round((launchAt - startAt) / HOUR);
+  return hours >= START_NOTE_HOURS ? hours : null;
+}
+
+/** "5 天" from two days on, otherwise "5 小時". */
+export function leadText(hours) {
+  return hours >= 48 ? `${Math.round(hours / 24)} 天` : `${hours} 小時`;
+}
+
+/** "10/01 23:00" in Taiwan time. */
+export function taipeiHour(at) {
+  const text = new Date(at + 8 * HOUR).toISOString();
+  return `${text.slice(5, 7)}/${text.slice(8, 10)} ${text.slice(11, 16)}`;
 }

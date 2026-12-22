@@ -1,33 +1,33 @@
 import { RadarStorage } from '../../data/storage.ts';
-import { CHINESE_DAILY_HEAT_HITS, cooldownThreshold } from './cooldown-model.js';
 import { regionNames, regionOf } from './audience-region.js';
 import { fmt, node } from './presentation.js';
 import { dateStart } from './series.js';
 import { quantile } from './statistics-model.js';
 import { HOUR, timestamp } from './metrics.js';
-import { currentLaunch } from './launches.js';
-import { leadText, startLead, taipeiHour } from './launch-model.js';
+import { currentLaunch, leadText, startLead, taipeiHour } from './launches.js';
 
+// The file the deploy writes (scripts/build_twitch_curves.mjs): the viewers a
+// day and whether the day was hot. What counts as hot is not said here.
+export const CURVES_SCHEMA = 3;
+export const CURVES_PATH = './data/twitch_curves.json';
 const DAYS = 7;
 const DAY = 24 * HOUR;
 const MIN_PEERS = 5;
 const NS = 'http://www.w3.org/2000/svg';
 export const LAUNCH_KINDS = Object.freeze({ release:'Steam 商店上市', early_access:'Steam 搶先體驗', full_release:'Steam 正式上市（結束搶先體驗）' });
 const measured = value => Number.isFinite(value) && value >= 0;
-const threshold = cooldownThreshold('global');
 const validDaily = values => Array.isArray(values) && values.length === DAYS && values.every(value => value === null || measured(value));
-const validChinese = value => value === undefined || value && validDaily(value.daily) &&
-  Array.isArray(value.heat) && value.heat.length === DAYS && value.heat.every(on => on === null || typeof on === 'boolean') &&
+const validHeat = values => Array.isArray(values) && values.length === DAYS && values.every(on => on === null || typeof on === 'boolean');
+const validChinese = value => value === undefined || value && validDaily(value.daily) && validHeat(value.heat) &&
   Array.isArray(value.measurement_sources) && value.measurement_sources.length === DAYS &&
   value.measurement_sources.every(source => [null, 'global_census', 'helix_language_filter', 'mixed'].includes(source));
 const validLaunch = launch => Object.hasOwn(LAUNCH_KINDS, launch?.kind) && Number.isFinite(dateStart(launch.date)) &&
   Boolean(timestamp(launch.launch_at)) && Boolean(timestamp(launch.start_at)) && ['launch', 'pre_launch'].includes(launch.start_basis) &&
-  Date.parse(launch.start_at) <= Date.parse(launch.launch_at) && validDaily(launch.daily) && validChinese(launch.audience_regions?.zh);
+  Date.parse(launch.start_at) <= Date.parse(launch.launch_at) && validDaily(launch.daily) && validHeat(launch.heat) && validChinese(launch.audience_regions?.zh);
 
-// schema 2 (scripts/build_twitch_launch_curves.py): every launch of a game,
-// its days counted every 24 hours from its start, and the forecast's ratios.
+// Every launch of a game, its days counted every 24 hours from its start.
 export function validCurves(data) {
-  return data?.schema_version === 2 && Boolean(timestamp(data.generated_at)) && data.genres && typeof data.genres === 'object' &&
+  return data?.schema_version === CURVES_SCHEMA && Boolean(timestamp(data.generated_at)) && data.genres && typeof data.genres === 'object' &&
     data.games && typeof data.games === 'object' && !Array.isArray(data.games) &&
     Object.values(data.games).every(game => Array.isArray(game?.genres) && game.genres.every(genre => typeof data.genres[genre] === 'string') &&
       Array.isArray(game.launches) && game.launches.length > 0 && game.launches.every(validLaunch));
@@ -67,10 +67,7 @@ function launchHeat(days) {
   return { hot, observed, longest, firstHot, firstDrop, returnDay };
 }
 
-function scopedCurve(launch, region) {
-  if (region === 'zh') return launch.audience_regions?.zh;
-  return { daily: launch.daily, heat: launch.daily.map(value => measured(value) ? value >= threshold : null) };
-}
+const scopedCurve = (launch, region) => region === 'zh' ? launch.audience_regions?.zh : launch;
 
 /**
  * This launch's first week against same-genre launches of the same group that
@@ -140,9 +137,6 @@ function viewerChart(game, typical, region) {
     svg.append(svgNode('line', { x1:x(0), x2:x(DAYS - 1), y1:y(tick), y2:y(tick), class:'tw-launch-grid' }),
       svgNode('text', { x:51, y:y(tick) + 4, 'text-anchor':'end' }, fmt(tick)));
   }
-  if (region === 'global' && maximum >= threshold) {
-    svg.append(svgNode('line', { x1:x(0), x2:x(DAYS - 1), y1:y(threshold), y2:y(threshold), class:'tw-chart-threshold' }));
-  }
   for (let i = 0; i < DAYS; i++) svg.append(svgNode('text', { x:x(i), y:165, 'text-anchor':'middle' }, `第 ${i + 1} 天`));
   for (const [values, kind] of [[typical, 'peer'], [game, 'game']]) {
     if (!values) continue;
@@ -164,7 +158,7 @@ function viewerChart(game, typical, region) {
   return svg;
 }
 
-function heatSummary({ closedDays, heat, peerHeat, peers, region }) {
+function heatSummary({ closedDays, heat, peerHeat, peers }) {
   const summary = node('div', 'tw-launch-heat');
   const heading = node('h3', 'tw-region-caption', '首週熱度');
   summary.append(heading);
@@ -173,23 +167,22 @@ function heatSummary({ closedDays, heat, peerHeat, peers, region }) {
     return summary;
   }
   const metrics = node('dl', 'tw-launch-heat-metrics');
-  for (const [label, value] of [['達標天數', heat.hot], ['最長連續達標', heat.longest]]) {
+  for (const [label, value] of [['有熱度的天數', heat.hot], ['最長連續幾天', heat.longest]]) {
     const item = node('div');
     item.append(node('dt', '', label), node('dd', '', heat.observed ? `${value} 天` : '—'));
     metrics.append(item);
   }
-  const rule = region === 'zh' ? `${cooldownThreshold(region)} 人至少 ${CHINESE_DAILY_HEAT_HITS} 個時段` : `${fmt(threshold)} 人門檻`;
-  const coverage = node('p', 'tw-trial-coverage', `前 ${closedDays} 天有 ${heat.observed} 天可判定 · ${rule}`);
+  const coverage = node('p', 'tw-trial-coverage', `前 ${closedDays} 天有 ${heat.observed} 天看得出有沒有熱度`);
   const events = [
-    heat.firstHot > 1 && `第 ${heat.firstHot} 天觀測到達標`,
-    heat.firstDrop && `第 ${heat.firstDrop} 天跌破門檻`,
-    heat.returnDay && `第 ${heat.returnDay} 天再次達標`,
+    heat.firstHot > 1 && `第 ${heat.firstHot} 天開始有熱度`,
+    heat.firstDrop && `第 ${heat.firstDrop} 天熱度變低`,
+    heat.returnDay && `第 ${heat.returnDay} 天又有熱度`,
   ].filter(Boolean);
   summary.append(metrics, coverage);
   if (events.length) summary.append(node('p', 'tw-launch-heat-signal', events.join(' · ')));
   if (peerHeat) {
-    const duration = peerHeat.longest === null ? '' : ` · 達標作品的最長連續中位數 ${fmt(peerHeat.longest)} 天`;
-    summary.append(node('p', 'tw-trial-coverage', `同類 ${peerHeat.hot}／${peers} 款在前 ${closedDays} 天曾達標${duration}`));
+    const duration = peerHeat.longest === null ? '' : ` · 它們最長連續的中位數 ${fmt(peerHeat.longest)} 天`;
+    summary.append(node('p', 'tw-trial-coverage', `同類 ${peerHeat.hot}／${peers} 款在前 ${closedDays} 天有過熱度${duration}`));
   }
   return summary;
 }
@@ -228,7 +221,7 @@ export function createLaunchCurves({ $, params, onChange, region: regionOfPage =
     legend.append(node('span', 'tw-launch-key tw-launch-key-game', '這款遊戲'));
     if (typicalDay) legend.append(node('span', 'tw-launch-key tw-launch-key-peer', `同類中位數 · ${fmt(peers)} 款`));
     results.append(heatSummary(comparison), legend, viewerChart(launch.daily, typicalDay, region), compactTable(comparison));
-    if (!typicalDay) results.append(node('p', 'tw-trial-coverage', `同類有 ${fmt(peers)} 款首週資料齊全。至少需要 ${MIN_PEERS} 款才顯示比較線。`));
+    if (!typicalDay) results.append(node('p', 'tw-trial-coverage', `同類有 ${fmt(peers)} 款首週資料齊全，還不夠多，先不畫比較線。`));
     if (gameRemaining !== null || remainingOnDay7 !== null) {
       const format = value => value === null ? '—' : `${fmt(value)}%`;
       results.append(node('p', 'tw-trial-coverage', `第 7 天相對第 1 天的觀眾比例 · 這款 ${format(gameRemaining)}${typicalDay ? ` · 同類中位數 ${format(remainingOnDay7)}` : ''}`));
@@ -255,7 +248,7 @@ export function createLaunchCurves({ $, params, onChange, region: regionOfPage =
       const reference = selectedGame.release_reference;
       if (!reference?.steam_appid || reference.precision !== 'day') return;
       if (refresh) pending = null;
-      pending ||= RadarStorage.readJSON('./data/twitch-launch-curves.json', validCurves, { force:refresh, allowStale:false });
+      pending ||= RadarStorage.readJSON(CURVES_PATH, validCurves, { force:refresh, allowStale:false });
       const data = await pending;
       if (request !== token) return;
       if (!data) { pending = null; game = null; return; }

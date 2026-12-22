@@ -7,6 +7,7 @@ usage: python scripts/site_data.py SITE_DIR --mode auto --data-commit SHA
 The storage source danielet087/game-trend-radar@main holds every data document
 the site serves, except the Twitch views (scripts/site_twitch_views.py adds them).
 It also holds a few that only the jobs read (INTERNAL); the site never gets those.
+--deploy-dir DIR puts the ones a later deploy step reads (DEPLOY_ONLY) in DIR.
 
 auto     read data/publication/data_home.json from the database: "site":
          "database" selects overlay, anything else (or no flag) verify. The
@@ -56,8 +57,11 @@ VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twi
 INTERNAL = frozenset({
     "data/excluded_appids.json", "data/excluded_date_appids.json", "data/insights-state.json",
     "data/media_refresh_status.json", "data/rule_review.json", "data/steam_reference_status.json", "data/steam_sync_last_run.json",
-    "data/twitch_steam_discovery.json", "data/youtube_live.json",
+    "data/twitch-launch-curves.json", "data/twitch_steam_discovery.json", "data/youtube_live.json",
 })
+# Internal files whose results the deploy publishes (--deploy-dir): the launch
+# curves with the forecast's samples and backtest.
+DEPLOY_ONLY = frozenset({"data/twitch-launch-curves.json"})
 # An overlay without these is not the site's data and must not replace it.
 REQUIRED = ("data/catalog.json", "data/twitch_collection_status.json")
 BUILD_RECORD = live_site_data.BUILD_RECORD
@@ -82,9 +86,14 @@ def site_documents(site: Path) -> dict[str, bytes]:
     return files
 
 
-def database_documents(known: dict[str, bytes], revision: str | None = None):
+def database_documents(known: dict[str, bytes], revision: str | None = None, deploy_dir: Path | None = None):
+    """The site's documents; DEPLOY_ONLY ones go to deploy_dir, never to the site."""
     from radar_core.storage import primary
     head, files = primary.read_files(REPOSITORY, branch=BRANCH, revision=revision, known_files=known)
+    if deploy_dir is not None:
+        deploy_dir.mkdir(parents=True, exist_ok=True)
+        for path in DEPLOY_ONLY & files.keys():
+            (deploy_dir / Path(path).name).write_bytes(files[path])
     return head, {path: raw for path, raw in files.items() if managed(path)}
 
 
@@ -159,14 +168,14 @@ def restore_live(site: Path, mode: str, code: str) -> tuple[int, dict]:
     return 0, {**report, "mode": mode, "code": code}
 
 
-def overlay(site: Path, revision: str | None = None) -> tuple[int, dict]:
+def overlay(site: Path, revision: str | None = None, deploy_dir: Path | None = None) -> tuple[int, dict]:
     if revision is not None and not re.fullmatch(r"[0-9a-f]{64}", revision):
         return 1, {"mode": "overlay", "status": "error", "code": "INVALID_REVISION"}
     if live_site_data.drill() and revision is None:
         return restore_live(site, "overlay", "DRILL_LIVE_DATA")
     site_files = site_documents(site)
     try:
-        head, database_files = database_documents(site_files, revision=revision)
+        head, database_files = database_documents(site_files, revision=revision, deploy_dir=deploy_dir)
     except Exception as error:
         if revision is not None:
             return 1, {"mode": "overlay", "status": "error", "code": _code(error)}
@@ -201,7 +210,8 @@ def selected_mode() -> tuple[str, dict]:
     return ("overlay" if home["site"] == "database" else "verify"), flag
 
 
-def run(site: Path, mode: str, data_commit: str | None = None, revision: str | None = None) -> tuple[int, dict]:
+def run(site: Path, mode: str, data_commit: str | None = None, revision: str | None = None,
+        deploy_dir: Path | None = None) -> tuple[int, dict]:
     if mode == "auto":
         if live_site_data.drill():
             return restore_live(site, "auto", "DRILL_LIVE_DATA")
@@ -212,10 +222,10 @@ def run(site: Path, mode: str, data_commit: str | None = None, revision: str | N
                 return 1, {"mode": "auto", "status": "error", "code": "INVALID_DATA_HOME"}
             # Without the flag the site's home is unknown; the live data is right either way.
             return restore_live(site, "auto", _code(error))
-        status, report = run(site, mode, data_commit)
+        status, report = run(site, mode, data_commit, deploy_dir=deploy_dir)
         return status, {**report, "selected_by": flag}
     if mode == "overlay":
-        return overlay(site, revision)
+        return overlay(site, revision, deploy_dir)
     return verify(site, data_commit)
 
 
@@ -225,9 +235,10 @@ def main(argv=None) -> int:
     parser.add_argument("--mode", choices=("auto", "verify", "overlay"), required=True)
     parser.add_argument("--data-commit", default="")
     parser.add_argument("--revision", default="")
+    parser.add_argument("--deploy-dir", type=Path, help="folder outside SITE_DIR for the DEPLOY_ONLY documents")
     args = parser.parse_args(argv)
     status, report = run(args.site.resolve(), args.mode, args.data_commit.strip() or None,
-                         args.revision.strip() or None)
+                         args.revision.strip() or None, args.deploy_dir)
     text = json.dumps(report, ensure_ascii=False, indent=2)
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

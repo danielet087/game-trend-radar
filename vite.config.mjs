@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { basename, resolve } from 'node:path';
+import { ruleModules } from './scripts/rule-modules.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const pages = ['index', 'games', 'upcoming', 'released', 'saved', 'date', 'explore', 'game', 'growth', 'analysis', 'twitch', 'stream-planning', 'twitch-game', 'scheduler', 'discover'];
@@ -42,6 +43,14 @@ export default defineConfig({
   base: '/game-trend-radar/',
   plugins: [
     vue(),
+    {
+      // The rules stay in the deploy; a page that would bring one to the browser stops the build.
+      name: 'no-rules-in-pages',
+      generateBundle(_options, bundle) {
+        const found = Object.values(bundle).flatMap(file => file.type === 'chunk' ? ruleModules(file.moduleIds) : []);
+        if (found.length) this.error(`A page loads judging rules: ${[...new Set(found)].join(', ')} (scripts/rule-modules.mjs)`);
+      }
+    },
     { name: 'seo-tags', transformIndexHtml: { order: 'pre', handler: seoTags } },
     {
       name: 'public-data-snapshot',

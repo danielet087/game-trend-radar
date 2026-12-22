@@ -251,11 +251,13 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const curves = page.locator('#launchCurves');
   await expect(curves).toContainText('同類中位數 · 5 款');
   await expect(curves.locator('.tw-launch-heat-metrics dd')).toHaveText(['3 天', '2 天']);
-  await expect(curves).toContainText('第 3 天跌破門檻 · 第 4 天再次達標');
-  await expect(curves).toContainText('同類 5／5 款在前 6 天曾達標');
+  await expect(curves).toContainText('第 3 天熱度變低 · 第 4 天又有熱度');
+  await expect(curves).toContainText('同類 5／5 款在前 6 天有過熱度');
   await expect(page.locator('#launchCurveStatus')).toHaveText('2026-11-05 · Steam 商店上市 · 全球 Twitch');
   await expect(curves.getByRole('img', {name:'上市後首週每日全球觀眾中位數'})).toBeVisible();
-  await expect(curves.locator('svg .tw-chart-threshold')).toHaveCSS('stroke', 'rgb(183, 122, 67)');
+  // No line and no number of what counts as hot (the owner, 2026-12-22).
+  await expect(curves.locator('svg .tw-chart-threshold')).toHaveCount(0);
+  await expect(curves).not.toContainText('門檻');
   await expect(curves.getByRole('row', {name:/這款遊戲/})).toContainText('700 人');
   await expect(curves.getByRole('row', {name:/這款遊戲/})).toContainText('—');
   await page.locator('#moreHistory > summary').click();
@@ -265,7 +267,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await page.locator('#pageRegion [data-region="zh"]').click();
   await expect(curves.getByRole('img', {name:'上市後首週每日中文區觀眾中位數'})).toBeVisible();
   await expect(curves.locator('.tw-launch-heat-metrics dd')).toHaveText(['2 天', '2 天']);
-  await expect(curves).toContainText('前 6 天有 4 天可判定 · 100 人至少 4 個時段');
+  await expect(curves).toContainText('前 6 天有 4 天看得出有沒有熱度');
   await expect(page.locator('#cooldownRule')).toContainText('一晚一晚看');
   await expect(page.locator('#cooldownStatus')).toHaveText('今日有熱度');
   const trend = page.locator('#remainingTrend .tw-remaining-trend');
@@ -280,7 +282,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#remainingTrend .tw-remaining-trend')).toHaveCount(0);
   await page.locator('#pageRegion [data-region="zh"]').click();
   await page.locator('#launchCurveGenre').selectOption('Strategy');
-  await expect(curves).toContainText('至少需要 5 款');
+  await expect(curves).toContainText('還不夠多，先不畫比較線');
   await expect(page.locator('#moreCurves > summary strong')).toHaveText('同類策略新作的上市曲線');
   await page.setViewportSize({ width:320, height:844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

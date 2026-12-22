@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { publicCurves } from '../scripts/build_twitch_curves.mjs';
+import { RULE_MODULES, ruleFields, ruleModules } from '../scripts/rule-modules.mjs';
 import { buildVerdict, buildVerdicts, sharedFacts } from '../scripts/build_twitch_verdicts.mjs';
 import { directoryReader } from '../scripts/build_twitch_plan.mjs';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
@@ -110,26 +112,51 @@ test('the page reads the same labels, four things and cooldown out of the file a
 test('no file carries a rule\'s setting', () => {
   const { dir } = site();
   try {
-    const read = directoryReader(dir), shared = sharedFacts(read, NOW), names = new Set();
-    const collect = value => { if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) { if (!Array.isArray(value)) names.add(key); collect(item); } };
-    for (const id of ['1', '2']) collect(buildVerdict(read, shared, id));
-    for (const name of ['settings', 'threshold', 'minimumHits', 'hits', 'thresholdHits', 'minPeak', 'share', 'samples', 'backtest', 'thresholds', 'typical'])
-      assert.equal(names.has(name), false, name);
+    const read = directoryReader(dir), shared = sharedFacts(read, NOW);
+    for (const id of ['1', '2']) assert.deepEqual(ruleFields(buildVerdict(read, shared, id)), []);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the game page loads no module that judges, but for the launch curves\'', () => {
+test('the game page loads no module that judges', () => {
   const root = resolve(import.meta.dirname, '../src/features/twitch'), seen = new Set();
   const follow = file => {
     if (seen.has(file)) return;
     seen.add(file);
-    // 同類新作的上市曲線 still says its own rules; it moves next.
-    if (file === join(root, 'launch-curves.js')) return;
     for (const [, name] of readFileSync(file, 'utf8').matchAll(/(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']/g)) if (/\.(?:js|mjs|ts)$/.test(name)) follow(resolve(dirname(file), name));
   };
   follow(join(root, 'detail.js'));
-  for (const name of ['game-verdict', 'cooldown', 'verdict-file']) assert.ok(seen.has(join(root, `${name}.js`)), name);
-  const judging = ['launch-model', 'launch-advice', 'cooldown-model', 'stream-heat-model', 'trend-verdict', 'channel-fit', 'plan-list', 'plan-game', 'plan-analysis',
-    'plan-prerelease', 'plan-tags', 'game-result'];
-  assert.deepEqual(judging.filter(name => seen.has(join(root, `${name}.js`))), []);
+  for (const name of ['game-verdict', 'cooldown', 'verdict-file', 'launch-curves']) assert.ok(seen.has(join(root, `${name}.js`)), name);
+  assert.deepEqual(ruleModules(seen), []);
+});
+
+test('the public launch curves keep the viewers a day and which days were hot, not the forecast\'s samples', () => {
+  const launch = { kind: 'release', date: '2026-11-01', launch_at: '2026-10-31T16:00:00Z', start_at: '2026-10-31T16:00:00Z', start_basis: 'launch',
+    daily: [9000, 10, null, null, null, null, null] };
+  const source = { schema_version: 2, generated_at: iso(NOW), genres: { Action: '動作' }, games: { 1: { genres: ['Action'], launches: [launch] } },
+    forecast: { samples: { 24: [[9000, 0.5]] }, checkpoints: { 24: [0.5] }, backtest: { 24: { thresholds: { 1000: {} } } } } };
+  const value = publicCurves(source);
+  assert.deepEqual(value.games[1].launches, [{ ...launch, heat: [true, false, null, null, null, null, null] }]);
+  assert.deepEqual(ruleFields(source), ['backtest', 'checkpoints', 'forecast', 'samples', 'thresholds']);
+  assert.deepEqual(ruleFields(value), []);
+  assert.throws(() => publicCurves({ ...source, schema_version: 1 }));
+  assert.throws(() => publicCurves({ ...source, games: { 1: { genres: ['Action'], launches: [{ ...launch, daily: [1] }] } } }));
+});
+
+test('without the database\'s launch curves every game keeps the file it had', async () => {
+  const { dir, out } = site();
+  try {
+    await buildVerdicts(dir, NOW);
+    const before = readFileSync(join(out, '1.json.gz'));
+    await assert.rejects(buildVerdicts(dir, NOW + HOUR, join(dir, 'missing.json')));
+    assert.deepEqual(readFileSync(join(out, '1.json.gz')), before);
+    const curves = join(dir, 'curves.json');
+    writeFileSync(curves, JSON.stringify({ schema_version: 2, forecast: null }));
+    assert.equal((await buildVerdicts(dir, NOW, curves)).built, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the build\'s guard names every rule module, and nothing else in the folder', () => {
+  const root = resolve(import.meta.dirname, '../src/features/twitch');
+  for (const name of RULE_MODULES) assert.ok(existsSync(join(root, `${name}.js`)), name);
+  assert.deepEqual(ruleModules([join(root, 'launch-model.js'), `${join(root, 'plan-list.js')}?x`, join(root, 'verdict-file.js'), '/x/launch-model.js']), ['launch-model', 'plan-list']);
 });

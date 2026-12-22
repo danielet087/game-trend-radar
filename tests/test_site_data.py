@@ -279,6 +279,16 @@ class SiteDataTests(unittest.TestCase):
         self.assertEqual((status, report["status"]), (0, "restored"))
         self.assertFalse((root / "data/insights-state.json").exists())
 
+    def test_the_deploy_gets_its_internal_files_beside_the_site(self):
+        name = "twitch-launch-curves.json"
+        self.write({"data/" + name: b'{"forecast": {}}', "data/insights-state.json": b"{}"}, "curves")
+        root, beside = site(self.tmp / "site", self.projected), self.tmp / "deploy-only"
+        (status, report), _ = self.quiet(root, "overlay", None, None, beside)
+        self.assertEqual((status, report["status"]), (0, "overlaid"))
+        self.assertEqual({path.name: path.read_bytes() for path in beside.iterdir()}, {name: b'{"forecast": {}}'})
+        self.assertFalse((root / "data" / name).exists())
+        self.assertLessEqual(site_data.DEPLOY_ONLY, site_data.INTERNAL)
+
     def test_no_page_or_check_asks_the_site_for_an_internal_file(self):
         code = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src").rglob("*")
                        if path.suffix in {".js", ".ts", ".vue", ".html"})
