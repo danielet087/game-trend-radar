@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { publishPlans, published } from './support/plans';
 
 // 開台選題's decision aids on 2026-11-30 13:30 (Taiwan): 我的台 and each
-// card's place, the marks since yesterday's list, 快上市 with Steam Advance
+// card's place, the marks since yesterday's list, 提前試玩 with Steam Advance
 // Access, the Chinese tags and the list the hourly deploy publishes. Hourly
 // records run from 11-20.
 const HOUR = 3600000;
@@ -37,7 +37,7 @@ const games: Record<string, { name: string, appid: number, release: string, from
       audience_regions: { zh: at === taipei('2026-11-30T03:00:00') ? zhRow(26, 5) : zhRow(0, 0) } };
   } },
   // Followed before its 12/10 release, not streamed yet; its deluxe edition plays from 12/07.
-  '11': { name: '高級版先玩', appid: 88011, release: '2026-12-10', from: taipei('2026-11-25T02:00:00'),
+  '11': { name: '豪華版遊戲', appid: 88011, release: '2026-12-10', from: taipei('2026-11-25T02:00:00'),
     row: () => ({ viewer_count: 0, streamer_count: 0, audience_regions: { zh: zhRow(0, 0) } }) },
 };
 const upcoming = { '10': '2026-12-03T10:00:00Z', '11': '2026-12-10T01:00:00Z' } as Record<string, string>;
@@ -86,7 +86,7 @@ function planningFiles(): Record<string, unknown> {
     'store_facts.json': { schema_version: 1, checked_at: generated, currency: 'TWD', country: 'TW',
       games: {
         '88010': { checked_at: generated, advance_access: { starts_at: '2026-11-30T16:00:00Z', editions: ['上市前大作 豪華版'] } },
-        '88011': { checked_at: generated, advance_access: { starts_at: '2026-12-07T01:00:00Z', editions: ['高級版先玩 數位豪華版 with Pre-purchase Bonus'] } },
+        '88011': { checked_at: generated, advance_access: { starts_at: '2026-12-07T01:00:00Z', editions: ['豪華版遊戲 數位豪華版 with Pre-purchase Bonus'] } },
       } },
     'twitch_history_close/2026-11-29.json': {
       schema_version: 1, date: '2026-11-29', timezone: 'Asia/Taipei', hours: { '2026-11-29T15:00:00Z': { generated_at: closing, min_viewers: 7000,
@@ -313,32 +313,36 @@ test('a card that left the groups worth streaming says so, first in its group', 
   expect(errors).toEqual([]);
 });
 
-test('快上市 lists the games streamed before their release with one conclusion each, after the groups worth streaming', async ({ page }) => {
+test('提前試玩 lists the games streamed before their release with one conclusion each, after the groups worth streaming', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
   const group = page.locator('.tw-plan-group[data-group="pre"]');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'watch', 'pre', 'none']);
-  await expect(group.locator('.tw-plan-group-head h2')).toHaveText('快上市');
-  await expect(group.locator('.tw-plan-group-rule')).toHaveText('還沒上市，已經有人在播');
-  await expect(page.locator('#verdictFilters [data-group]')).toHaveText([/^全部/, /^值得開/, /^值得試播/, /^黑馬候選/, /^先觀察/, /^快上市/, /^換時段/, /^太擠/, /^已退燒/, /^先不用排/]);
+  await expect(group.locator('.tw-plan-group-head h2')).toHaveText('提前試玩');
+  await expect(group.locator('.tw-plan-group-rule')).toHaveText('還沒正式上市，已經有人在播');
+  await expect(page.locator('#verdictFilters [data-group]')).toHaveText([/^全部/, /^值得開/, /^值得試播/, /^黑馬候選/, /^先觀察/, /^換時段/, /^提前試玩/, /^太擠/, /^已退燒/, /^先不用排/]);
   // Labels no game has now are left out, and a family without any with them.
-  await expect(page.locator('#verdictFilters [data-group]:visible')).toHaveText(['全部5', '值得開1', '值得試播1', '先觀察1', '快上市1']);
-  await expect(page.locator('#verdictFilters .tw-plan-family:visible')).toHaveCount(2);
+  await expect(page.locator('#verdictFilters [data-group]:visible')).toHaveText(['全部5', '值得開1', '值得試播1', '先觀察1', '提前試玩1']);
+  await expect(page.locator('#verdictFilters .tw-plan-family:visible')).toHaveCount(3);
   const card = group.locator('.tw-plan-card');
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute('data-game', '10');
   await expect(card).toHaveAttribute('data-call', 'plan');
   await expect(card.locator('h3')).toHaveText('上市前大作');
   // 10,589 viewers on 259 channels: plan the launch day; no heat verdict beside it.
-  await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText(['值得試播']);
+  await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText(['首日值得排']);
   await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
   await card.locator('.tw-plan-title-row .tw-verdict-chip').hover();
   await expect(card.locator('.tw-plan-title-row .tw-chip-tip')).toBeVisible();
   await expect(card.locator('.tw-plan-title-row .tw-chip-tip')).toHaveText(/^上市前就很多台在播：/);
-  await expect(card.locator('.tw-plan-meta')).toHaveText('12/03 上市・還有 3 天・11/30 起有人播');
-  await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
+  // No store lists a demo: the mark says so, and the one date is the edition's opening.
+  await expect(card.locator('.tw-plan-door')).toHaveText('查不到公開試玩');
+  await expect(card.locator('.door-mark')).toHaveAttribute('data-kind', 'closed');
+  await expect(card.locator('.tw-plan-meta')).toHaveText('豪華版 12/01 00:00 起可以播・比上市早 2 天');
+  await expect(card.locator('.tw-plan-meta')).toHaveAttribute('title', 'Steam：買豪華版');
+  await expect(card.locator('.tw-plan-early')).toHaveCount(0);
   await expect(card.locator('.tw-plan-now')).toHaveCount(0);
   await expect(card.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
   await expect(card.locator('.tw-plan-region[data-region="global"]')).toContainText('全球很多台在播最近 3 天最高1.1 萬人那小時 259 台在播');
@@ -348,21 +352,21 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(page.locator('.tw-plan-card[data-game="11"]')).toHaveCount(0);
   const early = page.locator('#planEarlyPlay');
   await expect(group.locator('.tw-plan-group-head + #planEarlyPlay + .tw-plan-card')).toHaveCount(1);
-  await expect(early.locator('.flip-ticker-label-long')).toHaveText('想搶先開播');
+  await expect(early.locator('.flip-ticker-label-long')).toHaveText('提前玩');
   await expect(early.locator('.flip-ticker-label-short')).toBeHidden();
   // One date a line: the opening time and how early (whichever runs now; it flips on real time here).
   await expect(early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])')).toHaveAttribute('aria-label',
-    /^(上市前大作：買豪華版，12\/01（二）00:00 起可以播，比正式上市早 2 天|高級版先玩：買數位豪華版，12\/07（一）09:00 起可以播，比正式上市早 3 天・還沒人播)$/);
+    /^(上市前大作：買豪華版，12\/01（二）00:00 起可以播，比正式上市早 2 天|豪華版遊戲：買數位豪華版，12\/07（一）09:00 起可以播，比正式上市早 3 天・還沒人播)$/);
   await early.locator('.flip-ticker-more').click();
-  await expect(early.locator('.flip-ticker-dialog-head h2')).toHaveText('想搶先開播：買高級版提前玩，或播免費 Demo');
+  await expect(early.locator('.flip-ticker-dialog-head h2')).toHaveText('提前玩：買豪華版提前玩，或播免費 Demo');
   await expect(early.locator('.flip-ticker-lead')).toHaveText('2 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算');
   expect(await early.locator('dialog .early-row').evaluateAll(rows => rows.map(row => [row.querySelector('.early-row-name')?.textContent,
     row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
     row.querySelector('.early-line')?.textContent]))).toEqual([
     ['上市前大作', '要買 豪華版', '明天開放', '提前玩 12/01（二）00:00早 2 天正式上市 12/03（四）'],
-    ['高級版先玩', '要買 數位豪華版', '7 天後開放|還沒人播', '提前玩 12/07（一）09:00早 3 天正式上市 12/10（四）']]);
+    ['豪華版遊戲', '要買 數位豪華版', '7 天後開放|還沒人播', '提前玩 12/07（一）09:00早 3 天正式上市 12/10（四）']]);
   await expect(early.locator('.flip-ticker-note')).toHaveText('時間都是台灣時間。');
-  await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
+  await early.getByRole('button', { name: '關閉提前玩清單' }).click();
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
   await page.locator('#verdictFilters [data-group="pre"]').click();
   await expect(page).toHaveURL(/group=pre/);
@@ -370,7 +374,7 @@ test('快上市 lists the games streamed before their release with one conclusio
   expect(errors).toEqual([]);
 });
 
-test('a 快上市 card, and its game page, say the streams may be of a Steam demo out before the launch', async ({ page }) => {
+test('a 提前試玩 card, and its game page, say a Steam demo out before the launch can be streamed', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   // The owner, 2026-12-04: 有可能是玩DEMO. 上市前大作's demo went up on 11/25 09:00.
   const files = planningFiles();
@@ -380,9 +384,12 @@ test('a 快上市 card, and its game page, say the streams may be of a Steam dem
     await mockPlanning(page, { plan, files });
     await page.goto('stream-planning.html');
     const card = page.locator('.tw-plan-group[data-group="pre"] .tw-plan-card[data-game="10"]');
-    await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
-    await expect(card.locator('.tw-plan-demo')).toHaveText('可能是在玩 Demo（11/25 上架）');
-    await expect(page.locator('.tw-plan-demo')).toHaveCount(1);
+    await expect(card.locator('.tw-plan-door')).toHaveText('Demo 可以播Steam');
+    await expect(card.locator('.door-mark')).toHaveAttribute('title', 'Steam 免費 Demo 11/25 上架');
+    await expect(card.locator('.tw-plan-meta')).toHaveText('豪華版 12/01 00:00 起可以播・比上市早 2 天');
+    // Many channels and a demo: worth a try today.
+    await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText('值得試播');
+    await expect(page.locator('.tw-plan-door')).toHaveCount(1);
     // The ticker runs the demo after both editions (the owner: 跑馬燈 多資訊通知有demo版可以玩).
     const early = page.locator('#planEarlyPlay');
     await expect(early.locator('.flip-ticker-more')).toHaveText('全部 3 款 ↗');
@@ -393,14 +400,44 @@ test('a 快上市 card, and its game page, say the streams may be of a Steam dem
     await expect(demo.locator('.early-row-buy')).toHaveText('免費 Demo');
     await expect(demo.locator('.early-pill')).toHaveText(['現在就能播']);
     await expect(demo.locator('.early-line')).toHaveText('Demo 11/25（三）上架正式上市 12/03（四）');
-    await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
+    await early.getByRole('button', { name: '關閉提前玩清單' }).click();
   }
   await page.locator('.tw-plan-card[data-game="10"]').getByRole('link', { name: '詳細分析（上市前大作）', exact: true }).click();
-  await expect(page.locator('#gameMeta')).toContainText('・可能是在玩 Demo（11/25 上架）');
+  await expect(page.locator('#gameMeta')).toHaveText(/^Demo 可以播 Steam・12\/03 正式上市/);
   expect(errors).toEqual([]);
 });
 
-test('once its early play opens, a game leaves 快上市 and is judged from the opening, on the list and the game page', async ({ page }) => {
+test('a demo on PS5 alone reads the same on the card, the game page and 詳細分析', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const files = planningFiles(), url = 'https://store.playstation.com/zh-hant-tw/product/JP0106-PPSA25406_00-DEMO000000000001';
+  const steam = (files['store_facts.json'] as { games: Record<string, Record<string, unknown>> }).games;
+  delete steam['88010'].advance_access;
+  files['nintendo_upcoming.json'] = { schema_version: 1, games: [{ id: 'igdb:88010', igdb_id: 88010, websites: [{ url: 'https://store.steampowered.com/app/88010' }], releases: [],
+    platform_demos: { PS5: { released_at: '2026-11-26T01:00:00Z', url, checked_at: '2026-11-30T01:00:00Z' } } }] };
+  // The game page needs a whole catalog row, so one of the frozen catalog stands for the game there.
+  (files['twitch_series/index.json'] as { games: Record<string, Record<string, unknown>> }).games['10'].steam_appids = ['2638890'];
+  await mockPlanning(page, { files });
+  await page.goto('stream-planning.html?group=pre');
+  const card = page.locator('.tw-plan-card[data-game="10"]');
+  await expect(card.locator('.tw-plan-door')).toHaveText('Demo 可以播PS5');
+  await expect(card.locator('.tw-plan-meta')).toHaveText('12/03 正式上市・還有 3 天');
+  await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText('值得試播');
+  const answered = page.waitForResponse(/twitch_verdicts\/10\.json\.gz/).then(response => response.body());
+  await page.goto('twitch-game.html?game=10');
+  const result = await answered;
+  await expect(page.locator('#gameMeta')).toHaveText(/^Demo 可以播 PS5・12\/03 正式上市/);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.unroute('**/data/catalog.json');
+  // The same result, without the one-game console list only the deploy can use.
+  await page.unroute('**/data/nintendo_upcoming.json');
+  await page.route('**/data/twitch_verdicts/10.json.gz', route => route.fulfill({ body: result, contentType: 'application/gzip' }));
+  await page.goto('game.html?appid=2638890');
+  await expect(page.locator('#gameVerdictBody .game-verdict-door')).toHaveText('Demo 可以播PS5・還沒正式上市');
+  await expect(page.locator('#gameVerdictBody .game-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  expect(errors).toEqual([]);
+});
+
+test('once its early play opens, a game leaves 提前試玩 and is judged from the opening, on the list and the game page', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   // 上市前大作's deluxe edition opened at 02:00 today, its busiest hour (the owner, 2026-12-02 23:39: 提前開玩的第一天
   // 第一個小時就會有數據，這時候也要開始給使用者建議). Worked out on the page, then from the published list.
@@ -415,12 +452,12 @@ test('once its early play opens, a game leaves 快上市 and is judged from the 
     await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('.tw-plan-group')).toHaveCount(5);
     expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'watch', 'pre', 'none']);
-    // Nothing is left in 快上市 but the ticker.
+    // Nothing is left in 提前試玩 but the ticker.
     await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-card')).toHaveCount(0);
     await expect(page.locator('.tw-plan-group[data-group="pre"] #planEarlyPlay')).toBeVisible();
-    await expect(card.locator('.tw-plan-meta')).toHaveText('提前玩中・12/03 上市');
-    await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版 已經可以播（11/30 02:00 起）');
-    // Twelve hours of a median 1,000 viewers on 50 channels: the launch-day call, by 提前玩 hours; it came from 快上市.
+    await expect(card.locator('.tw-plan-meta')).toHaveText('提前玩中・12/03 正式上市');
+    await expect(card.locator('.tw-plan-early')).toHaveText('豪華版提前玩：買豪華版 已經可以播（11/30 02:00 起）');
+    // Twelve hours of a median 1,000 viewers on 50 channels: the launch-day call, by 提前玩 hours; it came from 提前試玩.
     await expect(card.locator('.tw-plan-mark')).toHaveText('今天新進');
     await expect(card.locator('.tw-plan-region .tw-verdict-chip')).toHaveText(['值得試播', '先觀察']);
     await expect(card.locator('.tw-plan-region[data-region="global"] .tw-plan-why')).toHaveText('剛開放提前玩，先試一場');
@@ -430,12 +467,12 @@ test('once its early play opens, a game leaves 快上市 and is judged from the 
     await early.locator('.flip-ticker-more').click();
     expect(await early.locator('dialog .early-row').evaluateAll(rows => rows.map(row => [row.querySelector('.early-row-name')?.textContent,
       [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|')]))).toEqual([
-      ['上市前大作', '現在就能播'], ['高級版先玩', '7 天後開放|還沒人播']]);
-    await early.getByRole('button', { name: '關閉想搶先開播清單' }).click();
+      ['上市前大作', '現在就能播'], ['豪華版遊戲', '7 天後開放|還沒人播']]);
+    await early.getByRole('button', { name: '關閉提前玩清單' }).click();
   }
   // The game page says the same.
   await page.locator('.tw-plan-card[data-game="10"]').getByRole('link', { name: '詳細分析（上市前大作）', exact: true }).click();
-  await expect(page.locator('#gameMeta')).toHaveText(/^Steam 12\/03 上市・提前玩中/);
+  await expect(page.locator('#gameMeta')).toHaveText(/^Steam 12\/03 正式上市・提前玩中/);
   await expect(page.locator('#verdictPanel .tw-verdict-tiles dt').first()).toHaveText('全球・提前玩 12 小時');
   expect(errors).toEqual([]);
 });

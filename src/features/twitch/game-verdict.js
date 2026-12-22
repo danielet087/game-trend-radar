@@ -352,7 +352,7 @@ export function bandChart(ranges, daily, { region, launchOn = null, cooledOn = n
 /**
  * A region's label for 我的台, one conclusion and the four things behind it
  * (all four pass exactly for 值得開), or why in one line while there is nothing
- * to check. A game streamed before its launch keeps its 快上市 card's verdict.
+ * to check. A game streamed before its launch keeps its 提前試玩 card's verdict.
  */
 const preGroup = verdict => verdict.pulse ? 'watch' : verdict.group;
 function regionBox(region, verdict, judged) {
@@ -525,7 +525,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const { wrap } = infoHeading('h2', '適不適合你開', { id: 'verdictInfo', label: '怎麼判斷適不適合你開', className: 'tw-game-card-head', lines: [
       '照「我的台」的平常觀眾和開台時段，看那段時間最近 3 天，取中間那天。有人看、排得到前面、不靠一兩台撐、也不是剛上市，四件都過才標「值得開」。',
       '全球看所有台，中文區只看中文台。開台選題的清單用同一套判斷。',
-      '上市（或 Steam 高級版的提前玩開放）後，你的時段還沒完整過一次之前，先看上市以來的走勢，下面放最近一小時的人數和在播台數。', line] });
+      '上市（或 豪華版的提前玩開放）後，你的時段還沒完整過一次之前，先看上市以來的走勢，下面放最近一小時的人數和在播台數。', line] });
     const regions = node('div', 'tw-verdict-regions');
     if (isEnded(state.record)) {
       regions.append(endedBox(state.record));

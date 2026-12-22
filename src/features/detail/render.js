@@ -86,7 +86,7 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     line.replaceChildren(...(tags.length ? [node("span", "game-hero-offer-label", label), cell] : []));
   }
 
-  // 豪華版先玩: a tag for each platform whose edition plays early, the platform first
+  // 豪華版提前玩: a tag for each platform whose edition plays early, the platform first
   // (2026-12-06 19:39, the owner: 進擊的巨人３ 「PS5 還有 7 小時 STEAM 還有 16 小時」);
   // the order is earlyTags'.
   function renderHeroEarly(game, store) {
@@ -96,7 +96,7 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     const releaseAt = steamReleaseAt(game) ?? store?.release?.at ?? NaN;
     const plays = [{ platform: "Steam", play: !game.delayed && store?.advanceAccess ? earlyPlay(store.advanceAccess, releaseAt, [], now) : null },
       { platform: "PS5", play: playstationEarlyPlay(game, now) }];
-    heroLine(line, "豪華版先玩", earlyTags(plays, now).map(text => {
+    heroLine(line, "豪華版提前玩", earlyTags(plays, now).map(text => {
       const tag = node("span", "game-hero-early-tag");
       tag.append(crownIcon(document, 14, 2.2), text);
       return tag;

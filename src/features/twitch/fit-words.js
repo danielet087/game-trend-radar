@@ -1,17 +1,18 @@
 import { compactCount, formatCount as fmt } from './number-format.js';
 
-// The words of 開台選題 and 適不適合你開: labels, their three families, and
+// The words of 開台選題 and 適不適合你開: labels, their four families, and
 // the sentence behind each code of channel-fit.js. No rule and no threshold
 // belongs here (the owner, 2026-12-22: 網頁只寫理由和結果).
 
 export const REGIONS = Object.freeze(['global', 'zh']);
 export const REGION_NAMES = Object.freeze({ global: '全球', zh: '中文區' });
 /** Every label from the best on: the order of the list's groups and of which region a card goes by. */
-export const LABELS = Object.freeze({ hot: '值得開', trial: '值得試播', horse: '黑馬候選', watch: '先觀察', pre: '快上市', shift: '換時段',
+export const LABELS = Object.freeze({ hot: '值得開', trial: '值得試播', horse: '黑馬候選', watch: '先觀察', shift: '換時段', pre: '提前試玩',
   crowded: '太擠', cooled: '已退燒', skip: '先不用排', unknown: '還不能判斷' });
 export const LABEL_ORDER = Object.freeze(Object.keys(LABELS));
-export const FAMILIES = Object.freeze([['可以開', ['hot', 'trial', 'horse']], ['等等看', ['watch', 'pre', 'shift']], ['先不要', ['crowded', 'cooled', 'skip']]]);
-const NOT_NOW = new Set([...FAMILIES[2][1], 'unknown']);
+export const FAMILIES = Object.freeze([['可以開', ['hot', 'trial', 'horse']], ['等等看', ['watch', 'shift']], ['還沒上市', ['pre']],
+  ['先不要', ['crowded', 'cooled', 'skip']]]);
+const NOT_NOW = new Set([...FAMILIES.at(-1)[1], 'unknown']);
 
 /** The region a card goes by: the better label's, and 全球 when both are 先不要 (中文區 when 全球 cannot be judged). `view` is both, global or zh. */
 export function leadRegion(labels, view = 'both') {
@@ -116,7 +117,7 @@ export function checkText(check, trend) {
 /** One line beside a group's title. */
 export const GROUP_SUMMARY = Object.freeze({
   both: { hot: '你的時段有人看、你排得到前面，也不是靠一兩台撐', trial: '條件差一點，先試一場看看', horse: '首日不起眼，後來看的人沒有變少',
-    watch: '還看不出來，再看一兩天', pre: '還沒上市，已經有人在播', shift: '你的時段沒什麼人看，別的時段比較多人',
+    watch: '還看不出來，再看一兩天', pre: '還沒正式上市，已經有人在播', shift: '你的時段沒什麼人看，別的時段比較多人',
     crowded: '很多人看，但比你大的台太多，開了很難被看到', cooled: '以前紅過，你的時段現在沒什麼人看了', skip: '你的時段沒什麼人看，或多半在同一台',
     unknown: '剛開始記錄或最近缺資料，滿一天後再看', none: '只有現在的觀眾，不列入建議' },
   zh: { hot: '晚上有熱度，不只一台有人看，你的時段也排得到前面', trial: '有人看，但多半在同一台或前面比較擠；或今晚剛熱起來',

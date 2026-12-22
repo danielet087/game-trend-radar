@@ -321,7 +321,7 @@ test('a Steam edition that plays early shows a gold bar under the Steam row and 
   const early = e.get('gameHeroEarly');
   assert.equal(early.hidden, false);
   assert.deepEqual(early.children.map(child => [child.className, child.textContent]),
-    [['game-hero-offer-label', '豪華版先玩'], ['game-hero-offer-tags', 'Steam 還有 17 小時']]);
+    [['game-hero-offer-label', '豪華版提前玩'], ['game-hero-offer-tags', 'Steam 還有 17 小時']]);
   assert.equal(early.children[1].children[0].tagName.toLowerCase(), 'span');
   assert.equal(e.get('gameHeroDemo').hidden, true);
   // Two days on the edition is open: the bar says how long it stays open, no 預購.

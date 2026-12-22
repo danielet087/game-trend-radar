@@ -52,7 +52,7 @@ test('a card holds one date, its own: how early on the Steam day, only that Stea
   // The exact time is in the title.
   assert.equal(earlyChipDetail(ahead), '買 Steam 數位豪華版，12/07（一）09:00 起就能玩');
   assert.equal(earlyChipDetail(open), '買 Steam 數位豪華版，現在就能玩（12/07（一）09:00 起）');
-  assert.equal(earlyChipDetail({ ...ahead, edition: '' }), '買 Steam 高級版，12/07（一）09:00 起就能玩');
+  assert.equal(earlyChipDetail({ ...ahead, edition: '' }), '買 Steam 豪華版，12/07（一）09:00 起就能玩');
   assert.equal(earlyChipDetail(ahead, true), 'Steam 版買數位豪華版，12/07（一）09:00 起就能玩');
   assert.equal(earlyChipDetail({ ...open, edition: 'Commander Edition' }, true), 'Steam 版買 Commander Edition，現在就能玩（12/07（一）09:00 起）');
   // Another year's day carries its year.
@@ -75,7 +75,7 @@ test('a ticker line holds one date, named; once open, the launch', () => {
   assert.equal(taipeiDayWeek(Date.parse('2027-01-19T18:00:00Z'), '2026'), '2027/01/20（三）');
   assert.equal(buyText('數位豪華版'), '買數位豪華版');
   assert.equal(buyText('Commander Edition'), '買 Commander Edition');
-  assert.equal(buyText(''), '買高級版');
+  assert.equal(buyText(''), '買豪華版');
   assert.equal(launchWord('上市'), '正式上市');
   assert.equal(launchWord('開始搶先體驗'), '開始搶先體驗');
   assert.equal(earlySentence({ name: '進擊的巨人３', play: ahead, now: tonight }), '進擊的巨人３：買數位豪華版，12/07（一）09:00 起可以玩，比正式上市早 3 天');

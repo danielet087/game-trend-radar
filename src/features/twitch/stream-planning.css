@@ -63,7 +63,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-channel-fields select { min-height:44px; max-width:100%; padding:0 8px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
   background:var(--white); color:var(--ink); font:inherit; font-size:var(--text-sm); }
 
-/* The three families of labels, each with a small title above its chips. */
+/* The four families of labels, each with a small title above its chips. */
 .tw-plan-family { flex:none; display:flex; flex-direction:column; gap:5px; }
 .tw-plan-family > span { padding-left:4px; color:var(--blue-34); font-size:var(--text-xs); font-weight:700; }
 .tw-plan-family > div { display:flex; gap:6px; }
@@ -134,8 +134,10 @@ html[data-own-channel] :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,#
 .tw-plan-tag[data-tone] { border-style:dashed; }
 .tw-plan-tag[data-tone="warn"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }
 .tw-plan-tag[data-tone="open"] { border-color:var(--teal-69); background:var(--green-96); color:var(--teal-36); }
-/* 快上市: which edition plays before the launch, and the group's note on the games nobody streams yet. */
-.tw-plan-early, .tw-plan-demo { color:var(--teal-36); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
+/* Which edition plays before the launch, while its early play is open. */
+.tw-plan-early { color:var(--teal-36); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
+/* 提前試玩: what can be streamed now, under the name. */
+.tw-plan-door { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; color:var(--blue-27); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
 /* A region's block: its name and label with the viewers beside them, why, and the row of pictures. */
 .tw-plan-region { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"who number" "why why" "graphs graphs";
   align-content:center; align-items:center; gap:4px 10px; min-width:0; padding:9px 12px; border-radius:var(--radius-md); background:var(--gray-95); }

@@ -123,7 +123,7 @@ test('the second file has every other 我的台, today and at the end of yesterd
   assert.deepEqual(buildPlans(read, { now:NOW + HOUR, previousSlots:carried }).slots().previous, carried.previous);
 });
 
-test('the monthly review counts the launch days 快上市 would have planned and how they went', async () => {
+test('the monthly review counts the launch days 提前試玩 would have planned and how they went', async () => {
   const { prelaunchOutcome } = await import('../scripts/rule_checks.mjs');
   const launchAt = taipei('2026-11-10T00:00:00');
   // Hourly rows from three days before a launch to nine days after it.
@@ -147,7 +147,7 @@ test('the monthly review counts the launch days 快上市 would have planned and
   assert.deepEqual(prelaunchOutcome(launches), { followed:3, plan:{ said:1, hot:1, lasting:1 }, wait:{ said:1, hot:0, lasting:0 } });
 });
 
-test('a game whose early play has opened leaves 快上市 and is judged from the opening', () => {
+test('a game whose early play has opened leaves 提前試玩 and is judged from the opening', () => {
   // Like Warhammer 40,000: Dawn of War IV (the owner, 2026-12-02 23:39): early play from 12/05 00:00, launch 12/08.
   const opening = taipei('2026-12-05T00:00:00'), from = taipei('2026-12-02T00:00:00'), appid = '2272360';
   const busy = { [taipei('2026-12-04T23:00:00')]:[1719, 36], [opening]:[10507, 137], [opening + HOUR]:[28099, 446], [opening + 2 * HOUR]:[33053, 509] };
@@ -171,9 +171,9 @@ test('a game whose early play has opened leaves 快上市 and is judged from the
   assert.deepEqual([...earlyStarts(null)], []);
   const times = new Map([[appid, '2026-12-07T16:00:00Z']]);
   const judge = (now, early, viewers) => analyzeGame({ id:'9', ...index(viewers), upcoming:true, date:'2026-12-05', now, times, early });
-  // Before the opening it is 快上市.
+  // Before the opening it is 提前試玩.
   const before = judge(taipei('2026-12-04T23:30:00'), early);
-  assert.deepEqual([before.state, before.plan.launch.stage, adviceOf(before.plan.verdicts.global)], ['ready', 'prelaunch', '值得試播']);
+  assert.deepEqual([before.state, before.plan.launch.stage, adviceOf(before.plan.verdicts.global)], ['ready', 'prelaunch', '首日值得排']);
   assert.ok(before.plan.pre);
   // From the opening it is judged as a launch day among the others, by 提前玩 hours.
   const open = judge(opening + 2.5 * HOUR, early);
@@ -181,7 +181,7 @@ test('a game whose early play has opened leaves 快上市 and is judged from the
   assert.deepEqual([adviceOf(open.plan.verdicts.global), open.plan.verdicts.global.label], ['值得開', '首日熱門']);
   assert.equal(open.plan.tiles.global.per, '提前玩 3 小時');
   assert.deepEqual(storedPlan(open.plan).launch, { stage:'first', anchor:{ startAt:opening, kind:'early_play', releaseAt:taipei('2026-12-08T00:00:00') } });
-  // Without store facts it stays 快上市, and nobody streaming it keeps it hidden, as before its release.
+  // Without store facts it stays 提前試玩, and nobody streaming it keeps it hidden, as before its release.
   assert.ok(judge(opening + 2.5 * HOUR, null).plan.pre);
   assert.equal(judge(opening + 2.5 * HOUR, early, false).state, 'hidden');
 });
@@ -200,11 +200,17 @@ const titan = (changes = {}) => ({ schema_version:1, games:[{ id:'igdb:404715', 
   websites:[{ url:'https://store.steampowered.com/app/2916700' }], releases:[titanPS5], platform_early_access:{ PS5:titanEarly }, ...changes }] });
 
 test('a console version playable before Steam opens the launch, and its early edition early play', () => {
-  assert.deepEqual(consoleOpenings(titan()), { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z' } });
+  assert.deepEqual(consoleOpenings(titan()), { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z',
+    early_edition:'數位豪華版', early_release_at:'2026-12-09T16:00:00Z' } });
   // Only the Taiwan store's audited time, an early edition that holds up, and one Steam game.
   assert.deepEqual(consoleOpenings(titan({ releases:[{ ...titanPS5, official_release_time_utc:'2026-12-11T16:00:00Z' }], platform_early_access:{} })), {});
   assert.deepEqual(consoleOpenings(titan({ websites:[{ url:'https://store.steampowered.com/app/2916700' }, { url:'https://store.steampowered.com/app/1' }] })), {});
   assert.deepEqual(consoleOpenings(null), {});
+  // A PS5 demo alone counts too, and leaves the launch and early play as they were.
+  const demo = consoleOpenings(titan({ releases:[], platform_early_access:{}, platform_demos:{ PS5:{ released_at:'2026-12-01T01:00:00Z', url:titanEarly.url, checked_at:titanEarly.checked_at } } }));
+  assert.deepEqual(demo, { '2916700':{ release_at:null, early_at:null, demo_at:'2026-12-01T01:00:00Z' } });
+  const only = launchTimes(new Map(), null, demo);
+  assert.deepEqual([only.early.size, only.times.get('2916700'), only.offers.get('2916700').ps5.demo_at], [0, { steam:null, console:null, started:null }, '2026-12-01T01:00:00Z']);
   const steam = new Map([['2916700', '2026-12-10T01:00:00Z']]);
   const facts = { games:{ 2916700:{ advance_access:{ starts_at:'2026-12-07T01:00:00Z' } }, 801:{ early_access:{ started_at:'2026-12-05T04:12:00Z' } } } };
   const { times, early } = launchTimes(steam, facts, consoleOpenings(titan()));
@@ -226,7 +232,8 @@ test('the deploy carries the console openings it used, and the list works the sa
   const data = { ...files(), 'nintendo_upcoming.json':titan() }, read = reader(data);
   const plan = buildPlan(read, { now:NOW, computedAt:'2026-11-30T05:31:00Z' });
   assert.equal(validPlan(plan), true);
-  assert.deepEqual(plan.openings, { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z' } });
+  assert.deepEqual(plan.openings, { '2916700':{ release_at:'2026-12-09T16:00:00Z', early_at:'2026-12-06T16:00:00Z',
+    early_edition:'數位豪華版', early_release_at:'2026-12-09T16:00:00Z' } });
   assert.deepEqual(buildPlan(reader(files()), { now:NOW, computedAt:'2026-11-30T05:31:00Z' }).openings, {});
   // A list from before the openings still reads.
   assert.equal(validPlan({ ...plan, openings:undefined }), true);

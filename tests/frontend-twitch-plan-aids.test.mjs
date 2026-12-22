@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { dateStart } from '../src/features/twitch/series.js';
 import { MY_CHANNEL_KEY, channelKey, channelOf, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
 import { compareMine, mineKey, placeKind } from '../src/features/twitch/plan-ranks.js';
-import { PRE_CALLS, editionName, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
+import { PRE_CALLS, editionName, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseDate, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
+import { doorWords, playableNow } from '../src/features/twitch/prerelease-words.js';
 import { earlyPlay } from '../src/features/detail/store.js';
 import { largestShare } from '../src/features/twitch/plan-tags.js';
 import { ACTIONABLE, changeMark, fitGame, labelsOf, listedBefore, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
@@ -81,18 +82,22 @@ test('上市前 activity is the last three days with an hour of 100 viewers, and
   assert.deepEqual(prereleaseTags(activity), ['broad']);
   assert.deepEqual(prereleaseTags({ peak:{ viewers:6576, channels:6 }, zh:{ viewers:0 } }), ['narrow']);
   assert.deepEqual(prereleaseTags({ peak:{ viewers:111, channels:4 }, zh:{ viewers:93 } }), ['zh']);
-  // 快上市's one conclusion: plan the launch day only when many channels carried the busiest hour.
+  // 提前試玩's one conclusion: plan the launch day only when many channels carried the busiest hour.
   assert.equal(prereleaseCall(activity), 'plan');
   assert.equal(prereleaseCall({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } }), 'wait');
   assert.equal(prereleaseCall({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } }), 'wait');
-  assert.deepEqual(PRE_CALLS, { plan:'值得試播', wait:'先觀察' });
+  assert.deepEqual(PRE_CALLS, { plan:'值得試播', day:'首日值得排', wait:'先觀察' });
   // The conclusion is the worldwide verdict before the launch, on the same chips as every card and the game page
   // (the owner, 2026-12-02 22:34: 快上市標籤也要統一標籤作法 不要另外獨立).
   const plan = prereleaseVerdict(activity);
   assert.deepEqual([adviceOf(plan), verdictState(plan), plan.group], ['值得試播', '上市前就很多台在播', 'trial']);
   assert.deepEqual(globalVerdict(null, { stage:'prelaunch', pre:activity }), plan);
+  // The same call says it by what the stores have (the owner, 2026-12-23): a demo can be streamed today, without one only the launch day.
+  const demo = prereleaseVerdict({ ...activity, door:{ demos:[{ store:'PS5', at:now }], early:null } }), none = prereleaseVerdict({ ...activity, door:{ demos:[], early:null } });
+  assert.deepEqual([adviceOf(demo), demo.group, demo.reason], ['值得試播', 'trial', 'Demo 很多台在播，不是靠一兩台撐的；現在就能試播，上市當天也值得排。']);
+  assert.deepEqual([adviceOf(none), none.group, none.reason], ['首日值得排', 'trial', plan.reason]);
   const narrow = prereleaseVerdict({ peak:{ viewers:7269, channels:2 }, zh:{ viewers:0 } });
-  assert.deepEqual([adviceOf(narrow), verdictState(narrow), narrow.reason], ['先觀察', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市或提前玩開放後，第一個小時就會先判斷首日。']);
+  assert.deepEqual([adviceOf(narrow), verdictState(narrow), narrow.reason], ['先觀察', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；正式上市或豪華版提前玩開放後，第一個小時就會先判斷首日。']);
   assert.deepEqual([adviceOf(prereleaseVerdict({ peak:{ viewers:160, channels:4 }, zh:{ viewers:0 } })), prereleaseVerdict({ peak:{ viewers:160, channels:4 } }).label], ['先觀察', '人還不多']);
   // Nobody streamed it: the launch rules' 還沒上市.
   assert.equal(globalVerdict({ outlook:{ signal:'low' }, days:[] }, { stage:'prelaunch', pre:null }).label, '還沒上市');
@@ -103,21 +108,40 @@ test('上市前 activity is the last three days with an hour of 100 viewers, and
   assert.equal(prereleaseActivity(late, [], now), null);
 });
 
-test('上市前 cards say when the game launches, who streams it already and which edition plays early', () => {
+test('提前試玩 cards say one date: the edition still to open, or the launch', () => {
   const record = { first_live_hour:'2026-11-25T08:00:00Z', release_reference:{ date:'2026-12-03', precision:'day' } };
-  assert.equal(prereleaseMeta(record, '2026-11-30'), '12/03 上市・還有 3 天・11/25 起有人播');
-  assert.equal(prereleaseMeta({ ...record, launches:{ early_access:{ date:'2026-11-30' } } }, '2026-11-30'), '11/30 開始搶先體驗・今天開始搶先體驗・11/25 起有人播');
+  assert.deepEqual(prereleaseDate(record, '2026-11-30'), { text:'12/03 正式上市・還有 3 天', detail:'' });
+  assert.equal(prereleaseDate({ ...record, launches:{ early_access:{ date:'2026-11-30' } } }, '2026-11-30').text, '11/30 開始搶先體驗・今天開始搶先體驗');
+  assert.equal(prereleaseDate({}, '2026-11-30'), null);
   const names = ['Warhammer 40,000: Dawn of War IV'];
   assert.equal(editionName('Warhammer 40,000: Dawn of War IV Commander Edition', names), 'Commander Edition');
   assert.equal(editionName('進擊的巨人３ 數位豪華版 with Pre-purchase Bonus', ['進擊的巨人３']), '數位豪華版');
   assert.equal(editionName('Deluxe Edition', names), 'Deluxe Edition');
   const access = { startsAt:Date.parse('2026-11-30T16:00:00Z'), editions:['Warhammer 40,000: Dawn of War IV Commander Edition'] };
   const launchAt = Date.parse('2026-12-03T16:00:00Z');
-  assert.equal(earlyPlayText(access, names, launchAt, now), '想搶先：買 Commander Edition，12/01 00:00 起可以播');
-  assert.equal(earlyPlayText(access, names, launchAt, Date.parse('2026-12-02T00:00:00Z')), '想搶先：買 Commander Edition 已經可以播（12/01 00:00 起）');
+  assert.equal(earlyPlayText(access, names, launchAt, now), '豪華版提前玩：買 Commander Edition，12/01 00:00 起可以播');
+  assert.equal(earlyPlayText(access, names, launchAt, Date.parse('2026-12-02T00:00:00Z')), '豪華版提前玩：買 Commander Edition 已經可以播（12/01 00:00 起）');
   assert.equal(earlyPlayText(access, names, launchAt, launchAt), '');
-  assert.equal(earlyPlayText({ ...access, editions:[] }, names, launchAt, now), '想搶先：買高級版，12/01 00:00 起可以播');
-  assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '想搶先：買怪物大師版，12/01 00:00 起可以播');
+  assert.equal(earlyPlayText({ ...access, editions:[] }, names, launchAt, now), '豪華版提前玩：買豪華版，12/01 00:00 起可以播');
+  assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '豪華版提前玩：買怪物大師版，12/01 00:00 起可以播');
+});
+
+test('what can be streamed before the launch is what the stores list by then', () => {
+  const day = text => Date.parse(`${text}T00:00:00Z`), launchAt = day('2026-12-04');
+  const steam = { demo:{ appid:1, releasedAt:day('2026-11-25') }, advanceAccess:{ startsAt:day('2026-12-02'), editions:['遊戲 A 豪華版'] } };
+  const ps5 = { release_at:null, early_at:'2026-12-01T00:00:00Z', early_edition:'', early_release_at:'2026-12-04T00:00:00Z', demo_at:'2026-11-28T00:00:00Z' };
+  // A demo and an edition that plays early: the mark names both stores, the date is the first opening.
+  const both = playableNow({ steam, ps5 }, launchAt, now);
+  assert.deepEqual(both, { demos:[{ store:'Steam', at:day('2026-11-25') }, { store:'PS5', at:day('2026-11-28') }], early:{ store:'PS5', at:day('2026-12-01'), lead:'3 天', editions:[] } });
+  assert.deepEqual(doorWords(both, '2026-11-30'), { kind:'demo', text:'Demo 可以播', stores:'Steam、PS5', detail:'Steam 免費 Demo 11/25 上架；PS5 免費 Demo 11/28 上架' });
+  assert.deepEqual(prereleaseDate({}, '2026-11-30', both.early), { text:'豪華版 12/01 08:00 起可以播・比上市早 3 天', detail:'PS5：買豪華版' });
+  assert.equal(prereleaseDate({}, '2026-11-30', playableNow({ steam }, launchAt, now).early, ['遊戲 A']).detail, 'Steam：買豪華版');
+  // On PS5 alone; not up yet; an edition already open; nothing known.
+  assert.equal(doorWords(playableNow({ ps5 }, launchAt, now), '2026-11-30').stores, 'PS5');
+  assert.deepEqual(playableNow({ ps5 }, launchAt, day('2026-11-27')).demos, []);
+  assert.equal(playableNow({ steam }, launchAt, day('2026-12-03')).early, null);
+  assert.deepEqual(playableNow(null, launchAt, now), { demos:[], early:null });
+  assert.deepEqual([doorWords({ demos:[] }, '2026-11-30').kind, doorWords({ demos:[] }, '2026-11-30').text], ['closed', '查不到公開試玩']);
 });
 
 test('the 現在 line names the biggest channel only when it has most of a real audience', () => {
@@ -133,7 +157,7 @@ test('a card marks what changed since the end of yesterday: newly worth streamin
   const mark = (today, yesterday, view = 'global') => changeMark({ global:today, zh:'skip' }, yesterday && { global:yesterday, zh:'skip' }, view);
   assert.deepEqual([...ACTIONABLE], ['hot', 'trial', 'horse']);
   assert.deepEqual(mark('trial', 'skip'), { kind:'new', text:'今天新進' });
-  // Just added, or just launched from 快上市.
+  // Just added, or just launched from 提前試玩.
   assert.deepEqual(mark('hot', null), { kind:'new', text:'今天新進' });
   assert.deepEqual(mark('hot', 'pre'), { kind:'new', text:'今天新進' });
   assert.deepEqual(mark('hot', 'trial'), { kind:'new', text:'今天新進' });
