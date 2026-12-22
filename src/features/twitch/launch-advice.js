@@ -41,6 +41,8 @@ export function launchFlagText(flag, region = 'global') {
   if (flag.kind === 'burning') return `延燒中${scope}：${low}上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。`;
   const [before, after] = flag.channels ?? [];
   const channels = Number.isFinite(before) && Number.isFinite(after) ? `開台數 ${fmt(before)}→${fmt(after)}。` : '';
+  // Shown before the third day is over (launch-model.js settledHorse): the numbers are that day's so far.
+  if (flag.settled) return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）還沒過完，到目前是首日的 ${times(flag.ratio)}，已經確定不會比首日少；一般新作這時已經少很多。${channels}`;
   return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般新作這時已經少很多。${channels}`;
 }
 
@@ -60,7 +62,7 @@ export function launchFlagShort(flag) {
   if (flag.kind === 'burning') return { label: '延燒中', text: `第 ${flag.day + 1} 天是首日 ${times(flag.ratio)}` };
   const [before, after] = flag.channels ?? [];
   const channels = Number.isFinite(before) && Number.isFinite(after) ? ` · 開台 ${fmt(before)}→${fmt(after)}` : '';
-  return { label: '黑馬候選', text: `第 3 天是首日 ${times(flag.ratio)}${channels}` };
+  return { label: '黑馬候選', text: `第 3 天${flag.settled ? '到目前' : ''}是首日 ${times(flag.ratio)}${channels}` };
 }
 
 /** The method behind the forecast, with how the published backtest did. */
