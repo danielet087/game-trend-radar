@@ -42,19 +42,27 @@ test('the planning list shows the current hour for its region, sorts by it and c
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-10-31T00:20:00Z'));
   await publishPlans(page);
-  await page.goto('stream-planning.html?sort=now');
+  await page.goto('stream-planning.html?sort=now&open=none,unknown');
   // 兩區一起看 at first, with the worldwide hour.
   await expect(page.locator('#audienceRegion')).toHaveValue('both');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   const now = (id: string) => page.locator(`.tw-plan-card[data-game="${id}"] .tw-plan-now`);
   const order = () => page.locator('.tw-plan-group[data-group="none"] .tw-plan-card')
     .evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.game));
-  await expect(now('1')).toHaveText('現在 20,000 人看・4 台在播・每台中位數 5,000 人（4 台）');
+  await expect(now('1')).toHaveText('現在 20,000 人看');
+  // The sort says which number stands under the names; without one of these there is none.
+  await page.locator('#gameSort').selectOption('streamers');
+  await expect(now('1')).toHaveText('現在 4 台在播');
+  await page.locator('#gameSort').selectOption('median');
+  await expect(now('1')).toHaveText('每台中位數 5,000 人');
+  await page.locator('#gameSort').selectOption('advice');
+  await expect(now('1')).toHaveCount(0);
+  await page.locator('#gameSort').selectOption('now');
   // The games without hourly records keep the current hour's order.
   await expect.poll(order).toEqual(['2', '3', '4']);
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
-  await expect(now('1')).toHaveText('現在 300 人看・2 台在播・每台中位數 150 人（2 台）');
+  await expect(now('1')).toHaveText('現在 300 人看');
   await expect(now('3')).toHaveText('現在：未收集中文區');
   await expect.poll(order).toEqual(['4', '2', '3']);
   await page.locator('.tw-plan-card[data-game="1"]').getByRole('link', { name: /詳細分析/ }).click();

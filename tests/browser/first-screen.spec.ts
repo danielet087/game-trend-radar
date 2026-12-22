@@ -144,15 +144,16 @@ test('a date without data keeps none of today\'s numbers from the first screen',
 
 test('開台選題 with a 我的台 of their own waits for that list, not showing the default one first', async ({ page }) => {
   await (await open(page, 'stream-planning.html'))();
-  const viewers = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tile[data-region="global"] strong');
-  await expect(viewers).toHaveText('20');
+  const whose = page.locator('.tw-plan-slot'), viewers = page.locator('.tw-plan-card[data-game="1"] .tw-plan-number').first(), line = page.locator('.tw-plan-fold');
+  await expect(whose).toHaveText('人數是你的時段 11:00～15:00');
+  await expect(line).toBeVisible();
   await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', '{"viewers":60,"start":20,"end":24}'));
   const release = await open(page, 'stream-planning.html');
-  await expect(page.locator('#streamPlanStatus')).toHaveText(/更新・2 款/);
-  await expect(viewers).toBeHidden();
+  await expect(page.locator('#streamPlanStatus')).toHaveText(/ 更新$/);
+  for (const part of [whose, viewers, line]) await expect(part).toBeHidden();
   await release();
   await expect(viewers).toBeVisible();
-  await expect(viewers).toHaveText('6,000');
+  await expect(whose).toHaveText('人數是你的時段 20:00～24:00');
   await expect(page.locator('#planChannelStart')).toHaveValue('20');
 });
 

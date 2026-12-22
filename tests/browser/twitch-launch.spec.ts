@@ -69,7 +69,7 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
   await expect(chinese.locator('.tw-plan-why')).toHaveText('剛上市，中文區有人播，但人不多');
   // Fewer than six slots since the launch: nothing to compare with.
-  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('還不能比較');
+  await expect(small.locator('.tw-plan-region[data-region="global"] .tw-plan-trend')).toHaveText('還不能比較');
   // A card gives the conclusion only: no sentences.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
   // A dark horse on many channels is worth streaming; the label rides along.

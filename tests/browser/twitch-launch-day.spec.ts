@@ -83,21 +83,19 @@ test('the planning list calls both launches from their first hours', async ({ pa
   await expect(big.locator('.tw-plan-region .tw-verdict-chip')).toHaveText(['值得試播', '值得試播']);
   await expect(big.locator('.tw-plan-why')).toHaveText(['剛上市，先試一場', '剛上市，先試一場']);
   // The launch day: the tiles show its latest hour and each hour since its first viewers (10:00).
-  const bigTile = big.locator('.tw-plan-tile[data-region="global"]');
-  await expect(bigTile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 5 小時');
-  // The column heads name the day, so the hour label shows on a wide screen too.
-  await expect(bigTile.locator('.tw-plan-tile-label')).toBeVisible();
+  const bigTile = big.locator('.tw-plan-region[data-region="global"]');
+  await expect(bigTile.locator('.tw-plan-per')).toHaveText('上市 5 小時');
+  await expect(bigTile.locator('.tw-plan-per')).toBeVisible();
   await expect(bigTile.locator('strong')).toHaveText('6,700');
   await expect(bigTile.locator('.tw-plan-trend')).toHaveText('204 台在播');
-  await expect(bigTile).toHaveAttribute('data-per', 'hour');
   await expect(bigTile.locator('.tw-spark polyline')).toHaveCount(1);
-  await expect(big.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・上市 5 小時');
+  await expect(big.locator('.tw-plan-region[data-region="zh"] .tw-plan-per')).toHaveText('上市 5 小時');
   const small = page.locator('.tw-plan-card[data-game="2"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
   await expect(small.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
-  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・上市 6 小時');
-  await expect(small.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('600');
-  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('23 台在播');
+  await expect(small.locator('.tw-plan-region[data-region="global"] .tw-plan-per')).toHaveText('上市 6 小時');
+  await expect(small.locator('.tw-plan-region[data-region="global"] strong')).toHaveText('600');
+  await expect(small.locator('.tw-plan-region[data-region="global"] .tw-plan-trend')).toHaveText('23 台在播');
   // A card gives the conclusion only: no sentences.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -150,8 +148,8 @@ test('before the hours call the first day, the launch day says where it stands',
   await expect(card).toHaveAttribute('data-group', 'watch');
   await expect(card.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('先觀察');
   await expect(card.locator('.tw-plan-region[data-region="global"] .tw-plan-why')).toHaveText('剛上市，人數上升中');
-  const tile = card.locator('.tw-plan-tile[data-region="global"]');
-  await expect(tile.locator('.tw-plan-tile-label')).toHaveText('全球・上市 3 小時');
+  const tile = card.locator('.tw-plan-region[data-region="global"]');
+  await expect(tile.locator('.tw-plan-per')).toHaveText('上市 3 小時');
   await expect(tile.locator('strong')).toHaveText('1,000');
   await expect(tile.locator('.tw-plan-trend')).toHaveText('26 台在播');
   await expect(page.locator('body')).not.toContainText('等首日數據');

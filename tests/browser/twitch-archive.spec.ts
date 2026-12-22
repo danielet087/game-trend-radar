@@ -40,10 +40,15 @@ test('Chinese archive search opens retained history and returns with filters int
   const card = page.locator('.tw-archive-card');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('已結束追蹤');
-  await expect(card).toContainText('95');
+  // Only the number the list is sorted by stands beside the most viewers.
+  await expect(card).not.toContainText('95');
   await expect(card).toContainText('14,066');
   await expect(card.locator('img')).toHaveAttribute('src', 'https://static-cdn.jtvnw.net/ttv-boxart/42_IGDB-144x192.jpg');
   await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(144);
+  await page.locator('#archiveSort').selectOption('records');
+  await expect(card.locator('.tw-archive-order')).toHaveText('紀錄 95 筆');
+  await page.locator('#archiveSort').selectOption('peak');
+  await expect(card.locator('.tw-archive-order')).toHaveCount(0);
   await card.click();
   await expect(page.locator('#pageTitle')).toHaveText('鬼武者 Way of the Sword');
   await expect(page.locator('#historyEnd')).toHaveValue('2026-10-04');

@@ -76,13 +76,13 @@ test('after the first 24 hours the card keeps the hours since the launch until i
   const card = page.locator('.tw-plan-card[data-game="1"]');
   await expect(card).toHaveAttribute('data-group', 'trial');
   // Not 每天 0 持平 (the launch day counted its 18 hours before the launch, the days before it were 0).
-  const global = card.locator('.tw-plan-tile[data-region="global"]');
-  await expect(global.locator('.tw-plan-tile-label')).toHaveText('全球・上市 27 小時');
+  const global = card.locator('.tw-plan-region[data-region="global"]');
+  await expect(global.locator('.tw-plan-per')).toHaveText('上市 27 小時');
   await expect(global.locator('strong')).toHaveText('290');
   await expect(global.locator('.tw-plan-trend')).toHaveText('28 台在播');
   // 中文區's launch night (18:00 to 08:00) was whole by morning: its night, not the hours since the launch.
-  const chinese = card.locator('.tw-plan-tile[data-region="zh"]');
-  await expect(chinese.locator('.tw-plan-tile-label')).toHaveText('中文區・每晚');
+  const chinese = card.locator('.tw-plan-region[data-region="zh"]');
+  await expect(chinese.locator('.tw-plan-per')).toHaveText('每晚');
   await expect(chinese.locator('strong')).toHaveText('230');
   await expect(chinese.locator('.tw-plan-trend')).toHaveText('最高 4,200 人');
   await expect(card.locator('.tw-spark')).toHaveCount(2);

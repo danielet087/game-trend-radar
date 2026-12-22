@@ -26,7 +26,7 @@ import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './m
 import { compareMine, mineKey } from './plan-ranks.js';
 import { PRE_CALLS, PRE_TAGS, earlyPlayText, prereleaseMeta, upcomingLaunch } from './prerelease-words.js';
 import { PLAN_PATH, PLAN_SLOTS_PATH, pastPlanPath, pastSlotsPath, tableFit, validPlan, validPlanSlots } from './plan-file.js';
-import { changeMark, labelsOf, planDate, planEntries, planThrough, slotViews, unpackFacts } from './plan-view.js';
+import { changeMark, labelsOf, planDate, planEntries, slotViews, unpackFacts } from './plan-view.js';
 
 // Every judgement on this page was worked out by the deploy (plan-file.js names
 // the files); the page shows them and works out only the slot's own numbers.
@@ -34,9 +34,10 @@ import { changeMark, labelsOf, planDate, planEntries, planThrough, slotViews, un
 const SORTS = PLANNING_SORTS;
 // The current hour's sorts order games as the old observation list did.
 const NOW_SORTS = { now: 'viewers', streamers: 'streamers', median: 'median' };
-// Every group is listed, in this order; none of them folds away.
 const LIST_ORDER = [...LABEL_ORDER, 'none'];
 const GROUP_TITLES = { ...LABELS, none: '沒有每小時紀錄' };
+// 先不要 and what has no label yet: one line each, until opened, picked by a chip or searched.
+const FOLDED_GROUPS = [...FAMILIES.at(-1)[1], 'unknown', 'none'];
 const CHIP_GROUPS = FAMILIES.flatMap(([, labels]) => labels);
 // A group shows its first cards; the rest open with a button.
 const GROUP_PREVIEW = 6;
@@ -184,46 +185,60 @@ function drawSpark(points) {
   return svg;
 }
 
-function tile(region, value) {
-  const box = node('div', 'tw-plan-tile');
+/**
+ * A region's block: its name with the label (or nothing for 快上市), the reason, the viewers,
+ * and a row of pictures: the week's line with the change, and how much the biggest channel has.
+ * The number is 你的時段's unless `value.per` says otherwise in front of it.
+ */
+function regionBlock(region, value, { label = null, why = null, dim = false } = {}) {
+  const box = node('div', 'tw-plan-region'), who = node('div', 'tw-plan-who'), reason = node('div', 'tw-plan-why');
   box.dataset.region = region;
-  if (value?.hourly || value?.per === '每小時') box.dataset.per = 'hour';
-  if (value?.none) box.dataset.none = '';
-  // Each tile names its region and period itself; there are no column heads.
-  box.append(node('span', 'tw-plan-tile-label', `${REGION_NAMES[region]}・${value?.per ?? '每天'}`), node('strong', '', value?.value ?? '—'));
-  const trend = node('span', 'tw-plan-trend', value?.trend ?? '');
-  if (value?.direction) trend.dataset.direction = value.direction;
-  box.append(trend);
-  if (value?.spark) box.append(drawSpark(value.spark));
-  // How many channels are watched, and how much of the viewers the biggest has.
-  if (value?.watched) {
-    if (Number.isFinite(value.share)) {
-      const bar = node('span', 'tw-plan-share'), fill = node('i');
-      bar.setAttribute('aria-hidden', 'true');
-      fill.style.width = `${Math.round(value.share * 100)}%`;
-      bar.append(fill); box.append(bar);
-    }
-    const spread = spreadText(value.share), note = node('span', 'tw-plan-watched');
-    note.append(node('b', '', value.watched), ...(spread ? [node('i', '', '・'), spread] : []));
-    box.append(note);
+  if (label) box.dataset.label = label;
+  if (dim) box.dataset.dim = 'true';
+  who.append(node('span', 'tw-plan-region-name', REGION_NAMES[region]), ...(label ? [chip({ group: label }, LABELS[label])] : []));
+  if (why) reason.append(why);
+  const number = node('div', 'tw-plan-number'), counted = value && !value.none && value.value !== '—';
+  if (value?.per) number.append(node('span', 'tw-plan-per', value.per));
+  number.append(node('strong', '', value?.value ?? '—'), ...(counted ? [node('small', '', '人')] : []));
+  if (value?.none) number.dataset.none = '';
+  box.append(who, reason, number);
+  const graphs = node('div', 'tw-plan-graphs');
+  if (value?.spark) graphs.append(drawSpark(value.spark));
+  if (value?.trend) {
+    const trend = node('span', 'tw-plan-trend'), change = /^([↑↓] )(?:比前 3 天)?(.+)$/.exec(value.trend);
+    // 比前 3 天 is left out on the narrowest phones (CSS).
+    trend.append(...(change ? [change[1], node('span', 'tw-plan-base', '比前 3 天'), change[2]] : [value.trend]));
+    if (value.direction) trend.dataset.direction = value.direction;
+    graphs.append(trend);
   }
+  if (value?.watched && Number.isFinite(value.share)) {
+    const bar = node('span', 'tw-plan-share'), fill = node('i');
+    bar.setAttribute('aria-hidden', 'true');
+    fill.style.width = `${Math.round(value.share * 100)}%`;
+    bar.append(fill);
+    graphs.append(bar, node('span', 'tw-plan-spread', spreadText(value.share)));
+  }
+  if (graphs.childNodes.length) box.append(graphs);
   return box;
 }
 
-// A region's 你的時段 tile, or the hours since the launch until a slot has closed.
-function slotTile(region, slot, plan) {
-  if (region === 'zh' && plan.silent) return { per: '你的時段', value: '沒有中文台', trend: '最近 3 晚都沒有人開', none: true };
-  if (!Number.isFinite(slot?.viewers)) return plan.tiles[region];
+// A region's numbers in 你的時段, or those of the hours since the launch until a slot has closed.
+function slotValue(region, slot, plan) {
+  if (region === 'zh' && plan.silent) return { value: '沒有中文台', none: true };
+  if (!Number.isFinite(slot?.viewers)) {
+    const value = plan.tiles[region];
+    return value && { ...value, per: value.per ?? '每天' };
+  }
   const trend = slotTrend(slot);
-  return { per: '你的時段', value: compactCount(slot.viewers), trend: trend.text, direction: trend.direction,
+  return { value: compactCount(slot.viewers), trend: trend.text, direction: trend.direction,
     // The Chinese line's height is at least its heat line: a few viewers are not drawn as a surge.
     spark: sparkPoints(slot.week, CHART_SPAN[region]),
     watched: watchedText(region === 'zh' ? plan.watched : { night: null, count: slot.watched }), share: slot.share };
 }
 
-// A 上市前 card's tiles: the busiest hour of the last three days in each
+// A 上市前 card's numbers: the busiest hour of the last three days in each
 // region, with each hour of them drawn beside it.
-function preTile(region, activity) {
+function preValue(region, activity) {
   if (region === 'global') return { per: '最近 3 天最高', value: compactCount(activity.peak.viewers),
     trend: `那小時 ${fmt(activity.peak.channels)} 台在播`, spark: sparkPoints(activity.values.global) };
   const { viewers, channels } = activity.zh;
@@ -238,10 +253,12 @@ export function initStreamPlanningPage() {
   const search = $('gameSearch'), sortSelect = $('gameSort'), regionSelect = $('audienceRegion');
   const refresh = $('streamRefresh'), filters = $('planFilters'), filterToggle = $('planFilterToggle');
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
-  // Steam editions that play early, one at a time above the list (renderEarly).
-  const earlyRoot = $('planEarlyPlay');
-  const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：買高級版提前玩，或播免費 Demo',
-    lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' }) : null;
+  // Steam editions that play early, one at a time (renderEarly).
+  // It leads 快上市, inside the list; the prepared page may carry it there already.
+  const earlyRoot = $('planEarlyPlay') ?? node('section', 'flip-ticker');
+  if (!earlyRoot.id) { earlyRoot.id = 'planEarlyPlay'; earlyRoot.hidden = true; }
+  const earlyTicker = createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：買高級版提前玩，或播免費 Demo',
+    lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' });
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   // The page came with its list (shared/first-screen.js): it stays until every file is in, then one drawing takes its place.
   let hold = false;
@@ -251,7 +268,8 @@ export function initStreamPlanningPage() {
   // Where the labels come from: the published list of the date and its file for every other 我的台.
   // `unread` while that second file cannot be read: the cards then keep the setting they have.
   let published = null, slots = null, marks = null, unread = false;
-  const expanded = new Set();
+  // Groups whose 再看 was pressed, and FOLDED_GROUPS that are open (kept in the address).
+  const expanded = new Set(), opened = new Set();
   bindInfoNotes($('streamPlanning'), signal);
   // The history archive (formerly a tab of Twitch 新作觀測) is the second tab.
   const archive = createTwitchArchive({ $, signal, onIndex: count => { $('archiveCount').textContent = fmt(count); } });
@@ -316,7 +334,8 @@ export function initStreamPlanningPage() {
   function saveURL() {
     const url = new URL(location.href);
     for (const [key, value, fallback] of [['q', search.value.trim(), ''],
-      ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, 'both'], ['group', group, 'all']]) {
+      ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, 'both'], ['group', group, 'all'],
+      ['open', FOLDED_GROUPS.filter(key => opened.has(key)).join(), '']]) {
       if (value === fallback) url.searchParams.delete(key); else url.searchParams.set(key, value);
     }
     // state: the source buttons' choice until 2026-12-01; the list holds the tracked games only.
@@ -325,26 +344,22 @@ export function initStreamPlanningPage() {
     history.replaceState(null, '', url);
   }
 
-  // The snapshot's hour, for the region the list is grouped by: viewers,
-  // channels, the median of the qualifying channels (and how many) and,
-  // from half up, the biggest channel's share. A past date shows that day's
-  // last snapshot (當時). A 上市前 card says when nobody streams.
-  function nowLine(game, region, { quiet = false } = {}) {
-    const line = node('span', 'tw-plan-now');
+  // The one number of the snapshot's hour a sort goes by, for the region the
+  // list is grouped by: viewers, channels or the median of the qualifying
+  // channels. A past date shows that day's last snapshot (當時).
+  function nowLine(game, region, sort) {
+    const line = node('span', 'tw-plan-now'), metric = NOW_SORTS[sort] ?? 'viewers', retained = game.observation_status === 'retained';
     const label = data && data.date !== dayOf(Date.now()) ? '當時' : '現在';
-    if (pendingLegacyMeasurement(game)) { line.textContent = `${label}：待首次完整量測`; return line; }
+    const say = text => { line.textContent = text; return line; };
+    if (pendingLegacyMeasurement(game)) return say(`${label}：待首次完整量測`);
     const view = region === 'zh' ? forRegion(game, 'zh') : game;
-    if (view.audience_region_status === 'unavailable') { line.textContent = `${label}：未收集中文區`; return line; }
-    if (quiet && game.observation_status !== 'retained' && !(view.viewer_count > 0)) { line.textContent = `${label}沒有人播`; return line; }
-    const audience = view.filtered_audience ?? {}, median = audience.median_viewer_count;
-    const qualified = audience.status === 'complete' && audience.eligible_streamer_count ? `${amount(audience.eligible_streamer_count)} 台` : audienceNote(audience);
-    const strong = value => node('strong', '', amount(value));
-    line.append(`${game.observation_status === 'retained' ? `上次觀測 ${updatedAt(game.observation_at)}` : label} `, strong(view.viewer_count),
-      ' 人看・', strong(view.streamer_count), ' 台在播・每台中位數 ', ...(median == null ? ['—'] : [strong(median), ' 人']), `（${qualified}）`);
-    // Counted in the hour the list was worked out from.
-    const share = game.observation_status === 'retained' || published?.snapshot_generated_at !== data?.generated_at ? null
-      : published?.games[game.game_id]?.largest?.[region];
-    if (share) line.append('・最大一台占 ', node('strong', '', `${Math.round(share * 100)}%`));
+    if (view.audience_region_status === 'unavailable') return say(`${label}：未收集中文區`);
+    const when = retained ? `上次觀測 ${updatedAt(game.observation_at)} ` : `${label} `, strong = value => node('strong', '', amount(value));
+    if (metric === 'median') {
+      const audience = view.filtered_audience ?? {}, median = audience.median_viewer_count;
+      line.append(`${retained || label === '當時' ? when : ''}每台中位數 `, ...(median == null ? [`—（${audienceNote(audience)}）`] : [strong(median), ' 人']));
+    } else if (!retained && view.viewer_count === 0 && !(view.streamer_count > 0)) return say(`${label}沒有人播`);
+    else line.append(when, ...(metric === 'streamers' ? [strong(view.streamer_count), ' 台在播'] : [strong(view.viewer_count), ' 人看']));
     return line;
   }
 
@@ -414,7 +429,7 @@ export function initStreamPlanningPage() {
 
   const shownRegions = () => regionSelect.value === 'both' ? REGIONS : [regionSelect.value];
 
-  function buildCard(entry, region) {
+  function buildCard(entry, region, sort) {
     const { game, plan } = entry, { fit, slot } = judged(entry), earlyLaunch = plan.launch?.anchor?.kind === 'early_play';
     const card = node('article', 'tw-plan-card');
     card.dataset.game = game.game_id; card.dataset.group = listedGroup(labelsFor(entry), regionSelect.value);
@@ -428,24 +443,18 @@ export function initStreamPlanningPage() {
     // Early play open before the launch: which edition plays (as on a 快上市 card).
     const early = earlyLaunch ? earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf) : '';
     if (early) name.append(node('span', 'tw-plan-early', early));
-    name.append(nowLine(game, region));
-    head.append(cover(game), name);
-    // Each region's label and why, for 我的台.
-    const advice = node('div', 'tw-plan-advice'), lead = leadOf(entry), regions = shownRegions();
-    for (const key of regions) {
-      const row = node('div', 'tw-plan-region'), text = node('div', 'tw-plan-verdict'), label = fit[key][0];
-      row.dataset.region = key;
-      if (key !== lead && ['cooled', 'skip', 'unknown'].includes(label)) row.dataset.dim = 'true';
-      text.append(chip({ group: label }, LABELS[label]), node('span', 'tw-plan-why', fitText(fit[key], { ahead: slot[key]?.ahead, early: earlyLaunch })));
-      row.append(node('span', 'tw-plan-region-name', REGION_NAMES[key]), text);
-      advice.append(row);
-    }
+    if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
+    const lead = leadOf(entry), regions = shownRegions();
     if (plan.horse && !regions.some(key => fit[key][0] === 'horse')) {
       const box = node('div', 'tw-plan-tags');
       box.append(tag(plan.horse));
-      advice.append(box);
+      name.append(box);
     }
-    card.append(head, advice, ...regions.map(key => tile(key, slotTile(key, slot[key], plan))), links(entry));
+    name.append(links(entry));
+    head.append(cover(game), name);
+    // Each region's label, why, viewers and pictures, for 我的台.
+    card.append(head, ...regions.map(key => regionBlock(key, slotValue(key, slot[key], plan), { label: fit[key][0],
+      why: fitText(fit[key], { ahead: slot[key]?.ahead, early: earlyLaunch }), dim: key !== lead && FOLDED_GROUPS.includes(fit[key][0]) })));
     return card;
   }
 
@@ -464,14 +473,14 @@ export function initStreamPlanningPage() {
     return Number.isFinite(at) ? at : launch ? dateStart(launch.date) : NaN;
   }
 
-  // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on the
-  // advice chips like every card: 值得試播 or 先觀察, the state and why on hover.
-  function buildPreCard(entry, region) {
+  // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on an
+  // advice chip beside the name: 值得試播 or 先觀察, the state and why on hover.
+  function buildPreCard(entry, region, sort) {
     const { game } = entry, activity = entry.plan.pre, { call, verdict, tags } = activity;
     const card = node('article', 'tw-plan-card tw-plan-pre');
     card.dataset.game = game.game_id; card.dataset.group = 'pre'; card.dataset.call = call;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
-    titleRow.append(cardTitle(game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-inline`, 'tw-chip-inline'));
+    titleRow.append(cardTitle(game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}`));
     name.append(titleRow);
     const meta = prereleaseMeta(entry.record, entry.date);
     if (meta) name.append(node('span', 'tw-plan-meta', meta));
@@ -480,48 +489,54 @@ export function initStreamPlanningPage() {
     // A Steam demo out before the launch (2026-12-04, the owner: 有可能是玩DEMO).
     const demo = demoStreamText(factsOf(entry)?.demo, entry.asOf, launchAtOf(entry));
     if (demo) name.append(node('span', 'tw-plan-demo', demo));
-    name.append(nowLine(game, region, { quiet: true }));
+    if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
+    name.append(links(entry));
     head.append(cover(game), name);
-    const advice = node('div', 'tw-plan-advice');
-    advice.append(adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-advice`, 'tw-chip-advice'));
-    if (tags.length) {
+    // What stood out while it was streamed, in the region it is about.
+    const why = region => {
+      const found = tags.filter(key => (key === 'zh' ? 'zh' : 'global') === region);
+      if (!found.length) return null;
       const box = node('div', 'tw-plan-tags');
-      box.append(...tags.map(key => tag(PRE_TAGS[key], key === 'narrow' ? 'warn' : 'open')));
-      advice.append(box);
-    } else card.dataset.advice = 'chip';
-    card.append(head, advice, ...shownRegions().map(key => tile(key, preTile(key, activity))), links(entry));
+      box.append(...found.map(key => tag(PRE_TAGS[key], key === 'narrow' ? 'warn' : 'open')));
+      return box;
+    };
+    card.append(head, ...shownRegions().map(key => regionBlock(key, preValue(key, activity), { why: why(key) })));
     return card;
   }
 
-  function cardFor(entry, region) {
-    const key = `${regionSelect.value}|${channelKey(channel)}`;
-    if (entry.cards?.key !== key) entry.cards = { key, card: entry.plan?.pre ? buildPreCard(entry, region) : buildCard(entry, region) };
+  // The game page opens on the card's region, and its back link returns to the list as it is now.
+  function pointBack(entry) {
+    const analysis = entry.cards?.card.querySelector('.tw-plan-action-main');
+    if (analysis) analysis.href = heatHref(entry.game.game_id, entry.date, entry.record, leadOf(entry));
+  }
+
+  function cardFor(entry, region, sort) {
+    const key = `${regionSelect.value}|${channelKey(channel)}|${NOW_SORTS[sort] ?? ''}`;
+    if (entry.cards?.key !== key) entry.cards = { key, card: entry.plan?.pre ? buildPreCard(entry, region, sort) : buildCard(entry, region, sort) };
     const { card } = entry.cards;
     card.dataset.view = regionSelect.value === 'both' ? 'both' : 'one';
-    // The game page opens on the card's region, and its back link returns to the list as it is now.
-    const analysis = card.querySelector('.tw-plan-action-main');
-    if (analysis) analysis.href = heatHref(entry.game.game_id, entry.date, entry.record, leadOf(entry));
+    pointBack(entry);
     return card;
   }
 
-  function plainRow(entry, region) {
+  function plainRow(entry, region, sort) {
     const row = node('article', 'tw-plan-card tw-plan-plain');
     row.dataset.game = entry.game.game_id; row.dataset.group = entry.state;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name');
     name.append(node('h3', '', entry.game.game_name), node('span', 'tw-plan-meta', entry.message ?? ''),
-      nowLine(entry.game, region));
-    head.append(cover(entry.game), name);
-    row.append(head);
+      nowLine(entry.game, region, sort));
     const profile = profileLink(entry);
     if (profile) {
       const box = node('div', 'tw-plan-links');
       box.append(profile);
-      row.append(box);
+      name.append(box);
     }
+    head.append(cover(entry.game), name);
+    row.append(head);
     return row;
   }
 
-  // Above the list (11-30 evening, the owner's asks): every game before its
+  // At the top of 快上市 (11-30 evening, the owner's asks): every game before its
   // launch whose Steam edition plays early, streamed yet (快上市) or not, in
   // a ticker of its own that shows one at a time (shared/flip-ticker.js);
   // then those with a free Steam demo out (2026-12-04, the owner: 「跑馬燈
@@ -544,10 +559,43 @@ export function initStreamPlanningPage() {
     const listed = entry => entry.plan.pre || (entry.plan.launch?.anchor?.kind === 'early_play' && entry.state === 'ready');
     const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
     const shownDemos = demos.map(({ entry, demo, launch }) => ({ name: entry.game.game_name, demo, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
-    earlyTicker?.render([...shown.map(item => earlyTickerItem({ ...item, verb: '播', now })), ...shownDemos.map(item => demoTickerItem({ ...item, verb: '播', now }))],
+    earlyTicker.render([...shown.map(item => earlyTickerItem({ ...item, verb: '播', now })), ...shownDemos.map(item => demoTickerItem({ ...item, verb: '播', now }))],
       [...items.map(({ entry, play }) => `${entry.game.game_id}:${play.startsAt}:${play.open}:${!!entry.plan.pre}`),
         ...demos.map(({ entry, demo }) => `${entry.game.game_id}:demo:${demo.releasedAt}:${!!entry.plan.pre}`)].join('|'),
       earlyList([...shown, ...shownDemos], { now, verb: '播' }));
+  }
+
+  const rowsOf = (key, list, region, sort) => list.map(entry => key === 'none' ? plainRow(entry, region, sort) : cardFor(entry, region, sort));
+
+  // One line for a group of FOLDED_GROUPS: its name, how many, and 展開.
+  const folds = key => FOLDED_GROUPS.includes(key) && group === 'all' && !search.value.trim();
+  function foldedSection(key, list, region, sort) {
+    const section = node('section', 'tw-plan-group tw-plan-folded'), heading = node('h2'), button = node('button', 'tw-plan-fold');
+    section.dataset.group = key;
+    button.type = 'button';
+    button.setAttribute('aria-expanded', 'false');
+    button.append(node('span', '', GROUP_TITLES[key]), node('span', 'tw-plan-count', `${fmt(list.length)} 款`), node('span', 'tw-plan-fold-word', '展開'));
+    button.addEventListener('click', () => fold(section, true, key, list, region, sort));
+    heading.append(button);
+    section.append(heading);
+    return section;
+  }
+  // Opens or closes a group in its place: the rest of the list stays, so the page does not move.
+  function fold(section, open, ...rest) {
+    if (open) opened.add(rest[0]); else opened.delete(rest[0]);
+    saveURL();
+    const next = open ? groupSection(...rest) : foldedSection(...rest);
+    section.replaceWith(next);
+    next.querySelector('.tw-plan-fold').focus({ preventScroll: true });
+    entries.forEach(pointBack);
+    noteSlot();
+  }
+
+  // Whose viewers the numbers are, once: at the first group that shows 你的時段.
+  function noteSlot() {
+    results.querySelector('.tw-plan-slot')?.remove();
+    const number = results.querySelector('.tw-plan-card:not(.tw-plan-pre) .tw-plan-number:not([data-none], :has(.tw-plan-per))');
+    number?.closest('.tw-plan-group').querySelector('.tw-plan-group-head').append(node('span', 'tw-plan-slot', `人數是你的時段 ${slotLabel(channel)}`));
   }
 
   function groupSection(key, list, region, sort) {
@@ -557,13 +605,21 @@ export function initStreamPlanningPage() {
     const { wrap, heading, button } = infoHeading('h2', title, { id: `group-${key}-info`, label: `${title}的標準`,
       lines: key === 'pre' ? PRE_INFO : groupInfo(key), className: 'tw-plan-group-head' });
     // How many, and the rule in one line; the ⓘ note has all of it.
-    wrap.insertBefore(node('span', 'tw-plan-count', `${fmt(list.length)} 款`), button);
+    if (list.length) wrap.insertBefore(node('span', 'tw-plan-count', `${fmt(list.length)} 款`), button);
     const summary = groupSummary(key, regionSelect.value);
     const mine = sort === 'mine' && !['pre', 'none'].includes(key) ? '・你排得到前面的排前面' : '';
     if (summary) wrap.append(node('span', 'tw-plan-group-rule', `${summary}${mine}`));
+    if (folds(key)) {
+      const close = node('button', 'tw-plan-fold', '收合');
+      close.type = 'button';
+      close.setAttribute('aria-expanded', 'true');
+      close.setAttribute('aria-label', `收合${title}`);
+      close.addEventListener('click', () => fold(section, false, key, list, region, sort));
+      wrap.append(close);
+    }
     section.setAttribute('aria-labelledby', heading.id);
-    const open = expanded.has(key) || group !== 'all', shown = open ? list : list.slice(0, GROUP_PREVIEW);
-    section.append(wrap, ...shown.map(entry => key === 'none' ? plainRow(entry, region) : cardFor(entry, region)));
+    const open = expanded.has(key) || group !== 'all' || FOLDED_GROUPS.includes(key), shown = open ? list : list.slice(0, GROUP_PREVIEW);
+    section.append(wrap, ...(key === 'pre' && !earlyRoot.hidden ? [earlyRoot] : []), ...rowsOf(key, shown, region, sort));
     if (shown.length < list.length) {
       const more = node('button', 'tw-plan-show', `再看 ${list.length - shown.length} 款${title} ↓`);
       more.type = 'button';
@@ -572,7 +628,7 @@ export function initStreamPlanningPage() {
       // of the list, and the keyboard carries on from the first new card.
       more.addEventListener('click', () => {
         expanded.add(key);
-        const rest = list.slice(shown.length).map(entry => key === 'none' ? plainRow(entry, region) : cardFor(entry, region));
+        const rest = rowsOf(key, list.slice(shown.length), region, sort);
         more.blur();
         more.replaceWith(...rest);
         rest[0].tabIndex = -1;
@@ -660,6 +716,9 @@ export function initStreamPlanningPage() {
   function render() {
     frame = 0;
     if (hold) return;
+    // The early-play list is a dialog inside the list: the list waits until it is closed.
+    const dialog = earlyRoot.querySelector('dialog');
+    if (dialog.open) { dialog.addEventListener('close', schedule, { once: true, signal }); return; }
     // Before any card moves: a kept card goes into a new group at once.
     const refocus = holdFocus();
     // The current hour's line and sorts read 全球 while both regions are shown.
@@ -683,12 +742,15 @@ export function initStreamPlanningPage() {
     }
     const parts = [];
     renderEarly();
+    // 快上市 also stands for its early-play line alone.
+    const has = key => buckets[key].length > 0 || (key === 'pre' && !earlyRoot.hidden);
     if (group === 'all') {
-      for (const key of LIST_ORDER) if (buckets[key].length) parts.push(groupSection(key, buckets[key], region, sort));
-    } else if (buckets[group].length) parts.push(groupSection(group, buckets[group], region, sort));
+      for (const key of LIST_ORDER) if (has(key)) parts.push((folds(key) && !opened.has(key) ? foldedSection : groupSection)(key, buckets[key], region, sort));
+    } else if (has(group)) parts.push(groupSection(group, buckets[group], region, sort));
     else parts.push(node('p', 'tw-plan-empty', `目前沒有「${GROUP_TITLES[group]}」的遊戲。`));
     if (data && !shown.length) parts.push(node('p', 'tw-plan-empty', search.value.trim() ? '找不到遊戲，試試英文名稱或遊戲 ID。' : '這個條件下沒有符合的遊戲。'));
     results.replaceChildren(...parts);
+    noteSlot();
     refocus?.();
     renderArchive(new Set(shown.map(entry => entry.game.game_id)));
     const counts = { all: shown.length, ...Object.fromEntries(CHIP_GROUPS.map(key => [key, buckets[key].length])) };
@@ -696,21 +758,25 @@ export function initStreamPlanningPage() {
       button.setAttribute('aria-pressed', String(button.dataset.group === group));
       const count = button.querySelector('.tw-plan-chip-count');
       if (count) count.textContent = data ? fmt(counts[button.dataset.group] ?? 0) : '';
+      // A label no game has now is left out, unless it is the one picked.
+      button.hidden = !!data && button.dataset.group !== 'all' && button.dataset.group !== group && !counts[button.dataset.group];
     }
+    for (const family of document.querySelectorAll('#verdictFilters .tw-plan-family')) family.hidden = !family.querySelector('[data-group]:not([hidden])');
     $('planCurrentCount').textContent = data ? fmt(shown.length) : '';
-    writeStatus(shown.length);
+    writeStatus();
   }
 
   const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
 
-  function writeStatus(count) {
+  function writeStatus() {
     if (!data) return;
+    refresh.hidden = !unread;
     if (!unread && channelKey(wanted) !== channelKey(channel)) { status.textContent = '正在照新設定重算…'; return; }
     const today = dayOf(Date.now()) === data.date;
     const when = today ? `${updatedAt(data.generated_at)} 更新` : `${updatedAt(data.generated_at)} 的觀測`;
     // The deploy kept an earlier list: say from when.
     const judgedAt = published?.snapshot_generated_at !== data.generated_at && updatedAt(published?.computed_at);
-    status.textContent = `${when}・${fmt(count)} 款・趨勢算到 ${shortDate(data.through)}${judgedAt ? `・判斷是 ${judgedAt} 算的` : ''}`
+    status.textContent = `${when}${judgedAt ? `・判斷是 ${judgedAt} 算的` : ''}`
       + (unread ? `・暫時讀不到你設定的判斷，先照平常 ${fmt(channel.viewers)} 人、${slotLabel(channel)} 顯示` : '');
   }
 
@@ -720,7 +786,7 @@ export function initStreamPlanningPage() {
     if (result.plan) {
       const { plan, fit = null, slot = null } = result;
       Object.assign(entry, { state: result.state, plan, fit, slot, asOf: plan.asOf,
-        meta: launchMeta(entry.record, entry.date, plan.launch?.anchor), judged: null, cards: null });
+        meta: launchMeta(entry.record, entry.date, plan.launch?.anchor, { dated: false }), judged: null, cards: null });
     } else Object.assign(entry, { state: entry.upcoming ? 'hidden' : 'none', message: result.message, judged: null, cards: null });
   }
 
@@ -790,11 +856,12 @@ export function initStreamPlanningPage() {
         hold = false;
         render();
         results.replaceChildren();
+        refresh.hidden = true;
         status.textContent = `${shortDate(date)} 沒有已發布的觀測快照。`;
         return;
       }
       const upcoming = snapshotData.legacy ? [] : snapshotData.upcoming_games ?? [];
-      data = { games: snapshotData.games, upcoming, generated_at: snapshotData.generated_at, date, through: plan && planThrough(plan.date, plan.now) };
+      data = { games: snapshotData.games, upcoming, generated_at: snapshotData.generated_at, date };
       const steamPages = new Map((snapshotData.public_catalog?.games || []).flatMap(raw => {
         const profile = RadarData.normalize(raw, true);
         return profile ? [[String(profile.appid), RadarData.detailURL(profile)]] : [];
@@ -867,6 +934,7 @@ export function initStreamPlanningPage() {
     } catch {
       if (!active()) return;
       status.textContent = '觀測資料暫時無法讀取。請按重新讀取。';
+      refresh.hidden = false;
       results.replaceChildren();
     } finally {
       if (active()) {
@@ -924,6 +992,8 @@ export function initStreamPlanningPage() {
     sortSelect.value = SORTS.includes(params.get('sort')) ? params.get('sort') : 'advice';
     const region = params.get('region') ?? params.get('stream_region');
     regionSelect.value = VIEWS.includes(region) ? region : 'both';
+    opened.clear();
+    for (const key of (params.get('open') ?? '').split(',')) if (FOLDED_GROUPS.includes(key)) opened.add(key);
     group = ['all', ...CHIP_GROUPS].includes(params.get('group')) ? params.get('group') : 'all';
   }
   // Two tabs: the list (選題) and the history archive (歷史資料庫, view=archive).
@@ -985,5 +1055,5 @@ export function initStreamPlanningPage() {
   const now = Date.now(), date = planDate(params.get('stream_date'), now);
   selectedDate = date === dayOf(now) ? null : date;
   showView();
-  return { destroy() { events.abort(); archive.destroy(); earlyTicker?.dispose(); clearTimeout(searchTimer); if (frame) cancelAnimationFrame(frame); } };
+  return { destroy() { events.abort(); archive.destroy(); earlyTicker.dispose(); clearTimeout(searchTimer); if (frame) cancelAnimationFrame(frame); } };
 }
