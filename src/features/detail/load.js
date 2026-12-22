@@ -3,6 +3,7 @@ import { withLatestFollowers, followerHistory } from '../../domain/followers.mjs
 import { steamMedia } from './media.js';
 import { storeFacts } from './store.js';
 import { setCanonical } from '../../shared/canonical.js';
+import { drawTogether } from '../../shared/first-screen.js';
 const validActivity = value => !!value && typeof value === 'object' && Array.isArray(value.events);
 // A link keeps the day it was made with. When that game's day has changed since
 // (2026-12-05, the owner: an old link said 「不在公開清單中」), the page shows the
@@ -25,6 +26,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
     $("detailRetry").hidden = !retry;
     $("detailPage").hidden = true;
     $("detailStatus").hidden = false;
+    $("detailStatus").className = "game-profile-status"; // No longer is-loading.
     $("detailStatusTitle").textContent = title;
     $("detailStatusMessage").textContent = message;
     $("detailStatusBack").hidden = false;
@@ -67,7 +69,8 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
   async function loadConsoleDetail(force, active) {
     let catalog = null, preview = null, references = null, followers = null, nintendo = null, activity = null, sourcesDone = false, shown = false;
     let moved = false;
-    function present() {
+    const drawing = drawTogether(draw), present = drawing.ask;
+    function draw() {
       if (!active() || moved) return;
       if (!nintendo) return;
       const data = D.datasets(catalog, preview, nintendo, references, followers);
@@ -104,6 +107,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         readActivity(force).then(result => { activity = result; if (activity) present(); })
           .catch(() => { /* The news list is optional. */ }),
       ]);
+      drawing.finish();
       if (!active() || moved) return;
       if (!shown) setStatus(nintendo ? "這款遊戲目前不在公開清單中" : "IGDB 主機遊戲資料暫時無法讀取",
         nintendo ? "可能已調整平台、發售日期或未達收錄條件；請返回月曆看看其他遊戲。" : "請稍後再試，或返回遊戲清單。", !nintendo);
@@ -175,11 +179,19 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         game.delayed = { ...game.delayed, precision: steam.precision };
       return game;
     }
-    function present() {
+    let inputs = null, official = null, data = null;
+    const drawing = drawTogether(draw), present = drawing.ask;
+    function draw() {
       if (!active()) return;
       if (!rawGame && !catalog && !preview) return;
-      const official = detailCatalog(catalog, rawGame, appid);
-      const data = R.enrich(D.datasets(official, preview, nintendo, references, followers), official, preview, references);
+      // The whole list is worked out again only when one of its own files changed;
+      // price, media, growth and news only redraw the page.
+      const next = [catalog, rawGame, preview, nintendo, references, followers];
+      if (!inputs || next.some((value, index) => value !== inputs[index])) {
+        inputs = next;
+        official = detailCatalog(catalog, rawGame, appid);
+        data = R.enrich(D.datasets(official, preview, nintendo, references, followers), official, preview, references);
+      }
       if (!data) return;
       const same = [...data.games, ...data.recent].filter(entry => entry.appid === appid);
       const matches = same.filter(entry => !requestedDate || entry.date === requestedDate);
@@ -248,6 +260,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         readActivity(force).then(result => { activity = result; if (activity) present(); })
           .catch(() => { /* The news list is optional. */ }),
       ]);
+      drawing.finish();
       if (!active()) return;
       if (!shown) {
         if (!rawGame && !catalog && !preview)

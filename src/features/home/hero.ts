@@ -1,5 +1,6 @@
 import { node } from '../catalog/dom';
 import { arrive } from '../../shared/arrive.js';
+import { picturesReady } from '../../shared/first-screen.js';
 import { steamMedia } from '../detail/media.js';
 import type { CatalogAPI, CatalogGame } from '../catalog/types';
 import { daysBetween, dotDate, longDate } from './dates';
@@ -164,12 +165,13 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     return button;
   }
 
-  function render(items: HeroSlide[]) {
+  let drawing = 0;
+  async function render(items: HeroSlide[]) {
+    const turn = ++drawing;
     slides = items;
     unsubscribe();
     const first = root.getAttribute('aria-busy') === 'true';
-    root.removeAttribute('aria-busy');
-    if (!slides.length) { root.hidden = true; root.replaceChildren(); clearInterval(timer); return; }
+    if (!slides.length) { root.removeAttribute('aria-busy'); root.hidden = true; root.replaceChildren(); clearInterval(timer); return; }
     const stage = node('div', 'home-hero-stage');
     const controls = node('div', 'home-hero-controls');
     const pause = node('button', 'home-hero-pause') as HTMLButtonElement;
@@ -189,13 +191,17 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
       show(current + keys[event.key], true);
       schedule();
     }, listen);
+    // What holds the place now (aria-busy gives it its height) stays until the first picture can be painted at once.
+    await picturesReady([stage.querySelector('.home-hero-slide') as Element, tabs]);
+    if (turn !== drawing) return;
+    root.removeAttribute('aria-busy');
     root.replaceChildren(stage, tabs);
     root.hidden = false;
     show(0);
     saveState();
     unsubscribe = favorites.subscribeSaved(saveState);
     schedule();
-    if (first) arrive(stage, tabs);
+    if (first) arrive(...stage.querySelectorAll('.home-hero-slide:not([hidden])'), ...tabs.children);
   }
 
   root.addEventListener('pointerenter', () => { hovering = true; }, listen);

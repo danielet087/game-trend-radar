@@ -10,9 +10,10 @@
 }
 /* The page's color field ends under the verdict chips (--plan-wash, set by
    the page as the filters wrap), so the list sits on the page's own
-   background; the orbit rings move up with it. */
-body[data-page="stream-planning"]::before { height:var(--plan-wash,250px); }
-body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250px); }
+   background; the orbit rings move up with it. Until then it has the height
+   it gets on a desktop, and below on a phone. */
+body[data-page="stream-planning"]::before { height:var(--plan-wash,424px); }
+body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424px); }
 
 /* Two tabs, 選題 and 歷史資料庫, each with its count. */
 .tw-plan-tabs { display:inline-flex; align-self:flex-start; gap:4px; padding:4px; border:1px solid var(--sand-85); border-radius:var(--radius-pill); background:var(--white); }
@@ -80,6 +81,8 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 .tw-plan-chip-count:empty { display:none; }
 
 .tw-plan-results { display:flex; flex-direction:column; gap:28px; margin-top:8px; }
+/* The foot of the page waits below the screen while the list loads, instead of jumping away when it comes. */
+.tw-plan-results[aria-busy="true"]:empty { min-height:100vh; }
 .tw-plan-results[aria-busy="true"]:empty::before { content:""; display:block; height:120px; border-radius:var(--radius-lg); background:var(--gray-95); }
 .tw-plan-group { display:flex; flex-direction:column; gap:12px; }
 .tw-plan-group-head h2,.tw-plan-loading h2 { margin:0; font-size:var(--text-lg); font-weight:700; }
@@ -256,10 +259,12 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,250p
 }
 @media (max-width:620px) {
   .tw-plan-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-self:stretch; }
+  /* Its own line from the start: 正在讀取… is short, the times after it are not. */
+  .tw-plan-status { flex-basis:100%; min-height:1.5em; }
 }
 @media (max-width:800px) {
-  body[data-page="stream-planning"]::before { height:var(--plan-wash,220px); }
-  body[data-page="stream-planning"]::after { top:57px; height:var(--plan-wash,220px); }
+  body[data-page="stream-planning"]::before { height:var(--plan-wash,388px); }
+  body[data-page="stream-planning"]::after { top:57px; height:var(--plan-wash,388px); }
 }
 
 /* An advice chip's hint (2026-12-01): the state and why behind 值得開 / 值得試播 / 先觀察 …, on hover. */

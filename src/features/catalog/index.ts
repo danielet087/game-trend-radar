@@ -301,10 +301,6 @@ export function initCatalogPage(context: CatalogContext = {}) {
       }, { signal: signal.signal });
       phoneList?.addEventListener('change', () => render(), { signal: signal.signal });
     } else {
-      const notes = { upcoming: '未來 45 天 · Steam／NS／NS2／PS5 平台別確切發售日', released: '近 30 天 · Steam／NS／NS2／PS5 已收錄發售紀錄',
-        saved: '收藏儲存在此瀏覽器；此處顯示仍在目前公開資料內的遊戲。', date: 'Steam／NS／NS2／PS5 平台別確切發售日 · 平台類別 TAG 可移上查看完整平台',
-        explore: '已收錄的 Steam／NS／NS2／PS5 遊戲 · TAG 依各資料來源', all: '本站所有公開收錄 · 包含待上市與既有上市紀錄' };
-      $('scopeNote').textContent = notes[mode] || '';
       if (mode === 'saved') { $('savedFilter').hidden = true; filters.state.savedOnly = false; }
       dateNavigation?.bind(); tags?.bind();
     }

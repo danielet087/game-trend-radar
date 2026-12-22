@@ -2,22 +2,22 @@
 
 export const DAY = 86400000;
 
-export const validDate = (value) =>
-  typeof value === "string" &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  Number.isFinite(Date.parse(value + "T12:00:00Z")) &&
-  new Date(value + "T12:00:00Z").toISOString().slice(0, 10) === value;
+// A page asks both of these thousands of times, about the same few hundred days.
+const checkedDays = new Map();
+export const validDate = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  let valid = checkedDays.get(value);
+  if (valid === undefined) {
+    const noon = Date.parse(value + "T12:00:00Z");
+    valid = Number.isFinite(noon) && new Date(noon).toISOString().slice(0, 10) === value;
+    checkedDays.set(value, valid);
+  }
+  return valid;
+};
 
+/** The calendar day in Taiwan, which keeps UTC+8 all year (no summer time since 1979). */
 export function todayInTaipei(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Taipei",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  return ["year", "month", "day"]
-    .map((key) => parts.find((part) => part.type === key).value)
-    .join("-");
+  return new Date(Number(now) + 8 * 3600000).toISOString().slice(0, 10);
 }
 
 const QUARTERS = ["一", "二", "三", "四"];

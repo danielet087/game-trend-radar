@@ -28,3 +28,8 @@
   width: min(420px, 80%);
   margin: 14px 0;
 }
+/* A list that is still empty keeps the foot of the page below the screen, so nothing jumps when its games come in. */
+#gamesGrid[aria-busy="true"]:empty,
+#growthRows:empty {
+  min-height: 100vh;
+}
