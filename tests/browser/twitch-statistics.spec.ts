@@ -94,6 +94,23 @@ test('a failed refresh hides supplementary results along with the original stale
   await expect(page.locator('#historyExport')).toBeDisabled();
 });
 
+test('a load whose result arrives after a failed refresh does not bring the download back', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let first = true;
+  await page.route('**/data/twitch_verdicts/**', async route => { if (first) { first = false; await held; } await route.fallback(); });
+  await page.goto('twitch-game.html?region=global&game=42');
+  await expect(page.locator('#historyRangeLabel')).not.toBeEmpty();
+  await page.route('**/data/twitch_series/42/2026-10.json', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.locator('#historyRefresh').click();
+  await expect(page.locator('#gameStatus')).toContainText('暫時無法取得');
+  const answered = page.waitForResponse(/twitch_verdicts\/42/);
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(page.locator('#historyExport')).toBeDisabled();
+});
+
 test('a zero comparison baseline explains why there is no growth percentage', async ({ page }) => {
   const data = fixtures();
   const cutoff = Date.parse('2026-10-22T07:00:00Z') - 24 * 3600000;
