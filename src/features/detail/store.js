@@ -297,8 +297,8 @@ export function taipeiTime(value) {
   return `${at.month}/${at.day} ${at.hour === '24' ? '00' : at.hour}:${at.minute}`;
 }
 
-// Steam and PlayStation prices are Taiwan dollars; the Nintendo eShop's are Hong
-// Kong dollars, or yen for a version only Japan's eShop sells.
+// Steam and PlayStation prices are Taiwan dollars, and the Nintendo eShop's when
+// Taiwan sells the version; else Hong Kong dollars, or yen for one only Japan's sells.
 const SYMBOLS = { TWD: 'NT$', HKD: 'HK$', JPY: 'JP¥' };
 
 export function money(value, currency = 'TWD') {

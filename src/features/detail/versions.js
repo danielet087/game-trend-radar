@@ -21,6 +21,8 @@ const PC_PLATFORM_IDS = new Set([6, 14, 3]);
 const PRICE_DAYS_AFTER_RELEASE = 30;
 // A row's tag counts down in hours within this many days of its day (2026-12-06 21:43, the owner).
 const HOURS_DAYS = 3;
+// The console backend's name for the Taiwan Nintendo eShop's prices (platform_prices.source).
+const TAIWAN_ESHOP = '任天堂 eShop 台灣';
 // 新上市 for this many days after the launch day, then 已發售 (21:28).
 const NEW_DAYS = 7;
 const HOUR = 3600000;
@@ -295,6 +297,8 @@ export function createDetailVersions(ctx, policy) {
   // struck regular price and when the sale ends.
   function priceLines(price, rates) {
     const row = node('p', 'game-version-price', priceText(price));
+    // The Taiwan eShop's price stands under the Hong Kong eShop's button (2026-12-22): say whose it is.
+    if (price.source === TAIWAN_ESHOP) row.title = `${TAIWAN_ESHOP}的價格`;
     const sale = saleParts(price);
     if (sale) row.append(node('span', 'game-version-cut', sale.cut));
     // HK$ and yen: about how much in Taiwan dollars, last on the first line; not
