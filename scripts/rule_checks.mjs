@@ -14,6 +14,8 @@ import { adviceOf, inFirstWeek } from '../src/features/twitch/trend-verdict.js';
 import { dayStartOf, regionDayOf } from '../src/features/twitch/stream-heat-model.js';
 import { CHINESE_DAILY_HEAT_HITS, cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
 import { dayOf } from '../src/features/twitch/series.js';
+import { awareTime, todayInTaipei } from '../src/domain/dates.mjs';
+import { nintendoInTaipei } from '../src/domain/release-audit.mjs';
 
 const DAY = 24 * HOUR;
 const median = values => quantile(values, .5);
@@ -267,4 +269,31 @@ export function firstWeekOutcome(games, { asks = 14, clock = 4.5, launches = nul
     }
   }
   return { asks, from: dayOf(first + 8 * HOUR), to: dayOf(last + 8 * HOUR), rule, control };
+}
+
+/**
+ * Whether a version opened on the Taiwan day the site gives it, where a store says when
+ * it really opened (2026-12-22 21:10, the owner: 「2. 對」). NS and NS2: an eShop's launch
+ * discount (the console backend's platform_on_sale) against the page's day. Steam: the
+ * time its store page gives once a game is out (store_facts release.at) against the
+ * catalog's. `now` leaves out what is still to come. Each side: { measured, right }.
+ */
+export function releaseDayOutcome({ catalog, facts, consoles }, now) {
+  const nintendo = { measured: 0, right: 0 }, steam = { measured: 0, right: 0 };
+  const count = (side, at, day) => {
+    if (at === null || at > now || !day) return;
+    side.measured++;
+    if (todayInTaipei(new Date(at)) === day) side.right++;
+  };
+  for (const game of consoles?.games ?? []) {
+    for (const [platform, sale] of Object.entries(game.platform_on_sale ?? {})) {
+      const row = [...(game.releases ?? []), ...(game.earlier_releases ?? [])].find(release => release?.platform === platform);
+      count(nintendo, awareTime(sale?.time_utc), row && nintendoInTaipei(row).date);
+    }
+  }
+  for (const game of catalog?.games ?? []) {
+    const planned = awareTime(game.release_time_utc);
+    count(steam, awareTime(facts?.games?.[String(game.appid)]?.release?.at), planned !== null && todayInTaipei(new Date(planned)));
+  }
+  return { nintendo, steam };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REVIEW_RULES, reviewChecks } from '../scripts/rule_review.mjs';
-import { darkHorseOutcome, lateDarkHorse } from '../scripts/rule_checks.mjs';
+import { darkHorseOutcome, lateDarkHorse, releaseDayOutcome } from '../scripts/rule_checks.mjs';
 import { PEER_CURVE } from '../src/features/twitch/launch-model.js';
 
 const calls = (count, back) => Array.from({ length: count }, (_, i) => ({ back7: i < back, day: 10 }));
@@ -21,12 +21,13 @@ const healthy = {
     evening: { nights: 15, from: '2026-11-17', to: '2026-12-01', hotNights: 105, missed: 27, said: { 值得開: { said: 92, right: 77 } } },
   },
   firstWeek: { asks: 14, from: '2026-11-17', to: '2026-11-30', rule: { said: 29, reached: 10 }, control: { said: 108, reached: 15 } },
+  releaseDay: { nintendo: { measured: 12, right: 11 }, steam: { measured: 283, right: 270 } },
 };
 const byId = checks => Object.fromEntries(checks.map(check => [check.id, check]));
 
 test('the rules as validated on 11-25 all pass, each with a plain summary and what it was validated on', () => {
   const checks = byId(reviewChecks(healthy));
-  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night', 'chinese_first_week']);
+  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night', 'chinese_first_week', 'release_day']);
   for (const check of Object.values(checks)) {
     assert.equal(check.status, 'ok', check.id);
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
@@ -150,4 +151,35 @@ test('the monthly review replays late-starting dark horses as the site labels th
   const outcome = darkHorseOutcome([launch([153, 1071, 1596, 2000]), launch([200, 500, 150, 180, 190, 150, 100, 160]),
     launch([600, 700, 900, 800], false)]);
   assert.deepEqual([outcome.flagged, outcome.late], [1, { eligible: 2, flagged: 1, caught: 1 }]);
+});
+
+test('the release times need another look when either side opened on another day too often', () => {
+  const day = (nintendo, steam) => byId(reviewChecks({ ...healthy, releaseDay: { nintendo, steam } })).release_day;
+  assert.equal(day({ measured: 12, right: 11 }, { measured: 283, right: 270 }).summary,
+    'NS、NS2 量到 12 款、日期對 11 款（92%）；Steam 量到 283 款、日期對 270 款（95%）。');
+  // Hundreds of right Steam days do not hide the Nintendo rules.
+  assert.equal(day({ measured: 10, right: 8 }, { measured: 283, right: 283 }).status, 'watch');
+  assert.equal(day({ measured: 9, right: 0 }, { measured: 283, right: 283 }).status, 'ok');
+  assert.equal(day({ measured: 9, right: 0 }, { measured: 9, right: 0 }).status, 'few');
+  assert.equal(byId(reviewChecks({ ...healthy, releaseDay: undefined })).release_day.status, 'few');
+});
+
+test('a version is right when a store opened it on the Taiwan day its page shows', () => {
+  const official = (date, japan_date) => ({ platform: 'NS', date, japan_date, timezone_status: 'taiwan_official_date' });
+  const japan = { platform: 'NS2', date: '2026-12-18', timezone_status: 'japan_official_date' };
+  const game = (row, time_utc, key = 'releases') => ({ [key]: [row], platform_on_sale: { [row.platform]: { time_utc } } });
+  const consoles = { games: [
+    game(official('2026-12-10', '2026-12-10'), '2026-12-09T16:00:00Z'),
+    game(official('2026-12-10', '2026-12-11'), '2026-12-10T15:00:00Z', 'earlier_releases'),
+    // Only in Japan: the page shows the day before, from 23:00.
+    game(japan, '2026-12-17T15:00:00Z'), game(japan, '2026-12-17T16:00:00Z'),
+    { releases: [official('2026-12-10')] }, { releases: [], platform_on_sale: { NS: { time_utc: '2026-12-09T16:00:00Z' } } },
+  ] };
+  const catalog = { games: [{ appid: 1, release_time_utc: '2026-12-01T16:00:00Z' }, { appid: 2, release_time_utc: '2026-12-01T16:00:00Z' },
+    { appid: 3, release_time_utc: '2027-01-01T16:00:00Z' }, { appid: 4 }, { appid: 5, release_time_utc: '2026-12-01T16:00:00Z' }] };
+  const facts = { games: { 1: { release: { at: '2026-12-01T17:00:00Z' } }, 2: { release: { at: '2026-12-01T15:59:00Z' } },
+    3: { release: { at: '2027-01-01T16:00:00Z' } }, 4: { release: { at: '2026-12-01T16:00:00Z' } } } };
+  assert.deepEqual(releaseDayOutcome({ catalog, facts, consoles }, Date.parse('2026-12-22T00:00:00Z')),
+    { nintendo: { measured: 4, right: 3 }, steam: { measured: 2, right: 1 } });
+  assert.deepEqual(releaseDayOutcome({}, 0), { nintendo: { measured: 0, right: 0 }, steam: { measured: 0, right: 0 } });
 });
