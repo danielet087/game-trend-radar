@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// The home page and 排程觀測 hold every block's place while their data loads
+// The home page (and 排程觀測) hold every block's place while their data loads
 // (2026-12-22, the owner's pick: 佔位淡入＋記住上次內容). Each data file is held
 // back here; the layout shift score stays under Google's "good" 0.1 and the
 // blocks keep their place and height. 2026-10-16 noon in Taiwan has carousel
@@ -23,7 +23,7 @@ const serve = (route: Route) => {
   const json = files[new URL(route.request().url()).pathname.split('/').pop()!];
   return (json ? route.fulfill({ json }) : route.continue()).catch(() => {});
 };
-const BLOCKS = ['#activityTicker', '#earlyPlay', '#homeHero', '#homeReleases', '#releaseCalendar', '#statusBar'];
+const BLOCKS = ['#activityTicker', '#earlyPlay', '#homeHero', '#homeReleases', '#releaseCalendar'];
 
 async function prepare(page: Page, delay = DELAY) {
   await page.clock.setFixedTime(now);
@@ -43,13 +43,31 @@ async function prepare(page: Page, delay = DELAY) {
 const score = (page: Page) => page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
 const places = (page: Page) => page.evaluate(selectors => selectors.flatMap(selector => {
   const box = document.querySelector(selector)?.getBoundingClientRect();
-  return box ? [[selector, box.top + scrollY, selector === '#releaseCalendar' || selector === '#statusBar' ? 0 : box.height] as const] : [];
+  return box ? [[selector, box.top + scrollY, selector === '#releaseCalendar' ? 0 : box.height] as const] : [];
 }), BLOCKS);
 const early = (page: Page) => page.locator('#earlyPlay .flip-ticker-track > .flip-ticker-item');
 const activity = (page: Page) => page.locator('#activityTrack > .activity-item');
 
 for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
-  for (const path of ['index.html', 'scheduler.html']) {
+  test(`排程觀測 on a ${name}: slow data moves nothing`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await prepare(page);
+    // Five lines of news, as the live file always has.
+    const news = [1, 2, 3, 4, 5].map(n => ({ id: `news-${n}`, type: 'added', appid: 4000 + n, name: `News ${n}`, date: '2026-12-01', at: `2026-10-15T0${n}:04:00Z` }));
+    const fresh = { 'activity.json': { version: 1, events: news }, 'site-build.json': { built_at: '2026-10-16T03:33:00Z' }, 'twitch_collection_status.json': { completed_at: '2026-10-16T03:14:00Z' },
+      'nintendo_refresh_status.json': { committed_at: '2026-10-16T00:36:00Z', state_persisted: true }, 'description_refresh_status.json': { generated_at: '2026-10-15T23:31:00Z' },
+      'growth.json': { games: [], collection: { at: '2026-10-15T23:30:00Z', collection_complete: true } },
+      'scheduler_queue_status.json': { ...files['scheduler_queue_status.json'] as object, source: { eligible_screened_at: '2026-10-15T17:13:00Z' }, source_status: { status: 'current_day_prefilter_complete' } } } as Record<string, unknown>;
+    await page.route(url => url.pathname.split('/').pop()! in fresh, async route => {
+      await new Promise(resolve => setTimeout(resolve, DELAY));
+      await route.fulfill({ json: fresh[new URL(route.request().url()).pathname.split('/').pop()!] }).catch(() => {});
+    });
+    await page.goto('scheduler.html');
+    await expect(page.locator('#statusSummary')).toHaveText('一切正常', { timeout: 15_000 });
+    await expect(page.locator('#earlyPlayTitle')).toHaveText(/\d+ 款/, { timeout: 15_000 });
+    expect(await score(page)).toBeLessThan(0.1);
+  });
+  for (const path of ['index.html']) {
     test(`${path} on a ${name}: slow data moves nothing`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await prepare(page);
@@ -60,7 +78,7 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
       const before = await places(page);
       await expect(activity(page)).toBeVisible();
       await expect(early(page)).toBeVisible({ timeout: 15_000 });
-      if (path === 'index.html') await expect(page.locator('#homeHero [role="tab"]')).toHaveCount(5);
+      await expect(page.locator('#homeHero [role="tab"]')).toHaveCount(5);
       const after = await places(page);
       expect(after.length).toBe(before.length);
       for (const [index, [selector, top, height]] of after.entries()) {
@@ -81,7 +99,7 @@ test('the next visit starts with the last lines, and the same news leaves them a
   await expect(activity(page)).toBeVisible();
   const line = await early(page).getAttribute('aria-label');
   const more = await page.locator('#earlyPlay .flip-ticker-more').textContent();
-  for (const path of ['index.html', 'scheduler.html']) {
+  for (const path of ['index.html']) {
     await page.evaluate(() => sessionStorage.clear());
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     let release = () => {};

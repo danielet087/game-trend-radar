@@ -2,77 +2,112 @@ import { JOBS } from "./primitives.js";
 import { createSchedulerState } from "./state.js";
 import { createSchedulerLoader } from "./load.js";
 import { createSchedulerRenderer } from "./render.js";
-import { validateReview } from "./review.js";
+import { SOURCES } from "./freshness.js";
 export { RadarScheduler } from "./data.js";
 const controllers = new WeakMap();
 const activeControllers = new Set();
 if (import.meta.hot) import.meta.hot.dispose(() => { for (const controller of activeControllers) controller.destroy(); });
+const REPOS = [...new Set(JOBS.map(job => job.repo))];
+/** The panel an address opens; #events was the timeline's list of runs. */
+const PANELS = { timeline: "timeline", events: "timeline", queue: "queue", review: "review", sources: "sources" };
 
 export function initSchedulerPage() {
 const $ = id => document.getElementById(id);
-const anchor = $("scheduleTimeline");
+const anchor = $("statusBar");
 if (!anchor) return;
 if (controllers.has(anchor)) return controllers.get(anchor);
 const events = new AbortController();
 const on = (target, event, handler) => target.addEventListener(event, handler, { signal:events.signal });
 const state = createSchedulerState();
-const { snapshotLoad, readReceipt, readRuns } = createSchedulerLoader(state);
-const { render, renderQueue, toggleJob } = createSchedulerRenderer(state, $);
+const { readSite, readAlert, readRuns } = createSchedulerLoader(state);
+const renderer = createSchedulerRenderer(state, $);
+const listeners = new Set();
 let drawn;
 const firstDraw = new Promise(resolve => { drawn = resolve; });
-async function refresh() {
-  if (state.busy || state.disposed) return; state.busy = true; $("refreshButton").disabled = true; $("errorMessage").hidden = true;
-  try { await snapshotLoad(); } catch { if (state.disposed) return; $("errorMessage").hidden = false; $("errorMessage").textContent = state.queue ? "佇列更新失敗，目前保留上次快照。" : "佇列暫時無法讀取；待查數量保留未知，稍後可再更新。"; }
-  if (state.disposed) return;
-  render(); drawn();
-  const results = await Promise.allSettled([readReceipt("growth.json"), readReceipt("content_refresh_status.json"), readReceipt("twitch_collection_status.json"), readReceipt("nintendo_refresh_status.json"), readReceipt("rule_review.json"), ...[...new Set(JOBS.map(j => j.repo))].map(readRuns)]);
-  if (state.disposed) return;
-  for (const [i, key] of ["growth", "content", "twitch", "igdb"].entries()) if (results[i].status === "fulfilled" && results[i].value) state[key] = results[i].value;
-  const review = results[4].status === "fulfilled" ? validateReview(results[4].value) : null;
-  if (review) state.review = review;
-  render(); state.busy = false; $("refreshButton").disabled = false;
+function draw() { if (state.disposed || !state.filesRead) return; renderer.render(); for (const listener of listeners) listener(); drawn(); }
+/** GitHub's run records, only for what is open: every job, or one source's. */
+async function readOpenRuns() {
+  const repos = renderer.view.panel === "timeline" ? REPOS
+    : JOBS.filter(job => job.id === SOURCES.find(source => source.id === renderer.view.source)?.job).map(job => job.repo);
+  if (!repos.length) return;
+  await Promise.all(repos.map(readRuns));
+  draw();
 }
-on($("refreshButton"), "click", refresh);
-on($("queueSearch"), "input", () => renderQueue()); on($("queueFilter"), "change", () => renderQueue());
-on($("queueMore"), "click", () => renderQueue(true));
-// Folded rows: #timeline, #events, #queue, #review, #sources open the row, and
-// so do the first screen's links (a paused issue also filters the list).
-const ROWS = new Set(["timeline", "events", "queue", "review", "sources"]);
-function openRow(id, { scroll = true } = {}) {
-  const row = ROWS.has(id) ? $(id) : null;
-  if (!row) return false;
-  row.open = true;
-  if (scroll) row.scrollIntoView?.({ block: "start" });
+async function refresh(force = false) {
+  if (state.busy || state.disposed) return;
+  state.busy = true; $("refreshButton").disabled = true;
+  const first = !state.filesRead, alert = readAlert();
+  await readSite(force);
+  // The alert belongs in the first card; a slow GitHub does not hold the page up.
+  if (first) await Promise.race([alert, new Promise(resolve => setTimeout(resolve, 1500))]);
+  if (state.disposed) return;
+  draw(); state.busy = false; $("refreshButton").disabled = false;
+  await Promise.all([alert.then(draw), readOpenRuns()]);
+}
+on($("refreshButton"), "click", () => refresh(true));
+on($("queueSearch"), "input", () => renderer.renderQueue()); on($("queueFilter"), "change", () => renderer.renderQueue());
+on($("queueMore"), "click", () => renderer.renderQueue(true));
+on($("findGame"), "input", () => renderer.renderFound());
+function openPanel(id, { scroll = true } = {}) {
+  const panel = Object.hasOwn(PANELS, id) ? PANELS[id] : null;
+  if (!panel) return false;
+  renderer.setPanel(panel);
+  readOpenRuns();
+  if (scroll) $(panel).scrollIntoView?.({ block: "start" });
   return true;
 }
+async function copyReport(button) {
+  const text = renderer.report(Number(button.dataset.copy));
+  if (!text) return;
+  let copied = true;
+  try { await navigator.clipboard.writeText(text); } catch {
+    // Without the clipboard permission: the older way, from a field of its own.
+    const field = document.createElement("textarea");
+    field.value = text; field.className = "sr-only"; document.body.append(field); field.select();
+    copied = document.execCommand("copy"); field.remove(); button.focus();
+  }
+  const label = button.querySelector("span");
+  label.textContent = copied ? "已複製" : "複製失敗，請再按一次";
+  setTimeout(() => { label.textContent = "複製給 Claude"; }, 2500);
+}
 on(document, "click", e => {
-  const chip = e.target.closest?.("[data-job]");
-  if (chip) { toggleJob(chip.dataset.job); return; }
-  const link = e.target.closest?.("[data-open]");
-  if (link) {
-    if (link.dataset.filter && $("queueFilter")) { $("queueFilter").value = link.dataset.filter; renderQueue(); }
-    if (openRow(link.dataset.open)) { e.preventDefault(); history.replaceState(null, "", "#" + link.dataset.open); }
+  const find = selector => e.target.closest?.(selector);
+  const copy = find("[data-copy]"), panel = find("[data-panel]"), source = find("[data-source]"), link = find("[data-open]");
+  if (copy) return void copyReport(copy);
+  if (panel) {
+    const id = panel.dataset.panel, open = renderer.view.panel !== id;
+    if (open) openPanel(id, { scroll: false }); else renderer.setPanel(null);
+    history.replaceState(null, "", open ? "#" + id : location.pathname + location.search);
     return;
   }
-  const toggle = e.target.closest?.(".row-toggle");
-  const row = toggle ? toggle.closest("tr") : e.target.closest?.("tr.queue-row");
-  if (row && !e.target.closest("a")) {
+  if (source) { renderer.toggleSource(source.dataset.source); readOpenRuns(); return; }
+  if (find("#freshToggle")) { renderer.toggleFreshness(); return; }
+  if (link) {
+    if (link.dataset.filter) $("queueFilter").value = link.dataset.filter;
+    if (openPanel(link.dataset.open)) { e.preventDefault(); history.replaceState(null, "", "#" + link.dataset.open); }
+    return;
+  }
+  const row = find("tr.queue-row");
+  if (row && !find("a")) {
     const detail = $(row.dataset.row), button = row.querySelector(".row-toggle");
     if (detail) { detail.hidden = !detail.hidden; button?.setAttribute("aria-expanded", String(!detail.hidden)); }
   }
 });
-const fromHash = () => openRow(String(globalThis.location?.hash || "").slice(1));
+const fromHash = () => openPanel(String(globalThis.location?.hash || "").slice(1));
 on(window, "hashchange", fromHash);
-on($("scheduleTimeline"), "click", e => { const button = e.target.closest("[data-slot-note]"); if (button) $("scheduleCaption").textContent = button.dataset.slotNote; });
 const interval = setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 on(document, "visibilitychange", () => { if (!document.hidden) refresh(); });
-const controller = { state, refresh, firstDraw, destroy() {
+const controller = { state, refresh, firstDraw,
+  /** Runs `listener` after each drawing with new or older data; returns the way out. */
+  onDraw(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+  destroy() {
   if (state.disposed) return;
-  state.disposed = true; events.abort(); clearInterval(interval); controllers.delete(anchor); activeControllers.delete(controller);
+  state.disposed = true; listeners.clear(); events.abort(); clearInterval(interval); controllers.delete(anchor); activeControllers.delete(controller);
 } };
 controllers.set(anchor, controller);
 activeControllers.add(controller);
 refresh();
-fromHash();
+// The address's panel is in view once the page above it has its height.
+if (globalThis.location?.hash) firstDraw.then(fromHash);
 return controller;
 }

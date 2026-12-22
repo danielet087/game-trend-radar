@@ -1,5 +1,7 @@
 import { OWNER, JOBS, HOUR, ACTIVE, ACTION_REFRESH, day, instant, clockLabel } from "./primitives.js";
 import { normalizeRun, validateQueue } from "./data.js";
+import { validateReview } from "./review.js";
+import { parseAlert } from "./status.js";
 import { isRecord } from "../../data/contracts.ts";
 export function createSchedulerLoader(state) {
 const storageRead = key => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } };
@@ -11,31 +13,76 @@ async function fetchJson(url) {
   const body = await response.text(); if (body.length > 2500000) throw new Error("response_too_large");
   return JSON.parse(body);
 }
-// The queue comes from the published site, synced from the database each hour by
-// radar-insights; the backend's Git copy is no longer read (git-free plan, 2026-12-07).
-async function snapshotLoad() {
-  state.queue = validateQueue(await fetchJson("./data/scheduler_queue_status.json?v=" + Math.floor(Date.now() / 60000)));
-  state.queueSource = "網站快照"; state.queueFetched = Date.now();
-}
-// Receipts come from the published site: the data is built from the database at
+// Everything comes from the published site: its data is built from the database at
 // each deploy and is not kept in Git. The minute query skips stale CDN copies.
-async function readReceipt(file) {
-  try { const data = await fetchJson("./data/" + file + "?v=" + Math.floor(Date.now() / 60000)); if (isRecord(data)) return data; } catch {}
-  return null;
+const FILES = {
+  queue: ["scheduler_queue_status.json", validateQueue],
+  growth: ["growth.json"], content: ["content_refresh_status.json"], twitch: ["twitch_collection_status.json"],
+  igdb: ["nintendo_refresh_status.json"], descriptions: ["description_refresh_status.json"],
+  review: ["rule_review.json", data => { const review = validateReview(data); if (!review) throw new Error("shape"); return review; }],
+};
+const record = data => { if (!isRecord(data)) throw new Error("shape"); return data; };
+/**
+ * The data files. A file that cannot be read keeps its last value (its own time
+ * then says how old it is) and is tried again a minute later.
+ */
+async function readFiles() {
+  await Promise.all([...state.pending].map(async key => {
+    const [file, check = record] = FILES[key];
+    try { state[key] = check(await fetchJson("./data/" + file + "?v=" + Math.floor(Date.now() / 60000))); state.pending.delete(key); } catch {}
+  }));
+}
+/**
+ * Reads what is new: site-build.json (about 300 B) each minute, and the data
+ * files only when it says that the site was built again, or with `force`.
+ */
+async function readSite(force = false) {
+  // `whole`: every file is asked, not only those that failed a minute ago.
+  let whole = false;
+  const all = () => { state.pending = new Set(Object.keys(FILES)); whole = true; };
+  const first = !state.filesRead;
+  if (force || first) all();
+  const check = fetchJson("./site-build.json?v=" + Date.now()).then(data => {
+    const old = state.site?.built_at ?? null;
+    state.site = record(data);
+    // A record without the time (an older deploy's) cannot say what changed.
+    if (!first && !force && (state.site.built_at !== old || !old && Date.now() - state.filesRead > ACTION_REFRESH)) all();
+  }).catch(() => {});
+  if (first || force) await Promise.all([check, readFiles()]);
+  else { await check; if (state.pending.size) await readFiles(); }
+  if (whole) state.filesRead = Date.now();
+}
+const ALERT_REFRESH = 10 * 60000;
+/** The watchdog's open issue, at most every 10 minutes: the page's only GitHub request until something is opened. */
+async function readAlert() {
+  const key = "radarSchedulerAlert", now = Date.now(), cached = storageRead(key);
+  if (cached && now - cached.at >= 0 && now - cached.at < ALERT_REFRESH) { state.alert = cached; return; }
+  const settle = value => { state.alert = { at: now, ...value }; storageWrite(key, state.alert); };
+  if (now < ratePauseUntil) { settle({ status: "unreadable", value: null }); return; }
+  try {
+    const response = await github(`https://api.github.com/repos/${OWNER}/game-trend-radar/issues?labels=radar-watchdog&state=open&creator=${encodeURIComponent("github-actions[bot]")}&per_page=5`, now);
+    const issues = await response.json(); if (!Array.isArray(issues)) throw new Error("shape");
+    settle({ status: "read", value: parseAlert(issues) });
+  } catch { settle({ status: "unreadable", value: null }); }
 }
 const PAGE = 100, OLDER_REFRESH = 30 * 60000;
 const iso = time => new Date(time).toISOString().replace(".000Z", "Z");
-async function listRuns(repo, created, now) {
-  const response = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/actions/runs?per_page=${PAGE}&actor=${OWNER}&created=${encodeURIComponent(created)}`, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000), headers: { Accept: "application/vnd.github+json" } });
+/** One GitHub read; near or over the hourly allowance every later one waits. */
+async function github(url, now) {
+  const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000), headers: { Accept: "application/vnd.github+json" } });
   if ([403, 429].includes(response.status)) {
     const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000, retry = Number(response.headers.get("retry-after")) * 1000;
     ratePauseUntil = Math.max(now + ACTION_REFRESH, Number.isFinite(reset) ? reset : 0, now + (Number.isFinite(retry) ? retry : 0));
     storageWrite("radarSchedulerRatePause", ratePauseUntil); throw new Error("rate_limited");
   }
   if (!response.ok) throw new Error("unavailable");
-  const data = await response.json(); if (!Array.isArray(data.workflow_runs)) throw new Error("shape");
   const remaining = response.headers.get("x-ratelimit-remaining");
   if (remaining !== null && Number(remaining) < 5) { ratePauseUntil = Math.max(now + ACTION_REFRESH, Number(response.headers.get("x-ratelimit-reset")) * 1000 || 0); storageWrite("radarSchedulerRatePause", ratePauseUntil); }
+  return response;
+}
+async function listRuns(repo, created, now) {
+  const response = await github(`https://api.github.com/repos/${OWNER}/${repo}/actions/runs?per_page=${PAGE}&actor=${OWNER}&created=${encodeURIComponent(created)}`, now);
+  const data = await response.json(); if (!Array.isArray(data.workflow_runs)) throw new Error("shape");
   return data.workflow_runs;
 }
 // Today's runs, from an hour before Taiwan midnight. A busy repository makes more
@@ -81,5 +128,5 @@ async function readRuns(repo) {
   }
 }
 function returnCached(runs, repo) { const ids = JOBS.filter(j => j.repo === repo).map(j => j.id); state.runs = [...state.runs.filter(r => !ids.includes(r.job_id)), ...runs]; }
-return { snapshotLoad, readReceipt, readRuns };
+return { readSite, readAlert, readRuns };
 }

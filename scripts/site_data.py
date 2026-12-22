@@ -52,7 +52,7 @@ DOCUMENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twitch_series/")
 # An overlay without these is not the site's data and must not replace it.
 REQUIRED = ("data/catalog.json", "data/twitch_collection_status.json")
-BUILD_RECORD = "site-build.json"
+BUILD_RECORD = live_site_data.BUILD_RECORD
 
 
 def managed(path: str) -> bool:
@@ -138,9 +138,13 @@ def restore_live(site: Path, mode: str, code: str) -> tuple[int, dict]:
                 raise ValueError
         except ValueError:
             return 1, {"mode": mode, "status": "error", "code": code, "live_site": "INVALID_LIVE_BUILD_RECORD"}
-        # The data is the live version this record names, restored from the site.
-        target.write_text(json.dumps({**value, "data_source": "live_site"}, sort_keys=True) + "\n",
-                          encoding="utf-8")
+        if "generation" in value:
+            # The data is the live version this record names, restored from the site.
+            target.write_text(json.dumps({**value, "data_source": "live_site"}, sort_keys=True) + "\n",
+                              encoding="utf-8")
+        else:
+            # Built from Git: the live record holds only the build time (live_site_data.py).
+            target.unlink(missing_ok=True)
     print(f"::warning::The site data could not be read from the database ({code}); "
           "deploying the live site's data with the new code.")
     return 0, {**report, "mode": mode, "code": code}

@@ -1,5 +1,5 @@
 import '../../features/scheduler/styles.css';
-// The two tickers' own styles, here so the first paint already has them.
+// The styles of the two lists' windows: the 14-day news and 提前玩.
 import '../../shared/interactions/activity.css';
 import '../../features/catalog/early-play.css';
 import { bootstrap } from '../../app/bootstrap.ts';

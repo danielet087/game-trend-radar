@@ -46,9 +46,15 @@ function reviewSummary(review) {
   return `${dayLabel(review.generatedAt)} · ${verdict}`;
 }
 
+/** The closed button's few words: 「12/01 正常」. */
+function reviewShort(review) {
+  const watch = count(review, "watch"), few = count(review, "few");
+  return `${dayLabel(review.generatedAt)} ${watch ? `${watch} 項要注意` : few ? `${few} 項案例不夠` : "正常"}`;
+}
+
 /** The row's date, note and one small cell per rule (its name and state; the facts open on click). */
 export function reviewPanel(review) {
-  if (!review) return { date: "尚未重算", note: "每月重算還沒有產生；每月第一次整理動態時會自動執行。", summary: "尚未重算",
+  if (!review) return { date: "尚未重算", note: "每月重算還沒有產生；每月第一次整理動態時會自動執行。", summary: "尚未重算", short: "尚未重算",
     items: '<li class="empty-state">還沒有重算結果。</li>' };
   const facts = [`${dateLabel(review.generatedAt)} 重算`];
   if (review.dataThrough !== null) facts.push(`資料到 ${dateLabel(review.dataThrough)}`);
@@ -62,5 +68,5 @@ export function reviewPanel(review) {
       + `<dl class="review-facts">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></details></li>`;
   });
   return { date: dayLabel(review.generatedAt) + " 重算", note: facts.join(" · ") + "。" + reviewVerdict(review), items: items.join(""),
-    summary: reviewSummary(review) };
+    summary: reviewSummary(review), short: reviewShort(review) };
 }

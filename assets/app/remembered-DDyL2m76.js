@@ -1,0 +1,1 @@
+var e=`game-trend-radar:ticker:`;function t(t){try{let n=JSON.parse(localStorage.getItem(e+t));return n?.version===1&&Array.isArray(n.items)?n.items:[]}catch{return[]}}function n(t,n){try{n.length?localStorage.setItem(e+t,JSON.stringify({version:1,items:n})):localStorage.removeItem(e+t)}catch{}}export{n,t};
