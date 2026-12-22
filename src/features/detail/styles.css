@@ -140,6 +140,18 @@ body[data-game-hero]::after {
   color: var(--muted);
   line-height: 1.9;
 }
+/* While the game loads its key art's band is there already: the page keeps its shape and color. */
+.game-profile-status.is-loading {
+  max-width: none;
+  min-height: clamp(300px, 32.3vw, 560px);
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--game-ink);
+}
+.game-profile-status.is-loading :is(strong, p, h1, a) {
+  color: var(--paper);
+}
 /* A game's own page (scripts/seo_pages.py) says what it is about while the data loads. */
 .game-summary {
   display: grid;
@@ -2304,6 +2316,9 @@ body.motion-on .art-dialog[open] {
   .game-hero-art,
   .game-hero-art[data-kind="cover"] {
     height: 220px;
+  }
+  .game-profile-status.is-loading {
+    min-height: 220px;
   }
   
   

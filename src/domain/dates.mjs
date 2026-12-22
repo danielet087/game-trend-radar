@@ -8,13 +8,15 @@ export const validDate = (value) =>
   Number.isFinite(Date.parse(value + "T12:00:00Z")) &&
   new Date(value + "T12:00:00Z").toISOString().slice(0, 10) === value;
 
+// One formatter for every call: making one costs ~0.1 ms, and a page asks thousands of times.
+const TAIPEI_DAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Taipei",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 export function todayInTaipei(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Taipei",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
+  const parts = TAIPEI_DAY.formatToParts(now);
   return ["year", "month", "day"]
     .map((key) => parts.find((part) => part.type === key).value)
     .join("-");

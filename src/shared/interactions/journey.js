@@ -40,7 +40,9 @@ export function createJourney(motion) {
     } catch {}
   });
   for (const type of ["pageswap", "pagereveal"]) window.addEventListener(type, event => {
-    if (!motion?.enabled) event.viewTransition?.skipTransition();
+    // Going back is instant (the browser kept the page); a fade would show the page just left once more.
+    const back = (event.activation || globalThis.navigation?.activation)?.navigationType === 'traverse';
+    if (!motion?.enabled || back) event.viewTransition?.skipTransition();
   });
   window.addEventListener("pageshow", () => {
     document.querySelectorAll('.cover-link[style*="view-transition-name"]').forEach(el => el.style.viewTransitionName = "");
