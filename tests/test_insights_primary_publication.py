@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from radar_core.publication import SubprocessGitRepository
 from radar_core.storage import data_home, documents, primary, primary_store
 from radar_core.storage.sql import SqliteClient, StorageError
 from radar_core.storage.workspace import DatabaseWorkspace
@@ -34,11 +33,6 @@ def queue_snapshot():
     }
 
 
-def git(root, *args):
-    return subprocess.run(["git", *args], cwd=root, check=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE).stdout.decode().strip()
-
-
 CATALOG = {"count": 1, "games": [{"appid": 1, "name": "Database game", "followers": 6000,
     "release_start": "2026-10-09", "release_precision": "day", "follower_checked_at": "2026-10-08T15:00:00Z"}]}
 # The frontend source as production holds it since 2026-11-25: database only,
@@ -46,8 +40,7 @@ CATALOG = {"count": 1, "games": [{"appid": 1, "name": "Database game", "follower
 SOURCE_FILES = {"data/catalog.json": json.dumps(CATALOG).encode(),
                 "data/twitch_live.json": b'{"channels":["original"]}\n',
                 "data/nintendo_master.json": b'{"unrelated_history":[1,2,3]}\n',
-                data_home.FLAG: data_home.document(site="database", git_projection=False),
-                publication.VIEWS_FLAG: b'{"schema_version":1,"home":"database"}\n'}
+                data_home.FLAG: data_home.document(site="database", git_projection=False)}
 VIEWS = f"{publication.VIEWS_REPOSITORY}@{publication.VIEWS_BRANCH}"
 SERIES = {"data/twitch_series/index.json": b'{"schema_version":1,"timezone":"Asia/Taipei","generated_at":"2026-10-08T15:00:00Z","months":{},"games":{}}\n'}
 
@@ -70,23 +63,6 @@ def code_checkout(parent):
         shutil.copyfile(ROOT / "scripts" / name, code / "scripts" / name)
     (code / "README.md").write_text("Frontend source code remains intact\n")
     return code
-
-
-def commits(database, source=FRONTEND):
-    """Everything publications left in a source, for comparing two publishers.
-
-    Operation ids (and the revision labels made from them) are left out: they
-    are made from the receipt's input revision, which is the one thing the two
-    publishers name differently (see the comparison test). So are operations
-    that changed nothing: a repeated publication reads a newer snapshot through
-    the workspace, so it is a new operation there and records its no-change."""
-    head, files = primary_store.read_files(database, source)
-    operations = [(row["payload_revision"], row["change_manifest_json"], row["deleted_json"],
-                   row["delivery_target"], row["generation"])
-                  for row in database.execute("SELECT * FROM radar_operations WHERE source_id=? "
-                                              "ORDER BY generation, rowid", (source,))
-                  if row["change_manifest_json"] != "{}" or row["deleted_json"] != "[]"]
-    return (head["generation"], head["manifest_digest"]), files, operations
 
 
 def assert_primary_queue_failure(self, invalid):
@@ -161,53 +137,12 @@ def assert_real_builder_replay(self, tmp_path):
         # A database commit, no Git: the revision is the snapshot's manifest digest.
         assert receipt.published_revision == head["manifest_digest"] and len(receipt.published_revision) == 64
         assert receipt.changed is True
-        assert primary_store.projection_pending(database, FRONTEND) == []
         assert primary_store.read_files(database, BACKEND)[1]["data/scheduler_queue_status.json"] == json.dumps(expected_queue).encode()
         # The code checkout is only read.
         assert sorted(path.name for path in code.rglob("*") if path.is_file()) == [
             "README.md", "build_radar_insights.py", "build_twitch_launch_curves.py", "twitch_steam_admission.py"]
     finally:
         database.close()
-
-
-def compare_publishers(self, tmp_path, runs):
-    """The same publications through the old publisher and the new one.
-
-    Until 2026-12-05 the job published through its checkout of the frontend
-    repository (code only since 11-25) bridged to the database; now through a
-    DatabaseWorkspace in a directory of its own. Two identically seeded
-    databases must end with the same commits. Returns both publishers' receipts.
-    """
-    remote, seed = tmp_path / "remote.git", code_checkout(tmp_path)
-    git(seed, "init", "-b", "main")
-    git(seed, "config", "user.email", "test@example.com")
-    git(seed, "config", "user.name", "Test")
-    git(seed, "add", ".")
-    git(seed, "commit", "-m", "code")
-    git(tmp_path, "clone", "--bare", str(seed), str(remote))
-    through_git = new_database(tmp_path / "git.sqlite")
-    through_workspace = new_database(tmp_path / "workspace.sqlite")
-    self.addCleanup(through_git.close)
-    self.addCleanup(through_workspace.close)
-    current = {}
-    self.patch_object(primary, "client", lambda: current["database"])
-    old, new = [], []
-    for index, observed in enumerate(runs):
-        current["database"] = through_git
-        checkout = tmp_path / f"checkout-{index}"
-        git(tmp_path, "clone", str(remote), str(checkout))
-        bridged = SubprocessGitRepository(checkout, disposable_checkout=True,
-                                          primary=primary.GitPrimary(FRONTEND, through_git))
-        old.append(publication.publish(checkout, code=checkout, observed_at=observed, repository=bridged,
-                                       queue_snapshot=publication.frozen_queue()).to_dict())
-        current["database"] = through_workspace
-        root = tmp_path / f"workspace-{index}"
-        root.mkdir()
-        new.append(publication.publish(root, code=seed, observed_at=observed,
-                                       queue_snapshot=publication.frozen_queue()).to_dict())
-    for source in (FRONTEND, BACKEND, VIEWS):
-        self.assertEqual(commits(through_git, source), commits(through_workspace, source))
-    return old, new
 
 
 class InsightsPrimaryPublicationTests(unittest.TestCase):
@@ -256,25 +191,23 @@ class InsightsPrimaryPublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             assert_real_builder_replay(self, Path(directory))
 
-    def test_the_database_workspace_writes_what_the_git_publisher_wrote(self):
-        """Hour after hour, both publishers leave the same commits in every source."""
+    def test_a_run_that_changes_nothing_says_so(self):
+        """Hour after hour each run reads the previous result; a repeated one writes nothing."""
         later = datetime(2026, 10, 8, 16, 17, tzinfo=timezone.utc)
         with tempfile.TemporaryDirectory() as directory:
-            old, new = compare_publishers(self, Path(directory), [OBSERVED, later, later])
-        # The one difference is the input revision. The Git publisher named its
-        # checkout's commit (code only since 11-25, the same every hour); the
-        # workspace names the snapshot it read: the seed, then each run's result.
-        self.assertEqual(len({receipt["input_revision"] for receipt in old}), 1)
-        self.assertEqual([receipt["input_revision"] for receipt in new[1:]],
-                         [receipt["published_revision"] for receipt in new[:2]])
-        same = lambda receipt: {**receipt, "input_revision": None}
-        self.assertEqual([same(receipt) for receipt in old[:2]], [same(receipt) for receipt in new[:2]])
-        self.assertTrue(all(receipt["changed"] for receipt in new[:2]))
-        # The third run repeats the second and writes nothing. The bridge reported
-        # whether its checkout received files; the workspace reports whether the
-        # source changed.
-        self.assertIs(new[2]["changed"], False)
-        self.assertEqual({**same(old[2]), "changed": False}, same(new[2]))
+            tmp = Path(directory)
+            database = new_database(tmp / "primary.sqlite")
+            self.addCleanup(database.close)
+            self.patch_object(primary, "client", lambda: database)
+            code, receipts = code_checkout(tmp), []
+            for index, observed in enumerate([OBSERVED, later, later]):
+                root = tmp / f"workspace-{index}"
+                root.mkdir()
+                receipts.append(publication.publish(root, code=code, observed_at=observed,
+                                                    queue_snapshot=publication.frozen_queue()).to_dict())
+        self.assertEqual([receipt["changed"] for receipt in receipts], [True, True, False])
+        self.assertEqual([receipt["input_revision"] for receipt in receipts[1:]],
+                         [receipt["published_revision"] for receipt in receipts[:2]])
 
 
 if __name__ == "__main__":

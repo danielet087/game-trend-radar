@@ -1,4 +1,4 @@
-"""Launch curves keep refreshing after the Twitch series leave Git."""
+"""Launch curves are built from the database-only Twitch series."""
 import contextlib
 from datetime import datetime, timezone
 import io
@@ -40,17 +40,7 @@ class LaunchCurvesSourceTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def test_series_in_the_checkout_are_used_as_before(self):
-        for path, raw in SERIES.items():
-            (self.checkout / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.checkout / path).write_bytes(raw)
-        calls = []
-        with patch.object(insights.subprocess, "run", fake_builder(calls)), \
-                patch.object(insights.primary, "read_files", lambda *a, **k: self.fail("no database read needed")):
-            insights._launch_curves(self.checkout)
-        self.assertEqual(calls[0]["data"], self.checkout / "data")
-
-    def test_series_only_in_the_database_build_from_its_copy(self):
+    def test_the_curves_are_built_from_the_series_in_the_database(self):
         (self.checkout / "data/store_facts.json").write_bytes(b'{"games": {}}')
         database = SqliteClient(self.tmp / "radar.sqlite")
         self.addCleanup(database.close)
@@ -66,11 +56,9 @@ class LaunchCurvesSourceTests(unittest.TestCase):
         self.assertEqual(json.loads((self.checkout / "data/twitch-launch-curves.json").read_text())["built_from"], "data")
         self.assertFalse((self.checkout / "data/twitch_series").exists())
 
-    def test_after_the_move_a_stale_git_copy_is_ignored(self):
+    def test_a_stale_local_copy_is_ignored(self):
         (self.checkout / "data/twitch_series").mkdir(parents=True)
         (self.checkout / "data/twitch_series/index.json").write_bytes(b'{"stale": true}')
-        (self.checkout / insights.VIEWS_FLAG).parent.mkdir(parents=True)
-        (self.checkout / insights.VIEWS_FLAG).write_text('{"schema_version": 1, "home": "database"}')
         database = SqliteClient(self.tmp / "radar.sqlite")
         self.addCleanup(database.close)
         documents.initialize(database)
@@ -95,7 +83,6 @@ class LaunchCurvesSourceTests(unittest.TestCase):
         self.assertIn("preserving the existing projection", errors.getvalue())
 
 
-
 def fake_review(calls, fail=False):
     """The builder as above, and the monthly review writing what it was given."""
     builder = fake_builder(calls)
@@ -118,10 +105,11 @@ class RuleReviewTests(unittest.TestCase):
     def setUp(self):
         self.temporary = TemporaryDirectory()
         self.checkout = Path(self.temporary.name) / "checkout"
-        for path, raw in SERIES.items():
-            (self.checkout / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.checkout / path).write_bytes(raw)
+        (self.checkout / "data").mkdir(parents=True)
         (self.checkout / "data/catalog.json").write_bytes(b'{"games": []}')
+        series = patch.object(insights.primary, "read_files", lambda *args, **kwargs: ({}, SERIES))
+        series.start()
+        self.addCleanup(series.stop)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -137,7 +125,7 @@ class RuleReviewTests(unittest.TestCase):
             return review(argv, **kwargs)
         with patch.object(insights.subprocess, "run", run):
             insights._launch_curves(self.checkout, datetime(2026, 11, 30, 16, 17, tzinfo=timezone.utc), code=Path("/code"))
-        self.assertEqual(calls[1], {"review": self.checkout / "data", "at": "2026-11-30T16:17:00Z", "curves": True})
+        self.assertEqual(calls[1], {"review": calls[0]["data"], "at": "2026-11-30T16:17:00Z", "curves": True})
         # Both run from the code checkout, apart from the data.
         self.assertEqual(scripts, ["/code/scripts/build_twitch_launch_curves.py", "/code/scripts/rule_review.mjs"])
         self.assertEqual(self.review()["generated_at"], "2026-11-30T16:17:00Z")
