@@ -120,6 +120,6 @@ test('開台選題 loads no module that judges', () => {
   follow(join(root, 'stream-planning.js'));
   assert.ok(seen.has(join(root, 'plan-view.js')));
   const judging = ['launch-model', 'launch-advice', 'launch-curves', 'cooldown-model', 'stream-heat-model', 'trend-verdict', 'game-verdict', 'channel-fit',
-    'plan-list', 'plan-game', 'plan-analysis', 'plan-prerelease', 'plan-tags'];
+    'plan-list', 'plan-game', 'plan-analysis', 'plan-prerelease', 'plan-tags', 'game-result'];
   assert.deepEqual(judging.filter(name => seen.has(join(root, `${name}.js`))), []);
 });

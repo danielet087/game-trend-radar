@@ -1,1 +1,0 @@
-import"./carry-settings-942oVRaO.js";import{d as e}from"./series-DdLcLU1q.js";location.replace(e(location.search)+location.hash);

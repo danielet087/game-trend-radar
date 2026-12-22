@@ -1,30 +1,27 @@
 import { node } from './presentation.js';
-import { formatCount as fmt } from './number-format.js';
+import { compactCount, formatCount as fmt } from './number-format.js';
 import { infoHeading } from './info-notes.js';
-import { CHINESE_DAILY_HEAT_HITS, PEAK_COOLDOWN, cooldownThreshold } from './cooldown-model.js';
-import { FORECAST_RULES, LAUNCH_RULES, PEER_CURVE_BASIS, heatStart } from './launch-model.js';
-import { PEER_RULE_TEXT, forecastRuleText, launchFlagText } from './launch-advice.js';
-import { currentLaunch, launchPeakText } from './launches.js';
+import { currentLaunch } from './launches.js';
 import { dateStart, dayOf } from './series.js';
 import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { BUSY_HOUR, adviceOf, busyHour, compactCount, dailyValue, launchHours, launchPath, recentHours, shortDate,
-  verdictState } from './trend-verdict.js';
+import { adviceOf, shortDate, verdictState } from './verdict-words.js';
 import { CHECK_TITLES, LABELS, checkText, fitHeadline, fitText, slotTrend } from './fit-words.js';
-import { STREAM_HEAT_FLOORS, dayStartOf, regionDayOf } from './stream-heat-model.js';
+import { regionDayOf } from './region-day.js';
+import { channelResult } from './verdict-file.js';
 
 // The Twitch game page's top: 適不適合你開 (both regions' labels for 我的台, as
 // on 開台選題's cards, and the four things behind each), 上市後每天有多少人在看 (a daily chart
-// with the hot line, the cooldown and a big launch elsewhere) and 接下來會怎樣
-// (same-age comparison and the days 7-9 and 13-15 forecasts, all on worldwide
-// viewers).
+// with the cooldown) and 接下來會怎樣 (same-age comparison and the days 7-9
+// and 13-15 forecasts, all on worldwide viewers). What it says is worked out in
+// the deploy (game-result.js) and read here (verdict-file.js); no text names a
+// threshold (the owner, 2026-12-22: 網頁只寫理由和結果).
 
 const NS = 'http://www.w3.org/2000/svg';
 const DAY = 24 * HOUR;
 const REGION_NAMES = { global: '全球', zh: '中文區' };
-const hours = CHINESE_DAILY_HEAT_HITS, zhLine = fmt(cooldownThreshold('zh')), globalLine = fmt(cooldownThreshold('global'));
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
 const percent = value => `${Math.round(value * 100)}%`;
 const shareOf = ratio => ratio >= 1 ? `的 ${fmt(Math.round(ratio * 10) / 10)} 倍` : ratio > 0 && ratio < 0.005 ? '的不到 1%' : `的 ${percent(ratio)}`;
@@ -34,14 +31,6 @@ function svg(tag, attributes = {}, text) {
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
   if (text != null) element.textContent = text;
   return element;
-}
-
-// A region's closed days through the last one the trend reaches (中文區's are nights from 08:00).
-const closedDays = (day, region) => (day?.days ?? []).filter(item => item.isClosed && Date.parse(item.startAt) <= dayStartOf(day.through, region))
-  .map(item => ({ date: item.date, value: dailyValue(item, region) }));
-
-function latestDay(day, region) {
-  return closedDays(day, region).findLast(item => item.value !== null) ?? null;
 }
 
 // "2026-11-26 14:00": an hour named like a day, so shortDate gives "11/26 14:00".
@@ -121,8 +110,6 @@ function niceMax(value) {
 
 const axisLabel = value => value >= 10000 ? `${fmt(value / 10000)} 萬` : fmt(value);
 
-const hotLineShown = (values, threshold) => Math.max(0, ...values) >= threshold / 3;
-
 // Every chart in this card has one drawing size; a phone gets a narrower one so its text keeps the page's size.
 const frame = compact => compact ? { width: 330, height: 170, left: 40, right: 322, top: 16, bottom: 144 }
   : { width: 560, height: 210, left: 48, right: 548, top: 16, bottom: 184 };
@@ -134,16 +121,10 @@ function axis(chart, top10, { left, right }, y) {
   }
 }
 
-function hotLine(chart, threshold, region, { left, right }, y) {
-  chart.append(svg('line', { x1: left, y1: y(threshold), x2: right, y2: y(threshold), class: 'tw-daily-hot' }),
-    svg('text', { x: right, y: y(threshold) - 6, 'text-anchor': 'end', class: 'tw-daily-hot-label' },
-      region === 'zh' ? `熱門線：${hours} 小時 ${zhLine} 人` : `熱門線 ${globalLine} 人`));
-}
-
 /**
  * A line through the points that have a value. A stretch without values (not
- * followed then, or nothing collected) is a light dotted joiner, drawn under
- * the hot line; the runs go on top.
+ * followed then, or nothing collected) is a light dotted joiner; the runs go
+ * on top.
  */
 function lineParts(coords, className) {
   const known = coords.flatMap((at, i) => at ? [{ i, at: `${at[0].toFixed(1)},${at[1].toFixed(1)}` }] : []);
@@ -167,13 +148,11 @@ function tick(chart, at, text, { width, height }) {
   chart.append(svg('text', { x: anchor === 'end' ? width - 2 : anchor === 'start' ? 2 : at, y: height - 6, 'text-anchor': anchor, class: 'tw-daily-tick' }, text));
 }
 
-/** The daily chart: values per closed day, the hot line and the cooldown date. */
-export function dailyChart(points, { threshold, cooledOn, launchOn = null, region, title, compact = false }) {
+/** The daily chart: values per closed day and the cooldown date. */
+export function dailyChart(points, { cooledOn, launchOn = null, title, compact = false }) {
   const dims = frame(compact), { width, height, left, right, top, bottom } = dims;
   const values = points.map(item => item.value).filter(value => value !== null);
-  // A game far under the hot line is drawn on its own scale, without the line.
-  const showLine = hotLineShown(values, threshold);
-  const top10 = niceMax(Math.max(showLine ? threshold : 0, ...values));
+  const top10 = niceMax(Math.max(0, ...values));
   const x = i => points.length > 1 ? left + i / (points.length - 1) * (right - left) : (left + right) / 2;
   const y = value => bottom - value / top10 * (bottom - top);
   const peak = peakOf(points), last = points.findLast(item => item.value !== null);
@@ -183,7 +162,6 @@ export function dailyChart(points, { threshold, cooledOn, launchOn = null, regio
   axis(chart, top10, dims, y);
   const { gaps, runs } = lineParts(points.map((item, i) => item.value === null ? null : [x(i), y(item.value)]), 'tw-daily-line');
   chart.append(...gaps);
-  if (showLine) hotLine(chart, threshold, region, dims, y);
   // Streams before the launch (betas, previews) stay on the chart; a line marks the launch.
   const launchAt = launchOn && points[0].date < launchOn ? points.findIndex(item => item.date >= launchOn) : -1;
   if (launchAt > 0) {
@@ -272,12 +250,10 @@ function hourLines(point, now) {
 }
 
 /** 每小時 for a day or a week: every raw hour, the owner's stream hours shaded. */
-export function hourlyChart(points, { span, threshold, region, slot = null, launchAt = null, now, title, compact = false }) {
+export function hourlyChart(points, { span, slot = null, launchAt = null, now, title, compact = false }) {
   const dims = frame(compact), { left, right, top, bottom } = dims;
   const values = points.map(item => item.value).filter(value => value !== null);
-  // Worldwide, the hot line is a day's median, so only the Chinese line (an hour's count) belongs on raw hours.
-  const showLine = region === 'zh' && hotLineShown(values, threshold);
-  const top10 = niceMax(Math.max(showLine ? threshold : 0, ...values));
+  const top10 = niceMax(Math.max(0, ...values));
   const step = (right - left) / Math.max(1, points.length - 1);
   const x = i => left + i * step, y = value => bottom - value / top10 * (bottom - top);
   const peak = points.reduce((best, item) => item.value !== null && (!best || item.value > best.value) ? item : best, null);
@@ -302,7 +278,6 @@ export function hourlyChart(points, { span, threshold, region, slot = null, laun
   });
   const { gaps, runs } = lineParts(points.map((item, i) => item.value === null ? null : [x(i), y(item.value)]), 'tw-hourly-line');
   chart.append(...gaps);
-  if (showLine) hotLine(chart, threshold, region, dims, y);
   if (Number.isFinite(launchAt) && launchAt >= points[0].at && launchAt < points.at(-1).at + HOUR) {
     const at = x((launchAt - points[0].at) / HOUR);
     chart.append(svg('line', { x1: at, y1: top, x2: at, y2: bottom, class: 'tw-daily-launch' }),
@@ -332,12 +307,11 @@ export function hourlyChart(points, { span, threshold, region, slot = null, laun
  * 每小時 for 30 days, too many hours for a line: a bar per day from its
  * quietest to its busiest hour, under the same daily line as 每天.
  */
-export function bandChart(ranges, daily, { threshold, region, launchOn = null, cooledOn = null, title, compact = false }) {
+export function bandChart(ranges, daily, { region, launchOn = null, cooledOn = null, title, compact = false }) {
   const dims = frame(compact), { left, right, top, bottom } = dims;
   const line = ranges.map(day => daily.get(day.date) ?? null);
   const highs = ranges.flatMap(day => day.high === null ? [] : [day.high]);
-  const showLine = hotLineShown(line.filter(value => value !== null), threshold);
-  const top10 = niceMax(Math.max(showLine ? threshold : 0, ...highs, ...line.filter(value => value !== null)));
+  const top10 = niceMax(Math.max(0, ...highs, ...line.filter(value => value !== null)));
   const slot = (right - left) / ranges.length;
   const x = i => left + (i + 0.5) * slot, y = value => bottom - value / top10 * (bottom - top);
   const busiest = ranges.reduce((best, day) => day.high !== null && (!best || day.high > best.high) ? day : best, null);
@@ -352,7 +326,6 @@ export function bandChart(ranges, daily, { threshold, region, launchOn = null, c
   });
   const { gaps, runs } = lineParts(line.map((value, i) => value === null ? null : [x(i), y(value)]), 'tw-daily-line');
   chart.append(...gaps);
-  if (showLine) hotLine(chart, threshold, region, dims, y);
   const launchAt = launchOn ? ranges.findIndex(day => day.date >= launchOn) : -1;
   if (launchAt > 0 && ranges[launchAt].date === launchOn) {
     const at = x(launchAt) - slot / 2;
@@ -370,7 +343,7 @@ export function bandChart(ranges, daily, { threshold, region, launchOn = null, c
   ranges.forEach((day, i) => {
     if (new Date(`${day.date}T00:00:00Z`).getUTCDay() === 1) tick(chart, x(i), compact ? shortDate(day.date) : dayLabel(day.date), dims);
   });
-  const named = region === 'zh' ? `第 ${hours} 多的小時` : '中間值';
+  const named = region === 'zh' ? '人多時段' : '中間值';
   return withHover(chart, dims, { total: ranges.length, xAt: x, yAt: i => line[i] !== null ? y(line[i]) : ranges[i].high === null ? null : y(ranges[i].high),
     lines: i => [dayLabel(ranges[i].date), ranges[i].high === null ? '這天沒收到資料' : `每小時 ${fmt(ranges[i].low)}～${fmt(ranges[i].high)} 人`,
       line[i] === null ? null : `${named} ${fmt(Math.round(line[i]))} 人`].filter(Boolean) });
@@ -435,22 +408,6 @@ function windowDays(at, now) {
   return { when, dates: `${shortDate(dayOf(first))}～${shortDate(dayOf(first + 2 * DAY))}` };
 }
 
-/**
- * A region's baseline, as on its tile: the median of the last three whole days
- * (with the three before, for the Chinese trend) once six exist, otherwise the
- * latest whole day.
- */
-export function forecastBase(day, region) {
-  const comparison = day?.outlook?.comparison, unit = region === 'zh' ? '晚' : '天';
-  if (Number.isFinite(comparison?.recent) && day?.through) {
-    return { value: comparison.recent, previous: comparison.previous, label: `最近 3 ${unit}`,
-      dates: `${shortDate(regionDayOf(dayStartOf(day.through, region) - 2 * DAY, region))}～${shortDate(day.through)}` };
-  }
-  const latest = day?.outlook?.latest, value = dailyValue(latest, region);
-  return Number.isFinite(value) ? { value, previous: null, label: `最近一${unit}`, dates: shortDate(latest.date) }
-    : { value: null, previous: null, label: '最近', dates: '' };
-}
-
 const amount = value => !Number.isFinite(value) ? '還沒有資料' : value < 1 ? '幾乎沒人在看' : `約 ${people(value)}`;
 
 function changeSpan(text, direction) {
@@ -476,8 +433,8 @@ function chineseWords(base) {
   if (!Number.isFinite(base.value) || base.value < 1) return { value: amount(base.value) };
   if (!Number.isFinite(base.previous)) return { value: amount(base.value), more: '還沒有前後各 3 晚可以比' };
   const more = `前 3 晚約 ${people(base.previous)}`;
-  // Under the region's floor a few viewers more or less say nothing.
-  if (Math.max(base.value, base.previous) < STREAM_HEAT_FLOORS.zh) return { value: amount(base.value), more };
+  // With this few viewers, a few more or less say nothing.
+  if (base.quiet) return { value: amount(base.value), more };
   const change = base.previous > 0 ? base.value / base.previous - 1 : Infinity;
   const direction = Math.abs(change) < 0.05 ? 'flat' : change < 0 ? 'down' : 'up';
   const strong = node('strong');
@@ -494,7 +451,7 @@ function chineseWords(base) {
  * from (from late October, when its launch days were first recorded, to
  * 12-01, 3 of 61 launches reached its heat line in their first two days).
  */
-export function forecastList(items, { startAt, now, global = null, zh = forecastBase(null, 'zh') }) {
+export function forecastList(items, { startAt, now, global = null, zh }) {
   const box = node('div', 'tw-forecast');
   const row = (term, when, value, more) => {
     const item = node('div', 'tw-forecast-row'), dt = node('dt', '', term), dd = node('dd');
@@ -511,7 +468,7 @@ export function forecastList(items, { startAt, now, global = null, zh = forecast
     wrap.append(node('p', 'tw-forecast-region', REGION_NAMES[region]), list);
     return wrap;
   };
-  // 全球 counts each day's middle hour (平常時段), 中文區 its fourth busiest (人多時段), which can be the larger.
+  // 全球 counts each day's middle hour (平常時段), 中文區 one of its busiest (人多時段), which can be the larger.
   const scope = (base, hours) => [base.dates, hours];
   const world = Number.isFinite(global?.value) ? [row(global.label, scope(global, '平常時段'), amount(global.value))] : [];
   for (const item of items) {
@@ -536,14 +493,21 @@ function peerSentence(peer) {
   return ['跟同期差不多', `${day}跟一般同期遊戲差不多。`];
 }
 
+// Why there is nothing to compare or forecast (game-result.js nextResult).
+const NOTHING = { old: '上市超過 3 週，不再跟同期遊戲比，也不再預估。', no_first_day: '首日沒有完整資料，沒辦法跟同期遊戲比，也不做預估。',
+  small: '首日看的人太少，不跟同期遊戲比。', none: '上市第 3～21 天才跟同期遊戲比，上市滿 24 小時才預估第 7～9 天和兩週後；這款現在還不適用。' };
+
 export function createGameVerdict({ $, onOpenRecord, signal }) {
   const verdictPanel = $('verdictPanel'), dailyPanel = $('dailyPanel'), nextPanel = $('nextPanel');
   const narrow = matchMedia('(max-width:560px)');
   let state = null, region = 'global', rank = null, channel = null;
   narrow.addEventListener('change', () => { if (state) renderDaily(); }, { signal });
 
+  /** The region's closed days, oldest first: { date, value }. */
+  const closedDays = () => state.result.days[region].map(([date, value]) => ({ date, value }));
+
   function renderVerdict() {
-    const { days, verdicts } = state, judged = state.judge(channel);
+    const judged = channelResult(state.result, channel), verdicts = state.result.pre ?? {};
     const record = node('button', 'tw-text-link', '看每天的紀錄 →');
     record.type = 'button';
     record.addEventListener('click', onOpenRecord);
@@ -557,32 +521,25 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     regions.append(regionBox('global', verdicts.global, judged), regionBox('zh', verdicts.zh, judged));
     const setting = node('p', 'tw-fit-setting', `照「我的台」算：平常 ${fmt(channel.viewers)} 人・${slotLabel(channel)}・最近 3 天`);
     verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? preGroup(verdicts[region]) : judged.fit[region][0];
-    verdictPanel.replaceChildren(wrap, regions, ...(Number.isFinite(judged.slot[region]?.viewers) ? [] : [hourTiles(days)]), setting);
+    verdictPanel.replaceChildren(wrap, regions, ...(Number.isFinite(judged.slot[region]?.viewers) ? [] : [hourTiles()]), setting);
     verdictPanel.hidden = false;
   }
 
   // Until 我的台's slot has closed once since the launch: the hours so far, and the place in the latest one.
-  function hourTiles(days) {
-    const tiles = node('dl', 'tw-verdict-tiles');
-    const latest = latestDay(days[region], region), peak = peakOf(closedDays(days[region], region));
+  function hourTiles() {
+    const { result } = state, tiles = node('dl', 'tw-verdict-tiles'), hours = result.tiles[region];
+    const closed = closedDays(), latest = closed.findLast(item => item.value !== null) ?? null, peak = peakOf(closed);
     // 中文區's days are nights from 08:00: 昨晚 is the one before tonight.
-    const yesterday = regionDayOf(state.now - DAY, region), night = region === 'zh';
+    const yesterday = regionDayOf(result.now - DAY, region), night = region === 'zh', area = REGION_NAMES[region];
     const when = latest ? (latest.date === yesterday ? `${night ? '昨晚' : '昨天'}（${shortDate(latest.date)}）` : `${shortDate(latest.date)}${night ? ' 晚上' : ''}`)
       : night ? '最近一晚' : '最近一天';
     const ratio = latest && peak?.value > 0 ? latest.value / peak.value : null;
-    // From the launch until its first whole day: the latest hour and channels, not the days before it
-    // (the owner, 2026-12-01 21:39 and 2026-12-02 21:26).
-    const launchDay = launchPath(state.launch, region), hour = launchDay?.path?.at(-1);
-    const rows = region === 'global' ? state.rows ?? [] : projectRows(state.rows ?? [], region);
-    // Before the launch, an hour worth streaming while the days had nobody: the latest hour.
-    const busy = !hour && state.launch?.stage === 'prelaunch' && !(latest?.value >= BUSY_HOUR[region]) ? busyHour(rows, state.now, region) : null;
-    // Before the first whole day otherwise, the hours of the last day: their middle hour and channels.
-    const sofar = latest || hour || busy ? null : recentHours(rows, state.now, state.now - DAY);
-    tiles.append(hour ? tileItem(`${REGION_NAMES[region]}・${launchDay.word} ${launchHours(launchDay)} 小時`, `${fmt(hour.viewers)} 人`, `${fmt(hour.channels)} 台在播`)
-      : busy ? tileItem(`${REGION_NAMES[region]}・最近一小時`, `${fmt(busy.viewers)} 人`, `${fmt(busy.channels)} 台在播`)
-      : sofar ? tileItem(`${REGION_NAMES[region]}・每小時`, `約 ${people(sofar.viewers)}`, `${fmt(Math.round(sofar.channels))} 台在播`)
-        : tileItem(`${when}${REGION_NAMES[region]}`, latest ? `約 ${people(latest.value)}` : '—',
-          ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`));
+    // From the launch until its first whole day, the hours, not the days before it
+    // (the owner, 2026-12-01 21:39 and 2026-12-02 21:26; game-result.js hoursTile).
+    tiles.append(!hours ? tileItem(`${when}${area}`, latest ? `約 ${people(latest.value)}` : '—',
+      ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`)
+      : hours.kind === 'hours' ? tileItem(`${area}・每小時`, `約 ${people(hours.viewers)}`, `${fmt(Math.round(hours.channels))} 台在播`)
+        : tileItem(`${area}・${hours.kind === 'launch' ? `${hours.word} ${hours.hours} 小時` : '最近一小時'}`, `${fmt(hours.viewers)} 人`, `${fmt(hours.channels)} 台在播`));
     // Without three days of slot records, the latest hour: 現在開的話.
     const hourly = rank && !rank.rank && rank.latest?.[region] ? rank.latest : null;
     const place = !rank ? '還在算' : rank.rank?.ahead !== undefined ? `常見第 ${fmt(rank.rank.ahead + 1)} 名`
@@ -615,11 +572,11 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     let first = Infinity, last = -Infinity;
     for (const row of state.rows ?? []) {
       const at = Date.parse(row?.hour);
-      if (!Number.isFinite(at) || !(Date.parse(row.generated_at) <= state.now)) continue;
+      if (!Number.isFinite(at) || !(Date.parse(row.generated_at) <= state.result.now)) continue;
       if (row.status === 'observed' && at < first) first = at;
       if (at > last) last = at;
     }
-    const latest = dayOf(Number.isFinite(last) ? last : state.now);
+    const latest = dayOf(Number.isFinite(last) ? last : state.result.now);
     return { latest, earliest: Number.isFinite(first) ? dayOf(first) : latest };
   }
 
@@ -658,106 +615,92 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
   }
 
   function renderDaily() {
-    const { days, record } = state, day = days[region];
-    const current = currentLaunch(record, state.now), launch = current?.date ?? null;
+    const { result, record } = state, { now, anchor } = result;
+    const current = currentLaunch(record, now), launch = current?.date ?? null;
     // Days nobody watched before the launch are not drawn (a game followed before its release had a row
     // of 0: Hela：鼠鼠奇旅, 2026-12-02), and once launched only the days since count as whole days.
-    const startAt = heatStart(state.launch?.anchor), from = Number.isFinite(startAt) ? regionDayOf(startAt, region) : launch;
-    const points = closedDays(day, region);
+    const startAt = result.heatAt, from = Number.isFinite(startAt) ? regionDayOf(startAt, region) : launch;
+    const points = closedDays();
     const first = points.findIndex(item => item.value !== null && !(from && item.date < from && item.value === 0));
     const closed = first < 0 ? [] : points.slice(first);
-    const whole = Number.isFinite(startAt) && startAt <= state.now ? closed.filter(item => item.date >= from).length : closed.length;
+    const whole = Number.isFinite(startAt) && startAt <= now ? closed.filter(item => item.date >= from).length : closed.length;
     // Until two whole days exist (the launch days, a game just picked up), every hour of the last two days.
-    const hourly = whole < 2 ? hourlyPoints(state.rows, region, state.now) : null;
+    const hourly = whole < 2 ? hourlyPoints(state.rows, region, now) : null;
     // 每小時 works whatever the days hold, so a region with fewer whole days keeps the chosen view.
-    if (view.unit === 'hourly') { renderHours(day, closed, launch); restoreFocus(); return; }
+    if (view.unit === 'hourly') { renderHours(closed, launch); restoreFocus(); return; }
     const shown = hourly ?? closed;
     const title = `${launch && shown[0]?.date >= launch ? '上市後' : ''}每${hourly ? '小時' : region === 'zh' ? '晚' : '天'}有多少人在看`;
     const known = shown.flatMap((item, i) => item.value === null ? [] : [i]);
     const gap = known.some((i, n) => n > 0 && i > known[n - 1] + 1)
       ? `中間沒有資料的${hourly ? '小時' : '日子'}（那段時間沒在追蹤，或沒收到資料）用淡色點線接起來。` : null;
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: hourly ? [
-      '還沒有兩個完整的一天（上市後的才算），先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。上市前沒人看的日子不畫。',
-      `虛線是熱門線：全球每天 ${globalLine} 人；中文區一晚要有 ${hours} 個小時過 ${zhLine} 人。`, gap] : [
-      '每天約多少人在看：一天裡每小時同時觀看人數的中間值。', `虛線是熱門線：全球每天 ${globalLine} 人。`,
-      `切到中文區時只算中文直播，一晚是早上 8 點到隔天早上 8 點，取一晚裡第 ${hours} 多人的那一小時；虛線是 ${zhLine} 人。`, gap,
+      '還沒有兩個完整的一天（上市後的才算），先畫最近 48 小時每小時的同時觀看人數；有兩個完整的一天後改畫每天。上市前沒人看的日子不畫。', gap] : [
+      '每天約多少人在看：一天裡每小時同時觀看人數的中間值。',
+      '切到中文區時只算中文直播，一晚是早上 8 點到隔天早上 8 點，取一晚裡人多時段的人數。', gap,
       '按「每小時」看原始紀錄，可以選 1 天、1 週或 1 個月。'] });
     dailyPanel.replaceChildren(wrap);
     if (!hourly) dailyPanel.append(controls(dayBounds()));
     dailyPanel.hidden = false;
     restoreFocus();
     if (shown.length < 2) { dailyPanel.append(node('p', 'tw-game-empty', '還沒有兩個完整的一天，畫不出走勢。')); return; }
-    const threshold = cooldownThreshold(region), cooledOn = !hourly && day.outlook?.signal === 'cooled' ? day.outlook.confirmedOn : null;
+    const cooledOn = hourly ? null : result.cooledOn[region];
     // On the hourly chart the launch is marked at its hour when Steam gives one.
-    const launchAt = state.launch?.anchor?.launchAt;
+    const launchAt = anchor?.launchAt;
     const launchOn = hourly && Number.isFinite(launchAt) && launchAt !== dateStart(dayOf(launchAt)) ? hourName(launchAt) : launch;
     // No sentence under the chart (the owner, 2026-12-01 16:08): the latest day is in the tiles beside it.
-    dailyPanel.append(dailyChart(shown, { threshold, cooledOn, launchOn, region, title, compact: narrow.matches }));
+    dailyPanel.append(dailyChart(shown, { cooledOn, launchOn, title, compact: narrow.matches }));
   }
 
   /** 每小時: the raw hours of the chosen span; 30 days become a bar per day. */
-  function renderHours(day, closed, launch) {
+  function renderHours(closed, launch) {
+    const { now, anchor, cooledOn } = state.result;
     const bounds = dayBounds();
     if (!view.end || view.end > bounds.latest) view.end = bounds.latest;
     if (view.end < bounds.earliest) view.end = bounds.earliest;
     const title = '每小時有多少人在看', month = view.span === 'month', slot = rank?.slot ?? null;
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: [
       '每小時的數字是原始紀錄：那一小時同時在看這款的人數，和在播的台數。',
-      month ? (region === 'zh' ? `1 個月畫成一晚一條（早上 8 點到隔天早上 8 點）：淺紫色從那晚人最少的小時到最多的小時；線是每晚的人數，跟「每天」那張一樣（取一晚裡第 ${hours} 多人的那一小時）。`
+      month ? (region === 'zh' ? '1 個月畫成一晚一條（早上 8 點到隔天早上 8 點）：淺紫色從那晚人最少的小時到最多的小時；線是每晚的人數，跟「每天」那張一樣（一晚裡人多時段的人數）。'
         : '1 個月畫成一天一條：淺紫色從那天人最少的小時到最多的小時；線是每天的人數，跟「每天」那張一樣（一天裡每小時的中間值）。') : null,
       !month && slot ? `淡紫色是你開台的時段（我的台：${slotLabel(slot)}）。` : null,
-      region === 'zh' ? `虛線是熱門線：中文區一晚要有 ${hours} 個小時過 ${zhLine} 人，人數接近時才畫。`
-        : month ? `虛線是熱門線：全球每天 ${globalLine} 人，人數接近時才畫。` : `全球的熱門線看每天的中間值，畫在「每天」和「1 個月」的圖上。`,
       '沒收到資料的小時用淡色點線接起來，還沒到的小時先空著。滑到圖上（手機點一下）看那一小時的數字。'] });
     dailyPanel.replaceChildren(wrap, controls(bounds));
     dailyPanel.hidden = false;
     const range = spanWindow(view.end, view.span);
-    const points = hourValues(state.rows, region, range.start, range.end, state.now);
-    const threshold = cooldownThreshold(region), compact = narrow.matches;
+    const points = hourValues(state.rows, region, range.start, range.end, now), compact = narrow.matches;
     if (month) {
-      const ranges = dayRanges(points, region), cooledOn = day.outlook?.signal === 'cooled' ? day.outlook.confirmedOn : null;
+      const ranges = dayRanges(points, region);
       dailyPanel.append(bandChart(ranges, new Map(closed.map(item => [item.date, item.value])),
-        { threshold, region, launchOn: launch, cooledOn, title, compact }));
+        { region, launchOn: launch, cooledOn: cooledOn[region], title, compact }));
       return;
     }
     // No sentence under the raw hours either (the owner, 2026-12-01 15:52); hovering gives each hour.
-    dailyPanel.append(hourlyChart(points, { span: view.span, threshold, region, slot, launchAt: state.launch?.anchor?.launchAt,
-      now: state.now, title, compact }));
+    dailyPanel.append(hourlyChart(points, { span: view.span, slot, launchAt: anchor?.launchAt, now, title, compact }));
   }
 
   function renderNext() {
-    const { launch, days } = state;
-    const peerData = launch?.peer, basis = PEER_CURVE_BASIS;
+    const { now, anchor, next } = state.result, { peer: compared, checked } = next;
     const lines = [
-      `跟同期比：同期是 ${basis.period}上市、首日至少 ${fmt(basis.firstDay)} 人的 ${fmt(basis.launches)} 款新遊戲，看上市同一天還剩首日的幾成；比四分之三的同期遊戲多算撐得久，少算掉得快。`
-        + (peerData ? `這款上市第 ${peerData.day + 1} 天是首日${shareOf(peerData.ratio)}，同期一般剩 ${percent(peerData.typical)}。` : ''),
-      `全球預估：拿首 48 小時人數跟這款最接近的一半新作（至少 ${fmt(FORECAST_RULES.neighbours)} 款）來比，看它們上市第 7～9 天、第 13～15 天每天剩多少人；「明天起」「7 天後」和旁邊的日期是那三天落在哪幾天。寫的是中間值，八成範圍是十款裡有八款落在這個區間。`,
+      '跟同期比：拿差不多時間上市的新遊戲，看上市同一天還剩首日的幾成；比大部分同期遊戲多算撐得久，少算掉得快。'
+        + (compared ? `這款上市第 ${compared.day + 1} 天是首日${shareOf(compared.ratio)}。` : ''),
+      '全球預估：拿剛上市時人數跟這款最接近的新作來比，看它們上市第 7～9 天、第 13～15 天每天剩多少人；「明天起」「7 天後」和旁邊的日期是那三天落在哪幾天。寫的是中間值，八成範圍是十款裡有八款落在這個區間。'
+        + (checked ? `拿 ${fmt(checked.launches)} 款已經知道結果的新作回頭檢查：實際跟預估差距的中位數是 ${checked.miss.toFixed(1)} 倍，${percent(checked.within)} 落在八成範圍裡。` : ''),
       '多或少幾 %：跟最近 3 天每天的人數比；還沒有前後各 3 天紀錄的遊戲，跟最近一天比。全球的人數是一天裡每小時的中間值（平常時段）。',
-      `中文區不預估，只看最近 3 晚比前 3 晚在漲還是在掉（差不到 5% 算差不多，不到 ${fmt(STREAM_HEAT_FLOORS.zh)} 人不看）。一晚是早上 8 點到隔天早上 8 點，人數是一晚裡第 ${hours} 多人的那一小時（人多時段），所以可能比全球的數字大。中文區常常一兩台就撐起整區、忽高忽低，有中文觀眾的新遊戲也還太少，沒辦法拿來預估。`,
+      '中文區不預估，只看最近 3 晚比前 3 晚在漲還是在掉（人太少時不看）。一晚是早上 8 點到隔天早上 8 點，人數是一晚裡人多的時段，所以可能比全球的數字大。中文區常常一兩台就撐起整區、忽高忽低，有中文觀眾的新遊戲也還太少，沒辦法拿來預估。',
     ];
-    const rules = node('details', 'tw-info-more');
-    rules.append(node('summary', '', '完整判斷方式'), node('div', '', `${PEER_RULE_TEXT}${forecastRuleText(launch?.forecast)}`));
-    const { wrap } = infoHeading('h2', '接下來會怎樣', { id: 'nextInfo', label: '比較與預估怎麼算', className: 'tw-game-card-head', lines: [...lines, rules] });
+    const { wrap } = infoHeading('h2', '接下來會怎樣', { id: 'nextInfo', label: '比較與預估怎麼算', className: 'tw-game-card-head', lines });
     nextPanel.replaceChildren(wrap);
     nextPanel.hidden = false;
-    const peer = peerSentence(launch?.peer);
+    const peer = peerSentence(compared);
     if (peer) {
       const sentence = node('p', 'tw-next-peer');
       sentence.append(node('strong', '', peer[0]), `：${peer[1]}`);
       nextPanel.append(sentence);
     }
-    for (const text of [launchFlagText(launch?.darkHorse), launchPeakText(launch?.peaks)?.text]) if (text) nextPanel.append(node('p', 'tw-next-line', text));
-    const startAt = launch?.anchor?.startAt, ahead = [launch?.forecast, launch?.laterForecast].filter(Boolean);
-    if (ahead.length && Number.isFinite(startAt)) nextPanel.append(forecastList(ahead, { startAt, now: state.now,
-      global: forecastBase(days.global, 'global'), zh: forecastBase(days.zh, 'zh') }));
-    if (nextPanel.children.length === 1) {
-      const age = launch?.latest?.index ?? null;
-      nextPanel.append(node('p', 'tw-game-empty', age !== null && age > 20 ? '上市超過 3 週，不再跟同期遊戲比，也不再預估。'
-        : launch?.basis === 'no_first_day' ? '首日沒有完整資料，沒辦法跟同期遊戲比，也不做預估。'
-          : ['first', 'prelaunch'].includes(launch?.stage) ? `${launch.anchor?.kind === 'early_play' ? '提前玩開放' : '上市'}滿 24 小時後才預估第 7～9 天和兩週後，第 3 天起跟同期遊戲比。`
-            : launch?.first !== undefined && launch.first < LAUNCH_RULES.firstDay ? `首日不到 ${fmt(LAUNCH_RULES.firstDay)} 人，不跟同期遊戲比。`
-              : '上市第 3～21 天才跟同期遊戲比，上市滿 24 小時才預估第 7～9 天和兩週後；這款現在還不適用。'));
-    }
+    for (const text of next.lines) nextPanel.append(node('p', 'tw-next-line', text));
+    if (next.windows.length && Number.isFinite(anchor?.startAt)) nextPanel.append(forecastList(next.windows, { startAt: anchor.startAt, now, ...next.base }));
+    if (nextPanel.children.length === 1) nextPanel.append(node('p', 'tw-game-empty', next.reason === 'soon'
+      ? `${anchor?.kind === 'early_play' ? '提前玩開放' : '上市'}滿 24 小時後才預估第 7～9 天和兩週後，第 3 天起跟同期遊戲比。` : NOTHING[next.reason] ?? NOTHING.none));
   }
 
   function render() {
@@ -782,10 +725,10 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       // The hourly chart shades 我的台's stream hours.
       if (moved && view.unit === 'hourly') renderDaily();
     },
-    loading(text) {
+    /** Without a result there is nothing to say. */
+    clear() {
       for (const panel of [verdictPanel, dailyPanel, nextPanel]) { panel.hidden = true; panel.replaceChildren(); }
-      state = null; rank = null;
-      return text;
+      state = null;
     },
   };
 }

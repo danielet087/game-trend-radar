@@ -83,6 +83,7 @@ test('the planning list marks a small game worth a trial and a popular dark hors
 test('the game page explains the trial advice and the dark-horse label', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunches(page);
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=1');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
@@ -93,7 +94,7 @@ test('the game page explains the trial advice and the dark-horse label', async (
   await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
   await expect(chinese.locator('p')).toHaveText('剛上市，中文區有人播，但人不多');
   await page.goto('twitch-game.html?game=2');
-  await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['黑馬候選：上市第 3 天（48～72 小時）是首日的 2.3 倍，一般遊戲這時只剩約 34%。開台數 40→60。']);
+  await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['黑馬候選：上市第 3 天（48～72 小時）是首日的 2.3 倍，一般新作這時已經少很多。開台數 40→60。']);
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('你的時段適合開');
   expect(errors).toEqual([]);
@@ -148,10 +149,10 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(page.locator('#nextPanel .tw-forecast-region')).toHaveText(['全球', '中文區']);
   await page.locator('#pageRegion [data-region="global"]').click();
   await page.locator('#nextPanel .tw-info').click();
-  await page.locator('#nextInfo .tw-info-more summary').click();
-  await expect(page.locator('#nextInfo .tw-info-more')).toContainText('落在中間八成範圍內的 66%');
-  await expect(page.locator('#nextInfo .tw-info-more')).toContainText('首 48 小時版 30 款');
-  await expect(page.locator('#nextInfo .tw-info-more')).not.toContainText('機率');
+  // How the forecast did before, without the rules' numbers (the owner, 2026-12-22: 網頁只寫理由和結果).
+  await expect(page.locator('#nextInfo')).toContainText('拿 30 款已經知道結果的新作回頭檢查：實際跟預估差距的中位數是 2.8 倍，66% 落在八成範圍裡。');
+  await expect(page.locator('#nextInfo')).not.toContainText('完整判斷方式');
+  await expect(page.locator('#nextInfo')).not.toContainText('機率');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
 });

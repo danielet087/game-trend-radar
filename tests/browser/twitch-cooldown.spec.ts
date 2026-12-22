@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 function fixtures(length = 120, trackingStatus = 'ended', low = true) {
   const start = Date.parse('2026-09-28T16:00:00Z'); // Taiwan 09/29 00:00; whole calendar days.
@@ -25,6 +26,7 @@ async function mock(page, data = fixtures()) {
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: data.index }));
   for (const [month, chunk] of Object.entries(data.chunks))
     await page.route(`**/data/twitch_series/42/${month}.json`, route => route.fulfill({ json: chunk }));
+  await publishPlans(page);
 }
 
 test('relative decline shows release-to-peak days and measures each drop from the peak day', async ({ page }) => {
@@ -76,7 +78,7 @@ test('a never-popular game shows a neutral label and no cooldown countdown', asy
     for (const row of Object.values(chunk.hours) as any[]) row.viewer_count = 1000;
   await mock(page, data); await page.goto('twitch-game.html?region=global&game=42#historyCooldown');
   await expect(page.locator('#historyCooldown')).toHaveAttribute('data-cooldown-status', 'not_popular');
-  await expect(page.locator('#cooldownStatus')).toHaveText('尚未達熱門門檻');
+  await expect(page.locator('#cooldownStatus')).toHaveText('還沒有過熱度');
   await expect(page.locator('#cooldownSummary')).toContainText('尚未啟用');
   await expect(page.locator('#cooldownSummary')).not.toContainText('0 / 3 天');
   await expect(page.locator('#cooldownDailyEvidence')).toContainText('不累積退燒天數');
@@ -117,7 +119,9 @@ test('the full-history cooldown onset and confirmation survive date changes with
   await expect(page.locator('#cooldownSummary')).toHaveText(summary, { useInnerText: true });
   // The page's one region switch decides the region; the section has no select of its own.
   await expect(panel.locator('select')).toHaveCount(0);
-  await expect(page.locator('#cooldownRule')).toContainText('3,000');
+  await expect(page.locator('#cooldownRule')).toHaveText('一天一天看：取每天的中位數，每天至少 12 小時量測，連續 3 天都低才算退燒');
+  // No threshold on the page (the owner, 2026-12-22: 網頁只寫理由和結果).
+  await expect(panel).not.toContainText('3,000');
   await expect(page.locator('#cooldownDailyEvidence')).toContainText('24 / 24');
   await expect(page.locator('#historyStatus')).toContainText('168 個小時');
   await page.locator('#moreStatistics > summary').click();
@@ -239,4 +243,34 @@ test('a daily line without missing days has no dotted stretch or its note', asyn
   await expect(page.locator('#dailyPanel .tw-daily-line')).toHaveCount(1);
   await expect(page.locator('#dailyPanel .tw-daily-gap')).toHaveCount(0);
   await expect(page.locator('#dailyInfo')).not.toContainText('點線');
+});
+
+test('a result from an earlier deploy says so, and a missing one leaves the records and can be retried', async ({ page }) => {
+  const data = fixtures();
+  await mock(page, data);
+  await page.goto('twitch-game.html?region=global&game=42#historyCooldown');
+  await expect(page.locator('#verdictPanel .tw-verdict-chip')).toHaveCount(2);
+  await expect(page.locator('#gameStatus')).toBeHidden();
+  const kept = await page.evaluate(async () => {
+    const reply = await fetch('./data/twitch_verdicts/42.json.gz');
+    return JSON.parse(await new Response(reply.body!.pipeThrough(new DecompressionStream('gzip'))).text());
+  });
+  // The page asks again past the CDN (?r=), so with or without a query.
+  const file = /\/data\/twitch_verdicts\/42\.json\.gz/;
+  await page.route(file, route => route.fulfill({ json: { ...kept, index_generated_at: '2026-10-03T10:10:00Z' } }));
+  await page.reload();
+  await expect(page.locator('#gameStatus')).toHaveText('判斷是用 10/03 18:10 的資料算的，之後的人數還沒算進去。');
+  await expect(page.locator('#verdictPanel .tw-verdict-chip')).toHaveCount(2);
+  await page.unroute(file);
+  await page.route(file, route => route.fulfill({ status: 404, body: '{}' }));
+  await page.reload();
+  await expect(page.locator('#gameStatus')).toHaveText('判斷結果暫時無法讀取，請按重新載入。');
+  for (const id of ['verdictPanel', 'dailyPanel', 'nextPanel']) await expect(page.locator(`#${id}`)).toBeHidden();
+  await expect(page.locator('#historyStatus')).toContainText('小時有紀錄');
+  await expect(page.locator('#cooldownStatus')).toHaveText('全期資料暫時無法讀取');
+  await page.unroute(file);
+  await page.getByRole('button', { name: '重新載入' }).click();
+  await expect(page.locator('#verdictPanel .tw-verdict-chip')).toHaveCount(2);
+  await expect(page.locator('#cooldownStatus')).toHaveText('已退燒');
+  await expect(page.locator('#gameStatus')).toBeHidden();
 });

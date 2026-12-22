@@ -1,28 +1,17 @@
 import { count, HOUR } from './metrics.js';
 import { gameLaunches } from './launches.js';
 import { dateStart, dayOf } from './series.js';
-import { DAY_START_HOURS, analyzeCooldown, cooldownVerdict, nightBreadth } from './cooldown-model.js';
+import { analyzeCooldown, cooldownVerdict, nightBreadth } from './cooldown-model.js';
 import { quantile } from './statistics-model.js';
 import { isIndependentChineseMeasurement } from './audience-region.js';
+import { dayStartOf, regionDayOf } from './region-day.js';
+import { MIN_CONCENTRATION_HOURS, MIN_PAIRED_HEAT_HOURS, STREAM_HEAT_WEEK, observedHours, remainingViewers, streamHeatDate } from './remaining-model.js';
+export { dayStartOf, regionDayOf, streamHeatDate };
 
 const DAY = 24 * HOUR;
 export const STREAM_HEAT_DAYS = 3;
 export const STREAM_HEAT_FLOORS = { global:1000, zh:50 };
-export const STREAM_HEAT_WEEK = 7;
-export const MIN_PAIRED_HEAT_HOURS = 6;
-export const MIN_CONCENTRATION_HOURS = 3;
 const median = values => quantile(values, .5);
-
-// A region's day starts at its hour on its Taipei date (cooldown-model.js
-// DAY_START_HOURS): in 中文區 the night from 08:00.
-export const dayStartOf = (date, region = 'global') => dateStart(date) + (DAY_START_HOURS[region] ?? 0) * HOUR;
-/** The date of the region's day that `at` falls in. */
-export const regionDayOf = (at, region = 'global') => dayOf(at - (DAY_START_HOURS[region] ?? 0) * HOUR);
-
-export function streamHeatDate(date, now = Date.now(), region = 'global') {
-  const start = dayStartOf(date, region);
-  return Number.isFinite(start) && start <= now ? date : regionDayOf(now, region);
-}
 
 export function streamHeatThrough(date, now = Date.now(), region = 'global') {
   const selected = dayStartOf(streamHeatDate(date, now, region), region);
@@ -85,18 +74,6 @@ function heatWeek(days, through) {
     return day.complete && at >= start && at <= through;
   });
   return { total, hot:known.filter(day => !day.belowThreshold).length, unknown:total - known.length };
-}
-
-function observedHours(rows, start, end, now) {
-  const samples = new Map();
-  for (const row of rows) {
-    const at = Date.parse(row.hour);
-    if (row.status === 'observed' && Number.isFinite(at) && at % HOUR === 0 &&
-        at >= start && at < end && at <= now) {
-      samples.set(at, row);
-    }
-  }
-  return samples;
 }
 
 function todayChange(rows, start, now, region) {
@@ -181,43 +158,6 @@ function chineseNight(data, rows, { start, end, now, starts }) {
   if (cooled) return result('cooled', 'cooled');
   if (!last) return result('unknown', 'unknown');
   return result('skip', once ? 'faded' : last.thresholdHits > 0 ? 'sporadic' : 'low');
-}
-
-function remainingViewers(row) {
-  const viewers = count(row?.viewer_count), largest = count(row?.largest_stream_viewer_count);
-  return viewers !== null && largest !== null && largest <= viewers ? viewers - largest : null;
-}
-
-export function remainingAudienceTrend(rows, { date, now = Date.now(), releaseDate } = {}) {
-  const selected = dateStart(streamHeatDate(date, now));
-  const currentDay = dateStart(dayOf(now));
-  const isToday = selected === currentDay;
-  const start = selected - (STREAM_HEAT_WEEK - 1) * DAY;
-  const released = dateStart(releaseDate);
-  const samples = observedHours(rows.filter(row => !(Date.parse(row.generated_at) > now)),
-    Number.isFinite(released) ? Math.max(start - DAY, released) : start - DAY, selected + DAY, now);
-  const trend = [];
-  for (let day = start; day <= selected; day += DAY) {
-    const shares = [], viewers = [], streams = [];
-    for (let at = day; at < day + DAY; at += HOUR) {
-      const current = samples.get(at), previous = samples.get(at - DAY);
-      const currentViewers = remainingViewers(current), previousViewers = remainingViewers(previous);
-      if (currentViewers !== null && current.viewer_count > 0) {
-        shares.push(current.largest_stream_viewer_count / current.viewer_count * 100);
-      }
-      const currentStreams = count(current?.streamer_count), previousStreams = count(previous?.streamer_count);
-      if ([currentViewers, previousViewers, currentStreams, previousStreams].includes(null)) continue;
-      if (isIndependentChineseMeasurement(current) !== isIndependentChineseMeasurement(previous)) continue;
-      viewers.push(currentViewers - previousViewers);
-      streams.push(currentStreams - previousStreams);
-    }
-    const share = shares.length >= MIN_CONCENTRATION_HOURS ? median(shares) : null;
-    const paired = viewers.length >= MIN_PAIRED_HEAT_HOURS;
-    if (share === null && !paired) continue;
-    trend.push({ date:dayOf(day), share, viewers:paired ? median(viewers) : null,
-      streams:paired ? median(streams) : null, hours:viewers.length, partial:isToday && day === selected });
-  }
-  return trend;
 }
 
 function concentration(rows, start, end, now) {

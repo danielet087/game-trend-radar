@@ -1,8 +1,14 @@
-import { analyzeCooldown, CHINESE_DAILY_HEAT_HITS, cooldownThreshold, cooldownVerdict, PEAK_COOLDOWN } from './cooldown-model.js';
 import { launchLine } from './launches.js';
 import { formatCount } from './number-format.js';
 
+// 熱度退潮時間點: a game's whole cooldown record as the deploy worked it out
+// (game-result.js cooldownResult, read with verdict-file.js cooldownRecord),
+// drawn over the hours it was read from. Nothing is judged here, and the texts
+// name no threshold (the owner, 2026-12-22: 網頁只寫理由和結果).
+
 const NS = 'http://www.w3.org/2000/svg', HOUR = 3600000;
+// A stretch without records this long interrupts the count.
+const MISSING_LIMIT = 12;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const shortClock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
@@ -11,8 +17,8 @@ const at = value => value && Number.isFinite(Date.parse(value)) ? clock.format(n
 const shortAt = value => value && Number.isFinite(Date.parse(value)) ? shortClock.format(new Date(value)) : '—';
 const compact = value => value >= 10000 ? `${fmt(value / 10000)}萬` : fmt(value);
 const statuses = {
-  not_popular: '尚未達熱門門檻',
-  insufficient: '資料不足，尚無法判定', watching: '尚未符合退燒條件', suspected: '低於門檻，等待滿 3 天',
+  not_popular: '還沒有過熱度',
+  insufficient: '資料不足，尚無法判定', watching: '尚未符合退燒條件', suspected: '熱度變低，等待滿 3 天',
   cooled: '已退燒', gap: '最新資料不足，狀態待確認', stale: '最新狀態待確認',
 };
 function calendarDate(value) {
@@ -49,21 +55,18 @@ function svgEl(tag, attributes = {}, text) {
 
 export function cooldownPresentation(data, context = {}, now = Date.now()) {
   const last = Date.parse(context.lastHour || data.lastHour), latest = Date.parse(context.latestHour);
-  const tolerance = (data.settings.maxMissingHours ?? 12) * HOUR;
+  const tolerance = MISSING_LIMIT * HOUR;
   const stale = context.trackingStatus === 'active' &&
     (!Number.isFinite(last) || Number.isFinite(latest) && latest - last > tolerance || now - last > tolerance);
   const latestDay = data.days.at(-1);
-  const todayHasHeat = Boolean(!stale && context.trackingStatus !== 'ended' && data.settings.minimumHits &&
-    latestDay && !latestDay.isClosed && Date.parse(latestDay.startAt) <= now && Date.parse(latestDay.endAt) > now &&
-    latestDay.thresholdHits >= data.settings.minimumHits);
+  const todayHasHeat = Boolean(!stale && context.trackingStatus !== 'ended' && data.hot &&
+    Date.parse(latestDay?.startAt) <= now && Date.parse(latestDay?.endAt) > now);
   // Either rule confirms a cooldown; `basis` says whether the own peak decided.
-  const verdict = cooldownVerdict(data);
-  const status = stale ? 'stale' : todayHasHeat ? 'watching' : verdict.status;
-  const basis = status === 'cooled' ? verdict.basis : 'threshold';
+  const status = stale ? 'stale' : todayHasHeat ? 'watching' : data.verdict.status;
+  const basis = status === 'cooled' ? data.verdict.basis : 'threshold';
   const reference = context.releaseReference;
-  const recoveryLabel = data.settings.minimumHits ? '又確認有熱度' : `已回到 ${fmt(data.settings.threshold)} 人門檻`;
-  const label = todayHasHeat ? '今日有熱度' : status === 'recovered' ? recoveryLabel
-    : basis === 'peak' ? `已退燒（低於自己高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}%）` : statuses[status] || statuses.insufficient;
+  const label = todayHasHeat ? '今日有熱度' : status === 'recovered' ? (data.region === 'zh' ? '又確認有熱度' : '熱度已經回來')
+    : basis === 'peak' ? '已退燒（比自己的高峰少很多）' : statuses[status] || statuses.insufficient;
   return { data, status, basis, label, todayHasHeat,
     releaseDate: reference?.precision === 'day' && calendarDate(reference.date) !== null ? reference.date : null,
     historical: context.trackingStatus === 'ended', scope: context.scope };
@@ -73,7 +76,7 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   const uid = name => idPrefix + name;
   if (!root) return { update() {}, hide() {}, destroy() {} };
   const listeners = new AbortController(), on = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let context = {}, rows = null, data = null, loadedKey = '', request = 0, disposed = false, width = 0;
+  let context = {}, data = null, loadedKey = '', request = 0, disposed = false, width = 0;
   let selected = 0, geometry = null;
   root.classList.add('tw-cooldown'); root.setAttribute('aria-labelledby', uid('cooldownTitle'));
   const head = el('div', 'tw-workspace-head'), heading = el('div');
@@ -104,13 +107,11 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   const method = el('p', 'tw-cooldown-method'); method.id = uid('cooldownMethod');
   root.replaceChildren(head, intro, range, releaseSummary, controls, stateLine, summary, evidence, decline, figure, reader, events, method);
 
-  const thresholdLabel = () => `${fmt(cooldownThreshold(context.region))} 人`;
   const usesHits = () => context.region === 'zh';
-  // 中文區's days are nights from 08:00, and its heat counts once confirmed (cooldown-model.js NIGHT_RULES).
-  const hotRule = () => usesHits() ? `每晚達 ${thresholdLabel()}至少 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數達 ${thresholdLabel()}`;
-  const lowRule = () => usesHits() ? `每晚達標少於 ${CHINESE_DAILY_HEAT_HITS} 次` : `每日中位數低於 ${thresholdLabel()}`;
-  const recoveryRule = () => usesHits() ? '再確認有熱度（連兩晚，或一晚很多台一起播）' : `回到 ${thresholdLabel()}門檻`;
-  const startRule = () => usesHits() ? '確認有熱度（連兩晚，或一晚 2 小時 15 台以上、最大一台不到 8 成）' : hotRule();
+  // 中文區's days are nights from 08:00, and its heat counts once confirmed.
+  const unit = () => usesHits() ? '晚' : '天';
+  const startRule = () => usesHits() ? '確認有熱度（連兩晚，或一晚很多台一起播）' : '第一次有一整天的熱度';
+  const recoveryRule = () => usesHits() ? '再確認有熱度（連兩晚，或一晚很多台一起播）' : '回到有熱度';
 
   function releaseDate() {
     const reference = context.releaseReference;
@@ -126,7 +127,7 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
     }
     const point = episode?.candidateAt, label = dayHint(point);
     const firstDay = releaseDayIndex(data.firstHour, date);
-    releaseSummary.append(el('strong', '', point ? `${label}起 ${lowRule()}` : '以上市日 Day 0 對齊觀測'));
+    releaseSummary.append(el('strong', '', point ? `${label}起熱度變低` : '以上市日 Day 0 對齊觀測'));
     if (episode?.confirmedAt) releaseSummary.append(el('p', '', `${dayHint(episode.confirmedAt)}確認退燒；確認時間 ${at(episode.confirmedAt)}。`));
     else if (point) releaseSummary.append(el('p', '', '尚未累積滿 3 個有效統計日，暫不確認退燒。'));
     // An Early Access game launches twice; its days count from the latest launch.
@@ -157,10 +158,10 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   function readerPoints() {
     const points = new Map((data?.points || []).map(point => [Date.parse(point.hour), { ...point }]));
     for (const day of data?.days || []) {
-      if (!day.isClosed) continue;
+      if (!day.closed) continue;
       const time = Date.parse(day.endAt);
       points.set(time, { ...(points.get(time) || { hour: day.endAt }), day: day.date, median: day.median,
-        thresholdHits: day.thresholdHits, validHours: day.validHours });
+        busy: day.busy, validHours: day.valid });
     }
     for (const event of eventEntries()) {
       const time = Date.parse(event.at);
@@ -174,9 +175,9 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
     const point = points[selected];
     const labels = point ? eventEntries().filter(item => Date.parse(item.at) === Date.parse(point.hour)).map(item => item.label) : [];
     const observed = point && Object.hasOwn(point, 'raw') ? ` · 總觀眾 ${fmt(point.raw)} 人` : '';
-    const dailyValue = usesHits() ? `達標 ${point?.thresholdHits} 次` : `每日中位數 ${fmt(point?.median)}${finite(point?.median) ? ' 人' : '（資料不足）'}`;
+    const dailyValue = usesHits() ? `人多時段 ${fmt(point?.busy)}${finite(point?.busy) ? ' 人' : '（資料不足）'}` : `每日中位數 ${fmt(point?.median)}${finite(point?.median) ? ' 人' : '（資料不足）'}`;
     const daily = point?.day ? ` · ${point.day} ${dailyValue} · 有效 ${point.validHours} / 24 筆` : '';
-    const text = point ? `${at(point.hour)}${dayHint(point.hour) ? ` · ${dayHint(point.hour)}` : ''}${observed}${daily} · 固定門檻 ${thresholdLabel()}${labels.length ? ` · ${labels.join('、')}` : ''}` : '沒有可查看的觀測。';
+    const text = point ? `${at(point.hour)}${dayHint(point.hour) ? ` · ${dayHint(point.hour)}` : ''}${observed}${daily}${labels.length ? ` · ${labels.join('、')}` : ''}` : '沒有可查看的觀測。';
     readout.textContent = text; scrubber.setAttribute('aria-valuetext', text);
     if (geometry && point) {
       geometry.cursor.setAttribute('x1', geometry.x(Date.parse(point.hour))); geometry.cursor.setAttribute('x2', geometry.x(Date.parse(point.hour)));
@@ -216,21 +217,21 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
     reader.hidden = false; legend.hidden = false;
     const w = Math.max(300, Math.min(1100, (root.clientWidth || 920) - 50)), h = 350;
     const left = w < 500 ? 52 : 68, right = 22, top = 40, bottom = 55;
-    const dailyPoints = (data.days || []).filter(day => day.isClosed).map(day => ({ hour: day.endAt, median: day.median, date: day.date, validHours: day.validHours }));
+    const dailyPoints = (data.days || []).filter(day => day.closed).map(day => ({ hour: day.endAt, median: day.median, date: day.date, validHours: day.valid }));
     const times = readerPoints(), start = Date.parse(times[0].hour), end = Date.parse(times.at(-1).hour);
-    const high = Math.max(data.settings.threshold, context.domainMaximum || 0, ...valid.map(point => point.raw)) * 1.08;
+    const high = Math.max(1, context.domainMaximum || 0, ...valid.map(point => point.raw)) * 1.08;
     const x = value => left + (value - start) / Math.max(HOUR, end - start) * (w - left - right);
     const y = value => top + (h - top - bottom) * (1 - value / high);
     const svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-labelledby': `${uid('cooldownSvgTitle')} ${uid('cooldownSvgDesc')}` });
     svg.append(svgEl('title', { id: uid('cooldownSvgTitle') }, `${context.gameName || '遊戲'}的全期熱度退潮觀測`),
-      svgEl('desc', { id: uid('cooldownSvgDesc') }, `淡線為逐時總觀眾，紫線為每日觀眾中位數，橘色虛線標示 ${thresholdLabel()}。使用滑桿或事件按鈕查看退燒起始與確認時間。`));
-    const lastClosedEnd = Date.parse((data.days || []).findLast(day => day.isClosed)?.endAt);
+      svgEl('desc', { id: uid('cooldownSvgDesc') }, `淡線為逐時總觀眾，紫線為每日觀眾中位數。使用滑桿或事件按鈕查看退燒起始與確認時間。`));
+    const lastClosedEnd = Date.parse((data.days || []).findLast(day => day.closed)?.endAt);
     for (const episode of data.episodes) {
       const phases = [{ startedAt: episode.candidateAt, confirmedAt: episode.confirmedAt }, ...(episode.reconfirmations || [])];
       for (const phase of phases) {
         const from = Date.parse(phase.startedAt), confirmed = Date.parse(phase.confirmedAt);
-        const gap = (data.days || []).find(day => day.isClosed && !day.complete &&
-          day.missingHours > data.settings.maxMissingHours && Date.parse(day.startAt) >= confirmed);
+        const gap = (data.days || []).find(day => day.closed && !day.complete &&
+          day.missing > MISSING_LIMIT && Date.parse(day.startAt) >= confirmed);
         const to = Math.min(end, lastClosedEnd, ...[episode.recoveryAt, gap?.startAt].filter(Boolean).map(value => Date.parse(value)));
         if (Number.isFinite(from) && Number.isFinite(to) && to > from)
           svg.append(svgEl('rect', { x: x(from), y: top, width: Math.max(1, x(to) - x(from)), height: h - top - bottom, class: 'tw-cooldown-band' }));
@@ -256,8 +257,6 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       if (lines.bridge) svg.append(svgEl('path', { d: lines.bridge, class: `${className} tw-cooldown-bridge`, fill: 'none' }));
       if (lines.line) svg.append(svgEl('path', { d: lines.line, class: className, fill: 'none' }));
     }
-    svg.append(svgEl('line', { x1: left, x2: w - right, y1: y(data.settings.threshold), y2: y(data.settings.threshold), class: 'tw-cooldown-threshold' }),
-      svgEl('text', { x: w - right, y: y(data.settings.threshold) - 6, 'text-anchor': 'end', class: 'tw-cooldown-threshold-label' }, `${thresholdLabel()}門檻`));
     const marks = [];
     dailyPoints.forEach(point => {
       if (!finite(point.median)) return;
@@ -279,7 +278,7 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   }
   function renderEvents() {
     const entries = eventEntries(); events.replaceChildren(el('h3', '', '退潮與回升紀錄'));
-    if (!entries.length) { events.append(el('p', '', '目前尚未找到符合此門檻的退潮事件。')); return; }
+    if (!entries.length) { events.append(el('p', '', '目前還沒有退潮的紀錄。')); return; }
     const list = el('ol', 'tw-cooldown-event-list');
     for (const entry of entries) {
       const item = el('li'); item.dataset.kind = entry.type;
@@ -290,39 +289,38 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   }
   function renderEvidence() {
     evidence.replaceChildren(el('h3', '', '最近 3 個已結束日的判定依據'));
-    const days = (data.days || []).filter(day => day.isClosed).slice(-3);
+    const days = (data.days || []).filter(day => day.closed).slice(-3);
     if (!days.length) { evidence.append(el('p', '', '尚無已結束的台灣日期可判定。')); return; }
     const list = el('div', 'tw-cooldown-daily-list');
     for (const day of days) {
-      const item = el('div', 'tw-cooldown-day'); item.dataset.below = String(day.belowThreshold);
-      const value = usesHits() ? `達標 ${day.thresholdHits} 次` : finite(day.median) ? `${fmt(day.median)} 人` : '資料不足';
-      const gap = day.missingHours > data.settings.maxMissingHours ? '缺測超過 12 小時，中斷計數' : '缺測可能影響判定，暫停計數';
+      const item = el('div', 'tw-cooldown-day'); item.dataset.below = String(day.below);
+      const value = finite(usesHits() ? day.busy : day.median) ? `${fmt(usesHits() ? day.busy : day.median)} 人` : '資料不足';
+      const gap = day.missing > MISSING_LIMIT ? '缺測超過 12 小時，中斷計數' : '缺測可能影響判定，暫停計數';
       item.append(el('span', '', day.date.replaceAll('-', '/')), el('strong', '', value),
-        el('small', '', `有效 ${day.validHours} / 24 筆 · 缺 ${day.missingHours ?? 24 - day.validHours} 小時`),
+        el('small', '', `有效 ${day.valid} / 24 筆 · 缺 ${day.missing} 小時`),
         el('small', '', !day.complete ? gap : day.unconfirmed ? '只熱這一晚，還沒確認有熱度（要連兩晚，或很多台一起播）'
-          : day.status === 'not_popular' ? '尚未達熱門門檻，不累積退燒天數' : day.belowThreshold ? lowRule() : `${hotRule()}，低熱度計數歸零`));
+          : day.unpopular ? '還沒有過熱度，不累積退燒天數' : day.below ? '熱度低' : '有熱度，低熱度計數歸零'));
       list.append(item);
     }
     evidence.append(list);
   }
   // The own-peak cooldown in words: the days behind its current state.
   function peakRule() {
-    const rule = data.peakCooldown, percent = `${Math.round(PEAK_COOLDOWN.share * 100)}%`;
-    if (!rule?.peak || rule.peak.median < rule.minPeak) return `高峰還不到 ${fmt(PEAK_COOLDOWN.minPeak)} 人，不用自己高峰判斷`;
-    const below = `低於自己高峰（${rule.peak.date.replaceAll('-', '/')} ${fmt(rule.peak.median)} 人）的 ${percent}（${fmt(rule.thresholdValue)} 人）`;
-    if (rule.status === 'cooled') return `已連續 ${rule.lowDays} 個可判定日${below}`;
-    if (rule.status === 'suspected') return `已有 ${rule.lowDays} / ${rule.confirmDays} 個連續可判定日${below}`;
-    if (rule.status === 'gap') return `缺測中斷了連續計數；連續 ${rule.confirmDays} 個可判定日${below}才算退燒`;
-    return `最近一個可判定日不低於自己高峰（${fmt(rule.peak.median)} 人）的 ${percent}（${fmt(rule.thresholdValue)} 人）`;
+    const { status: own, peak, lowDays } = data.own;
+    if (own === 'small') return '高峰的人數還太少，不跟自己的高峰比';
+    const at = `自己的高峰（${peak.date.replaceAll('-', '/')} ${fmt(peak.median)} 人）`;
+    if (own === 'cooled') return `已連續 ${lowDays} 個可判定日比${at}少很多`;
+    if (own === 'suspected') return `已有 ${lowDays} / 3 個連續可判定日比${at}少很多`;
+    if (own === 'gap') return `缺測中斷了連續計數；連續 3 個可判定日比${at}少很多才算退燒`;
+    return `最近一個可判定日跟${at}比，還沒有少很多`;
   }
   function renderDecline() {
     decline.replaceChildren(el('h3', '', '相對高峰衰退紀錄（輔助提示）'));
-    const { peak, milestones } = data.relativeDecline;
-    decline.append(el('p', 'tw-cooldown-event-hint', `退燒判定依連續 3 個可判定日${lowRule()}。`));
-    if (data.peakCooldown) {
+    const { peak, milestones } = data.decline;
+    decline.append(el('p', 'tw-cooldown-event-hint', `連續 3 個可判定日熱度都低，才算退燒。`));
+    if (data.own) {
       const own = el('p', ''); own.id = uid('cooldownPeakRule');
-      own.append(el('strong', '', '跟自己高峰比：'), document.createTextNode(`${peakRule()}。高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人後，`
-        + `連續 ${PEAK_COOLDOWN.confirmDays} 個可判定日低於高峰的 ${Math.round(PEAK_COOLDOWN.share * 100)}% 也算退燒，兩條規則任一條成立就提示。`));
+      own.append(el('strong', '', '跟自己高峰比：'), document.createTextNode(`${peakRule()}。有過一定人氣的遊戲，連續 3 個可判定日比自己的高峰少很多也算退燒，兩種情況有一種就提示。`));
       decline.append(own);
     }
     if (!peak || peak.median <= 0) {
@@ -344,9 +342,8 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
     decline.append(list, el('p', 'tw-cooldown-event-hint', '以台灣日期計算上市至高峰的天數，以及從高峰到首次下降 25%、50%、75% 的天數。缺測日計入經過天數，達標日採有量測的有效日。每日中位數創新高時，三個跌幅改從新高峰起算。點選紀錄可定位圖表。'));
   }
   function render() {
-    if (disposed || root.hidden || !rows) return;
+    if (disposed || root.hidden || !data) return;
     try {
-      data = analyzeCooldown(rows, { region:context.region });
       const presentation = cooldownPresentation(data, context);
       const displayStatus = presentation.status, stale = displayStatus === 'stale';
       root.dataset.cooldownStatus = displayStatus; root.dataset.cooldownModelStatus = data.status;
@@ -355,47 +352,46 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
       const historical = context.trackingStatus === 'ended';
       const prefix = historical ? `歷史判定，截至 ${at(context.lastHour || data.lastHour)}。` : `追蹤中，截至 ${at(context.lastHour || data.lastHour)}。`;
       let detail = '';
-      const threshold = thresholdLabel();
       const openDay = data.days.at(-1);
-      const lowDays = data.pendingRecheck?.days ?? data.latest?.lowDays ?? data.candidate?.days ?? 0;
+      const lowDays = data.low, latest = data.days.findLast(day => day.closed) ?? null;
       if (stale) detail = '最新觀測已落後超過 12 小時，保留既有事件與日級計數；目前熱度狀態需等待新資料。';
-      else if (presentation.todayHasHeat) detail = `今日已有 ${openDay.thresholdHits} 次達 ${threshold}。`;
-      else if (presentation.basis === 'peak') detail = `${peakRule()}。${fmt(data.settings.threshold)} 人門檻另外判定，見下方。`;
-      else if (data.status === 'not_popular') detail = `${usesHits() ? startRule() : `首次出現${hotRule()}的統計日`}後，開始檢查退燒。`;
-      else if (data.status === 'suspected') detail = data.pendingRecheck
-        ? `缺測中斷後重新計數，已有 ${lowDays} / 3 天符合「${lowRule()}」。`
-        : `已有 ${lowDays} / 3 天符合「${lowRule()}」。${historical ? '後續可判定日不足。' : '滿 3 個可判定日後確認。'}`;
-      else if (data.status === 'cooled') detail = `連續 3 個可判定日符合「${lowRule()}」。`;
+      else if (presentation.todayHasHeat) detail = '今天已經有熱度。';
+      else if (presentation.basis === 'peak') detail = `${peakRule()}。`;
+      else if (data.status === 'not_popular') detail = `${startRule()}後，開始檢查退燒。`;
+      else if (data.status === 'suspected') detail = data.recheck
+        ? `缺測中斷後重新計數，已有 ${lowDays} / 3 ${unit()}熱度低。`
+        : `已有 ${lowDays} / 3 ${unit()}熱度低。${historical ? '後續可判定日不足。' : '滿 3 個可判定日後確認。'}`;
+      else if (data.status === 'cooled') detail = '連續 3 個可判定日熱度都低。';
       else if (data.status === 'recovered') detail = `最新有效日已${recoveryRule()}。`;
-      else if (data.status === 'gap') detail = data.latest.missingHours > data.settings.maxMissingHours
+      else if (data.status === 'gap') detail = latest?.missing > MISSING_LIMIT
         ? '已結束的統計日缺測超過 12 小時，連續計數中斷。' : '缺測可能影響單日判定，退燒計數暫停。';
       else if (data.status === 'insufficient') detail = usesHits()
-        ? '需要已結束的一晚（早上 8 點到隔天早上 8 點），且資料足以判定達標次數。' : '需要已結束的台灣日期，每天至少 12 筆有效逐時總觀眾。';
-      else detail = `依「${lowRule()}」檢查退燒。`;
-      const pendingDay = openDay && !openDay.isClosed && !presentation.todayHasHeat ? ` ${openDay.date} 統計中。` : '';
+        ? '需要已結束的一晚（早上 8 點到隔天早上 8 點），且資料足以判定有沒有熱度。' : '需要已結束的台灣日期，每天至少 12 筆有效逐時總觀眾。';
+      else detail = '每天檢查熱度有沒有變低。';
+      const pendingDay = openDay && !openDay.closed && !presentation.todayHasHeat ? ` ${openDay.date} 統計中。` : '';
       stateDetail.textContent = `${prefix} ${detail}${pendingDay}`;
       const episode = data.candidate || data.episodes.at(-1);
       renderRelease(episode);
       summary.replaceChildren(
-        card('連續低熱度起始日', episode?.candidateAt ? at(episode.candidateAt) : '尚未出現', episode?.candidateAt ? `${dayHint(episode.candidateAt) ? `${dayHint(episode.candidateAt)} · ` : ''}第一個低於門檻的統計日` : `依 ${threshold}門檻觀察`),
-        card('退燒確認時間', episode?.confirmedAt ? at(episode.confirmedAt) : '尚未確認', episode?.confirmedAt ? `${dayHint(episode.confirmedAt) ? `${dayHint(episode.confirmedAt)} · ` : ''}第三個連續有效統計日結束` : `連續 3 個可判定日${lowRule()}`),
-        usesHits() ? card('最近完整一晚達標次數', data.latest.day ? `${data.latest.thresholdHits} 次` : '—',
-          data.latest.day ? `${data.latest.day} · 達 ${threshold} · 有效 ${data.latest.validHours}/24 筆` : '尚無已結束的統計日')
-          : card('最新每日觀眾中位數', finite(data.latest?.median) ? `${fmt(data.latest.median)} 人` : '—', data.latest?.day ? `${data.latest.day} · 當日有效逐時總觀眾的中位數` : '尚無已結束的統計日'),
-        card('退燒檢查', !data.popularAt ? '尚未啟用' : lowDays >= 3 ? `${lowDays} ${usesHits() ? '晚' : '天'}` : `${lowDays} / 3 ${usesHits() ? '晚' : '天'}`,
-          !data.popularAt ? `${startRule()}後啟用` : data.pendingRecheck ? '缺測中斷後重新累積' : lowRule()),
+        card('連續低熱度起始日', episode?.candidateAt ? at(episode.candidateAt) : '尚未出現', episode?.candidateAt ? `${dayHint(episode.candidateAt) ? `${dayHint(episode.candidateAt)} · ` : ''}第一個熱度低的統計日` : '每天檢查一次'),
+        card('退燒確認時間', episode?.confirmedAt ? at(episode.confirmedAt) : '尚未確認', episode?.confirmedAt ? `${dayHint(episode.confirmedAt) ? `${dayHint(episode.confirmedAt)} · ` : ''}第三個連續有效統計日結束` : '連續 3 個可判定日熱度都低'),
+        usesHits() ? card('最近完整一晚的觀眾', finite(latest?.busy) ? `${fmt(latest.busy)} 人` : '—',
+          latest ? `${latest.date} · 一晚裡人多時段的人數 · 有效 ${latest.valid}/24 筆` : '尚無已結束的統計日')
+          : card('最新每日觀眾中位數', finite(latest?.median) ? `${fmt(latest.median)} 人` : '—', latest ? `${latest.date} · 當日有效逐時總觀眾的中位數` : '尚無已結束的統計日'),
+        card('退燒檢查', !data.popular ? '尚未啟用' : lowDays >= 3 ? `${lowDays} ${usesHits() ? '晚' : '天'}` : `${lowDays} / 3 ${usesHits() ? '晚' : '天'}`,
+          !data.popular ? `${startRule()}後啟用` : data.recheck ? '缺測中斷後重新累積' : `熱度低的${unit()}數`),
       );
       range.textContent = `全期判定：${at(data.firstHour)} — ${at(data.lastHour)} · 有效 ${data.coverage.valid} / ${data.coverage.total} 個時段 · 可判定 ${data.coverage.completeDays} / ${data.coverage.totalDays} ${usesHits() ? '晚' : '天'} · 台灣時間`;
       method.textContent = usesHits()
-        ? '一晚是台灣時間早上 8 點到隔天早上 8 點。確認有熱度（連兩晚，或一晚很多台一起播）後開始檢查退燒，連續 3 晚達標少於 4 次即確認退燒；退燒後要再確認有熱度才解除。缺測可能讓達標次數跨過門檻時，那晚暫不計入；缺測超過 12 小時會中斷計數。'
-        : `以台灣時間統計。日期結束且至少有 12 小時有效量測，才計算逐時總觀眾的每日中位數。首次達 ${threshold}後開始檢查退燒。連續 3 個有效日低於 ${threshold}即確認退燒，缺測超過 12 小時會中斷計數。後續有效日回到門檻時解除退燒狀態。`;
+        ? '一晚是台灣時間早上 8 點到隔天早上 8 點。確認有熱度（連兩晚，或一晚很多台一起播）後開始檢查退燒，連續 3 晚熱度低就是退燒；退燒後要再確認有熱度才解除。缺測可能影響判定的那晚暫不計入；缺測超過 12 小時會中斷計數。'
+        : '以台灣時間統計。日期結束且至少有 12 小時有效量測，才計算逐時總觀眾的每日中位數。第一次有一整天的熱度後開始檢查退燒，連續 3 個有效日熱度低就是退燒，缺測超過 12 小時會中斷計數。之後有一天回到有熱度，就解除退燒狀態。';
       renderEvidence(); renderDecline(); renderEvents(); draw();
       onSummary({ data, status: displayStatus, label: status.textContent,
         releaseDate: releaseDate(), historical, scope: context.scope });
     } catch (error) { failure(error); }
   }
   function failure(error) {
-    data = null; rows = null; geometry = null; loadedKey = ''; decline.replaceChildren();
+    data = null; geometry = null; loadedKey = ''; decline.replaceChildren();
     root.dataset.cooldownStatus = 'unavailable'; root.setAttribute('aria-busy', 'false'); retry.disabled = false;
     status.textContent = '全期資料暫時無法讀取'; stateDetail.textContent = '請按「重新讀取全期資料」再試。原本趨勢圖與明細仍可繼續操作。';
     summary.replaceChildren(); evidence.replaceChildren(); releaseSummary.replaceChildren(); chart.replaceChildren(el('p', 'tw-cooldown-empty', '目前沒有可用的退潮判定結果。')); events.replaceChildren(); reader.hidden = true; legend.hidden = true; method.textContent = '';
@@ -406,15 +402,15 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
     const token = ++request;
     const key = `${context.gameName || ''}|${context.region || ''}|${context.lastHour || ''}|${context.generatedAt || ''}`;
     root.hidden = false;
-    if (!force && rows && loadedKey === key) { render(); return; }
-    data = null; rows = null; geometry = null; loadedKey = ''; decline.replaceChildren();
+    if (!force && data && loadedKey === key) { render(); return; }
+    data = null; geometry = null; loadedKey = ''; decline.replaceChildren();
     root.setAttribute('aria-busy', 'true'); root.dataset.cooldownStatus = 'loading'; retry.disabled = true;
     status.textContent = '正在讀取全期觀測…'; status.dataset.tone = 'neutral'; stateDetail.textContent = '整理這款遊戲的全部歷史，找出連續低熱度起始日與退燒確認時間。';
     range.textContent = '全期判定，不受上方日期範圍裁切。'; summary.replaceChildren(); evidence.replaceChildren(); releaseSummary.replaceChildren(); chart.replaceChildren(); events.replaceChildren(); reader.hidden = true; legend.hidden = true; method.textContent = '';
     try {
-      const next = await context.loadHistory();
+      const next = await context.loadRecord();
       if (disposed || token !== request) return;
-      rows = Array.isArray(next) ? next : []; loadedKey = key; selected = Number.MAX_SAFE_INTEGER;
+      data = next; loadedKey = key; selected = Number.MAX_SAFE_INTEGER;
       root.setAttribute('aria-busy', 'false'); retry.disabled = false; render();
     } catch (error) { if (!disposed && token === request) failure(error); }
   }
@@ -426,10 +422,9 @@ export function createCooldown(root, { onSummary = () => {}, idPrefix = '' } = {
   return {
     update(nextContext = {}) {
       context = nextContext;
-      const threshold = thresholdLabel();
-      intro.textContent = `曾有熱度後，連續 3 個可判定日符合「${lowRule()}」，即確認退燒。`;
-      rule.textContent = usesHits() ? `單日熱度 · ${hotRule()}` : `每日中位數門檻 ${threshold} · 連續低於門檻 3 天 · 每日至少 12 小時量測`;
-      legend.textContent = `淡紫線 逐時總觀眾　｜　紫線 每日中位數　｜　同色虛線 跨越缺測　｜　橘色虛線 ${threshold}門檻　｜　橘色區間 已確認的低熱度觀測`;
+      intro.textContent = '有過熱度後，連續 3 個可判定日熱度都低，就確認退燒。';
+      rule.textContent = usesHits() ? '一晚一晚看：一晚裡有好幾個小時很多人看，才算有熱度' : '一天一天看：取每天的中位數，每天至少 12 小時量測，連續 3 天都低才算退燒';
+      legend.textContent = '淡紫線 逐時總觀眾　｜　紫線 每日中位數　｜　同色虛線 跨越缺測　｜　橘色區間 已確認的低熱度觀測';
       load();
     },
     hide() { request++; root.hidden = true; },

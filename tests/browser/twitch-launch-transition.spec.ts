@@ -96,6 +96,7 @@ test('after the first 24 hours the card keeps the hours since the launch until i
 test('the game page shows the hours since the launch and draws 48 hours until two whole days since it', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mock(page);
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=1');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
@@ -122,6 +123,7 @@ test('the game page shows the hours since the launch and draws 48 hours until tw
 test('before its launch a game streamed only today shows its latest hour, not a day of 0', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mock(page);
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=2');
   // The list's 快上市 conclusion here too: 3,930 and 4,472 viewers on 37 channels.
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');

@@ -137,6 +137,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
 test('the game page shows the own-peak cooldown and the same-age comparison', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=3');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('已退燒');
@@ -149,15 +150,15 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   // In words only; the shares are in the panel's ⓘ (2026-12-01: one kind of percentage per panel).
   await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('掉得比同期快：上市第 10 天，觀眾留下來的比例比大部分同期遊戲低。');
   await page.locator('#nextPanel .tw-info').click();
-  await expect(page.locator('#nextInfo')).toContainText('同期是 2026 年 10～11 月上市、首日至少 50 人的 88 款新遊戲');
-  await expect(page.locator('#nextInfo')).toContainText('這款上市第 10 天是首日的 4%，同期一般剩 12%。');
+  await expect(page.locator('#nextInfo')).toContainText('拿差不多時間上市的新遊戲，看上市同一天還剩首日的幾成');
+  await expect(page.locator('#nextInfo')).toContainText('這款上市第 10 天是首日的 4%。');
   await page.locator('#nextPanel .tw-info').click();
   await expect(page.locator('#dailyPanel .tw-daily-cooled-label')).toHaveText('11/07 熱潮過了');
   // 看每天的紀錄 opens the cooldown section.
   await page.locator('#verdictPanel .tw-info').click();
   await page.locator('#verdictInfo .tw-text-link').click();
   await expect(page.locator('#moreCooldown')).toHaveAttribute('open', '');
-  await expect(page.locator('#cooldownStatus')).toHaveText('已退燒（低於自己高峰的 25%）');
+  await expect(page.locator('#cooldownStatus')).toHaveText('已退燒（比自己的高峰少很多）');
   await expect(page.locator('#historyCooldown')).toHaveAttribute('data-cooldown-status', 'cooled');
   await expect(page.locator('#cooldownPeakRule')).toContainText('跟自己高峰比');
   await page.goto('twitch-game.html?game=4');

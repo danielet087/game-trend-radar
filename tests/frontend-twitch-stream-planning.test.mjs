@@ -7,7 +7,8 @@ import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 import { slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { launchComparison, launchEntry, launchStatus, validCurves } from '../src/features/twitch/launch-curves.js';
-import { analyzeStreamHeat, remainingAudienceTrend, streamHeatDate } from '../src/features/twitch/stream-heat-model.js';
+import { analyzeStreamHeat, streamHeatDate } from '../src/features/twitch/stream-heat-model.js';
+import { remainingAudienceTrend } from '../src/features/twitch/remaining-model.js';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
 import { globalVerdict } from '../src/features/twitch/trend-verdict.js';
 
