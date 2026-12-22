@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import shutil
 import subprocess
 from contextlib import redirect_stdout
@@ -79,10 +80,27 @@ class CloudflareSiteTests(unittest.TestCase):
         for name in ("X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "frame-ancestors 'none'",
                      "Referrer-Policy:", "Permissions-Policy:"):
             self.assertIn(name, everything)
-        for path in ("/game-trend-radar/data/*", "/game-trend-radar/src/*", "/game-trend-radar/README.md"):
+        for path in ("/game-trend-radar/data/*", "/game-trend-radar/site-data.json"):
             self.assertIn(f"{path}\n  X-Robots-Tag: noindex", headers)
         self.assertNotIn(".html\n  X-Robots-Tag", headers)
         self.assertNotIn("/game-trend-radar/assets/*\n  X-Robots-Tag", headers)
+
+    def test_the_deploy_publishes_no_source_file(self):
+        # Owner 2026-12-22: the judging rules and notes must not be readable on the site.
+        deploy = (ROOT / ".github" / "workflows" / "pages-deploy.yml").read_text(encoding="utf-8")
+        listed = re.compile(re.search(r"\| grep -E '([^']+)' > \"\$RUNNER_TEMP/public-files\.txt\"", deploy).group(1))
+        self.assertIn('tar -x -C _site -T "$RUNNER_TEMP/public-files.txt"', deploy)
+        self.assertNotIn("_site/scripts", deploy)
+        self.assertNotIn("_site/cloudflare", deploy)
+        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split("\n")
+        public = [name for name in tracked if listed.search(name)]
+        self.assertEqual({name.split("/")[0] for name in public if "/" in name} - {"data"}, {"assets"})
+        self.assertEqual({name for name in public if "/" not in name and not name.endswith(".html")}, {"robots.txt"})
+        # Everything a page asks for by itself is on the list.
+        for page in ROOT.glob("*.html"):
+            self.assertIn(page.name, public)
+            for asset in re.findall(r"""(?:src|href)=["'](?:/game-trend-radar/|\./)?(assets/[^"'?#]+)""", page.read_text(encoding="utf-8")):
+                self.assertIn(asset, public, page.name)
 
     def test_the_search_console_file_answers_under_the_base_and_at_the_root(self):
         name = "google37b4d852b223fac0.html"

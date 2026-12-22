@@ -14,38 +14,10 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 
-# The deploy uploads the whole repo tree; keep the files that are not pages
-# out of search results. Googlebot can still read them (data/ feeds the pages),
-# so robots.txt must not Disallow data/ or assets/.
+# Keep the files that are not pages out of search results. Googlebot can still
+# read them (data/ feeds the pages), so robots.txt must not Disallow data/ or
+# assets/. The deploy publishes no source file (pages-deploy.yml has the list).
 /game-trend-radar/data/*
-  X-Robots-Tag: noindex
-/game-trend-radar/src/*
-  X-Robots-Tag: noindex
-/game-trend-radar/scripts/*
-  X-Robots-Tag: noindex
-/game-trend-radar/tests/*
-  X-Robots-Tag: noindex
-/game-trend-radar/docs/*
-  X-Robots-Tag: noindex
-/game-trend-radar/config/*
-  X-Robots-Tag: noindex
-/game-trend-radar/cloudflare/*
-  X-Robots-Tag: noindex
-/game-trend-radar/README.md
-  X-Robots-Tag: noindex
-/game-trend-radar/DESIGN.md
-  X-Robots-Tag: noindex
-/game-trend-radar/package.json
-  X-Robots-Tag: noindex
-/game-trend-radar/package-lock.json
-  X-Robots-Tag: noindex
-/game-trend-radar/tsconfig.json
-  X-Robots-Tag: noindex
-/game-trend-radar/vite.config.mjs
-  X-Robots-Tag: noindex
-/game-trend-radar/playwright.config.ts
-  X-Robots-Tag: noindex
-/game-trend-radar/requirements-core.txt
   X-Robots-Tag: noindex
 /game-trend-radar/site-data.json
   X-Robots-Tag: noindex
