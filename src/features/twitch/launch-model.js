@@ -229,6 +229,14 @@ export const heatStart = anchor => anchor && anchor.kind !== 'full_release' && N
 // does the same for days 13-15 (hours 288-360), about two weeks on, from the
 // launches whose days 13-15 had ended (2026-11-30: 82 launches; its backtest
 // missed by a median 2.8 times against 2.7 for days 7-9).
+// Once its third day is over, a launch whose first day reached
+// LAUNCH_RULES.firstDay is read from that third day alone (hours 48-72,
+// checkpoint 72) against the past launches of that size: by then the level it
+// settles at shows (2026-12-22, the owner: 「小改那兩個」; on 48 launches the
+// miss fell from 2.3 to 1.5 times and the range was half as wide, on days
+// 13-15 from 2.5 to 1.9 times). A smaller launch's single day is too noisy,
+// so it keeps its first 48 hours. The builder keeps the same bar
+// (FORECAST_THIRD_DAY_FLOOR); files from before it have no checkpoint 72.
 export const FORECAST_RULES = Object.freeze({
   floor: 50, minLaunches: 20, from: 144, to: 216, thresholds: [100, 1000, 3000], share: 0.5, neighbours: 40,
 });
@@ -243,7 +251,7 @@ export function forecastModel(value) {
     const checkpoints = { 24: ratios(part?.checkpoints?.['24']), 48: ratios(part?.checkpoints?.['48']) };
     if (!checkpoints[24] || !checkpoints[48]) return null;
     const samples = { 24: sized(part.samples?.['24']), 48: sized(part.samples?.['48']) };
-    return { checkpoints, samples: samples[24] && samples[48] ? samples : null };
+    return { checkpoints, samples: samples[24] && samples[48] ? samples : null, thirdDay: sized(part.samples?.['72']) };
   };
   if (!value || typeof value !== 'object' || !Number.isFinite(Date.parse(value.trained_through))) return null;
   const week = target(value);
@@ -297,10 +305,13 @@ export function launchForecast(rows, startAt, now, model, { later = false } = {}
   const first = windowMedian(rows, startAt, 24, now);
   if (first === null || first < rule.floor) return null;
   const second = now >= startAt + 2 * DAY ? windowMedian(rows, startAt, 48, now) : null;
-  const checkpoint = second === null ? 24 : 48, base = second ?? first;
+  // The third day alone, for a first day at the bar and enough such past launches.
+  const third = part.thirdDay?.length >= rule.minLaunches && first >= LAUNCH_RULES.firstDay && now >= startAt + 3 * DAY
+    ? windowMedian(rows, startAt + 2 * DAY, 24, now) : null;
+  const checkpoint = third > 0 ? 72 : second === null ? 24 : 48, base = third > 0 ? third : second ?? first;
   if (!(base > 0)) return null;
   // Older files have only the ratios: every past launch is then used.
-  const sized = part.samples?.[checkpoint] ?? null;
+  const sized = checkpoint === 72 ? part.thirdDay : part.samples?.[checkpoint] ?? null;
   const samples = sized ?? part.checkpoints[checkpoint].map(ratio => [null, ratio]);
   if (samples.length < rule.minLaunches) return null;
   return {

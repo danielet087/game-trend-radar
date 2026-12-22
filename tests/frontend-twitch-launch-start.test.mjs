@@ -123,6 +123,40 @@ test('two weeks on: days 13-15 from their own past launches, until those days en
   assert.equal(launchForecast(rows, launchAt, launchAt + 30 * HOUR, model, { later: true }), null);
 });
 
+test('once its third day is over, a launch whose first day reached the bar is read from that day alone', () => {
+  const ratios = Array.from({ length: 40 }, (_, i) => (i + 1) / 100), sizes = ratios.map(ratio => [800, ratio]);
+  const thirdDays = Array.from({ length: 30 }, (_, i) => [300, (i + 1) / 10]);
+  const part = { checkpoints: { 24: ratios, 48: ratios }, samples: { 24: sizes, 48: sizes, 72: thirdDays },
+    backtest: { 48: { launches: 30, median_miss: 2.3, within_range: 0.7, thresholds: {} },
+      72: { launches: 25, median_miss: 1.5, within_range: 0.73, thresholds: {} } } };
+  const withThird = forecastModel({ trained_through: '2026-11-24T16:00:00Z', ...part, later: { from: 288, to: 360, launches: 40, ...part } });
+  assert.equal(withThird.thirdDay.length, 30);
+  const rows = rowsFrom([[0, 24, 'observed', 1000], [24, 48, 'observed', 500], [48, 400, 'observed', 100]]);
+  // The third day is not over yet: the first 48 hours.
+  assert.equal(launchForecast(rows, launchAt, launchAt + 71 * HOUR, withThird).checkpoint, 48);
+  const settled = launchForecast(rows, launchAt, launchAt + 72 * HOUR, withThird);
+  assert.deepEqual([settled.checkpoint, settled.base, settled.first, settled.launches, settled.pool], [72, 100, 1000, 30, 30]);
+  assert.ok(Math.abs(settled.median - 100 * 1.55) < 1e-9);
+  assert.equal(settled.backtest.median_miss, 1.5);
+  // Days 13-15 read the same day against their own past launches.
+  const twoWeeks = launchForecast(rows, launchAt, launchAt + 220 * HOUR, withThird, { later: true });
+  assert.deepEqual([twoWeeks.checkpoint, twoWeeks.base, twoWeeks.from, twoWeeks.to], [72, 100, 288, 360]);
+  // A first day under the bar keeps its first 48 hours: a single day of a small launch says too little.
+  const small = rowsFrom([[0, 24, 'observed', 299], [24, 48, 'observed', 150], [48, 220, 'observed', 100]]);
+  assert.deepEqual([launchForecast(small, launchAt, launchAt + 80 * HOUR, withThird).checkpoint,
+    launchForecast(small, launchAt, launchAt + 80 * HOUR, withThird).base], [48, 224.5]);
+  // So does a third day with fewer than half its hours, or one without viewers,
+  const gap = rowsFrom([[0, 24, 'observed', 1000], [24, 48, 'observed', 500], [48, 59, 'observed', 100]]);
+  assert.equal(launchForecast(gap, launchAt, launchAt + 80 * HOUR, withThird).checkpoint, 48);
+  const empty = rowsFrom([[0, 24, 'observed', 1000], [24, 48, 'observed', 500], [48, 220, 'observed', 0]]);
+  assert.equal(launchForecast(empty, launchAt, launchAt + 80 * HOUR, withThird).checkpoint, 48);
+  // too few past launches with a third day, and a file from before the third day was kept.
+  const few = forecastModel({ trained_through: '2026-11-24T16:00:00Z', ...part, samples: { ...part.samples, 72: thirdDays.slice(0, FORECAST_RULES.minLaunches - 1) } });
+  assert.equal(launchForecast(rows, launchAt, launchAt + 80 * HOUR, few).checkpoint, 48);
+  assert.equal(model.thirdDay, null);
+  assert.equal(launchForecast(rows, launchAt, launchAt + 80 * HOUR, model).checkpoint, 48);
+});
+
 const close = (actual, expected) => Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected));
 const bySize = (a, b) => a[0] - b[0] || a[1] - b[1];
 

@@ -12,14 +12,19 @@ to the median of its first 24 and 48 hours, so it is refitted once a day as
 launches complete their first week. ``later`` does the same for days 13-15
 (hours 288-360), about two weeks on: in the 2026-11-30 backtest it ranked the
 launches about as well as days 7-9 but missed by more, so the site shows its
-chances first. Each launch is compared with the past
+chances first. A launch whose first 24 hours reached FORECAST_THIRD_DAY_FLOOR
+gets a third ratio, to its third day alone (hours 48-72): by then the level it
+settles at shows, and on the launches up to 2026-12-22 that ratio missed days
+7-9 by a median 1.5 times against 2.3 for the first 48 hours (48 launches),
+with a range half as wide. Smaller launches' single days are too noisy for it
+and keep the first 48 hours. Each launch is compared with the past
 launches closest to it in size (the median of those same first hours): the
 closer half, at least 40. Small launches can lose every viewer by days 7-9,
 big ones never did, so a big launch no longer inherits a small one's drop to
 zero. The site picks them the same way (src/features/twitch/launch-model.js);
 both are checked against tests/fixtures/launch-forecast-cases.json. The
 backtest beside it predicts each of those launches only from the launches that
-had completed by its own 24th or 48th hour.
+had completed by its own 24th, 48th or 72nd hour.
 """
 from __future__ import annotations
 
@@ -52,7 +57,10 @@ GENRES = {
 }
 START_DAYS = 14                # a launch's days start at most this long before it
 FORECAST_FLOOR = 50            # first 24 hours below this are not forecast
-FORECAST_CHECKPOINTS = (24, 48)
+FORECAST_CHECKPOINTS = (24, 48, 72)
+# The third day alone is the base only for a first day of this size (the site's
+# LAUNCH_RULES.firstDay, src/features/twitch/launch-model.js: change both together).
+FORECAST_THIRD_DAY_FLOOR = 300
 FORECAST_TARGET = (144, 216)   # days 7-9 (1-based) after the start
 FORECAST_LATER = (288, 360)    # days 13-15: about two weeks on
 FORECAST_TARGET_HOURS = 36     # observed hours needed in the target days
@@ -189,8 +197,9 @@ def forecast(observations, later, trained_through):
 
 
 def fit(observations, trained_through):
-    """Ratios of the target days to the first 24 and 48 hours with each launch's size, and
-    how a rolling refit would have done."""
+    """Ratios of the target days to the first 24 and 48 hours (and to the third day, for
+    the launches that have one) with each launch's size, and how a rolling refit would
+    have done."""
     known = [item for item in observations if item["target_end"] <= trained_through]
     model = {"launches": len(known), "checkpoints": {}, "samples": {}, "backtest": {}}
     for checkpoint in FORECAST_CHECKPOINTS:
@@ -287,9 +296,12 @@ def build(data_dir):
             target = window_median(hours, start + FORECAST_TARGET[0] * HOUR, FORECAST_TARGET[1] - FORECAST_TARGET[0],
                                    now, FORECAST_TARGET_HOURS)
             second = window_median(hours, start, 48, now, 24)
+            third = (window_median(hours, start + 2 * DAY, 24, now, MIN_HOURS)
+                     if first >= FORECAST_THIRD_DAY_FLOOR else None)
             if target is not None:
                 observations.append({"start": start, "target_end": target_end, "target": target,
-                                     24: first, 48: second if second else None})
+                                     24: first, 48: second if second else None,
+                                     72: third if third else None})
             later_end = start + FORECAST_LATER[1] * HOUR
             if later_end > cutoff or later_end > int(last.timestamp()) + HOUR:
                 continue
@@ -297,7 +309,8 @@ def build(data_dir):
                                    now, FORECAST_TARGET_HOURS)
             if target is not None:
                 later.append({"start": start, "target_end": later_end, "target": target,
-                              24: first, 48: second if second else None})
+                              24: first, 48: second if second else None,
+                              72: third if third else None})
         if entries:
             output[game_id] = {"genres": genres, "launches": entries}
     today = datetime.fromtimestamp(cutoff - HOUR, TAIPEI).replace(hour=0, minute=0, second=0, microsecond=0)
