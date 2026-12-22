@@ -205,11 +205,13 @@ test('a console version playable before Steam opens the launch, and its early ed
   assert.deepEqual(consoleOpenings(titan({ releases:[{ ...titanPS5, official_release_time_utc:'2026-12-11T16:00:00Z' }], platform_early_access:{} })), {});
   assert.deepEqual(consoleOpenings(titan({ websites:[{ url:'https://store.steampowered.com/app/2916700' }, { url:'https://store.steampowered.com/app/1' }] })), {});
   assert.deepEqual(consoleOpenings(null), {});
-  const steam = new Map([['2916700', '2026-12-10T01:00:00Z']]), steamEarly = new Map([['2916700', Date.parse('2026-12-07T01:00:00Z')]]);
-  const { times, early } = launchTimes(steam, steamEarly, consoleOpenings(titan()));
-  assert.deepEqual(times.get('2916700'), ['2026-12-10T01:00:00Z', '2026-12-09T16:00:00Z']);
+  const steam = new Map([['2916700', '2026-12-10T01:00:00Z']]);
+  const facts = { games:{ 2916700:{ advance_access:{ starts_at:'2026-12-07T01:00:00Z' } }, 801:{ early_access:{ started_at:'2026-12-05T04:12:00Z' } } } };
+  const { times, early } = launchTimes(steam, facts, consoleOpenings(titan()));
+  assert.deepEqual(times.get('2916700'), { steam:'2026-12-10T01:00:00Z', console:'2026-12-09T16:00:00Z', started:null });
+  assert.deepEqual(times.get('801'), { steam:null, console:null, started:'2026-12-05T04:12:00Z' });
   assert.equal(early.get('2916700'), Date.parse('2026-12-06T16:00:00Z'));
-  assert.equal(launchTimes(steam, null, {}).early, null);
+  assert.equal(launchTimes(steam, null, {}).early.size, 0);
   // The launch counts from PS5's 00:00, early play from the PS5 edition's.
   const record = { release_reference:{ date:'2026-12-10', precision:'day', source:'Steam 台灣商店', steam_appid:'2916700' } };
   const at = launchAnchor(record, [], Date.parse('2026-12-10T05:00:00Z'), times.get('2916700'), early.get('2916700'));

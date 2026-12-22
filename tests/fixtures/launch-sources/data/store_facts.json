@@ -1,0 +1,8 @@
+{
+ "games": {
+  "801": { "early_access": { "active": true, "started_at": "2026-12-05T04:12:00Z" }
+},
+  "802": { "early_access": { "active": false, "started_at": "2026-12-03T10:05:00Z", "full_release_at": "2026-12-08T08:00:00Z" }
+}
+}
+}

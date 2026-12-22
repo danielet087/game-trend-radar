@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.build_twitch_launch_curves import build, closest, launch_start, predict
+from scripts.build_twitch_launch_curves import build, closest, predict
 
 ROOT = Path(__file__).resolve().parents[1]
 HOUR = 3600
@@ -19,22 +19,15 @@ def iso(instant):
     return datetime.fromtimestamp(instant, timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-class LaunchStartCasesTests(unittest.TestCase):
-    """The site (src/features/twitch/launch-model.js) runs the same cases."""
+class LaunchSourcesTests(unittest.TestCase):
+    """The pages and the monthly review start the same launches there too (tests/frontend-launch-sources.test.mjs)."""
 
-    def test_shared_cases(self):
-        fixture = json.loads((ROOT / "tests/fixtures/launch-start-cases.json").read_text(encoding="utf-8"))
-        launch = at(fixture["launch_at"])
-        for case in fixture["cases"]:
-            with self.subTest(case["name"]):
-                hours = {}
-                for start, end, status, viewers in case["runs"]:
-                    for offset in range(start, end):
-                        moment = launch + offset * HOUR
-                        hours[moment] = (status, viewers if status == "observed" else None,
-                                         0 if status == "missing" else moment + 600)
-                result = launch_start(hours, launch, launch + case["now"] * HOUR, walk_back=case["walk_back"])
-                self.assertEqual(result, (launch + case["start"] * HOUR, case["basis"]))
+    def test_the_samples_start_each_launch_where_the_pages_do(self):
+        folder = ROOT / "tests/fixtures/launch-sources"
+        expected = json.loads((folder / "expected.json").read_text(encoding="utf-8"))
+        found = {game_id: [{key: launch[key] for key in ("kind", "launch_at", "start_at", "start_basis")}
+                           for launch in game["launches"]] for game_id, game in build(folder / "data")["games"].items()}
+        self.assertEqual(found, expected)
 
 
 class LaunchForecastCasesTests(unittest.TestCase):

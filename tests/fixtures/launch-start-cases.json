@@ -1,5 +1,5 @@
 {
-  "comment": "Shared by tests/frontend-twitch-launch-start.test.mjs and tests/test_twitch_launch_curves.py: src/features/twitch/launch-model.js and scripts/build_twitch_launch_curves.py must pick the same start. Offsets are hours from launch_at; runs are [from, to_exclusive, status, viewers], later runs override earlier ones, and hours outside every run were not tracked. Each collected hour is received 10 minutes after it starts.",
+  "comment": "For tests/frontend-twitch-launch-start.test.mjs: the start src/features/twitch/launch-model.js must pick. Offsets are hours from launch_at; runs are [from, to_exclusive, status, viewers], later runs override earlier ones, and hours outside every run were not tracked. Each collected hour is received 10 minutes after it starts.",
   "launch_at": "2026-11-05T00:00:00Z",
   "cases": [
     {"name": "nobody streamed before the launch", "walk_back": true, "now": 30,

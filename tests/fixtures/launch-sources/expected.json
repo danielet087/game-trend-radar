@@ -1,0 +1,20 @@
+{
+ "1": [
+  { "kind": "release", "launch_at": "2026-12-09T16:00:00Z", "start_at": "2026-12-09T14:00:00Z", "start_basis": "pre_launch"
+}
+],
+ "2": [
+  { "kind": "early_access", "launch_at": "2026-12-05T04:00:00Z", "start_at": "2026-12-05T04:00:00Z", "start_basis": "launch"
+}
+],
+ "3": [
+  { "kind": "early_access", "launch_at": "2026-12-03T10:00:00Z", "start_at": "2026-12-03T10:00:00Z", "start_basis": "launch"
+},
+  { "kind": "full_release", "launch_at": "2026-12-08T08:00:00Z", "start_at": "2026-12-08T08:00:00Z", "start_basis": "launch"
+}
+],
+ "4": [
+  { "kind": "release", "launch_at": "2026-12-06T16:00:00Z", "start_at": "2026-12-06T11:00:00Z", "start_basis": "pre_launch"
+}
+]
+}

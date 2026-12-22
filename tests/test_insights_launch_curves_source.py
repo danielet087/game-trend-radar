@@ -23,7 +23,8 @@ def fake_builder(calls):
         calls.append({"data": data, "series": sorted(p.relative_to(data).as_posix()
                       for p in (data / "twitch_series").rglob("*.json")),
                       "catalog": (data / "catalog.json").read_bytes(),
-                      "facts": (data / "store_facts.json").read_bytes() if (data / "store_facts.json").is_file() else None})
+                      "facts": (data / "store_facts.json").read_bytes() if (data / "store_facts.json").is_file() else None,
+                      "consoles": (data / "nintendo_upcoming.json").read_bytes() if (data / "nintendo_upcoming.json").is_file() else None})
         (data / "twitch-launch-curves.json").write_text('{"built_from": "%s"}' % data.name)
         return subprocess.CompletedProcess(argv, 0, "", "")
     return run
@@ -42,6 +43,7 @@ class LaunchCurvesSourceTests(unittest.TestCase):
 
     def test_the_curves_are_built_from_the_series_in_the_database(self):
         (self.checkout / "data/store_facts.json").write_bytes(b'{"games": {}}')
+        (self.checkout / "data/nintendo_upcoming.json").write_bytes(b'{"games": [1]}')
         database = SqliteClient(self.tmp / "radar.sqlite")
         self.addCleanup(database.close)
         documents.initialize(database)
@@ -53,6 +55,7 @@ class LaunchCurvesSourceTests(unittest.TestCase):
         self.assertEqual(calls[0]["series"], ["twitch_series/42/2026-11.json", "twitch_series/index.json"])
         self.assertEqual(calls[0]["catalog"], b'{"games": []}')
         self.assertEqual(calls[0]["facts"], b'{"games": {}}')
+        self.assertEqual(calls[0]["consoles"], b'{"games": [1]}')
         self.assertEqual(json.loads((self.checkout / "data/twitch-launch-curves.json").read_text())["built_from"], "data")
         self.assertFalse((self.checkout / "data/twitch_series").exists())
 

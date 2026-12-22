@@ -19,9 +19,8 @@ import { gzipSync } from 'node:zlib';
 import { gameResult } from '../src/features/twitch/game-result.js';
 import { forecastModel, steamAppOf } from '../src/features/twitch/launch-model.js';
 import { HOUR } from '../src/features/twitch/metrics.js';
-import { consoleOpenings } from '../src/features/twitch/plan-list.js';
+import { consoleOpenings, launchTimes } from '../src/features/twitch/plan-list.js';
 import { dayOf, validChunk, validIndex } from '../src/features/twitch/series.js';
-import { storeFacts } from '../src/features/detail/store.js';
 import { directoryReader } from './build_twitch_plan.mjs';
 
 const FOLDER = 'twitch_verdicts';
@@ -51,11 +50,11 @@ export function buildVerdict(read, shared, id) {
   }
   // A game no longer followed replays its last recorded day.
   const last = Date.parse(record.last_hour), ended = record.tracking_status === 'ended' && Number.isFinite(last);
-  const opening = appid ? openings[appid] : null;
-  const starts = appid ? [storeFacts(facts, appid)?.advanceAccess?.startsAt, Date.parse(opening?.early_at)].filter(Number.isFinite) : [];
+  const own = document => document?.[appid] ? { [appid]: document[appid] } : {};
+  const { times, early } = launchTimes(new Map(appid ? [[appid, read(`games/${appid}.json`, true)?.release_time_utc]] : []),
+    { ...facts, games: own(facts?.games) }, own(openings));
   return gameResult({ id, record, index, chunks, now: ended ? Math.min(at, last + HOUR) : listed, at, appid, facts, model,
-    releaseTimes: appid ? [read(`games/${appid}.json`, true)?.release_time_utc, opening?.release_at].filter(Boolean) : null,
-    earlyAt: starts.length ? Math.min(...starts) : null });
+    releaseTimes: times.get(appid) ?? null, earlyAt: early.get(appid) ?? null });
 }
 
 const fileOf = id => `${id}.json.gz`;

@@ -23,7 +23,7 @@ function rowsFrom(runs, base = launchAt) {
 }
 
 for (const item of fixture.cases) {
-  test(`launch start (shared with the builder): ${item.name}`, () => {
+  test(`launch start: ${item.name}`, () => {
     const result = launchStart(rowsFrom(item.runs), launchAt, launchAt + item.now * HOUR, { walkBack: item.walk_back });
     assert.deepEqual(result, { startAt: launchAt + item.start * HOUR, basis: item.basis });
   });
