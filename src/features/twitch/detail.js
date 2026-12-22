@@ -14,7 +14,8 @@ import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
-import { gameMeta } from './trend-verdict.js';
+import { gameMeta, regionVerdicts } from './trend-verdict.js';
+import { fitChecks, fitFacts, fitGame, slotViews } from './plan-list.js';
 import { demoStreamText, storeFacts } from '../detail/store.js';
 import { PLAN_PATH, validPlan } from './plan-file.js';
 import { setCanonical } from '../../shared/canonical.js';
@@ -81,11 +82,11 @@ export function initTwitchDetail() {
   // A console version playable before Steam (2026-12-06, the owner: 開台選題用最早能玩的平台
   // 「改」): its opening, from the console openings the published list carries (plan-list.js
   // consoleOpenings), for the game's own AppID.
+  const readPlan = () => RadarStorage.readJSONResult(PLAN_PATH, validPlan, { allowStale: false }).then(result => result?.data ?? null).catch(() => null);
   async function consoleOpening(appid) {
     if (!appid) return null;
     if (opening?.appid !== appid) {
-      const result = await RadarStorage.readJSONResult(PLAN_PATH, validPlan, { allowStale: false }).catch(() => null);
-      opening = { appid, value: result?.data?.openings?.[appid] ?? null };
+      opening = { appid, value: (await readPlan())?.openings?.[appid] ?? null };
     }
     return opening.value;
   }
@@ -189,7 +190,11 @@ export function initTwitchDetail() {
       // Launch advice, dark-horse labels and the forecast always read worldwide
       // viewers. A game no longer tracked replays its last tracked day.
       const last = Date.parse(game.last_hour);
-      const now = game.tracking_status === 'ended' && Number.isFinite(last) ? Math.min(Date.now(), last + HOUR) : Date.now();
+      const ended = game.tracking_status === 'ended' && Number.isFinite(last), plan = ended ? null : await readPlan();
+      if (disposed || token !== summaryRequest || version !== request) return;
+      // The hour today's list was worked out from the same data, so both pages say the same.
+      const listed = plan?.index_generated_at === index.generated_at && plan.date === dayOf(Date.now()) ? plan.now : null;
+      const now = ended ? Math.min(Date.now(), last + HOUR) : listed ?? Date.now();
       const [full, releaseTimeUtc, model, earlyAt, demo] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
         forecastRatios().catch(() => null), steamEarlyPlay(now).catch(() => null), steamDemo().catch(() => null)]);
       if (disposed || token !== summaryRequest || version !== request) return;
@@ -221,7 +226,12 @@ export function initTwitchDetail() {
         $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
       }
       heat = { full, days, launch };
-      verdict.update({ days, launch, record: game, now, rows: full, zhRows });
+      const verdicts = regionVerdicts(days, launch, zhRows, now);
+      const facts = fitFacts({ verdicts, launch, days, asOf: now, pre: launch.pre }, full, zhRows), slotCache = new Map();
+      // Both regions' labels for a 我的台, as on the list (plan-list.js), and the four things behind each.
+      const judge = channel => ({ fit: fitGame(facts, channel, slotCache), slot: slotViews(facts, channel), silent: facts.silent, early: anchor?.kind === 'early_play',
+        checks: { global: fitChecks(facts, channel, 'global'), zh: fitChecks(facts, channel, 'zh') } });
+      verdict.update({ days, launch, record: game, now, rows: full, verdicts, judge, channel: slots.channel() });
       renderRemaining();
       pageStatus('');
     } catch {

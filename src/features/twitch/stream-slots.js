@@ -144,6 +144,8 @@ export function createStreamSlots({ $, params, onChange, onRank, signal }) {
   compareOptions();
 
   return {
+    /** 我的台 as this page has it now. */
+    channel: () => ({ viewers: Number(viewersSelect.value), ...slot() }),
     async update(index, gameId, chunksFor) {
       const period = slotPeriod(index.games[gameId]);
       if (current?.index === index && current.gameId === gameId && current.period.today === period.today && !current.error) { render(); return; }

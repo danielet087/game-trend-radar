@@ -1,14 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateStart, dayOf } from '../src/features/twitch/series.js';
-import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
-import { latestRanks } from '../src/features/twitch/stream-slot-model.js';
+import { dateStart } from '../src/features/twitch/series.js';
 import { MY_CHANNEL_KEY, channelKey, channelOf, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
-import { channelRanks, compareMine, mineKey, placeKind, placeNote, placeText } from '../src/features/twitch/plan-ranks.js';
+import { compareMine, mineKey, placeKind } from '../src/features/twitch/plan-ranks.js';
 import { PRE_CALLS, editionName, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseMeta, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
 import { earlyPlay } from '../src/features/detail/store.js';
-import { chineseConcentration, chineseGap, largestShare } from '../src/features/twitch/plan-tags.js';
-import { ACTIONABLE, changeMark, planGroup, recomputedGroups, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { largestShare } from '../src/features/twitch/plan-tags.js';
+import { ACTIONABLE, changeMark, fitGame, labelsOf, listedBefore, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
 import { planGame } from '../src/features/twitch/plan-game.js';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
@@ -49,60 +47,17 @@ test('我的台 keeps valid settings in this browser and tells every page when t
   }
 });
 
-// Seven closed days of one slot hour (11:00) and the hours after it, with the
-// four viewer tiers (30, 50, 60, 100) in both regions.
-function slotFixture(days, { through = now } = {}) {
-  const period = trialWindow(0, through);
-  const index = { months:{}, games:{ '1':{ tracking_status:'active', release_reference:{ date:'2026-11-01', precision:'day' } } } }, chunks = {};
-  const put = (at, row) => {
-    const stamp = iso(at), month = dayOf(at).slice(0, 7), generated_at = iso(at + 60000);
-    (index.months[month] ||= {})[stamp] = generated_at;
-    if (row) (chunks[month] ||= { hours:{} }).hours[stamp] = { generated_at, ...row };
-  };
-  period.slots.forEach((day, i) => put(day + 11 * HOUR, days[i]));
-  return { index, chunks, period, put };
-}
-const hourRow = (viewers, tiers, zh = [0, 0, [0, 0, 0, 0]]) => ({ viewer_count:viewers, streamer_count:Math.max(tiers[0], 1) + 2,
-  streamer_counts_above_viewers:tiers, audience_regions:{ zh:{ viewer_count:zh[0], streamer_count:zh[1], streamer_counts_above_viewers:zh[2],
-    measurement_source:'helix_language_filter' } } });
-
-test('a card ranks the channel in its slot in both regions, or by the latest hour before three days', () => {
-  const channel = { viewers:60, start:11, end:12 };
-  const days = Array.from({ length:7 }, () => hourRow(6300, [20, 12, 7, 4], [4200, 30, [9, 6, 4, 2]]));
-  const { index, chunks } = slotFixture(days);
-  const ranks = channelRanks(index, chunks, '1', now, channel);
-  assert.deepEqual(ranks, { basis:'slot', global:{ low:7, high:7, viewers:6300 }, zh:{ low:4, high:4, viewers:4200 } });
-  assert.equal(placeText(ranks.global), '第 8 名');
-  assert.equal(placeKind(ranks.global, channel), 'seen');
-  assert.equal(placeNote(ranks.global, 'seen', 'slot'), '這段約 6,300 人在看');
-  // 30 viewers: the 30 tier counts 20 channels ahead.
-  const small = channelRanks(index, chunks, '1', now, { ...channel, viewers:30 });
-  assert.equal(placeKind(small.global, { ...channel, viewers:30 }), 'buried');
-  assert.equal(placeNote(small.global, 'buried', 'slot'), '前面 20 台比你多人');
-  // Two days only: the latest hour within three hours, with its viewers.
-  const fresh = slotFixture([null, null, null, null, null, hourRow(500, [3, 2, 1, 0]), hourRow(500, [3, 2, 1, 0])]);
-  const top = now - now % HOUR;
-  fresh.put(top - HOUR, hourRow(2739, [9, 5, 4, 1], [3, 1, [0, 0, 0, 0]]));
-  const latest = channelRanks(fresh.index, fresh.chunks, '1', now, channel);
-  assert.deepEqual(latest, { basis:'latest', at:top - HOUR, global:{ low:4, high:4, viewers:2739 }, zh:{ low:0, high:0, viewers:3 } });
-  assert.equal(placeNote(latest.global, placeKind(latest.global, channel), 'latest'), '這一小時 2,739 人在看');
-  assert.equal(placeNote(latest.zh, placeKind(latest.zh, channel), 'latest'), '這一小時幾乎沒人看');
-  assert.deepEqual(latestRanks(fresh.index, fresh.chunks, '1', now, 60).viewers, { global:2739, zh:3 });
-  assert.equal(channelRanks(fresh.index, fresh.chunks, '1', now + 4 * HOUR, channel), null);
-});
-
 test('我開的話排得前面 puts the seen places first by viewers, then the others by place, the empty slots last', () => {
   const channel = { viewers:60 };
-  const place = (low, viewers) => ({ global:{ low, high:low, viewers } });
-  const games = { busy:place(7, 6300), quiet:place(1, 135), small:place(0, 20), buried:place(46, 38650), near:place(12, 900),
-    grand:place(374, 318635), none:null, tight:place(1, 100) };
-  const order = Object.keys(games).sort((a, b) => compareMine(mineKey(games[a], 'global', channel), mineKey(games[b], 'global', channel)));
+  const slot = (ahead, viewers) => ({ ahead, viewers });
+  const games = { busy:slot(7, 6300), quiet:slot(1, 135), small:slot(0, 20), buried:slot(46, 38650), near:slot(12, 900),
+    grand:slot(374, 318635), none:null, tight:slot(1, 100) };
+  const order = Object.keys(games).sort((a, b) => compareMine(mineKey(games[a], channel), mineKey(games[b], channel)));
   assert.deepEqual(order, ['busy', 'quiet', 'tight', 'near', 'buried', 'grand', 'small', 'none']);
-  assert.equal(placeKind(games.tight.global, channel), 'top');
-  assert.equal(placeNote(games.tight.global, 'top', 'slot'), '這段約 100 人在看');
-  assert.equal(placeNote(games.small.global, 'empty', 'slot'), '這段幾乎沒人看');
-  assert.equal(placeText({ low:5, high:8 }), '第 6～9 名');
-  assert.equal(placeNote({ low:12, high:15, viewers:3000 }, 'buried', 'slot'), '前面 12～15 台比你多人');
+  assert.equal(placeKind(games.tight, channel), 'top');
+  // Before a slot has closed since the launch, the latest hour's viewers.
+  assert.equal(placeKind({ viewers:null, ahead:3, latest:2739 }, channel), 'seen');
+  assert.equal(placeKind({ viewers:null, ahead:3, latest:3 }, channel), 'empty');
 });
 
 // Hourly rows of the last days before `end`, worldwide and in Chinese.
@@ -165,25 +120,7 @@ test('上市前 cards say when the game launches, who streams it already and whi
   assert.equal(earlyPlayText({ ...access, editions:['勇者鬥惡龍怪物仙境4 怪物大師版'] }, ['勇者鬥惡龍怪物仙境4'], launchAt, now), '想搶先：買怪物大師版，12/01 00:00 起可以播');
 });
 
-test('the Chinese tags: hardly any Chinese audience for a game worth streaming, and a day carried by one channel', () => {
-  const top = now - now % HOUR;
-  const zh = viewers => projectRows(hours(top + HOUR, 72, () => ({ viewer_count:5000, streamer_count:50,
-    audience_regions:{ zh:{ viewer_count:viewers, streamer_count:viewers ? 1 : 0, measurement_source:'helix_language_filter' } } })), 'zh');
-  assert.equal(chineseGap({ group:'trial' }, zh(3), now), true);
-  assert.equal(chineseGap({ group:'skip' }, zh(3), now), false);
-  assert.equal(chineseGap({ group:'hot' }, zh(50), now), false);
-  assert.equal(chineseGap({ group:'hot' }, zh(3).slice(-20), now), false);
-  const day = dateStart('2026-11-29');
-  const rows = projectRows(Array.from({ length:24 }, (_, hour) => {
-    const at = day + hour * HOUR;
-    return { hour:iso(at), generated_at:iso(at + 60000), status:'observed', viewer_count:9000, streamer_count:90,
-      audience_regions:{ zh:{ viewer_count:hour < 6 ? 120 : 10, streamer_count:2, largest_stream_viewer_count:hour < 6 ? 110 : 9,
-        measurement_source:'helix_language_filter' } } };
-  }), 'zh');
-  const heat = { outlook:{ latest:{ date:'2026-11-29', startAt:iso(day), complete:true, fourthHighestViewers:120 } } };
-  assert.deepEqual(chineseConcentration(heat, rows, now), { share:0.9, date:'2026-11-29' });
-  assert.equal(chineseConcentration({ outlook:{ latest:{ ...heat.outlook.latest, fourthHighestViewers:99 } } }, rows, now), null);
-  assert.equal(chineseConcentration(heat, rows.map(row => ({ ...row, largest_stream_viewer_count:Math.round(row.viewer_count * .7) })), now), null);
+test('the 現在 line names the biggest channel only when it has most of a real audience', () => {
   assert.equal(largestShare({ viewer_count:178818, streamer_count:2000, largest_stream_viewer_count:15532 }), null);
   assert.equal(largestShare({ viewer_count:1000, streamer_count:6, largest_stream_viewer_count:640 }), 0.64);
   // One channel always has every viewer, and a few viewers say little.
@@ -192,22 +129,25 @@ test('the Chinese tags: hardly any Chinese audience for a game worth streaming, 
   assert.equal(largestShare({ viewer_count:80, streamer_count:7, largest_stream_viewer_count:50 }), null);
 });
 
-const v = (group, label) => ({ group, label });
-
 test('a card marks what changed since the end of yesterday: newly worth streaming, or no longer', () => {
+  const mark = (today, yesterday, view = 'global') => changeMark({ global:today, zh:'skip' }, yesterday && { global:yesterday, zh:'skip' }, view);
   assert.deepEqual([...ACTIONABLE], ['hot', 'trial', 'horse']);
-  assert.deepEqual(changeMark('trial', 'skip'), { kind:'new', text:'今天新進' });
+  assert.deepEqual(mark('trial', 'skip'), { kind:'new', text:'今天新進' });
   // Just added, or just launched from 快上市.
-  assert.deepEqual(changeMark('hot', null), { kind:'new', text:'今天新進' });
-  assert.deepEqual(changeMark('hot', 'pre'), { kind:'new', text:'今天新進' });
-  assert.deepEqual(changeMark('hot', 'trial'), { kind:'new', text:'今天新進' });
-  assert.equal(changeMark('hot', 'hot'), null);
-  assert.deepEqual(changeMark('cooled', 'hot'), { kind:'left', text:'昨天還值得開' });
-  assert.deepEqual(changeMark('skip', 'trial'), { kind:'left', text:'昨天還值得試播' });
-  assert.deepEqual(changeMark('unknown', 'horse'), { kind:'left', text:'昨天還是黑馬候選' });
-  assert.equal(changeMark('skip', 'unknown'), null);
-  assert.equal(changeMark('pre', null), null);
-  assert.equal(changeMark('skip', null), null);
+  assert.deepEqual(mark('hot', null), { kind:'new', text:'今天新進' });
+  assert.deepEqual(mark('hot', 'pre'), { kind:'new', text:'今天新進' });
+  assert.deepEqual(mark('hot', 'trial'), { kind:'new', text:'今天新進' });
+  assert.equal(mark('hot', 'hot'), null);
+  assert.deepEqual(mark('cooled', 'hot'), { kind:'left', text:'昨天還值得開' });
+  assert.deepEqual(mark('skip', 'trial'), { kind:'left', text:'昨天還值得試播' });
+  assert.deepEqual(mark('unknown', 'horse'), { kind:'left', text:'昨天還是黑馬候選' });
+  assert.equal(mark('skip', 'unknown'), null);
+  assert.equal(mark('pre', null), null);
+  assert.equal(mark('skip', null), null);
+  // Both regions together go by the better label, so 中文區 alone can carry a card in or out.
+  assert.deepEqual(changeMark({ global:'skip', zh:'hot' }, { global:'skip', zh:'skip' }, 'both'), { kind:'new', text:'今天新進' });
+  assert.equal(changeMark({ global:'skip', zh:'hot' }, { global:'skip', zh:'skip' }, 'global'), null);
+  assert.deepEqual(changeMark({ global:'cooled', zh:'skip' }, { global:'cooled', zh:'trial' }, 'both'), { kind:'left', text:'昨天還值得試播' });
 });
 
 test('a card compares today with the list as it stood at the end of yesterday', () => {
@@ -222,23 +162,24 @@ test('a card compares today with the list as it stood at the end of yesterday', 
   const record = { tracking_status:'active', release_reference:{ date:'2026-11-24', precision:'day' } };
   const plan = planGame(record, rows, { date:'2026-11-30', now, releaseTime:null, compare:true });
   assert.equal(plan.verdicts.global.label, '值得試播');
-  assert.deepEqual([plan.before.global.label, plan.before.pre], ['先不用排', false]);
-  assert.deepEqual(plan.flags, ['gap']);
+  assert.deepEqual([plan.before.base.global.label, plan.before.pre], ['先不用排', false]);
   assert.equal(planGame(record, rows, { date:'2026-11-30', now, releaseTime:null }).before, null);
-  // Yesterday's groups worked out again, only for the games yesterday's list held.
-  assert.deepEqual(recomputedGroups([['2', plan.before], ['3', null], ['4', plan.before]], new Set(['2', '3'])), { '2':{ global:'skip', zh:'skip' } });
-  assert.deepEqual(Object.keys(recomputedGroups([['2', plan.before], ['4', plan.before]], null)), ['2', '4']);
-  assert.equal(planGroup(plan, 'global'), 'trial');
-  assert.equal(changeMark(planGroup(plan, 'global'), recomputedGroups([['2', plan.before]], null)['2'].global).text, '今天新進');
+  // Yesterday's labels for a channel of 60 at 11:00～15:00, only of the games yesterday's list held.
+  const channel = { viewers:60, start:11, end:15 };
+  assert.deepEqual(listedBefore([['2', plan.before], ['3', null], ['4', plan.before]], new Set(['2', '3'])).map(([id]) => id), ['2']);
+  assert.deepEqual(listedBefore([['2', plan.before], ['4', plan.before]], null).map(([id]) => id), ['2', '4']);
+  const today = labelsOf(fitGame(plan.facts, channel)), yesterday = labelsOf(fitGame(plan.before, channel));
+  assert.deepEqual([today, yesterday], [{ global:'trial', zh:'watch' }, { global:'skip', zh:'skip' }]);
+  assert.equal(changeMark(today, yesterday, 'both').text, '今天新進');
   // What the published list keeps of a card, and what the page accepts.
   const kept = storedPlan(plan);
-  assert.deepEqual(Object.keys(kept).sort(), ['asOf', 'flags', 'launch', 'pre', 'tags', 'tiles', 'verdicts']);
+  assert.deepEqual(Object.keys(kept).sort(), ['asOf', 'horse', 'launch', 'pre', 'silent', 'tiles', 'watched']);
   assert.deepEqual(JSON.parse(JSON.stringify(kept)), kept);
-  const file = { schema_version:1, date:'2026-11-30', snapshot_generated_at:'2026-11-30T05:15:00Z', channel:{ viewers:60, start:11, end:15 },
+  const file = { schema_version:2, date:'2026-11-30', snapshot_generated_at:'2026-11-30T05:15:00Z', channel:{ viewers:60, start:11, end:15 },
     previous:{ date:'2026-11-29', source:'published', groups:{} }, groups:{}, games:{} };
   assert.equal(validPlan(file), true);
   assert.equal(validPlan({ ...file, previous:null }), true);
-  assert.equal(validPlan({ ...file, schema_version:2 }), false);
+  assert.equal(validPlan({ ...file, schema_version:1 }), false);
   assert.equal(validPlan({ ...file, channel:{ viewers:60 } }), false);
 });
 

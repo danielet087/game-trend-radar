@@ -2,16 +2,20 @@
 // (pages-deploy.yml) so the page reads one file instead of every game's
 // hourly data and judging every game itself on each visit (plan-list.js).
 //
-// usage: node scripts/build_twitch_plan.mjs DATA_DIR [--previous FILE] [--now ISO] [--out FILE]
+// usage: node scripts/build_twitch_plan.mjs DATA_DIR [--previous FILE] [--previous-slots FILE] [--now ISO] [--out FILE] [--out-slots FILE]
 //   DATA_DIR is laid out like the site's ./data/ (twitch_live.json,
 //   twitch_tracking.json, twitch_steam_mapping.json, catalog.json,
 //   store_facts.json, twitch_series/, twitch_history_close/). Writes
-//   DATA_DIR/twitch_plan.json unless --out says otherwise.
+//   DATA_DIR/twitch_plan.json, the list for the default 我的台, and
+//   DATA_DIR/twitch_plan_slots.json, the labels and the slot's hours for every
+//   other one, unless --out and --out-slots say otherwise. Without the second
+//   file the page works another 我的台 out itself, so it never holds back the list.
 //   --previous is the file the live site serves now. The groups it showed at
 //   the end of yesterday become `previous`, what each card's 今天新進 and
 //   昨天還… compare with. Without it (the first deploy of this step, or when
 //   the live site cannot be read) yesterday's groups are worked out again from
-//   the same hourly data, as the page does.
+//   the same hourly data, as the page does. --previous-slots is the same for
+//   the second file.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,9 +23,9 @@ import { normalize } from '../src/features/twitch/snapshot.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
-import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { PLAN_SCHEMA, analyzeGame, consoleOpenings, earlyStarts, launchTimes, listedIds, planEntries, planGroup, recomputedGroups, regionGroups, releaseTimes, storedPlan } from '../src/features/twitch/plan-list.js';
+import { PLAN_SCHEMA, analyzeGame, consoleOpenings, earlyStarts, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
+  releaseTimes, slotViews, storedPlan } from '../src/features/twitch/plan-list.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -73,17 +77,18 @@ export function closingList(read, date) {
   return null;
 }
 
-/** Yesterday's groups: as the live file last showed them, else worked out again. */
-function previousGroups(previous, date, yesterday, befores, read) {
-  if (previous?.schema_version === PLAN_SCHEMA) {
-    if (previous.date === yesterday && previous.groups) return { date: yesterday, source: 'published', groups: previous.groups };
-    if (previous.date === date && previous.previous?.date === yesterday) return previous.previous;
-  }
-  return { date: yesterday, source: 'recomputed', groups: recomputedGroups(befores, closingList(read, yesterday)) };
+/** Yesterday's part of a published file ("groups" or "today"): as the live file last showed it, else null. */
+function publishedBefore(previous, key, date, yesterday) {
+  if (previous?.schema_version !== PLAN_SCHEMA) return null;
+  if (previous.date === yesterday && previous[key]) return { date: yesterday, source: 'published', ...(key === 'groups' ? { groups: previous.groups } : previous[key]) };
+  return previous.date === date && previous.previous?.date === yesterday ? previous.previous : null;
 }
 
-/** Today's list from the files `read` gives, as published in data/twitch_plan.json. */
-export function buildPlan(read, { now = Date.now(), previous = null, computedAt = new Date().toISOString() } = {}) {
+/**
+ * Today's list from the files `read` gives: `plan` as published in
+ * data/twitch_plan.json, and `slots()`, which works out data/twitch_plan_slots.json.
+ */
+export function buildPlans(read, { now = Date.now(), previous = null, previousSlots = null, computedAt = new Date().toISOString() } = {}) {
   const snapshot = currentSnapshot(read), index = read('twitch_series/index.json');
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   const date = dayOf(now), yesterday = dayOf(dateStart(date) - 1);
@@ -92,7 +97,7 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
   const openings = consoleOpenings(read('nintendo_upcoming.json', true));
   const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), openings);
   const channel = { ...SLOT_DEFAULTS };
-  const games = {}, groups = {}, befores = [];
+  const games = {}, groups = {}, facts = [], befores = [];
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
     if (!Array.isArray(record?.months) || !record.months.length) {
@@ -101,24 +106,31 @@ export function buildPlan(read, { now = Date.now(), previous = null, computedAt 
       try {
         const chunks = chunksOf(read, index, id, record);
         const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early, compare: true });
-        let ranks = null;
-        try { ranks = channelRanks(index, chunks, id, plan.asOf, channel); } catch { /* The card shows no place. */ }
-        games[id] = { state, plan: storedPlan(plan), ranks };
+        const fit = fitGame(plan.facts, channel);
+        games[id] = { state, plan: storedPlan(plan), fit, slot: slotViews(plan.facts, channel) };
+        if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); }
         befores.push([id, plan.before]);
       } catch {
         games[id] = { state: upcoming ? 'hidden' : 'none', message: '逐時資料暫時無法讀取' };
       }
     }
-    const item = games[id];
-    if (item.state === 'ready') groups[id] = regionGroups(region => planGroup(item.plan, region));
-    else if (item.state === 'none') groups[id] = regionGroups(() => 'none');
+    if (games[id].state === 'none') groups[id] = { global: 'none', zh: 'none' };
   }
-  return {
-    schema_version: PLAN_SCHEMA, date, now, computed_at: computedAt,
-    snapshot_generated_at: snapshot.generated_at, index_generated_at: index.generated_at,
-    channel, previous: previousGroups(previous, date, yesterday, befores, read), groups, games, openings,
-  };
+  let listed;
+  const before = () => listedBefore(befores, listed ??= closingList(read, yesterday));
+  const heads = { schema_version: PLAN_SCHEMA, date, now, computed_at: computedAt,
+    snapshot_generated_at: snapshot.generated_at, index_generated_at: index.generated_at };
+  const plan = { ...heads, channel, previous: publishedBefore(previous, 'groups', date, yesterday)
+    ?? { date: yesterday, source: 'recomputed', groups: Object.fromEntries(before().map(([id, facts]) => [id, labelsOf(fitGame(facts, channel))])) },
+  groups, games, openings };
+  const slots = () => ({ ...heads, today: fitTable(facts), previous: publishedBefore(previousSlots, 'today', date, yesterday)
+    ?? { date: yesterday, source: 'recomputed', ...fitTable(before()) },
+  hours: Object.fromEntries(facts.filter(([, value]) => !value.pre).map(([id, value]) => [id, packFacts(value)])) });
+  return { plan, slots };
 }
+
+/** Today's list as published in data/twitch_plan.json. */
+export const buildPlan = (read, options) => buildPlans(read, options).plan;
 
 function option(args, name) {
   const at = args.indexOf(name);
@@ -133,16 +145,27 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const nowText = option(args, '--now'), now = nowText ? Date.parse(nowText) : Date.now();
   if (!Number.isFinite(now)) { console.error(`--now: not a time: ${nowText}`); process.exit(2); }
-  const previousFile = option(args, '--previous');
-  let previous = null;
-  if (previousFile && existsSync(previousFile)) {
-    try { previous = JSON.parse(readFileSync(previousFile, 'utf8')); } catch { console.log('The live list could not be read; yesterday is worked out again.'); }
-  }
-  const started = Date.now();
-  const plan = buildPlan(directoryReader(dir), { now, previous });
-  const out = option(args, '--out') ?? join(dir, 'twitch_plan.json'), text = JSON.stringify(plan);
-  writeFileSync(out, text);
+  const live = name => {
+    const file = option(args, name);
+    if (!file || !existsSync(file)) return null;
+    try { return JSON.parse(readFileSync(file, 'utf8')); } catch { console.log(`The live file for ${name} could not be read; yesterday is worked out again.`); return null; }
+  };
+  const write = (name, fallback, value) => {
+    const text = JSON.stringify(value);
+    writeFileSync(option(args, name) ?? join(dir, fallback), text);
+    return `${Math.round(text.length / 1024)} KB`;
+  };
+  let started = Date.now();
+  const { plan, slots } = buildPlans(directoryReader(dir), { now, previous: live('--previous'), previousSlots: live('--previous-slots') });
+  const size = write('--out', 'twitch_plan.json', plan);
   const states = Object.values(plan.games).reduce((counts, item) => ({ ...counts, [item.state]: (counts[item.state] ?? 0) + 1 }), {});
   console.log(`twitch_plan.json for ${plan.date}: ${Object.keys(plan.games).length} games ${JSON.stringify(states)}, `
-    + `yesterday ${plan.previous.source} (${Object.keys(plan.previous.groups).length} games), ${Math.round(text.length / 1024)} KB, ${Date.now() - started} ms`);
+    + `yesterday ${plan.previous.source} (${Object.keys(plan.previous.groups).length} games), ${size}, ${Date.now() - started} ms`);
+  started = Date.now();
+  try {
+    const value = slots();
+    console.log(`twitch_plan_slots.json: ${value.today.codes.length} results, yesterday ${value.previous.source}, ${write('--out-slots', 'twitch_plan_slots.json', value)}, ${Date.now() - started} ms`);
+  } catch (error) {
+    console.log(`::warning::twitch_plan_slots.json was not worked out (${error.message}); the page works another 我的台 out in the browser.`);
+  }
 }

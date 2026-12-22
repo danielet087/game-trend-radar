@@ -2,9 +2,12 @@ import { normalize } from './snapshot.js';
 import { select } from './selection.js';
 import { fullSeriesRows } from './series.js';
 import { steamAppOf } from './launch-model.js';
-import { combineVerdicts } from './trend-verdict.js';
 import { planGame } from './plan-game.js';
 import { prereleaseActivity } from './plan-prerelease.js';
+import { fitChecks, fitFacts, fitGame, fitTable } from './channel-fit.js';
+import { REGIONS, listedGroup } from './fit-words.js';
+import { slotView } from './stream-slot-model.js';
+import { packHours, unpackHours } from './plan-file.js';
 import { storeFacts } from '../detail/store.js';
 import { nintendoSteamIdentity } from '../../domain/identity.mjs';
 import { nintendoReleaseAudited, officialTaiwanReleaseTime } from '../../domain/release-audit.mjs';
@@ -16,10 +19,12 @@ import { consoleEarlyAccess } from '../../domain/offers.mjs';
 // hourly data (about 130 files, 13 MB unpacked) and judging every game on each
 // visit (2026-11-30: 3-5 seconds on a computer, 12-15 at a phone's speed).
 // The page runs the same code itself for other dates, or while today's file
-// is missing or from another snapshot than the one it shows.
+// is missing or from another snapshot than the one it shows. The labels are for
+// 我的台 (channel-fit.js): the file has the default one's, and
+// data/twitch_plan_slots.json every other's.
 
-export { PLAN_SCHEMA, PLAN_PATH, validPlan } from './plan-file.js';
-const REGIONS = ['global', 'zh'];
+export { PLAN_SCHEMA, PLAN_PATH, PLAN_SLOTS_PATH, tableFit, validPlan, validPlanSlots } from './plan-file.js';
+export { fitChecks, fitFacts, fitGame, fitTable };
 
 // The groups worth streaming. A card that moved into one since the list at
 // the end of yesterday says 今天新進, one that left them 昨天還…; both go first
@@ -102,30 +107,25 @@ export function analyzeGame({ id, record, index, chunks, upcoming = false, date,
   return { state: upcoming && !streamed ? 'hidden' : 'ready', plan };
 }
 
-/** The group a ready game is listed in for a region. */
-export const planGroup = (plan, region) => plan.pre ? 'pre' : combineVerdicts(plan.verdicts, region).main.group;
+/** What a card shows of a channel's slot in both regions (stream-slot-model.js slotView). */
+export const slotViews = (facts, channel) => Object.fromEntries(REGIONS.map(region => [region, slotView(facts.hours[region], facts.since, channel)]));
 
-/** The group the list showed at the end of yesterday, from planGame's `before`. */
-export const beforeGroup = (before, region) => !before ? null : before.pre ? 'pre' : combineVerdicts(before, region).main.group;
-
-/** Both regions' groups of a game. */
-export const regionGroups = group => Object.fromEntries(REGIONS.map(region => [region, group(region)]));
+/** Both regions' labels of a result, as the file keeps a day's groups. */
+export const labelsOf = fit => Object.fromEntries(REGIONS.map(region => [region, fit[region][0]]));
 
 /**
- * Yesterday's groups worked out again from planGame's `before` (pairs of id
- * and before), for the games yesterday's closing list held (all of them when
- * that list is unknown).
+ * Yesterday's facts by game (pairs of id and planGame's `before`), only of the
+ * games yesterday's closing list held (all of them when that list is unknown).
  */
-export function recomputedGroups(befores, listed) {
-  const groups = {};
-  for (const [id, before] of befores) {
-    if (before && (!listed || listed.has(id))) groups[id] = regionGroups(region => beforeGroup(before, region));
-  }
-  return groups;
-}
+export const listedBefore = (befores, listed) => befores.filter(([id, before]) => before && (!listed || listed.has(id)));
 
-/** What a card says about yesterday's list: { kind: 'new' | 'left', text } or null. */
-export function changeMark(today, yesterday) {
+/** The facts another 我的台 needs beside its label: each region's hours and where the launch falls in them. */
+export const packFacts = facts => ({ since: facts.since, ...Object.fromEntries(REGIONS.map(region => [region, packHours(facts.hours[region])])) });
+export const unpackFacts = packed => ({ since: packed.since, hours: Object.fromEntries(REGIONS.map(region => [region, unpackHours(packed[region])])) });
+
+/** What a card says about yesterday's list, both days as labels by region: { kind: 'new' | 'left', text } or null. */
+export function changeMark(now, before, view) {
+  const today = listedGroup(now, view), yesterday = before ? listedGroup(before, view) : null;
   if (ACTIONABLE.has(today) && today !== yesterday) return { kind: 'new', text: '今天新進' };
   if (!ACTIONABLE.has(today) && ACTIONABLE.has(yesterday)) return { kind: 'left', text: LEFT_TEXT[yesterday] };
   return null;
@@ -133,13 +133,13 @@ export function changeMark(today, yesterday) {
 
 /**
  * What the published file keeps of a plan: what the cards, groups and sorts
- * read. The days and the launch's details stay on the game page.
+ * read. The days and the launch's details stay on the game page, and the site's
+ * own verdicts out of the browser.
  */
 export function storedPlan(plan) {
-  const { verdicts, tiles, tags, flags, pre, asOf, launch } = plan, anchor = launch.anchor;
+  const { tiles, pre, asOf, launch, horse, facts } = plan, anchor = launch.anchor;
   // Early play keeps its kind and the launch's own instant, for the card's line and the early-play ticker.
   const early = anchor?.kind === 'early_play' ? { kind: anchor.kind, releaseAt: anchor.releaseAt } : {};
-  return { verdicts, tiles, tags, flags, pre, asOf,
+  return { tiles, pre, asOf, horse, silent: facts.silent, watched: facts.watched,
     launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
 }
-

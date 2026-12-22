@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, closingList } from '../scripts/build_twitch_plan.mjs';
+import { buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
-import { channelRanks } from '../src/features/twitch/plan-ranks.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { analyzeGame, consoleOpenings, earlyStarts, launchTimes, releaseTimes, storedPlan, validPlan } from '../src/features/twitch/plan-list.js';
+import { analyzeGame, consoleOpenings, earlyStarts, fitGame, launchTimes, releaseTimes, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
 import { launchAnchor } from '../src/features/twitch/launch-model.js';
 import { adviceOf } from '../src/features/twitch/trend-verdict.js';
 
@@ -60,7 +59,7 @@ function reader(map) {
   };
 }
 
-test('the deploy works out each game once, as the page would, with the places of the default 我的台', () => {
+test('the deploy works out each game once, as the page would, with the labels for the default 我的台', () => {
   const data = files(), read = reader(data);
   const plan = buildPlan(read, { now:NOW, computedAt:'2026-11-30T05:31:00Z' });
   assert.equal(validPlan(plan), true);
@@ -68,21 +67,23 @@ test('the deploy works out each game once, as the page would, with the places of
   assert.deepEqual(plan.channel, { viewers:60, start:11, end:15 });
   assert.deepEqual(Object.fromEntries(Object.entries(plan.games).map(([id, item]) => [id, item.state])), { '1':'ready', '2':'ready', '4':'none' });
   assert.equal(plan.games['4'].message, '尚無逐時紀錄');
-  // The small game is in its first week and worth a trial worldwide, so 中文區, where nobody streams it, says 先觀察 (FIRST_WEEK).
-  assert.deepEqual(plan.groups, { '1':{ global:'hot', zh:'hot' }, '2':{ global:'trial', zh:'trial' }, '4':{ global:'none', zh:'none' } });
-  const zhVerdict = plan.games['2'].plan.verdicts.zh;
-  assert.deepEqual([adviceOf(zhVerdict), zhVerdict.label, zhVerdict.reason], ['先觀察', '還沒人播', '上市一週內、全球值得試播；你開的話會是中文區少數幾台。']);
-  // The same analysis and places the page works out from the same hours.
+  // 20 channels over 30 viewers, 7 over 60: worth streaming. In Chinese the night is one channel's. The small game is thin, and nobody streams it in Chinese in its first week.
+  assert.deepEqual(plan.games['1'].fit, { global:['hot', 'clear'], zh:['watch', 'zh_one_night'] });
+  assert.deepEqual(plan.games['2'].fit, { global:['trial', 'few_channels'], zh:['watch', 'week_nobody'] });
+  assert.deepEqual(plan.groups, { '1':{ global:'hot', zh:'watch' }, '2':{ global:'trial', zh:'watch' }, '4':{ global:'none', zh:'none' } });
+  // The same analysis and labels the page works out from the same hours.
   const index = read('twitch_series/index.json'), snapshot = normalize(read('twitch_live.json'));
   for (const id of ['1', '2']) {
     const chunks = { '2026-11':read(`twitch_series/${id}/2026-11-heat.json`) };
     const { plan: own } = analyzeGame({ id, record:index.games[id], index, chunks, date:'2026-11-30', now:NOW, times:releaseTimes(snapshot) });
     assert.deepEqual(plan.games[id].plan, JSON.parse(JSON.stringify(storedPlan(own))));
-    assert.deepEqual(plan.games[id].ranks, JSON.parse(JSON.stringify(channelRanks(index, chunks, id, own.asOf, SLOT_DEFAULTS))));
+    assert.deepEqual(plan.games[id].fit, fitGame(own.facts, SLOT_DEFAULTS));
+    assert.deepEqual(plan.games[id].slot, JSON.parse(JSON.stringify(slotViews(own.facts, SLOT_DEFAULTS))));
   }
-  assert.deepEqual(plan.games['1'].ranks.global, { low:7, high:7, viewers:6000 });
+  assert.deepEqual([plan.games['1'].slot.global.viewers, plan.games['1'].slot.global.ahead, plan.games['1'].slot.global.watched], [6000, 7, 20]);
+  assert.equal(plan.games['2'].plan.silent, true);
   // Without the live file, yesterday is worked out again for the games yesterday's list held.
-  assert.deepEqual(plan.previous, { date:'2026-11-29', source:'recomputed', groups:{ '1':{ global:'hot', zh:'hot' } } });
+  assert.deepEqual(plan.previous, { date:'2026-11-29', source:'recomputed', groups:{ '1':{ global:'hot', zh:'watch' } } });
   assert.deepEqual([...closingList(read, '2026-11-29')], ['1']);
   assert.equal(closingList(read, '2026-11-28'), null);
 });
@@ -95,8 +96,30 @@ test('yesterday comes from the live file: its groups after midnight, then carrie
   const later = buildPlan(read, { now:NOW + HOUR, previous:today });
   assert.deepEqual(later.previous, today.previous);
   // A file of another schema, or older than yesterday, is worked out again.
-  assert.equal(buildPlan(read, { now:NOW, previous:{ ...yesterday, schema_version:2 } }).previous.source, 'recomputed');
+  assert.equal(buildPlan(read, { now:NOW, previous:{ ...yesterday, schema_version:1 } }).previous.source, 'recomputed');
   assert.equal(buildPlan(read, { now:NOW, previous:{ ...yesterday, date:'2026-11-28' } }).previous.source, 'recomputed');
+});
+
+test('the second file has every other 我的台, today and at the end of yesterday, in the same words as working it out', () => {
+  const read = reader(files()), { plan, slots } = buildPlans(read, { now:NOW }), file = JSON.parse(JSON.stringify(slots()));
+  assert.equal(validPlanSlots(file, plan), true);
+  assert.equal(validPlanSlots(file, { ...plan, now:NOW + HOUR }), false);
+  assert.equal(validPlanSlots({ ...file, schema_version:1 }), false);
+  const index = read('twitch_series/index.json'), snapshot = normalize(read('twitch_live.json'));
+  for (const id of ['1', '2']) {
+    const { plan: own } = analyzeGame({ id, record:index.games[id], index, chunks:{ '2026-11':read(`twitch_series/${id}/2026-11-heat.json`) },
+      date:'2026-11-30', now:NOW, times:releaseTimes(snapshot) });
+    for (const channel of [SLOT_DEFAULTS, { viewers:30, start:11, end:15 }, { viewers:100, start:19, end:23 }, { viewers:50, start:22, end:2 }, { viewers:60, start:0, end:24 }]) {
+      assert.deepEqual(tableFit(file.today, id, channel), JSON.parse(JSON.stringify(fitGame(own.facts, channel))), JSON.stringify(channel));
+      assert.deepEqual(slotViews(unpackFacts(file.hours[id]), channel), slotViews(own.facts, channel));
+    }
+  }
+  assert.equal(tableFit(file.today, '4', SLOT_DEFAULTS), null);
+  // Yesterday's list held game 1 only; tomorrow carries today's table as published.
+  assert.deepEqual([file.previous.source, Object.keys(file.previous.games)], ['recomputed', ['1']]);
+  const carried = buildPlans(read, { now:NOW, previousSlots:{ ...file, date:'2026-11-29' } }).slots();
+  assert.deepEqual(carried.previous, { date:'2026-11-29', source:'published', ...file.today });
+  assert.deepEqual(buildPlans(read, { now:NOW + HOUR, previousSlots:carried }).slots().previous, carried.previous);
 });
 
 test('the monthly review counts the launch days 快上市 would have planned and how they went', async () => {
