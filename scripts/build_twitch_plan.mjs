@@ -24,8 +24,9 @@ import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { PLAN_SCHEMA, analyzeGame, consoleOpenings, earlyStarts, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
+import { PLAN_SCHEMA, consoleOpenings, earlyStarts, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
   releaseTimes, slotViews, storedPlan } from '../src/features/twitch/plan-list.js';
+import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {

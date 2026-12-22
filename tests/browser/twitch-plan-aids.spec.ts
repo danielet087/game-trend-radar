@@ -214,7 +214,7 @@ test('cards mark what changed since the list at the end of yesterday, and those 
 test('on a phone a long name keeps to one line, cut short with the full name on hover, and both regions stay inside the card', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   // Re:Burn The Bonfire of Taiwan's card at 375 wide (2026-12-03): the name wrapped and pushed its chip 19px out of the card.
-  const long: Record<string, string> = { '1': 'Re:Burn The Bonfire of Taiwan Definitive Edition', '2': '勇者鬥惡龍怪物仙境4 枯木國的碧安卡與芙蘿拉' };
+  const long: Record<string, string> = { '1': 'Re:Burn The Bonfire of Taiwan Definitive Edition with the Original Soundtrack', '2': '勇者鬥惡龍怪物仙境4 枯木國的碧安卡與芙蘿拉 數位豪華完全版' };
   const files = planningFiles();
   const live = files['twitch_live.json'] as { candidate_games: { game_id: string, game_name: string, steam_matches?: { display_name: string }[] }[] };
   for (const game of live.candidate_games.filter(item => long[item.game_id])) {

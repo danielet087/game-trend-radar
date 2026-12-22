@@ -27,7 +27,7 @@ import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './m
 import { compareMine, mineKey } from './plan-ranks.js';
 import { PRE_CALLS, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
 import { largestShare } from './plan-tags.js';
-import { PLAN_PATH, PLAN_SLOTS_PATH, analyzeGame, changeMark, earlyStarts, fitGame, labelsOf, launchTimes, listedBefore, listedIds, planEntries, releaseTimes,
+import { PLAN_PATH, PLAN_SLOTS_PATH, changeMark, earlyStarts, fitGame, labelsOf, launchTimes, listedBefore, listedIds, planEntries, releaseTimes,
   slotViews, tableFit, unpackFacts, validPlan, validPlanSlots } from './plan-list.js';
 
 const SORTS = PLANNING_SORTS;
@@ -743,7 +743,7 @@ export function initStreamPlanningPage() {
     if (!archive) return { message: '逐時資料暫時無法讀取' };
     if (!Array.isArray(record?.months) || !record.months.length) return { message: '尚無逐時紀錄' };
     try {
-      const chunks = await chunksFor(entry, archive);
+      const [{ analyzeGame }, chunks] = await Promise.all([import('./plan-analysis.js'), chunksFor(entry, archive)]);
       return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, early, compare }), chunks };
     } catch { return { message: '逐時資料暫時無法讀取' }; }
   }

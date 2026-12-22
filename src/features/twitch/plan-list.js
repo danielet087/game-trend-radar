@@ -1,9 +1,5 @@
 import { normalize } from './snapshot.js';
 import { select } from './selection.js';
-import { fullSeriesRows } from './series.js';
-import { steamAppOf } from './launch-model.js';
-import { planGame } from './plan-game.js';
-import { prereleaseActivity } from './plan-prerelease.js';
 import { fitChecks, fitFacts, fitGame, fitTable } from './channel-fit.js';
 import { REGIONS, listedGroup } from './fit-words.js';
 import { slotView } from './stream-slot-model.js';
@@ -18,7 +14,7 @@ import { consoleEarlyAccess } from '../../domain/offers.mjs';
 // data/twitch_plan.json, so the page reads one file instead of every game's
 // hourly data (about 130 files, 13 MB unpacked) and judging every game on each
 // visit (2026-11-30: 3-5 seconds on a computer, 12-15 at a phone's speed).
-// The page runs the same code itself for other dates, or while today's file
+// The page runs the same code itself (plan-analysis.js, read on demand) for other dates, or while today's file
 // is missing or from another snapshot than the one it shows. The labels are for
 // 我的台 (channel-fit.js): the file has the default one's, and
 // data/twitch_plan_slots.json every other's.
@@ -92,19 +88,6 @@ export function earlyStarts(document) {
     const at = storeFacts(document, appid)?.advanceAccess?.startsAt;
     return Number.isFinite(at) ? [[appid, at]] : [];
   }));
-}
-
-/**
- * One game's analysis from its hourly chunks. Before its release a game is
- * listed once streamed (an hour of 100 viewers in the last three days): in
- * 快上市, or among the others once its early play has opened (`early`, from
- * earlyStarts); otherwise it is hidden.
- */
-export function analyzeGame({ id, record, index, chunks, upcoming = false, date, now, times, early = null, compare = false }) {
-  const rows = fullSeriesRows(index, chunks, id), appid = steamAppOf(record) ?? '';
-  const plan = planGame(record, rows, { date, now, releaseTime: times.get(appid), earlyAt: early?.get(appid) ?? null, compare });
-  const streamed = plan.pre || (plan.launch.anchor?.kind === 'early_play' && prereleaseActivity(rows, [], plan.asOf));
-  return { state: upcoming && !streamed ? 'hidden' : 'ready', plan };
 }
 
 /** What a card shows of a channel's slot in both regions (stream-slot-model.js slotView). */

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { analyzeGame, consoleOpenings, earlyStarts, fitGame, launchTimes, releaseTimes, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
+import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
+import { consoleOpenings, earlyStarts, fitGame, launchTimes, releaseTimes, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
 import { launchAnchor } from '../src/features/twitch/launch-model.js';
 import { adviceOf } from '../src/features/twitch/trend-verdict.js';
 
