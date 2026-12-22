@@ -42,7 +42,7 @@ test('phones list one compact row per game: name, date, then platform, language 
   expect(Math.abs((number.y + number.height / 2) - (chips.y + chips.height / 2))).toBeLessThanOrEqual(3);
   // The countdown moves beside the date; English names, tags and store links stay off the row.
   await expect(row.locator('.card-countdown')).toBeVisible();
-  await expect(row.locator('.card-countdown')).toHaveText(/^(今天|\d+ 天後|已上市)$/);
+  await expect(row.locator('.card-countdown')).toHaveText(/^(今天|(約 )?\d+ 天後|已上市)$/);
   await expect(row.locator('.countdown')).toBeHidden();
   await expect(row.locator('.card-english')).toBeHidden();
   await expect(row.locator('.explorer-card-tags')).toHaveCount(0);

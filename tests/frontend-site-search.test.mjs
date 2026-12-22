@@ -93,7 +93,7 @@ test('rows carry the platform chips, date, release state and interest', () => {
   const [harbor] = searchIndex(index, '港灣').games;
   assert.deepEqual(harbor.chips, [{ label: 'PS5', family: 'playstation' }]);
   assert.equal(harbor.interest, 'IGDB 40 hypes');
-  assert.equal(harbor.status, '10 天後');
+  assert.equal(harbor.status, '約 10 天後');
   assert.match(harbor.url, /^\.\/game-igdb-99\.html\?date=/);
 });
 

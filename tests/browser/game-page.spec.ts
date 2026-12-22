@@ -101,8 +101,8 @@ test('lists date a console game shown on its Steam version by the console releas
   await expect(link).toHaveAttribute('href', './game-2246340.html?date=2026-12-04');
   const card = page.locator('.game-card, article').filter({ has: link }).first();
   // The card's date is the console release; the earlier Steam launch is named apart, never as this day.
-  // IGDB has only the worldwide day: New York's 00:00, 13:00 in Taiwan (2026-12-09, the owner).
-  await expect(card.locator('.card-release-date time')).toHaveText('2026/12/04 13:00');
+  // IGDB has only the worldwide day: the day alone, without a time (2026-12-22, the owner).
+  await expect(card.locator('.card-release-date time')).toHaveText('2026/12/04');
   await expect(card.locator('.countdown')).toContainText('NS2 版');
   // The earlier Steam launch is named on hover only: its faded chip (2026-12-01).
   await expect(card.locator('.card-release-platform')).toHaveCount(0);

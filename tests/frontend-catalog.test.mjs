@@ -125,8 +125,8 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   const html=await renderCard(D.cardGames(data.games)[0]);
   assert.match(html,/class="game-card"[^>]*data-appid="42"/);
   // The card's day is Steam's: Steam filled, PS5 kept but faded with its day (2026-11-30).
-  assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
-  assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*其他平台：PS5 10\/18 12:00 發售。" aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 12:00 發售"/);
+  assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售">PS5<\/span>/);
+  assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*其他平台：PS5 10\/18 發售。" aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 發售"/);
   assert.match(html,/class="card-title" title="遊戲範例"/);
   assert.match(html,/class="card-english" title="Example"/);
   assert.match(html,/6,000<small>人<i>關注<\/i><\/small>/);
@@ -138,7 +138,7 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   assert.match(html,/>Steam 版 2 天後登場<\/span>/);
   // The later PS5 day is named only on hover (2026-12-01): its chip and the platform row.
   assert.doesNotMatch(html,/card-release-platform/);
-  assert.match(html,/title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.match(html,/title="還沒上市：PS5 10\/18 發售">PS5<\/span>/);
   assert.doesNotMatch(html,/class="card-release-basis"/);
   assert.match(html,/aria-label="收藏 遊戲範例" aria-pressed="false"/);
   assert.match(html,/class="card-detail-link" tabindex="-1" href="\.\/game-42\.html\?date=/);
@@ -151,10 +151,11 @@ test('Vue event card honors the selected platform date and multiplayer language 
   const steam=await renderCard(early,{event:true},'date'), ps5=await renderCard(late,{event:true},'date');
   assert.doesNotMatch(steam,/class="card-multiplayer"/);
   assert.match(ps5,/class="card-multiplayer"/); assert.match(ps5,/多人遊戲；PS5/);
-  // A worldwide IGDB day counts down to New York's 00:00, in Taiwan time (2026-12-09: 12:00 in
-  // October's daylight saving time), and the Steam day stays separate.
-  assert.match(ps5,/<time datetime="2026-10-18T04:00:00.000Z" title="PS5 版發售日（台灣時間 12:00）">12:00<\/time>/);
-  assert.match(ps5,/>PS5 版 10 天後登場<\/span>/); assert.doesNotMatch(ps5,/class="card-release-basis"/);
+  // No store gives this version a time: the day alone, 約 N 天後, and where the day comes from on
+  // hover (2026-12-22); the Steam day stays separate.
+  assert.doesNotMatch(ps5,/<time |12:00/);
+  assert.match(ps5,/<span class="countdown" title="PS5 版發售日（IGDB 的美國日期 2026\/10\/18，商店還沒公布開賣時間）">PS5 版 約 10 天後登場<\/span>/);
+  assert.match(ps5,/>PS5 版 約 10 天後<\/span>/); assert.doesNotMatch(steam,/約/); assert.doesNotMatch(ps5,/class="card-release-basis"/);
   // Another region's IGDB day still says whose day it is, without a time.
   const europe=D.datasets({games:[raw()]},null,native({releases:[{...native().games[0].releases[0],region:'europe',source_region:'europe'}]}))
     .games.find(game=>game.date==='2026-10-18');
@@ -162,9 +163,9 @@ test('Vue event card honors the selected platform date and multiplayer language 
   assert.doesNotMatch(european,/<time /); assert.match(european,/class="card-release-basis"[^>]*>歐洲時間<\/span>/);
   assert.match(ps5,/aria-label="平台：Steam、PS5；本次發售：PS5；其他平台：Steam 10\/10 發售"/);
   assert.match(steam,/>Steam 版 2 天後登場<\/span>/); assert.doesNotMatch(steam,/class="card-release-basis"/);
-  assert.match(steam,/aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 12:00 發售"/);
+  assert.match(steam,/aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 發售"/);
   assert.match(ps5,/<span class="platform-chip is-playstation is-released">PS5<\/span><span class="platform-rest"><span class="platform-chip is-steam is-elsewhere" title="還沒上市：Steam 10\/10 發售">Steam<\/span>/);
-  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售">PS5<\/span>/);
   assert.doesNotMatch(ps5,/繁中/);
 });
 
@@ -206,7 +207,7 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   assert.match(card,/<span class="countdown">Steam 版 1 天後提前玩<\/span>/);
   assert.match(card,new RegExp(`<span class="card-early-lead" title="${detail}">比正式上市早 1 天</span>`));
   assert.doesNotMatch(card,/class="card-early"|10\/10/);
-  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 發售">PS5<\/span>/);
 });
 
 // 2026-12-05, the owner: 進擊的巨人３ was two cards on 12/07, Steam's edition at 09:00

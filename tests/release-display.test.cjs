@@ -38,8 +38,8 @@ test('Steam days and verified Taiwan, Hong Kong and (converted) Japan official d
   const japan = D.japanInTaipei(japanOfficial());
   assert.deepEqual([japan.date, japan.japan_date, japan.official_release_time_utc], ['2027-01-13', '2027-01-14', '2027-01-13T15:00:00.000Z']);
   assert.deepEqual(summary(D.releaseEvidence(japan)), [true, '台灣時間', '台灣時間', '', 'official']);
-  assert.equal(D.releaseEvidence(japan).title, '日本官方日期（日本 0 點）換算台灣時間');
-  assert.deepEqual(D.releaseClock(japan), { time: '23:00', utc: '2027-01-13T15:00:00.000Z', source: 'official' });
+  assert.equal(D.releaseEvidence(japan).title, '日本官網 2027/01/14，日本 0 點是台灣前一天晚上 11 點');
+  assert.equal(D.releaseClock(japan), null);
   // Not converted, or without its proof, it is Japan's day, not official.
   assert.deepEqual(summary(D.releaseEvidence(japanOfficial())), [false, '日本時間', '日本時間・台灣待確認', '日本', 'other']);
   assert.deepEqual(summary(D.releaseEvidence(D.japanInTaipei(japanOfficial({ official_source_url: 'https://example.com/' })))),
@@ -70,8 +70,12 @@ test('a clock time appears only when its source gives one on the same Taiwan day
     { time: '01:00', utc: '2026-12-03T17:00:00.000Z', source: 'steam' });
   assert.equal(D.releaseClock(steamRow('2026-12-03', { time_utc: '2026-12-03T17:00:00Z' })), null);
   assert.equal(D.releaseClock(steamRow('2026-12-04')), null);
-  assert.deepEqual(D.releaseClock(hongKongOfficial({ official_release_time_utc: '2027-01-15T18:00:00Z' })),
+  // A PS5 version's from the Taiwan PlayStation Store; no NS or NS2 version ever has one (2026-12-22).
+  const store = { official_source_url: 'https://www.playstation.com/zh-hant-tw/games/example/',
+    official_source_name: 'PlayStation 台灣', official_verified_at: '2026-12-05T00:30:00Z' };
+  assert.deepEqual(D.releaseClock(taiwanOfficial('PS5', '2027-01-16', { ...store, official_release_time_utc: '2027-01-15T18:00:00Z' })),
     { time: '02:00', utc: '2027-01-15T18:00:00.000Z', source: 'official' });
+  assert.equal(D.releaseClock(hongKongOfficial({ official_release_time_utc: '2027-01-15T18:00:00Z' })), null);
   // An IGDB row never gets an unlock time, whatever it carries.
   assert.equal(D.releaseClock(igdbRow('NS2', '2027-01-16', 'worldwide', { official_release_time_utc: '2027-01-15T18:00:00Z' })), null);
   assert.equal(D.releaseClock(steamRow('2026-02-30', { time_utc: '2026-02-29T17:00:00Z' })), null);
@@ -252,20 +256,28 @@ test("a Switch version's play mode comes from its Japan eShop player counts", ()
   assert.equal(nativeMultiplayer({ ...raw, platform_play_modes: { PS5: together } }, ['PS5']).PS5.source, 'IGDB');
 });
 
-// 2026-12-08 17:16, the owner: Nintendo Japan's eShop opens at 00:00 JST, the steadiest unlock
-// time; a Taiwan or Hong Kong day carrying Japan's same or next day (the backend's japan_date) opens then.
-test('a Taiwan or Hong Kong day carrying Japan\'s same or next day opens at Japan 00:00 in Taiwan time', () => {
+// 2026-12-22 21:10, the owner: every NS and NS2 day, and a PS5 one without a Taiwan store time, is worked out.
+test('a day is estimated unless a store gives one of its versions a time', () => {
+  const steam = steamRow('2027-01-16'), ns = igdbRow('NS', '2027-01-16'), ns2 = taiwanOfficial('NS2', '2027-01-16'), ps5 = igdbRow('PS5', '2027-01-16');
+  assert.deepEqual([steam, ns, ns2, ps5, null, igdbRow('NS2', '2027-02-30')].map(D.estimatedRelease), [false, true, true, true, false, false]);
+  assert.deepEqual([[ns, ns2, ps5], [steam, ns2], [], undefined].map(D.estimatedDay), [true, false, false, false]);
+});
+
+// Nintendo Japan's eShop opens at 00:00 JST, 23:00 the day before here. A Taiwan or Hong Kong day whose Japan
+// day is the next one opens then (2026-12-08 17:16, the owner); with Japan's same day the official day stands
+// (2026-12-22 21:10).
+test('a Taiwan or Hong Kong day keeps its day, naming Japan\'s when Japan is a day later', () => {
   const next = D.officialInJapanTime(taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-17' }));
   assert.deepEqual([next.date, next.official_date, next.official_release_time_utc], ['2027-01-16', '2027-01-16', '2027-01-16T15:00:00.000Z']);
-  assert.deepEqual(D.releaseClock(next), { time: '23:00', utc: '2027-01-16T15:00:00.000Z', source: 'official' });
+  assert.equal(D.releaseClock(next), null);
   assert.deepEqual(summary(D.releaseEvidence(next)), [true, '台灣官方', '台灣官方', '', 'official']);
-  assert.equal(D.releaseEvidence(next).title, '日本 eShop 日本時間 0 點開放，換算台灣時間（台灣官網 2027/01/16）');
-  // The same day in Japan opens the evening before here; the calendar shows that day.
-  const same = D.officialInJapanTime(taiwanOfficial('NS', '2027-01-16', { japan_date: '2027-01-16' }));
-  assert.deepEqual([same.date, same.official_date, D.releaseClock(same).time], ['2027-01-15', '2027-01-16', '23:00']);
+  assert.equal(D.releaseEvidence(next).title, '日本官網 2027/01/17，日本 0 點是台灣前一天晚上 11 點（台灣官網 2027/01/16）');
+  const same = taiwanOfficial('NS', '2027-01-16', { japan_date: '2027-01-16' });
+  assert.equal(D.officialInJapanTime(same), same);
+  assert.equal(D.releaseEvidence(same).title, '台灣官網 2027/01/16');
   const hongKong = D.officialInJapanTime(hongKongOfficial({ japan_date: '2027-01-17' }));
-  assert.deepEqual([hongKong.date, D.releaseClock(hongKong).time], ['2027-01-16', '23:00']);
-  assert.equal(D.releaseEvidence(hongKong).title, '日本 eShop 日本時間 0 點開放，換算台灣時間（香港官網 2027/01/16）');
+  assert.deepEqual([hongKong.date, D.releaseClock(hongKong)], ['2027-01-16', null]);
+  assert.equal(D.releaseEvidence(hongKong).title, '日本官網 2027/01/17，日本 0 點是台灣前一天晚上 11 點（香港官網 2027/01/16）');
   // Two days apart, Japan earlier, no Japan product, or a PS5 version: the official day alone, as before.
   for (const row of [taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-18' }),
     taiwanOfficial('NS2', '2027-01-16', { japan_date: '2027-01-15' }), taiwanOfficial('NS2', '2027-01-16'),
@@ -282,15 +294,17 @@ const igdbDay = (platform, date, region = 'worldwide', extra = {}) => ({ platfor
   region, source_region: region, source_date: date, date_basis: 'igdb_calendar_day', timezone_status: 'date_only',
   time_zone: 'Asia/Taipei', source_timestamp: null, timestamp_taipei_date: null, taiwan_release_confirmed: false, ...extra });
 
-test('a version with only IGDB\'s worldwide or North American day opens at New York 00:00 in Taiwan time', () => {
+test('IGDB\'s worldwide or North American day is Taiwan\'s day too, without a time', () => {
   const winter = igdbDay('NS2', '2026-12-09');
-  assert.deepEqual(D.releaseClock(winter), { time: '13:00', utc: '2026-12-09T05:00:00.000Z', source: 'us_eastern' });
+  const opens = row => new Date(D.usDateInTaipei(row)).toISOString();
+  assert.equal(opens(winter), '2026-12-09T05:00:00.000Z');
+  assert.equal(D.releaseClock(winter), null);
   assert.deepEqual(summary(D.releaseEvidence(winter)), [true, '台灣時間', '台灣時間', '', 'us_eastern']);
-  assert.equal(D.releaseEvidence(winter).title, 'IGDB 只有美國日期，以美東 0 點換算台灣時間');
-  assert.equal(D.releaseClock(igdbDay('PS5', '2027-07-01', 'north_america')).time, '12:00');
+  assert.equal(D.releaseEvidence(winter).title, 'IGDB 的美國日期 2026/12/09，商店還沒公布開賣時間');
+  assert.equal(opens(igdbDay('PS5', '2027-07-01', 'north_america')), '2027-07-01T04:00:00.000Z');
   // The days daylight saving time starts and ends: 00:00 is still EST, then still EDT.
-  assert.equal(D.releaseClock(igdbDay('NS', '2027-03-14')).time, '13:00');
-  assert.equal(D.releaseClock(igdbDay('NS', '2027-11-07')).time, '12:00');
+  assert.equal(opens(igdbDay('NS', '2027-03-14')), '2027-03-14T05:00:00.000Z');
+  assert.equal(opens(igdbDay('NS', '2027-11-07')), '2027-11-07T04:00:00.000Z');
   // Other regions keep their day without a time; so does a day IGDB's timestamp put on the next Taiwan day.
   for (const row of [igdbDay('NS2', '2026-12-09', 'europe'), igdbDay('NS2', '2026-12-09', 'japan'),
     igdbDay('NS2', '2026-12-10', 'worldwide', { source_date: '2026-12-09', date_basis: 'igdb_timestamp_taipei',

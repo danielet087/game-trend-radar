@@ -31,8 +31,14 @@ export function createReleasePresenter(ctx, policy) {
     time.hidden = !text;
   }
 
+  // How an estimated day was worked out, on hover (2026-12-22); '' clears it.
+  function heroSource(text) {
+    for (const id of ["gameHeroDate", "gameHeroCountdown"]) $(id).title = text;
+  }
+
   /** Fills the title card's date block and returns the day count (null when undated). */
   function renderHeroRelease(game) {
+    heroSource("");
     if (game.delayed) return renderDelayed(game.delayed);
     const rows = detailReleaseRows(game);
     if (game.demoListing && !rows.length) return renderEstimate(game.demoListing);
@@ -57,12 +63,15 @@ export function createReleasePresenter(ctx, policy) {
       : `${named ? `${named}發售` : days > 0 ? "預定發售" : days === 0 ? "今天發售" : "發售日"}・${basis}`;
     $("gameHeroDate").textContent = valid ? date.replaceAll("-", ".") : "未定";
     const clock = days !== null && days >= 0 ? dayRows.map(D.releaseClock).find(Boolean) : null;
+    // No store gives any of the day's versions a time: 還有約 N 天, without a clock time.
+    const estimated = D.estimatedDay(dayRows);
     $("gameHeroDate").dateTime = clock?.utc || (valid ? date : "");
     $("gameHeroWeekday").textContent = valid ? `（${weekday(date)}）` : "";
     // The time after the date, in the weekday's size (2026-12-06 20:35, the owner: 「18:00 移到
     // 2027.01.21（四）後面加小字」); 台灣時間 is in the label, else it follows the time.
     heroTime(clock ? `${clock.time}${basis === "台灣時間" ? "" : "（台灣時間）"}` : "");
-    $("gameHeroCountdown").textContent = versionDayText(days);
+    $("gameHeroCountdown").textContent = versionDayText(days, estimated);
+    if (estimated) heroSource([...new Set(dayRows.map(entry => D.releaseEvidence(entry).title))].join("；"));
     $("gameHeroCountdown").dataset.state = days === null ? "unknown" : days > 0 ? "upcoming" : days === 0 ? "today" : "released";
     // The rest under the date, small: whose time, the platforms' days, what awaits Taiwan's.
     $("gameHeroNote").textContent = [
@@ -117,7 +126,7 @@ export function createReleasePresenter(ctx, policy) {
     const groups = new Map();
     for (const entry of others) {
       const key = entry.state === "released" ? `released|${entry.date}`
-        : [entry.state, entry.date, entry.clock?.time || "", entry.evidence?.badge || ""].join("|");
+        : [entry.state, entry.date, entry.clock?.time || "", entry.evidence?.badge || "", D.estimatedRelease(entry.row)].join("|");
       if (!groups.has(key)) groups.set(key, { ...entry, platforms: [] });
       groups.get(key).platforms.push(entry.platform);
     }
@@ -144,9 +153,10 @@ export function createReleasePresenter(ctx, policy) {
         return item;
       }
       if (timed) item.append(ctx.node("span", `game-hero-other-clock${entry.clock ? "" : " is-blank"}`, entry.clock?.time || ""));
-      const left = releaseDays(entry.date);
+      const left = releaseDays(entry.date), estimated = D.estimatedRelease(entry.row);
+      if (estimated) item.title = entry.evidence.title;
       item.append(ctx.node("span", "game-hero-other-state", left <= 0 ? releaseDayText(left)
-        : `${timeBasis(entry.row)} ${countdownText(left, entry.date, entry.clock?.utc, ctx.now?.() ?? Date.now())}`));
+        : `${timeBasis(entry.row)} ${countdownText(left, entry.date, entry.clock?.utc, ctx.now?.() ?? Date.now(), estimated)}`));
       return item;
     }));
     list.hidden = !others.length;

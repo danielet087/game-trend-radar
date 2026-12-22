@@ -42,25 +42,29 @@ export function otherPlatforms(game) {
   return names;
 }
 
-/** A coming day's countdown: 還有 N 天, or within 3 days 還有 N 小時 to its time (else the day's 00:00 in Taiwan). */
-export function countdownText(left, date, utc, now) {
+/**
+ * A coming day's countdown: 還有 N 天, or within 3 days 還有 N 小時 to its time (else the
+ * day's 00:00 in Taiwan). An estimated day (estimatedRelease) stays in days: 還有約 N 天.
+ */
+export function countdownText(left, date, utc, now, estimated = false) {
+  if (estimated) return releaseDayText(left, true);
   if (left > HOURS_DAYS) return `還有 ${left} 天`;
   const ms = Date.parse(utc || `${date}T00:00:00+08:00`) - now;
   return ms >= HOUR ? `還有 ${Math.round(ms / HOUR)} 小時` : '還有不到 1 小時';
 }
 
-export function releaseDayText(days) {
-  return days === null ? '日期待確認' : days > 0 ? `還有 ${days} 天` : days === 0 ? '今天發售' : `已發售 ${-days} 天`;
+export function releaseDayText(days, estimated = false) {
+  return days === null ? '日期待確認' : days > 0 ? `還有${estimated ? '約' : ''} ${days} 天` : days === 0 ? '今天發售' : `已發售 ${-days} 天`;
 }
 
 /** The game page's words for a day: a released version is just 已發售 (the owner, 2026-12-05). */
-export function versionDayText(days) {
-  return days !== null && days < 0 ? '已發售' : releaseDayText(days);
+export function versionDayText(days, estimated = false) {
+  return days !== null && days < 0 ? '已發售' : releaseDayText(days, estimated);
 }
 
 export function createDetailVersions(ctx, policy) {
   const { $, node, D, today } = ctx;
-  const { timeBasis, publicSourceURL, officialReleaseClock, detailReleaseRows } = policy;
+  const { timeBasis, publicSourceURL, detailReleaseRows } = policy;
   const days = date => D.validDate(date) ? Math.round((Date.parse(date + 'T12:00:00Z') -
     Date.parse(today + 'T12:00:00Z')) / 86400000) : null;
 
@@ -80,14 +84,14 @@ export function createDetailVersions(ctx, policy) {
 
   // Every row's tag, in the color its row had (2026-12-06 21:36, the owner: 「底色我要拿掉 是把
   // 底色的色號拿去給TAG用」), by the row's own day in Taiwan days: 還有 N 天 淡綠; within 3 days
-  // 還有 N 小時 新芽綠, to its time or the day's 00:00 in Taiwan (21:43); 今天發售, then 7 days
+  // 還有 N 小時 新芽綠, to its time or the day's 00:00 in Taiwan (21:43; an estimated day keeps 還有約 N 天); 今天發售, then 7 days
   // of 新上市, 暖杏 (21:28, 21:33); 已發售 淡麥 for 30 days, then 近白. A coming row's tag
   // starts with whose time it is (policy.timeBasis; no badge of its own) and names its source on hover.
   function dayTag(row) {
     const left = days(row.date);
     if (left === 0) return tag('new', '今天發售');
     if (left < 0) return -left <= NEW_DAYS ? tag('new', '新上市') : tag(-left <= PRICE_DAYS_AFTER_RELEASE ? 'turning' : 'fallen', '已發售');
-    const text = countdownText(left, row.date, rowClock(row)?.utc, ctx.now?.() ?? Date.now());
+    const text = countdownText(left, row.date, rowClock(row)?.utc, ctx.now?.() ?? Date.now(), D.estimatedRelease?.(row));
     const span = tag(left > HOURS_DAYS ? 'sprout' : 'bud', `${timeBasis(row)} ${text}`);
     span.title = D.releaseEvidence(row).title;
     return span;
@@ -206,7 +210,7 @@ export function createDetailVersions(ctx, policy) {
   // A version's clock time in its own box, as wide on every row of the table that
   // has one (2026-12-06, the owner: 「沒有明確時間的地方 幫我對齊下面有時間的」): a row
   // without one keeps the empty box, so the badges after it line up (desktop).
-  const rowClock = row => row.platform !== 'Steam' ? officialReleaseClock(row) : days(row.date) >= 0 ? D.releaseClock?.(row) : null;
+  const rowClock = row => row.platform !== 'Steam' || days(row.date) >= 0 ? D.releaseClock?.(row) : null;
 
   function dateCell(rows, listed, early = [], aligned = false) {
     const cell = node('td', 'game-version-dates');
@@ -220,7 +224,7 @@ export function createDetailVersions(ctx, policy) {
     }
     for (const row of rows) {
       const line = node('p', 'game-version-date');
-      // Steam's planned time is shown until launch; an official console time always.
+      // Steam's planned time is shown until launch; a PS5 store's always.
       const clock = rowClock(row);
       const time = node('time', '', `${row.date.replaceAll('-', '/')}（${weekday(row.date)}）`);
       time.dateTime = clock?.utc || row.date;

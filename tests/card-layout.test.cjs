@@ -358,7 +358,7 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
   const [card] = app.render();
   assert.equal(card.querySelector('time').textContent, '2026/10/08');
   assert.equal(card.querySelector('.card-release-basis').textContent, '全球時間');
-  assert.equal(card.querySelector('.countdown').textContent, 'NS2 版 4 天後登場');
+  assert.equal(card.querySelector('.countdown').textContent, 'NS2 版 約 4 天後登場');
   assert.equal(card.querySelector('.card-release-platform'), null);
   assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, 'Steam 09/20 已上市');
   // A day every tracked platform shares needs no flag or other-platform line.

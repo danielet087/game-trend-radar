@@ -283,7 +283,7 @@ test('platforms are named in the calendar, on the strip band and under the art i
   const entry = page.locator('.calendar-day .day-game').filter({ hasText: 'Grand Theft Auto VI' });
   await expect(entry.locator('.day-platform')).toHaveText('PS5');
   await expect(entry).toHaveClass(/day-game-playstation/);
-  // IGDB's worldwide day counts from New York's 00:00, 13:00 in Taiwan the same day, so it is
+  // IGDB's worldwide day is New York's, whose 00:00 is 13:00 in Taiwan the same day, so it is
   // a Taiwan day with no asterisk (2026-12-09, the owner).
   await expect(entry.locator('.day-platform')).toHaveAttribute('title', /^本日發售：PS5。/);
   await expect(entry.locator('.day-platform')).not.toHaveClass(/is-unconfirmed/);
