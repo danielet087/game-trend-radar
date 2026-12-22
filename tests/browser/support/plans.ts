@@ -31,7 +31,7 @@ export async function publishPlans(page: Page) {
   await page.route(/\/data\/twitch_plans?[_/.]/, async route => {
     const name = decodeURIComponent(new URL(route.request().url()).pathname).split('/data/')[1];
     const day = /^twitch_plans\/(\d{4}-\d{2}-\d{2})/.exec(name)?.[1];
-    const { files, now } = await page.evaluate(async day => {
+    const served = await page.evaluate(async day => {
       const files: Record<string, any> = {};
       const get = async (path: string) => {
         try { const response = await fetch(`./data/${path}`); if (response.ok) files[path] = await response.json(); } catch { /* Missing. */ }
@@ -43,7 +43,10 @@ export async function publishPlans(page: Page) {
       await Promise.all(Object.entries(files['twitch_series/index.json']?.games ?? {}).flatMap(([id, record]: [string, any]) => (record.months ?? [])
         .flatMap((month: string) => [get(`twitch_series/${id}/${month}-heat.json`), get(`twitch_series/${id}/${month}.json`)])));
       return { files, now: new Date(now).toISOString() };
-    }, day);
+    }, day).catch(() => null);
+    // The page moved on, or the test ended, while its list was being worked out: nobody waits for the answer.
+    if (!served) return route.abort().catch(() => {});
+    const { files, now } = served;
     let body: Buffer;
     try { body = published(files, now, dir => readFileSync(join(dir, name))); } catch { return route.fulfill({ status: 404, body: '{}' }); }
     await route.fulfill({ body, contentType: name.endsWith('.gz') ? 'application/gzip' : 'application/json' });
