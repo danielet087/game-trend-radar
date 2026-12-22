@@ -3,7 +3,7 @@
    The entry's own CSS loads before the shared styles, so overrides of shared
    classes are scoped under body[data-page="home"]. */
 
-/* Section titles: Chinese title, English small caps on the right, underline. */
+/* Section titles: the title and an underline. */
 .section-title {
   display: flex;
   align-items: flex-end;
@@ -22,18 +22,35 @@
   font-weight: 900;
   letter-spacing: 0;
 }
-.section-title-en {
-  padding-bottom: 14px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 18px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+/* 雷達動態 and 提前玩 side by side, each still one line that runs by itself. With half the
+   width a line is its mark, the name and the day; the rest is in 全部. */
+@media (min-width: 1101px) {
+  .home-tickers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin: -4px 0 20px;
+  }
+  body[data-page="home"] .home-tickers > * {
+    margin: 0;
+  }
+  .home-tickers > :only-child,
+  .home-tickers > [hidden] + *,
+  .home-tickers > :has(+ [hidden]) {
+    grid-column: 1 / -1;
+  }
+  .home-tickers .activity-item > :is(.activity-added-at, .activity-origin, .activity-platform),
+  .home-tickers .flip-ticker-track :is(.flip-ticker-aside, .flip-ticker-week) {
+    display: none;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1280px) {
+  .home-tickers .flip-ticker-track .flip-ticker-time {
+    display: none;
+  }
 }
 
 /* Focus carousel */
-/* Size the stage from the hero's own width. An aspect-ratio with a min-height would
-   turn that min-height into a 1053px minimum width and push tablets sideways. */
 .home-hero {
   margin: 0 0 56px;
   container-type: inline-size;
@@ -41,7 +58,7 @@
 .home-hero-stage {
   position: relative;
   overflow: hidden;
-  height: max(340px, calc(100cqi * 620 / 1920));
+  height: 330px;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--blue-27);
 }
@@ -84,7 +101,7 @@
   z-index: 1;
   left: 48px;
   right: 48px;
-  bottom: 36px;
+  bottom: 26px;
   max-width: 680px;
   color: var(--white);
 }
@@ -111,7 +128,11 @@
   box-shadow: inset 0 0 0 1px var(--white-a70);
 }
 .home-hero-title {
+  display: -webkit-box;
   margin: 12px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: clamp(32px, 3.6vw, 48px);
   line-height: 1.2;
   font-weight: 900;
@@ -184,25 +205,6 @@
   font-size: var(--text-sm);
   font-weight: 700;
   text-shadow: 0 1px 6px var(--black-a50);
-}
-.home-hero-pause {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-lg);
-  background: var(--blue-8-a40);
-  box-shadow: inset 0 0 0 1px var(--white-a70);
-  color: var(--white);
-}
-.home-hero-pause svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .home-hero-tabs {
   display: grid;
@@ -545,9 +547,6 @@
 }
 
 /* 發售月曆: big month number and month tabs, like Nintendo's schedule. */
-body[data-page="home"] .home-calendar .data-status {
-  margin: -8px 0 16px;
-}
 body[data-page="home"] .calendar-toolbar {
   background: var(--white);
 }
@@ -620,6 +619,10 @@ body[data-page="home"] .games-grid.schedule-list {
 .schedule-earlier[aria-expanded="true"]::after {
   margin-top: 4px;
   transform: rotate(-135deg);
+}
+.schedule-next::after {
+  margin-top: 0;
+  transform: rotate(-45deg);
 }
 .schedule-date {
   position: relative;
@@ -887,13 +890,9 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     box-shadow: inset 0 0 0 1px var(--line);
   }
   .home-hero-title {
-    display: -webkit-box;
     margin-top: 8px;
-    overflow: hidden;
     font-size: var(--text-xl);
     text-shadow: none;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
   .home-hero-meta {
     color: var(--muted);
@@ -962,36 +961,9 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
+  /* The month's list right below starts at today. */
   .home-releases {
-    --release-card: 220px;
-    --release-label: 30px;
-    margin-bottom: 40px;
-  }
-  .releases-scroller {
-    gap: 20px;
-    margin: 0 -16px;
-    padding: 4px 16px 12px;
-    scroll-padding-left: 16px;
-    mask-image: none;
-  }
-  .release-day {
-    padding-left: 14px;
-  }
-  .release-day-label {
-    font-size: 22px;
-  }
-  .release-cards {
-    gap: 16px;
-  }
-  .releases-nav {
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .releases-weeks {
-    gap: 2px;
-  }
-  .releases-weeks button {
-    padding: 0 10px;
+    display: none;
   }
   body[data-page="home"] .month-controls h3 {
     font-size: 32px;

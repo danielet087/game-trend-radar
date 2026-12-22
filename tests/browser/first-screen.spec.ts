@@ -80,15 +80,14 @@ async function open(page: Page, address: string) {
   };
 }
 const score = (page: Page) => page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
-/** The words on the first screen and where they stand. 近期新作 opens scrolled to today, so the scripts still fill it in. */
+/** The words on the first screen and where they stand. */
 const firstScreen = (page: Page) => page.evaluate(() => {
   document.querySelector('main')!.normalize(); // Written in, texts side by side are one.
   const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT), seen: string[] = [], range = document.createRange();
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-    if (text.parentElement!.closest('#homeReleases')) continue;
     range.selectNodeContents(text);
     const box = range.getBoundingClientRect();
-    if (text.textContent!.trim() && box.height && box.top < innerHeight && (text.parentElement as HTMLElement).checkVisibility({ visibilityProperty: true }))
+    if (text.textContent!.trim() && box.height && box.top < innerHeight && box.right > 0 && box.left < innerWidth && (text.parentElement as HTMLElement).checkVisibility({ visibilityProperty: true }))
       seen.push(`${Math.round(box.left)},${Math.round(box.top)} ${text.textContent!.trim()}`);
   }
   return seen;
@@ -109,6 +108,18 @@ for (const [address, content] of [['index.html', '.home-hero-title'], ['games.ht
     expect(await score(page)).toBeLessThan(0.02);
   });
 }
+
+test('a phone opens with the month\'s name and its buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const release = await open(page, 'index.html');
+  await expect(page.locator('#monthLabel')).toHaveText('2026.10');
+  await expect(page.locator('#monthTabs .month-tab')).toHaveCount(8);
+  await expect(page.locator('#homeReleases')).toBeHidden();
+  const before = await firstScreen(page);
+  await release();
+  expect(await firstScreen(page)).toEqual(before);
+  expect(await score(page)).toBeLessThan(0.02);
+});
 
 test('a card in the first screen opens the game at once, before any data is in', async ({ page }) => {
   await open(page, 'upcoming.html');

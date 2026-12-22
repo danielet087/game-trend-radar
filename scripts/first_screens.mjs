@@ -52,11 +52,22 @@ const plainPage = async file => new DOMParser().parseFromString(await (await fet
 
 /** Leaves the first screen; what lies below it, and closed dialogs, go back to the plain page's. */
 const trim = (root, plain) => {
-  for (const element of root.querySelectorAll('dialog, .game-summary, #homeReleases, .home-calendar, #detailPage > section:not(.game-hero, #gameNews, #gameStory, #gameVersions)')) {
+  for (const element of root.querySelectorAll('dialog, .game-summary, .home-calendar, #detailPage > section:not(.game-hero, #gameNews, #gameStory, #gameVersions)')) {
     const own = element.id && plain.querySelector(`#${element.id}`);
-    if (own) element.replaceWith(own.cloneNode(true)); else element.remove();
+    if (!own) { element.remove(); continue; }
+    const kept = own.cloneNode(true);
+    // On a phone the month's name and buttons reach the first screen; the days below them do not.
+    for (const id of ['monthLabel', 'monthTabs']) { const live = element.querySelector(`#${id}`), place = kept.querySelector(`#${id}`); if (live && place) place.replaceWith(live.cloneNode(true)); }
+    element.replaceWith(kept);
   }
   root.querySelectorAll(':is(#gamesGrid, #growthRows) > :nth-child(n+13), .home-hero-slide[hidden], .tag-sheet-list > *').forEach(element => element.remove());
+  // 近期新作 opens scrolled to today, which markup cannot say: the days out of sight go, and the first one kept is moved left instead.
+  const strip = document.querySelector('.releases-scroller'), copy = root.querySelector('.releases-scroller');
+  if (strip && copy) {
+    const box = strip.getBoundingClientRect(), start = box.left + parseFloat(getComputedStyle(strip).paddingLeft), days = [...strip.children];
+    const seen = days.map(day => { const { left, right } = day.getBoundingClientRect(); return right > box.left && left < box.right + 400; }), first = seen.indexOf(true);
+    [...copy.children].forEach((day, index) => { if (!seen[index]) day.remove(); else if (index === first) day.style.marginLeft = `${Math.round(days[index].getBoundingClientRect().left - start)}px`; });
+  }
   let cards = 0; // 開台選題's groups, until there are cards for a tall screen.
   root.querySelectorAll('#streamTrendResults > *').forEach(group => { if (cards >= 12) group.remove(); cards += group.querySelectorAll('.tw-plan-card').length; });
   root.querySelector('#gameDock')?.classList.remove('is-visible'); // Shown once the title has scrolled away.

@@ -117,9 +117,8 @@
 }
 .calendar-help {
   display: flex;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 10px 24px;
   padding: 16px 25px;
   color: var(--muted);
   font-size: var(--text-xs);
@@ -130,9 +129,4 @@
   gap: 7px;
 }
 .calendar-help .day-game { width: auto; margin: 0; padding: 1px 7px; font-weight: 400; }
-.calendar-help i {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-sm);
-  background: var(--blue);
-}
+

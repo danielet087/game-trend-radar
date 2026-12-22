@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 // Phones (≤800px) put the list on the first screen: 雷達動態 only on the home
 // page, one title and one line under it, and the filters other than search in
 // a bottom sheet behind 篩選. Desktop keeps every control where it was. On the
-// home page the first games are the carousel or the 近期新作 strip.
+// home page the first game is the carousel's, or the calendar's when it has none.
 const DATA = 'tests/fixtures/site-data';
 const frozenAt = new Date(JSON.parse(readFileSync(resolve(DATA, 'catalog.json'), 'utf8')).generated_at);
 const phone = { width: 390, height: 844 };
@@ -21,9 +21,9 @@ const top = (page: Page, selector: string) => page.locator(selector).filter({ vi
 
 test('phones reach the first game within the first screen; only home keeps 雷達動態', async ({ page }) => {
   await page.setViewportSize(phone);
-  const pages = [['index.html', 460], ['games.html', 340], ['upcoming.html', 420], ['released.html', 420]] as const;
+  const pages = [['index.html', 700], ['games.html', 340], ['upcoming.html', 420], ['released.html', 420]] as const;
   for (const [path, limit] of pages) {
-    const first = path === 'index.html' ? '.home-hero-title, .release-card' : '.game-card';
+    const first = path === 'index.html' ? '.home-hero-title, .game-card' : '.game-card';
     await page.goto(path);
     await expect(page.locator(first).filter({ visible: true }).first()).toBeVisible();
     expect(await top(page, first), path).toBeLessThanOrEqual(limit);

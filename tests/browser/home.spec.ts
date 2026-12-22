@@ -24,7 +24,7 @@ async function holdClock(page: Page) {
   await expect(async () => page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100))).toPass();
 }
 
-test('the carousel shows the five most-followed Steam games of the next two weeks and rotates', async ({ page }) => {
+test('the carousel shows the five most-followed Steam games of the next two weeks and never changes by itself', async ({ page }) => {
   await open(page, october);
   const hero = page.locator('#homeHero');
   await expect(hero).toBeVisible();
@@ -38,15 +38,14 @@ test('the carousel shows the five most-followed Steam games of the next two week
   await expect(slide.locator('.home-hero-meta')).toHaveText('Steam · 410,124 人關注');
   await expect(slide.locator('.home-hero-when')).toContainText('還有 14 天');
   await expect(hero.locator('.home-hero-count')).toHaveText('1 / 5');
-  await expect(hero.getByRole('button', { name: '暫停輪播' })).toBeVisible();
+  await expect(hero.getByRole('button', { name: /輪播/ })).toHaveCount(0);
 
   await holdClock(page);
-  await page.clock.runFor(6_000);
-  await expect(hero.locator('.home-hero-count')).toHaveText('2 / 5');
-  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await page.clock.runFor(20_000);
+  await expect(hero.locator('.home-hero-count')).toHaveText('1 / 5');
 });
 
-test('choosing a slide stops the carousel; 播放 restarts it and arrow keys move between tabs', async ({ page }) => {
+test('a click or the arrow keys change the slide, and it stays', async ({ page }) => {
   await open(page, october);
   const hero = page.locator('#homeHero');
   const tabs = hero.getByRole('tab');
@@ -55,20 +54,10 @@ test('choosing a slide stops the carousel; 播放 restarts it and arrow keys mov
 
   await tabs.nth(3).click();
   await expect(hero.locator('.home-hero-count')).toHaveText('4 / 5');
-  await expect(hero.getByRole('button', { name: '播放輪播' })).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.move(5, 5);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.clock.runFor(13_000);
   await expect(hero.locator('.home-hero-count')).toHaveText('4 / 5');
 
-  await hero.getByRole('button', { name: '播放輪播' }).click();
-  await expect(hero.getByRole('button', { name: '暫停輪播' })).toHaveAttribute('aria-pressed', 'false');
-  await page.mouse.move(5, 5);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.clock.runFor(6_000);
-  await expect(hero.locator('.home-hero-count')).toHaveText('5 / 5');
-
-  await tabs.nth(4).focus();
+  await tabs.nth(4).click();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.first()).toBeFocused();
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
@@ -82,15 +71,62 @@ test('choosing a slide stops the carousel; 播放 restarts it and arrow keys mov
   await expect(tabs.nth(1)).toHaveAttribute('tabindex', '-1');
 });
 
-test('reduced motion hides the carousel control and keeps the slide still', async ({ page }) => {
+test('a desktop opens on the carousel and the days of 近期新作', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, october);
-  const hero = page.locator('#homeHero');
-  await expect(hero.getByRole('tab')).toHaveCount(5);
-  await holdClock(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(hero.locator('.home-hero-pause')).toBeHidden();
-  await page.clock.runFor(13_000);
-  await expect(hero.locator('.home-hero-count')).toHaveText('1 / 5');
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+  await expect(page.locator('.release-day-label').first()).toBeVisible();
+  expect((await page.locator('.home-hero-stage').boundingBox())!.height).toBe(330);
+  const day = (await page.locator('.release-day.is-today .release-day-label').boundingBox())!;
+  expect(day.y + day.height).toBeLessThan(900);
+  // When the data was read is the page's last line.
+  expect(await top('#dataStatus')).toBeGreaterThan(await top('.home-more'));
+});
+
+test('a phone reaches the calendar right after the carousel', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await open(page, october);
+  await expect(page.locator('.home-hero-title').filter({ visible: true })).toBeVisible();
+  expect((await page.locator('#releaseCalendar').boundingBox())!.y).toBeLessThanOrEqual(780);
+});
+
+test('the month says only the marks its days have', async ({ page }) => {
+  await open(page, fixtureTime, 'index.html?view=calendar');
+  const legend = page.locator('#calendarHelp > [data-legend]').filter({ visible: true });
+  for (const month of ['2026-11', '2026-10', '2026-12', '2027-01']) {
+    await page.goto(`index.html?view=calendar&month=${month}`);
+    await expect(page.locator('html')).toHaveAttribute('data-content-ready', '1');
+    const marks = await page.locator('#calendarGrid').evaluate(grid => Object.entries({ 'new-platform': '.day-game.is-new-platform',
+      early: '.day-platform.is-early', demo: '.day-platform.is-demo', unconfirmed: '.day-platform.is-unconfirmed' })
+      .filter(([, selector]) => grid.querySelector(selector)).map(([name]) => name));
+    expect(await legend.evaluateAll(items => items.map(item => (item as HTMLElement).dataset.legend)), month).toEqual(marks);
+  }
+});
+
+test('near the end of a month a phone\'s list goes on into the next one', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await open(page, new Date('2026-11-29T04:00:00Z'));
+  const list = page.locator('#gamesGrid.schedule-list'), next = list.locator('.schedule-next');
+  await expect(page.locator('#homeReleases')).toBeHidden();
+  await expect(next).toHaveText(/^看 12 月全部 \d+ 款$/);
+  expect(await list.locator('.game-card').count()).toBeGreaterThanOrEqual(5);
+  const days = await list.locator('.schedule-date').evaluateAll(items => items.map(item => [(item as HTMLElement).dataset.date!, item.querySelector('.schedule-day')!.textContent]));
+  const ahead = days.filter(([date]) => date! >= '2026-12-01');
+  expect(ahead.length).toBeGreaterThan(0);
+  for (const [date, text] of ahead) expect(text).toBe(`12/${Number(date!.slice(8))}`);
+  // A search is about this month only.
+  await page.getByRole('searchbox').fill('e');
+  await expect(next).toHaveCount(0);
+  await expect(list.locator('.schedule-date[data-date^="2026-12"]')).toHaveCount(0);
+  await page.getByRole('searchbox').fill('');
+  await next.click();
+  await expect(page.locator('#monthLabel')).toHaveText('2026.12');
+  await expect(next).toHaveCount(0);
+  // A wide screen keeps to the month it shows.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('index.html?view=list');
+  await expect(page.locator('.release-day').first()).toBeVisible();
+  await expect(next).toHaveCount(0);
 });
 
 test('the carousel save button follows the shared favorites', async ({ page }) => {
@@ -191,7 +227,7 @@ test('phones get the calendar as a dated list with the earlier days folded', asy
   await expect(list).toBeVisible();
   await expect(page.locator('.view-switch').filter({ visible: true })).toHaveCount(0);
   await expect(page.locator('.calendar-day').filter({ visible: true })).toHaveCount(0);
-  const earlier = page.locator('.schedule-earlier');
+  const earlier = page.locator('.schedule-earlier:not(.schedule-next)');
   await expect(earlier).toHaveText('11/1～11/17 已發售 1 款');
   await expect(earlier).toHaveAttribute('aria-expanded', 'false');
   await expect(list.locator('.schedule-date').first()).toContainText('19');
@@ -286,7 +322,7 @@ test('an NS2 game listed by IGDB PopScore shows its rank on the strip, the card 
   await page.goto('index.html?view=list');
   const strip = page.locator('#homeReleases .release-day[data-date="2026-11-21"] .release-card');
   await expect(strip.locator('.release-card-title')).toHaveText('熱度範例');
-  await expect(strip.locator('.release-card-interest')).toHaveText('IGDB 熱度前 8%');
+  await expect(strip.locator('.release-card-interest')).toHaveText('熱度前 8%');
   const card = page.locator('#gamesGrid .game-card').filter({ hasText: '熱度範例' });
   await expect(card.locator('.card-followers')).toHaveText('熱度前 8%');
   await expect(card).not.toContainText('hypes');

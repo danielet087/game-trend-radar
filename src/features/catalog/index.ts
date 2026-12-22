@@ -12,7 +12,7 @@ import { createCardFactory } from './GameCard';
 import { REMINDER_MEMORY, REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
 import { demoEvents, isDemoEvent } from './demo';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
-import { selectCatalog } from './selectors';
+import { fillDays, selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
 import { createCatalogMotion } from './motion';
 import { createCatalogStatus } from './status';
@@ -73,6 +73,8 @@ export function initCatalogPage(context: CatalogContext = {}) {
   // Phones show the month as a dated list only: seven columns of ~51px cannot hold game names.
   const phoneList = mode === 'home' && typeof matchMedia === 'function' ? matchMedia('(max-width: 620px)') : null;
   const homeView = () => (phoneList?.matches ? 'list' : filters.state.view);
+  // Near a month's end a phone's list goes on into the next month until it has this many games.
+  const PHONE_LEAST = 5;
   let showEarlier = false, earlierMonth = '', held: HTMLElement[] = [];
 
   function syncControls() {
@@ -113,8 +115,13 @@ export function initCatalogPage(context: CatalogContext = {}) {
     }
     area.replaceChildren(...nodes);
   }
+  const monthAfter = (month: string) => {
+    const [year, number] = month.split('-').map(Number);
+    return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7);
+  };
   /** The month as a dated list, like Nintendo's release schedule. In the current
-      month it starts at today; the earlier releases fold into one button. */
+      month it starts at today; the earlier releases fold into one button. On a
+      phone, which has no 近期新作, few games left go on into the next month. */
   function renderSchedule(area: HTMLElement, items: CatalogGame[]) {
     const f = filters.state, dated = f.sort === 'date';
     if (earlierMonth !== f.month) { showEarlier = false; earlierMonth = f.month; }
@@ -134,20 +141,34 @@ export function initCatalogPage(context: CatalogContext = {}) {
       toggle.addEventListener('click', () => { showEarlier = !showEarlier; render(); $('gamesGrid').querySelector<HTMLElement>('.schedule-earlier')?.focus(); });
       nodes.push(toggle);
     }
+    const next = fold && phoneList?.matches ? monthAfter(f.month) : '';
+    const ahead = next ? selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos(), next).items : [];
+    const more = fillDays(ahead, items.filter(game => game.date >= today).length, PHONE_LEAST);
     let last = '';
-    const built = cardsFor(area, shown, true);
-    shown.forEach((game, index) => {
+    const rows = [...shown, ...more], built = cardsFor(area, rows, true);
+    rows.forEach((game, index) => {
       if (dated && game.date !== last) {
         last = game.date;
         const heading = node('h3', 'schedule-date' + (game.date === today ? ' is-today' : game.date < today ? ' is-past' : ''));
         heading.dataset.date = game.date;
         heading.setAttribute('aria-label', `${longDate(game.date)}${game.date === today ? '，今天' : ''}`);
-        heading.append(node('span', 'schedule-day', Number(game.date.slice(8))), node('span', 'schedule-weekday', dotDate(game.date).slice(5)));
+        heading.append(node('span', 'schedule-day', index < shown.length ? Number(game.date.slice(8)) : `${Number(game.date.slice(5, 7))}/${Number(game.date.slice(8))}`), node('span', 'schedule-weekday', dotDate(game.date).slice(5)));
         if (game.date === today) heading.append(node('span', 'schedule-today', '今天'));
         nodes.push(heading);
       }
       nodes.push(built[index]);
     });
+    if (more.length) {
+      const whole = node('button', 'schedule-earlier schedule-next', `看 ${Number(next.slice(5))} 月全部 ${ahead.filter(game => !isDemoEvent(game)).length} 款`) as HTMLButtonElement;
+      whole.type = 'button';
+      whole.addEventListener('click', () => {
+        filters.state.month = next; changeFilters();
+        const tab = document.querySelector<HTMLElement>(`.month-tab[data-month="${next}"]`);
+        tab?.focus({ preventScroll: true });
+        $('releaseCalendar').scrollIntoView({ block: 'start' });
+      });
+      nodes.push(whole);
+    }
     area.replaceChildren(...nodes);
     return listed.length;
   }
@@ -254,7 +275,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     } else {
       const listed = mode === 'home' ? renderSchedule(grid, items) : (renderList(grid, items.slice(0, state.limit)), items.length);
       $('loadMoreWrap').hidden = listed <= state.limit;
-      if (!items.length) renderEmpty(filters.active);
+      if (!items.length && !grid.querySelector('.game-card')) renderEmpty(filters.active);
     }
     document.dispatchEvent(new CustomEvent('radar:content-ready', { detail: { limit: state.limit } }));
   }
