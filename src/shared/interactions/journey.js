@@ -4,7 +4,7 @@ export function createJourney(motion) {
   let returnState = null;
   try {
     const previous = new URL(document.referrer || location.href);
-    if ((previous.origin === location.origin && /\/game(?:-\d+)?\.html$/.test(previous.pathname)) || performance.getEntriesByType?.("navigation")[0]?.type === "back_forward") {
+    if ((previous.origin === location.origin && /\/game(?:-(?:igdb-)?\d+)?\.html$/.test(previous.pathname)) || performance.getEntriesByType?.("navigation")[0]?.type === "back_forward") {
       const stored = JSON.parse(sessionStorage.getItem(journeyKey) || "null");
       if (stored && Date.now() - stored.at < 3600000 && Number.isFinite(stored.y) && stored.y >= 0 && stored.y < 1000000)
         returnState = { ...stored, limit: Math.min(360, Math.max(36, Number(stored.limit) || 36)) };

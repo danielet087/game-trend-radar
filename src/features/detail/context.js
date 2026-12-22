@@ -4,9 +4,9 @@ import { RadarDiscovery } from '../discovery/index.js';
 
 export function parseDetailRoute(search, pathname = '') {
   const query = new URLSearchParams(search);
-  // A game's own page (scripts/seo_pages.py) names its Steam AppID in the file name.
-  const own = /\/game-([1-9][0-9]{0,9})\.html$/.exec(pathname)?.[1];
-  if (own) { for (const key of ['igdb', 'twitch']) query.delete(key); query.set('appid', own); }
+  // A game's own page (scripts/seo_pages.py) names its Steam AppID or IGDB id in the file name.
+  const [, igdb, own] = /\/game-(igdb-)?([1-9][0-9]{0,9})\.html$/.exec(pathname) || [];
+  if (own) { for (const key of ['appid', 'igdb', 'twitch']) query.delete(key); query.set(igdb ? 'igdb' : 'appid', own); }
   const positiveId = value => /^[1-9][0-9]{0,9}$/.test(value || '') ? Number(value) : null;
   // Twitch category IDs: a game the radar follows on Twitch without a Steam or console page.
   const twitchId = /^[1-9][0-9]{0,15}$/.test(query.get('twitch') || '') ? query.get('twitch') : null;

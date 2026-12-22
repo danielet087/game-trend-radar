@@ -1,7 +1,6 @@
 from contextlib import redirect_stdout
 from html.parser import HTMLParser
 import io
-import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -43,34 +42,34 @@ class Page(HTMLParser):
 
 
 def game(**fields):
-    return {"appid": 123, "display_name": "測試遊戲", "name_en": "Test Game", "release_start": "2026-09-04",
-            "release_precision": "day", "short_description": "一段介紹", "short_description_language": "zh-TW",
-            "short_description_source": "steam_tchinese", "header_image": "https://shared.akamai.steamstatic.com/a.jpg?t=1", **fields}
+    return {"id": "123", "name": "測試遊戲", "name_en": "Test Game", "description": "一段介紹", "language": "zh-Hant",
+            "image": "https://shared.akamai.steamstatic.com/a.jpg?t=1",
+            "store_url": "https://store.steampowered.com/app/123/", "store_label": "Steam 商店頁",
+            "releases": [{"platform": "PC（Steam）", "date": "2026-09-04", "basis": "台灣時間", "note": ""},
+                         {"platform": "PlayStation 5", "date": "2026-09-04", "basis": "台灣時間", "note": ""},
+                         {"platform": "Nintendo Switch 2", "date": "", "basis": "", "note": "日期未定"}], **fields}
 
 
 class SeoPagesTests(unittest.TestCase):
-    def build(self, files, nintendo=None):
+    def build(self, games):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name) / "_site"
-        (root / "data" / "games").mkdir(parents=True)
+        root.mkdir()
         for name in ("game.html", "index.html"):
             shutil.copy(ROOT / name, root / name)
-        for name, body in files.items():
-            (root / "data" / "games" / name).write_text(json.dumps(body), encoding="utf-8")
-        (root / "data" / "nintendo_upcoming.json").write_text(json.dumps(nintendo or {}), encoding="utf-8")
         with redirect_stdout(io.StringIO()):
-            seo_pages.build(root, SITE)
+            seo_pages.build(root, games, SITE)
         return root
 
-    def page(self, body, nintendo=None):
-        return (self.build({"123.json": body}, nintendo) / "game-123.html").read_text(encoding="utf-8")
+    def page(self, body):
+        return (self.build([body]) / f"game-{body['id']}.html").read_text(encoding="utf-8")
 
-    def test_a_game_page_names_the_game_its_day_platforms_and_description(self):
-        page = Page(self.page(game(), {"games": [{"steam_appid": 123, "platforms": [{"code": "PS5"}, {"code": "<b>"}]}]}))
-        for expected in ("測試遊戲", "Test Game", "2026 年 9 月 4 日", "PC（Steam）、PlayStation 5", "一段介紹"):
+    def test_a_game_page_names_the_game_its_days_platforms_and_description(self):
+        page = Page(self.page(game()))
+        for expected in ("測試遊戲", "Test Game", "PC（Steam）、PlayStation 5：2026 年 9 月 4 日（台灣時間）",
+                         "Nintendo Switch 2：日期未定", "一段介紹", "Steam 商店頁"):
             self.assertIn(expected, page.text)
-        self.assertNotIn("<b>", page.text)
         self.assertEqual(page.meta["canonical"], SITE + "game-123.html")
         self.assertEqual(page.meta["og:title"], "測試遊戲｜遊戲資訊・Game Trend Radar")
         self.assertIn("一段介紹", page.meta["description"])
@@ -78,42 +77,37 @@ class SeoPagesTests(unittest.TestCase):
 
     def test_hostile_text_adds_no_tag_and_reads_as_written(self):
         plain = Page(self.page(game()))
-        for field in ("display_name", "name_en", "short_description"):
+        for field in ("name", "name_en", "description"):
             hostile = Page(self.page(game(**{field: HOSTILE})))
             self.assertEqual(hostile.tags, plain.tags, field)
             self.assertIn(HOSTILE, hostile.text)
-        hostile = Page(self.page(game(display_name=HOSTILE)))
-        self.assertTrue(hostile.meta["og:title"].startswith(HOSTILE))
+        self.assertTrue(Page(self.page(game(name=HOSTILE))).meta["og:title"].startswith(HOSTILE))
+        # The shorter labels are cut, never read as markup.
+        rows = [{"platform": HOSTILE, "date": "2026-09-04", "basis": HOSTILE}, {"platform": HOSTILE, "date": HOSTILE, "note": HOSTILE}]
+        base = [{"platform": "a", "date": "2026-09-04", "basis": "b"}, {"platform": "c"}]
+        self.assertEqual(Page(self.page(game(releases=rows, store_label=HOSTILE))).tags, Page(self.page(game(releases=base))).tags)
 
-    def test_a_console_versions_chinese_title_stands_in_for_an_english_steam_one(self):
-        nintendo = {"games": [{"steam_appid": 123, "platforms": [{"code": "NS2"}], "name_zh_tw": "中文名" + HOSTILE}]}
-        self.assertIn("中文名" + HOSTILE, Page(self.page(game(display_name="Test Game"), nintendo)).text)
-        self.assertNotIn("中文名", Page(self.page(game(), nintendo)).text)
-
-    def test_only_https_pictures_are_used(self):
+    def test_only_https_pictures_and_links_are_used(self):
         for bad in ("javascript:alert(1)", "http://a.test/a.jpg", "https://user@a.test/a.jpg", 'https://a.test/" onload="x', None, 7):
-            self.assertNotIn("og:image", Page(self.page(game(header_image=bad))).meta, bad)
+            page = Page(self.page(game(image=bad, store_url=bad)))
+            self.assertNotIn("og:image", page.meta, bad)
+            self.assertNotIn("商店頁", page.text, bad)
+        self.assertIn("a=1&b='2'", self.page(game(store_url="https://a.test/?a=1&b='2'")).replace("&amp;", "&").replace("&#x27;", "'"))
 
-    def test_only_numbered_files_with_a_name_get_a_page_and_an_address(self):
-        root = self.build({"123.json": game(), "0123.json": game(appid="0123"), "abc.json": game(appid="abc"),
-                           "124.json": game(), "125.json": game(appid=125, display_name="", name_en="")})
-        self.assertEqual([path.name for path in root.glob("game-*.html")], ["game-123.html"])
+    def test_only_numbered_games_with_a_name_get_a_page_and_an_address(self):
+        root = self.build([game(), game(id="igdb-45"), game(id="0123"), game(id="abc"), game(id="../9"), game(id="9\n"), game(id=7),
+                           game(id="125", name=""), None])
+        self.assertEqual(sorted(path.name for path in root.glob("game-*.html")), ["game-123.html", "game-igdb-45.html"])
         urls = [node.text for node in ET.parse(root / "sitemap.xml").iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
         self.assertEqual(urls[0], SITE)
-        self.assertEqual(urls[-1], SITE + "game-123.html")
-        self.assertEqual(len(urls), len(seo_pages.LISTS) + 1)
-        for url in urls[1:-1]:
+        self.assertEqual(urls[-2:], [SITE + "game-123.html", SITE + "game-igdb-45.html"])
+        self.assertEqual(len(urls), len(seo_pages.LISTS) + 2)
+        for url in urls[1:-2]:
             page = Page((ROOT / url.removeprefix(SITE)).read_text(encoding="utf-8"))
             self.assertEqual(page.meta["canonical"], url)
             self.assertNotIn("robots", page.meta)
         # The old address sends /game-123.html on with its 404 page, not with one file per game.
         self.assertEqual(redirect_shell.build(root, root.parent / "shell", SITE), ["game.html", "index.html"])
-
-    def test_unknown_days_and_machine_translations_are_not_shown(self):
-        page = Page(self.page(game(release_start=None, short_description_source="steam_machine_zh_tw", short_description_en="English text")))
-        self.assertIn("日期未定", page.text)
-        self.assertIn("English text", page.text)
-        self.assertNotIn("一段介紹", page.text)
 
     def test_robots_names_the_sitemap_and_blocks_nothing(self):
         robots = (ROOT / "robots.txt").read_text(encoding="utf-8")

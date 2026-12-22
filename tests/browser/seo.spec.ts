@@ -1,47 +1,53 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// A game's own page (scripts/seo_pages.py) reads without JavaScript, then the
-// page's script takes over as on game.html?appid=….
-const APPID = 2638890;
+// A game's own page (scripts/seo_games.mjs, seo_pages.py) reads without
+// JavaScript, then the page's script takes over as on game.html?appid=…/?igdb=….
 const root = mkdtempSync(join(tmpdir(), 'seo-'));
-mkdirSync(join(root, 'data/games'), { recursive: true });
+const rows = join(root, 'games.json');
 copyFileSync('dist/game.html', join(root, 'game.html'));
-copyFileSync(`tests/fixtures/site-data/games/${APPID}.json`, join(root, `data/games/${APPID}.json`));
-execFileSync('python3', ['scripts/seo_pages.py', root]);
-const body = readFileSync(join(root, `game-${APPID}.html`), 'utf8');
+execFileSync('node', ['scripts/seo_games.mjs', 'tests/fixtures/site-data', rows]);
+execFileSync('python3', ['scripts/seo_pages.py', root, rows]);
+const games: { id: string; name: string }[] = JSON.parse(readFileSync(rows, 'utf8'));
+const steam = games.find(game => game.id === '2638890')!;
+const native = games.find(game => game.id.startsWith('igdb-'))!;
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith(`/game-${APPID}.html`)) return route.fulfill({ body, contentType: 'text/html; charset=utf-8' });
+    const own = /\/(game-[\w-]+\.html)$/.exec(url.pathname)?.[1];
+    if (own) return route.fulfill({ body: readFileSync(join(root, own), 'utf8'), contentType: 'text/html; charset=utf-8' });
     return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
   });
 });
 
-test('the page is readable before its data arrives, then becomes the full game page', async ({ page }) => {
-  const failures: string[] = [];
-  page.on('pageerror', error => failures.push(error.message));
-  let release = () => {};
-  const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/data/**', async route => { await held; await route.continue(); });
-  await page.goto(`game-${APPID}.html`);
-  await expect(page.locator('.game-summary h1')).toHaveText('鬼武者 Way of the Sword');
-  await expect(page.locator('.game-summary')).toContainText('2026 年 9 月 3 日');
-  release();
-  await expect(page.locator('#detailPage')).toBeVisible();
-  await expect(page.locator('.game-summary')).toBeHidden();
-  await expect(page.locator('#gameTitle')).toHaveText('鬼武者 Way of the Sword');
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/game-${APPID}\\.html$`));
-  expect(failures).toEqual([]);
-});
+for (const game of [steam, native]) {
+  test(`game-${game.id}.html is readable before its data arrives, then becomes the full game page`, async ({ page }) => {
+    const failures: string[] = [];
+    page.on('pageerror', error => failures.push(error.message));
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/data/**', async route => { await held; await route.continue(); });
+    await page.goto(`game-${game.id}.html`);
+    await expect(page.locator('.game-summary h1')).toHaveText(game.name);
+    await expect(page.locator('.game-summary')).toContainText('發售日');
+    release();
+    await expect(page.locator('#detailPage')).toBeVisible();
+    await expect(page.locator('.game-summary')).toBeHidden();
+    await expect(page.locator('#gameTitle')).toHaveText(game.name);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/game-${game.id}\\.html$`));
+    expect(failures).toEqual([]);
+  });
+}
 
-test('the address with a parameter names the page of its own', async ({ page }) => {
-  await page.goto(`game.html?appid=${APPID}`);
-  await expect(page.locator('#detailPage')).toBeVisible();
-  await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/game-${APPID}\\.html$`));
+test('an address with a parameter names the page of its own', async ({ page }) => {
+  for (const [query, id] of [[`appid=${steam.id}`, steam.id], [`igdb=${native.id.slice(5)}`, native.id]]) {
+    await page.goto(`game.html?${query}`);
+    await expect(page.locator('#detailPage')).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/game-${id}\\.html$`));
+  }
 });

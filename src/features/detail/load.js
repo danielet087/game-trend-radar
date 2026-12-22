@@ -41,7 +41,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         $("detailStatusBack").textContent = "返回開台選題";
         return;
       }
-      if (/\/game(?:-\d+)?\.html$/.test(previous.pathname)) {
+      if (/\/game(?:-(?:igdb-)?\d+)?\.html$/.test(previous.pathname)) {
         const stored = JSON.parse(window.sessionStorage.getItem("game-trend-radar:return:v1") || "null");
         if (stored && Date.now() - stored.at < 3600000) {
           const destination = new URL(stored.path, location.href);
@@ -91,7 +91,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       if (game.steamAppid && !sourcesDone) return;
       if (movedFrom) movedLink(window, D.detailURL(game));
       render(game, enriched, !sourcesDone, { activity, movedFrom });
-      setCanonical(`./game.html?igdb=${igdbId}`, document, location?.href);
+      setCanonical(`./game-igdb-${igdbId}.html`, document, location?.href);
       shown = true;
     }
     try {
@@ -214,8 +214,8 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         media, mediaDone, activity, store, record: rawGame || record, history: followerHistory(record, history),
         descriptionPending: !gameDone && awaitsDescription(catalog, appid), movedFrom,
       });
-      // A game with its own data file has its own page (scripts/seo_pages.py).
-      setCanonical(rawGame ? `./game-${appid}.html` : `./game.html?appid=${appid}`, document, location?.href);
+      // Every listed game has its own page (scripts/seo_games.mjs).
+      setCanonical(rawGame || same.length || data.demoListed?.some(entry => entry.appid === appid) ? `./game-${appid}.html` : `./game.html?appid=${appid}`, document, location?.href);
       shown = true;
       if (catalogDone && !catalog && !preview) {
         $("recommendationSummary").textContent = "相似遊戲暫時無法讀取";
