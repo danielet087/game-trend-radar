@@ -137,9 +137,9 @@ export function changeMark(now, before, view) {
  * own verdicts out of the browser.
  */
 export function storedPlan(plan) {
-  const { tiles, pre, asOf, launch, horse, facts } = plan, anchor = launch.anchor;
+  const { tiles, pre, asOf, launch, horse, silent, watched } = plan, anchor = launch.anchor;
   // Early play keeps its kind and the launch's own instant, for the card's line and the early-play ticker.
   const early = anchor?.kind === 'early_play' ? { kind: anchor.kind, releaseAt: anchor.releaseAt } : {};
-  return { tiles, pre, asOf, horse, silent: facts.silent, watched: facts.watched,
+  return { tiles, pre, asOf, horse, silent, watched,
     launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
 }

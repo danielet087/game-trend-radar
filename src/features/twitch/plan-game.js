@@ -64,6 +64,8 @@ export function planGame(record, rows, { date, now, releaseTime, earlyAt = null,
   }
   const tiles = { global: regionTile(days.global, 'global', sofar.global, launchPath(launch, 'global')),
     zh: regionTile(days.zh, 'zh', sofar.zh, launchPath(launch, 'zh')) };
-  return { days, launch, verdicts, pre: current.pre, asOf, before, tiles, facts: fitFacts(current, rows, zhRows),
+  const facts = fitFacts(current, rows, zhRows);
+  // `silent` and `watched` stand beside the facts, as in the published file (plan-list.js storedPlan).
+  return { days, launch, verdicts, pre: current.pre, asOf, before, tiles, facts, silent: facts.silent, watched: facts.watched,
     horse: launchFlagShort(launch.darkHorse)?.label ?? null };
 }

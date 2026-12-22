@@ -60,26 +60,20 @@ test('the planning list marks a small game worth a trial and a popular dark hors
   await page.goto('stream-planning.html');
   const small = page.locator('.tw-plan-card[data-game="1"]');
   await expect(small).toHaveAttribute('data-group', 'trial');
-  // Twenty Chinese viewers on one channel in its first week: 中文區 says 先觀察 (FIRST_WEEK), so the two regions differ.
-  await expect(small).toHaveAttribute('data-split', 'true');
-  const global = small.locator('.tw-plan-region[data-region="global"]');
+  const global = small.locator('.tw-plan-region[data-region="global"]'), chinese = small.locator('.tw-plan-region[data-region="zh"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
-  // The advice in the chip, the state and why behind it on hover (the owner, 2026-12-01 22:28).
-  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
-  await expect(small.locator('.tw-plan-region[data-region="zh"] .tw-chip-tip')).toHaveText('有人播但人不多：上市一週內、全球值得試播；最近 24 小時最多 1 台、最高 20 人。');
-  // Under six days of records: the busiest hour instead of the three-day trend.
-  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText(/^最高 [\d,]+ 人$/);
-  await expect(page.locator('.tw-plan-trend', { hasText: '還不能比較' })).toHaveCount(0);
+  await expect(global.locator('.tw-plan-why')).toHaveText('有人看，但只靠幾台在撐');
+  // Twenty Chinese viewers on one channel in its first week: 先觀察.
+  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(chinese.locator('.tw-plan-why')).toHaveText('剛上市，中文區有人播，但人不多');
+  // Fewer than six slots since the launch: nothing to compare with.
+  await expect(small.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('還不能比較');
   // A card gives the conclusion only: no sentences.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
-  // A dark horse past 3,000 a day is worth streaming; the label rides along.
+  // A dark horse on many channels is worth streaming; the label rides along.
   const horse = page.locator('.tw-plan-card[data-game="2"]');
   await expect(horse).toHaveAttribute('data-group', 'hot');
-  // Twenty Chinese viewers an hour: the Chinese region is still open.
-  await expect(horse.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '黑馬候選', '中文區還沒什麼人播']);
-  await page.locator('#planInfoButton').click();
-  await page.locator('#planInfo .tw-info-more summary').click();
-  await expect(page.locator('#streamLaunchRule')).toContainText('首 24 小時有 300 人、最近一天有 200 人以上');
+  await expect(horse.locator('.tw-plan-tag')).toHaveText(['黑馬候選']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -90,20 +84,16 @@ test('the game page explains the trial advice and the dark-horse label', async (
   await page.goto('twitch-game.html?game=1');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
-  await expect(global.locator('strong')).toHaveText('值得試播一場');
-  await expect(global.locator('p')).toHaveText('首日過關，到第 3 天觀眾還留著。');
+  await expect(global.locator('strong')).toHaveText('可以先試一場');
+  await expect(global.locator('.tw-fit-checks span')).toHaveText(['約 300 人在看', '你大約排第 1', '只有 16 台在播', '最近 3 天都有人看']);
   // 中文區 in the first week: 先觀察, as on the list.
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('有人播但人不多');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] p')).toHaveText('上市一週內、全球值得試播；最近 24 小時最多 1 台、最高 20 人。');
-  await expect(page.locator('#verdictPanel .tw-split-chip')).toHaveText('兩區建議不同');
-  await page.locator('#verdictPanel .tw-info').click();
-  await page.locator('#verdictInfo .tw-info-more summary').click();
-  await expect(page.locator('#verdictInfo .tw-info-more')).toContainText('兩關都過的 24 款');
+  const chinese = page.locator('#verdictPanel .tw-verdict-region[data-region="zh"]');
+  await expect(chinese.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(chinese.locator('p')).toHaveText('剛上市，中文區有人播，但人不多');
   await page.goto('twitch-game.html?game=2');
   await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['黑馬候選：上市第 3 天（48～72 小時）是首日的 2.3 倍，一般遊戲這時只剩約 34%。開台數 40→60。']);
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('還很熱');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('你的時段適合開');
   expect(errors).toEqual([]);
 });
 
@@ -128,7 +118,6 @@ test('the game page forecasts days 7-9 from the first 48 hours; the planning lis
   await expect(page.locator('.tw-plan-card[data-game="2"]')).toHaveAttribute('data-group', 'hot');
   // The card gives the conclusion; the forecast is in 詳細分析, so the list does not read the model.
   await expect(page.locator('.tw-plan-card').filter({ hasText: '預估' })).toHaveCount(0);
-  await expect(page.locator('#planInfoDetail')).toContainText('第 7～9 天預估這些細節在「詳細分析」');
   expect(curveReads).toEqual([]);
   await page.goto('twitch-game.html?game=2');
   // Seen from today (11/11). 全球: its latest whole day (under six days of records), then days 7-9
