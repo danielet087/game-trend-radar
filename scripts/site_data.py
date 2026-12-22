@@ -55,7 +55,7 @@ VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twi
 # not put on the site for anyone to download (owner 2026-12-22).
 INTERNAL = frozenset({
     "data/excluded_appids.json", "data/excluded_date_appids.json", "data/insights-state.json",
-    "data/media_refresh_status.json", "data/steam_reference_status.json", "data/steam_sync_last_run.json",
+    "data/media_refresh_status.json", "data/rule_review.json", "data/steam_reference_status.json", "data/steam_sync_last_run.json",
     "data/twitch_steam_discovery.json", "data/youtube_live.json",
 })
 # An overlay without these is not the site's data and must not replace it.

@@ -37,7 +37,7 @@ test('lists, ranking and detail share the latest official Followers while the ra
   await expect(page.locator(`.game-card[data-appid="${high.appid}"] .card-followers`)).toHaveText('6,000人關注');
 
   await page.goto('growth.html');
-  await expect(page.locator('#growthUpdated')).toContainText('5,000 Followers 以上');
+  await expect(page.locator('#growthUpdated')).toContainText('關注的人夠多才上榜');
   await expect(page.locator('.growth-row')).toHaveCount(1);
   await expect(page.locator('.growth-change strong')).toHaveText('+20.0%');
   await expect(page.locator('.growth-total strong')).toHaveText('6,000');
@@ -49,8 +49,8 @@ test('lists, ranking and detail share the latest official Followers while the ra
   await expect(page.locator('#gameFollowers')).toHaveText('807');
   await expect(page.locator('#gameFollowersMeasured')).toContainText('2026/11/10 07:41');
   await page.goto('growth.html?q=Playable%20Archive');
-  await expect(page.locator('#growthUpdated')).toContainText('5,000 Followers 以上');
+  await expect(page.locator('#growthUpdated')).toContainText('關注的人夠多才上榜');
   await expect(page.locator('.growth-row')).toHaveCount(0);
   await expect(page.locator('#pendingSection')).toBeHidden();
-  await expect(page.locator('#growthRows')).toContainText('最新官方量測須達 5,000 Followers');
+  await expect(page.locator('#growthRows')).toContainText('關注的人夠多的遊戲才會排進成長榜');
 });

@@ -2,8 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 // 排程觀測 (2026-12-22, the owner's pick A): is anything wrong, what is new, how old the data is; four closed details.
 const NOW = '2026-12-01T07:42:00Z'; // 15:42 Taipei
-const check = (id: string, title: string, status: string) => ({ id, title, status, rule: `${title}的規則`,
-  summary: `${title}這次的結果`, baseline: `11-25：${title}驗證時的結果`, advice: `${title}何時重看` });
+const check = (id: string, title: string, status: string) => ({ id, title, status });
 const review = (statuses: string[]) => ({ schema_version: 1, generated_at: '2026-12-01T00:17:00Z', data_through: '2026-11-30T15:00:00Z',
   launches: 120, checks: [check('trial', '小遊戲試播標準', statuses[0]), check('forecast', '上市後預估（首 48 小時版）', statuses[1])] });
 const event = (n: number, at: string) => ({ id: `event-${n}`, type: 'added', appid: 1000 + n, name: `News ${n}`, date: '2027-01-10', at });
@@ -23,7 +22,7 @@ function site() {
       'nintendo_refresh_status.json': { committed_at: '2026-12-01T00:36:00Z', state_persisted: true },
       'description_refresh_status.json': { generated_at: '2026-12-01T05:31:00Z' },
       'growth.json': { games: [], collection: { at: '2026-11-30T17:28:00Z', status: 'completed', collection_complete: true } },
-      'rule_review.json': review(['ok', 'ok']),
+      'rule_status.json': review(['ok', 'ok']),
       'activity.json': { version: 1, events: [1, 2, 3, 4, 5, 6].map(n => event(n, `2026-12-01T0${7 - n}:04:00Z`.replace('T01', 'T00'))) },
       get 'scheduler_queue_status.json'() { return { schema_version: 1, generated_at: '2026-12-01T07:06:00Z', today_taipei: '2026-12-01',
         summary: { normal_pending: 25, twitch_priority_pending: 0, ready_pending: 25, parked: parked.length, total_pending: 25 + parked.length,
@@ -76,11 +75,17 @@ for (const width of [1440, 390]) {
     await expect(page.locator('#newsList .news-row')).toHaveCount(5);
     await expect(page.locator('#newsUnseen')).toBeHidden();
     await expect(page.locator('#newsList .is-new')).toHaveCount(0);
+    // The whole row opens the game, not only its name.
+    expect(await page.locator('#newsList .news-day').first().evaluate(element => { const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('a')?.textContent; })).toBe('News 1');
     await expect(page.locator('#followersHeadline')).toHaveText('重要的還剩 5 款，16:00 查完');
     await expect(page.locator('#followersToday')).toHaveText('今天查了 42 款');
     await expect(page.locator('#followersDaily')).toHaveText('一天最多 147');
     await page.locator('#findGame').fill('game 25');
     await expect(page.locator('#foundGames')).toContainText('冷門，有空檔才查（排第 25）');
+    // By the name the site shows, which the queue's files do not have.
+    await page.locator('#findGame').fill('鬼武者');
+    await expect(page.locator('#foundGames')).toContainText(/鬼武者 Way of the Sword .*查過，[\d,]+ 人/);
     for (const id of ['timeline', 'queue', 'review', 'sources']) await expect(page.locator('#' + id)).toBeHidden();
     // Nothing opened: GitHub is asked once, for the alert.
     expect(state.requests).toEqual(['/repos/danielet087/game-trend-radar/issues']);
@@ -108,8 +113,7 @@ for (const width of [1440, 390]) {
     await page.locator('[data-panel="review"]').click();
     const rules = page.locator('#reviewChecks .review-check');
     await expect(rules).toHaveCount(2);
-    await rules.first().locator('summary').click();
-    await expect(rules.first().locator('dd').first()).toHaveText('小遊戲試播標準這次的結果');
+    await expect(rules.first()).toHaveText('小遊戲試播標準正常');
     await page.locator('[data-panel="review"]').click();
     await expect(page.locator('#review')).toBeHidden();
     expect(errors).toEqual([]);
@@ -121,7 +125,7 @@ for (const width of [1440, 390]) {
     await page.clock.install({ time: new Date(NOW) });
     const state = site();
     state.files['twitch_collection_status.json'] = { completed_at: '2026-12-01T04:14:00Z', run_id: '77' };
-    state.files['rule_review.json'] = review(['ok', 'watch']);
+    state.files['rule_status.json'] = review(['ok', 'watch']);
     state.parked.push({ appid: 77, name: 'Paused Game', reason: 'missing_official_group_id' });
     state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar/issues/9', created_at: '2026-12-01T07:17:00Z',
       body: '<!-- radar-watchdog keys=["receipt:a"] -->\n1 項異常：\n\n- Twitch 每小時收集：超過 3 小時沒有更新\n' }];
@@ -137,7 +141,7 @@ for (const width of [1440, 390]) {
     // Opened by itself on phones too, the stopped one first; its row opens its day.
     const first = page.locator('#freshRows .fresh-row').first();
     await expect(first).toBeVisible();
-    await expect(first).toContainText('停了3 個多小時');
+    await expect(first).toContainText('停了 3 個多小時');
     await first.locator('button').click();
     await expect(first.locator('.day-cells .cell')).toHaveCount(24);
     await expect(first).toContainText('超過 3 小時沒換新，這裡會變紅');
@@ -177,6 +181,21 @@ test('a receipt that cannot be read is not called fine', async ({ page }) => {
   state.files['description_refresh_status.json'] = { generated_at: '2026-12-01T05:31:00Z' };
   await page.clock.runFor(61_000);
   await expect(page.locator('#statusSummary')).toHaveText('一切正常');
+});
+
+test('nothing readable is one line about the connection, and never fine', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.clock.install({ time: new Date(NOW) });
+  const state = site();
+  state.files = Object.fromEntries(Object.keys(state.files).map(file => [file, null]));
+  await serve(page, state);
+  await page.goto('scheduler.html');
+  await expect(page.locator('#statusBar')).toHaveClass(/is-unknown/);
+  await expect(page.locator('#statusSummary')).toHaveText('有 7 種資料讀不到');
+  await expect(page.locator('.status-note')).toHaveCount(1);
+  await expect(page.locator('.status-note')).toContainText('多半是網路或網站暫時連不上');
+  await expect(page.locator('.status-times')).toContainText('網站 讀不到 更新時間，', { useInnerText: true });
+  await expect(page.locator('#reviewSummary')).toHaveText('讀不到');
 });
 
 test('the second visit marks only what came since, and the marks stay for that visit', async ({ page }) => {

@@ -22,6 +22,8 @@ except ModuleNotFoundError:
 TAIPEI = timezone(timedelta(hours=8))
 # Followers are tracked through the release day; that measurement is final.
 POST_RELEASE_DAYS = 0
+# The growth list ranks games whose latest official count reaches this.
+RANKED_FOLLOWERS = 5000
 # Accepted games are measured weekly, every 2 days in the last 14 days and on
 # the release day; the backend collector follows the same rule
 # (radar_backend/domain/follower_cadence.py) and reports the other games as
@@ -866,7 +868,10 @@ def projections(state, today):
         if not row.get("active"):
             continue
         until = day(row["release_date"]) + timedelta(days=POST_RELEASE_DAYS)
+        latest = latest_point(row.get("history", []))
         games.append({"appid": int(aid), "release_date": row["release_date"],
+                      # The growth list ranks these; the page never sees the number (owner 2026-12-22).
+                      **({"ranked": True} if latest and latest["followers"] >= RANKED_FOLLOWERS else {}),
                       "track_until": until.isoformat(), "tracking": today <= until,
                       "history": row.get("history", [])[-100:]})
     growth = {"version": 1, "generated_at": state.get("updated_at"), "as_of": today.isoformat(),
@@ -874,6 +879,14 @@ def projections(state, today):
               "collection": state.get("collection"),
               "games": sorted(games, key=lambda row: row["appid"])}
     return activity, growth
+
+
+def latest_point(history):
+    """The newest valid official count of a game's history, or None."""
+    points = [point for point in history
+              if isinstance(point, dict) and point.get("source", "steam_community") == "steam_community"
+              and type(point.get("followers")) is int and point["followers"] >= 0 and stamp(point.get("at"))]
+    return max(points, key=lambda item: stamp(item["at"])) if points else None
 
 
 def latest_followers(growth):
@@ -885,12 +898,9 @@ def latest_followers(growth):
     """
     games, newest = {}, None
     for row in growth["games"]:
-        points = [point for point in row.get("history", [])
-                  if isinstance(point, dict) and point.get("source", "steam_community") == "steam_community"
-                  and type(point.get("followers")) is int and point["followers"] >= 0 and stamp(point.get("at"))]
-        if not points:
+        point = latest_point(row.get("history", []))
+        if point is None:
             continue
-        point = max(points, key=lambda item: stamp(item["at"]))
         games[str(row["appid"])] = [point["followers"], point["at"]]
         if newest is None or stamp(point["at"]) > stamp(newest):
             newest = point["at"]

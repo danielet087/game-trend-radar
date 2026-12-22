@@ -98,6 +98,8 @@ on(window, "hashchange", fromHash);
 const interval = setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 on(document, "visibilitychange", () => { if (!document.hidden) refresh(); });
 const controller = { state, refresh, firstDraw,
+  /** The site's games for 查一款遊戲 (siteGames), or false when they cannot be read. */
+  knowGames(games) { state.games = games; if (!state.disposed && state.filesRead) renderer.renderFound(); },
   /** Runs `listener` after each drawing with new or older data; returns the way out. */
   onDraw(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   destroy() {

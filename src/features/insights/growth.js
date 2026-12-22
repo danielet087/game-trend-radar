@@ -45,8 +45,11 @@ export function createGrowthView(ctx, presentation) {
     const eligible = state.games.filter(game => I.tracking(game.date, today) && game.date <= I.offset(today, 365) &&
       (!term || `${game.name} ${game.nameEn} ${game.appid}`.toLocaleLowerCase().includes(term)) &&
       (state.scope === "all" || (state.scope === "future" ? game.date > today : game.date <= today)));
+    // Which games are followed enough to rank is decided when the data is built
+    // (scripts/build_radar_insights.py). A file from before that marks none.
+    const rows = state.growthData?.games || [], marked = rows.some(row => row.ranked === true);
     const entries = eligible.map(game => ({ game, metric: I.metric(history(game), state.span, today) }))
-      .filter(entry => entry.metric.latest?.followers >= 5000);
+      .filter(entry => entry.metric.latest && (!marked || state.observations.get(entry.game.appid)?.ranked === true));
     const canRank = entry => entry.metric.status === "ready" && Number.isFinite(entry.metric.percent);
     const ready = entries.filter(canRank);
     ready.sort((a, b) => b.metric.percent - a.metric.percent || a.game.appid - b.game.appid);
@@ -58,7 +61,7 @@ export function createGrowthView(ctx, presentation) {
     $("growthRows").replaceChildren(...ready.slice(0, state.limit).map(growthRow));
     if (!ready.length) $("growthRows").append(empty("rocket", entries.length ? "下一波上升曲線，正在累積" : "這次沒有符合上榜條件的遊戲", entries.length
       ? `需有最新有效量測及 ${state.span} 日前的同日紀錄，且基準日關注數大於 0，才會進入排行榜。缺少紀錄不會視為零成長。`
-      : "最新官方量測須達 5,000 Followers 才能參與成長榜。可切換發售範圍，或清除搜尋條件。"));
+      : "關注的人夠多的遊戲才會排進成長榜。可切換發售範圍，或清除搜尋條件。"));
     $("growthMore").hidden = ready.length <= state.limit;
     $("pendingTitle").textContent = `資料累積中 · ${pending.length} 款`;
     $("pendingList").replaceChildren(...pending.slice(0, 12).map(({ game, metric }) => {
@@ -78,7 +81,7 @@ export function createGrowthView(ctx, presentation) {
       $("growthNotice").textContent = growthCollectionNotice(run);
       $("growthNotice").hidden = false;
     }
-    $("growthUpdated").textContent = "5,000 Followers 以上 · 依成長率由高到低";
+    $("growthUpdated").textContent = "關注的人夠多才上榜 · 依成長率由高到低";
     document.querySelectorAll("[data-growth-days]").forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.growthDays) === state.span)));
     $("growthScope").value = state.scope;
   }

@@ -87,6 +87,8 @@ test('on a phone the ticker keeps the day and the name, and the list stands its 
   await expect(shown.locator('.flip-ticker-meta')).toBeHidden();
   expect(await ticker.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(56);
   await ticker.locator('.flip-ticker-more').click();
+  // A long heading does not squeeze the close button into an oval.
+  expect((await ticker.locator('.flip-ticker-close').boundingBox())!.width).toBe(44);
   const line = ticker.locator('dialog .early-row').nth(1).locator('.early-line');
   const boxes = await line.locator('.early-line-start, .early-line-gap, .early-line-launch').evaluateAll(list => list.map(item => item.getBoundingClientRect().top));
   expect(boxes[0]).toBeLessThan(boxes[1]);

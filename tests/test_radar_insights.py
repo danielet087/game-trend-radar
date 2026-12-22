@@ -362,6 +362,15 @@ class InsightTests(unittest.TestCase):
         again = M.update(state, catalog(game(release_start="2026-09-05"), game(2)), observed_at="2026-09-03T05:00:00Z")
         self.assertEqual(M.latest_followers(M.projections(again, date(2026, 9, 3))[1]), latest)
 
+    def test_the_growth_list_ranks_by_the_newest_official_count_without_showing_the_rule(self):
+        def row(aid, *counts):
+            return {"active": True, "name": str(aid), "release_date": "2026-12-01", "history": [
+                {"at": f"2026-09-0{number}T01:00:00Z", "followers": count, "source": "steam_community"}
+                for number, count in enumerate(counts, 1)]}
+        records = {"1": row(1, 100, M.RANKED_FOLLOWERS), "2": row(2, M.RANKED_FOLLOWERS, M.RANKED_FOLLOWERS - 1), "3": row(3)}
+        _, growth = M.projections({"records": records, "events": [], "started_at": None}, date(2026, 9, 3))
+        self.assertEqual([game.get("ranked") for game in growth["games"]], [True, None, None])
+
     def test_missing_or_invalid_observations_are_not_zero_growth(self):
         first = M.update(None, catalog(game(follower_checked_at=None)), observed_at="2026-09-28T00:00:00Z")
         self.assertEqual(first["records"]["1"]["history"], [])

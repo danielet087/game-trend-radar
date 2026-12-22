@@ -30,12 +30,12 @@ export function createCatalogStatus(D: CatalogAPI, model: CatalogState, mode: Ca
     const ps5Count = consoleCount(["PS5"]);
     // A console game shown on its Steam version is not a Steam admission.
     const steamCount = new Set(data.games.filter(game => game.source !== "nintendo" && !game.steamReference).map(game => game.appid)).size;
-    let coverage = `目前收錄 ${number.format(steamCount)} 款 Steam 遊戲、${number.format(nintendoCount)} 款 NS／NS2 遊戲、${number.format(ps5Count)} 款 PS5 遊戲。Steam 新作需至少 5,000 人關注，已驗證 Twitch 新作可另行收錄；IGDB 主機新作試行門檻為 hypes ≥ 30，NS／NS2 另收 IGDB 熱度（頁面瀏覽或「想玩」）排進前 20% 的遊戲。各平台以確切發售日收錄；僅有年、月或季度的遊戲持續觀察。${data.partial ? "清單尚在持續補齊，不代表全部符合條件的遊戲。" : ""}`;
+    let coverage = `目前收錄 ${number.format(steamCount)} 款 Steam 遊戲、${number.format(nintendoCount)} 款 NS／NS2 遊戲、${number.format(ps5Count)} 款 PS5 遊戲。Steam 新作要有足夠的人關注才收錄，已驗證 Twitch 新作可另行收錄；主機新作依 IGDB 上的期待度收錄，NS／NS2 另收 IGDB 上特別熱門的遊戲。各平台以確切發售日收錄；僅有年、月或季度的遊戲持續觀察。${data.partial ? "清單尚在持續補齊，不代表全部符合條件的遊戲。" : ""}`;
     if (init?.candidate_count)
       coverage += ` 已取得 ${number.format(init.candidate_count)} 款候選新作，逐步核對關注人數。`;
     if (mode === "released")
       coverage =
-        "近期上市列出近 30 天內、已確認發售的收錄遊戲，包含已驗證的 Twitch 新作。近期黑馬須於上市首週確認超過 3,000 人關注。";
+        "近期上市列出近 30 天內、已確認發售的收錄遊戲，包含已驗證的 Twitch 新作。近期黑馬是沒有預告就直接上市，首週很快累積起關注的遊戲。";
     if (mode === "all")
       coverage = `目前可查詢 ${number.format(D.cardGames(D.selectGames(data, "all", today)).length)} 款已公開收錄的遊戲，包含待上市與既有上市紀錄，不限近期日期範圍。這是本站收錄清單，並非 Steam 全站遊戲。`;
     if (data.source === "preview")

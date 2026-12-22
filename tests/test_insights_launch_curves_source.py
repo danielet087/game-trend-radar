@@ -164,6 +164,23 @@ class RuleReviewTests(unittest.TestCase):
         self.assertTrue((self.checkout / "data/twitch-launch-curves.json").is_file())
         self.assertIn("keeping the previous one", errors.getvalue())
 
+    def test_the_public_file_has_names_and_states_and_no_rule(self):
+        insights._review_status(self.checkout)
+        self.assertFalse((self.checkout / insights.REVIEW_STATUS).exists())
+        (self.checkout / insights.REVIEW).write_text(json.dumps({
+            "schema_version": 1, "generated_at": "2026-11-30T16:17:00Z", "data_through": "2026-11-30T16:00:00Z",
+            "launches": 110, "attention": 0, "checks": [
+                {"id": "trial", "title": "小遊戲試播標準", "status": "ok", "rule": "300 人", "summary": "79%",
+                 "baseline": "11-25", "advice": "65%"},
+                {"id": "threshold_cooldown", "title": "退燒：熱門線 3,000 人", "status": "watch", "rule": "3,000 人"}]}))
+        insights._review_status(self.checkout)
+        self.assertEqual(json.loads((self.checkout / insights.REVIEW_STATUS).read_text()), {
+            "schema_version": 1, "generated_at": "2026-11-30T16:17:00Z", "data_through": "2026-11-30T16:00:00Z",
+            "launches": 110, "checks": [
+                {"id": "trial", "title": "小遊戲試播標準", "status": "ok"},
+                {"id": "threshold_cooldown", "title": "退燒：跟熱門線比", "status": "watch"}]})
+        self.assertIn(insights.REVIEW_STATUS, insights.PATHS)
+
     def test_without_an_observation_time_no_review_runs(self):
         calls = []
         with patch.object(insights.subprocess, "run", fake_review(calls)):

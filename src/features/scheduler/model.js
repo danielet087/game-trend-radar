@@ -156,10 +156,10 @@ function eventHistory(snapshot, runs, growth, now = Date.now(), freshness = {}) 
     const active = ACTIVE.has(run.status);
     const batchSlot = instant(run.slot), scheduleAt = batchSlot === null ? null : batchSlot + (job.id === "twitch" ? 5 * 60000 : 0);
     // Successful automatic runs (a scheduled slot, a data push, GitHub's fallback
-    // cron) are routine; the page folds them per job and lists the rest.
-    const routine = (scheduleAt !== null || run.event === "push" || run.event === "schedule") && ["success", "skipped"].includes(s.state);
+    // cron, a pull request's check) are routine; the page lists the rest.
+    const routine = (scheduleAt !== null || ["push", "schedule", "pull_request"].includes(run.event)) && ["success", "skipped"].includes(s.state);
     events.push({ id: "run-" + run.id, at: start || instant(run.created_at), job_id: job.id, state: s.state, routine, group: job.id, group_title: job.name,
-      title: job.name + " · " + s.text, detail: `${scheduleAt !== null ? "原定 " + clockLabel(scheduleAt) : run.event === "schedule" ? "GitHub 備援排程" : run.event === "push" ? pushLabel(job) : "手動／其他入口"} → ${clockLabel(start || instant(run.created_at))} ${start ? "開始" : "建立／排隊"}${!active && end ? " → " + clockLabel(end) + " 結束" : ""}。${s.state === "success" ? "流程完成與實際資料成果分開核對。" : ""}`, url: run.url });
+      title: job.name + " · " + s.text, detail: `${scheduleAt !== null ? "原定 " + clockLabel(scheduleAt) : run.event === "schedule" ? "GitHub 備援排程" : run.event === "push" ? pushLabel(job) : run.event === "pull_request" ? "改程式時的檢查" : "手動／其他入口"} → ${clockLabel(start || instant(run.created_at))} ${start ? "開始" : "建立／排隊"}${!active && end ? " → " + clockLabel(end) + " 結束" : ""}。${s.state === "success" ? "流程完成與實際資料成果分開核對。" : ""}`, url: run.url });
   }
   for (const [index, e] of (snapshot?.events || []).entries()) {
     const at = instant(e.at); if (at === null || day(at) !== date) continue;

@@ -148,7 +148,7 @@ export const GameCard = defineComponent({
               'aria-hidden': originalName ? undefined : 'true' }, originalName) : null,
             display.edition ? h('p', { class: 'card-edition', title: `這次發售的版本：${display.edition}` }, display.edition) : null,
           ]), tags,
-          game.darkHorse ? h('span', { class: 'dark-horse', title: '直接上市，並於發售首週內確認超過 3,000 人關注' }, '近期黑馬') : null,
+          game.darkHorse ? h('span', { class: 'dark-horse', title: '沒有預告就直接上市，首週很快累積起關注' }, '近期黑馬') : null,
           languages.length ? h('div', { class: 'card-languages', 'aria-label': nativeLanguages ? `${nativeLabel} 版本遊戲支援語言` : 'Steam 版本遊戲支援語言',
             title: !nativeLanguages && (game.hasNativePlatforms || game.hasNintendo) ? '此處標籤為 Steam 版本語言支援；主機各版本請進入遊戲頁查看' : undefined }, languages) : null,
           h('div', { class: 'card-meta' }, [

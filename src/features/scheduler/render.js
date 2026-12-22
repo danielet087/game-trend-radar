@@ -2,7 +2,7 @@ import { JOBS, num, instant, day, dateLabel, clockLabel, esc, steamUrl } from ".
 import { buildSlots, dashboardState, eventHistory, queueGameState, groupQueueCounts, wishlistQueueCounts, igdbReceiptSummary } from "./data.js";
 import { freshRepositories } from "./state.js";
 import { reviewPanel } from "./review.js";
-import { clock, duration, judgeAll, shortDay, when } from "./freshness.js";
+import { clock, duration, judgeAll, shortDay, spaced, when } from "./freshness.js";
 import { claudeReport, limitsText, overallStatus, workflowUrl } from "./status.js";
 import { findGame, followerLimits, followersSummary, queueTimes } from "./followers.js";
 const PAGE = 20;
@@ -34,7 +34,7 @@ const text = (id, value) => { const node = $(id); if (node.textContent !== value
 // ---- The first card ----
 function stoppedCard(item, index) {
   const link = item.alertUrl ? [item.alertUrl, "看警示"] : item.source ? [workflowUrl(item.source), "看執行紀錄"] : null;
-  return `<div class="status-stop"><div class="status-stop-text"><h3>${esc(item.title)}</h3><p>${esc(item.note)}<br>按「複製給 Claude」會複製好整個情況，貼到聊天室就能開始查。</p></div>`
+  return `<div class="status-stop"><div class="status-stop-text"><h3>${esc(item.title)}</h3><p>${esc(item.note)}${index ? "" : "<br>按「複製給 Claude」會複製好整個情況，貼到聊天室就能開始查。"}</p></div>`
     + `<div class="status-stop-actions"><button class="button is-main" type="button" data-copy="${index}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span aria-live="polite">複製給 Claude</span></button>`
     + (link ? `<a class="button" href="${esc(link[0])}" ${OUT}>${link[1]} <span aria-hidden="true">↗</span></a>` : "") + "</div></div>";
 }
@@ -51,6 +51,7 @@ function renderStatus(now) {
   put("statusLine", status.line ? `<span class="wide-only">${esc(status.line)}</span><span class="phone-only">${esc(status.short)}</span>` : "");
   $("statusLine").hidden = !status.line;
   text("siteUpdated", site.at === null ? "讀不到" : when(site.at, now));
+  text("siteUpdatedWord", site.at === null ? " 更新時間，" : " 更新過，");
   text("siteNext", site.next ? when(site.next.shown, now) : "—");
   put("statusIssues", status.stopped.map(stoppedCard).join("") + status.late.map(item => noticeLine(item, "late")).join("") + status.unreadable.map(item => noticeLine(item, "unknown")).join(""));
   $("statusIssues").hidden = status.state === "ok";
@@ -82,7 +83,7 @@ function renderFreshness(now) {
   const lanes = view.source ? slotRows(now) : [];
   const list = rows.map(row => {
     const open = view.source === row.id, shown = row.at === null ? "讀不到" : when(row.at, now);
-    const next = row.state === "stopped" ? `停了${duration(now - row.at)}` : row.next ? when(row.next.shown, now) : "—";
+    const next = row.state === "stopped" ? `停了${spaced(duration(now - row.at))}` : row.next ? when(row.next.shown, now) : "—";
     return `<li class="fresh-row is-${row.state}"><button type="button" class="fresh-line" data-source="${row.id}" aria-expanded="${open}">${icon(row.state)}<span class="fresh-name">${esc(row.source.name)}</span><b class="fresh-at">${shown}</b><span class="fresh-next">${next}</span><span class="toggle-mark" aria-hidden="true"></span></button>`
       + (open ? sourceDetail(row, lanes.find(lane => lane.job.id === row.source.job)?.slots ?? []) : "") + "</li>";
   });
@@ -113,9 +114,10 @@ function renderFollowers(now) {
 function renderFound(now = Date.now()) {
   const query = ($("findGame")?.value || "").trim();
   if (!query) { put("foundGames", '<p class="found-hint">看它查過了沒、排第幾、大約幾點輪到</p>'); return; }
-  const found = findGame(state.queue, query, now);
+  const found = findGame(state.queue, query, now, state.games || null);
   put("foundGames", found.length ? found.map(game => `<p><b>${esc(game.name)}</b> ${esc(game.text)}</p>`).join("")
-    : `<p>${state.queue ? "不在清單裡。這裡只找得到待查、暫停和最近 100 次查過的遊戲。" : "待查清單讀不到，現在找不了。"}</p>`);
+    : `<p>${!state.queue ? "待查清單讀不到，現在找不了。" : state.games === null ? "不在待查清單裡，正在找網站上的遊戲…"
+      : state.games ? "找不到。這裡只有 Steam 遊戲：網站上有的、待查的和暫停的。" : "不在清單裡。這裡只找得到待查、暫停和最近 100 次查過的遊戲。"}</p>`);
 }
 
 // ---- 待查清單 ----

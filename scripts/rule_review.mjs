@@ -67,7 +67,7 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     advice: '首日 300 人以上的黑馬有超過四分之一沒標出時，第 3 天的條件要重看。' });
   for (const [id, key, title, rule, back] of [
     ['peak_cooldown', 'peak', '退燒：跟自己高峰比', '高峰到過 300 人後，連續 3 天低於高峰的 25% → 已退燒', '又回到高峰的 25% 以上'],
-    ['threshold_cooldown', 'threshold', '退燒：熱門線 3,000 人', '到過每天 3,000 人後，連續 3 天低於 3,000 人 → 已退燒', '又回到 3,000 人']]) {
+    ['threshold_cooldown', 'threshold', '退燒：跟熱門線比', '到過每天 3,000 人後，連續 3 天低於 3,000 人 → 已退燒', '又回到 3,000 人']]) {
     const { covered, calls } = cooldown.rules[key], returned = calls.filter(call => call.back7).length;
     checks.push({ id, title, rule,
       status: status(calls.length >= R.cooldown.min, returned / calls.length > R.cooldown.back),

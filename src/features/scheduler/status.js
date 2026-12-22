@@ -35,6 +35,11 @@ function lateItem(row, now) {
     note: `網站先用${spaced(when(at, now))} 的${again}，不用處理。` };
 }
 
+/** Several kinds unreadable at once is one thing, the connection, not one line each. */
+function unreadableLines(rows) {
+  return rows.length < 3 ? rows : [{ id: "connection", title: "多半是網路或網站暫時連不上", note: `讀不到：${rows.map(row => row.name).join("、")}。等一下再按更新。` }];
+}
+
 /**
  * Everything the first card says: { state, headline, line, short, stopped, late,
  * unreadable }. `judged` is judgeAll()'s answer; `alert` parseAlert()'s (null
@@ -59,7 +64,7 @@ export function overallStatus({ judged, alert = null, queue = null, review = nul
   if (parked) late.push({ id: "parked", title: `${parked} 款遊戲暫停處理`, note: "要先解決群組資料。", target: "queue", filter: "paused" });
   const watch = review ? review.checks.filter(check => check.status === "watch") : [];
   if (watch.length) late.push({ id: "review", title: `每月重算有 ${watch.length} 項要注意`, note: watch.map(check => check.title).join("、") + "。", target: "review" });
-  const base = { stopped, late, unreadable };
+  const base = { stopped, late, unreadable: unreadableLines(unreadable) };
   if (stopped.length) return { ...base, state: "stopped", headline: `有 ${stopped.length} 件事要處理`, line: "", short: "" };
   if (unreadable.length) return { ...base, state: "unknown", headline: `有 ${unreadable.length} 種資料讀不到`, line: "", short: "" };
   if (late.length) return { ...base, state: "late", headline: `大致正常，有 ${late.length} 件先知道就好`, line: "", short: "" };

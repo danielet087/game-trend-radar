@@ -30,7 +30,7 @@
       <section class="status-card" id="statusBar" aria-labelledby="statusSummary">
         <div class="status-top">
           <div class="status-main"><span id="statusIcon" class="status-icon"></span><div role="status"><h2 id="statusSummary">正在讀取資料時間</h2><p id="statusLine">&nbsp;</p></div></div>
-          <div class="status-times"><p>網站<span class="wide-only">上次更新</span> <b id="siteUpdated">—</b><span class="phone-only"> 更新過，</span></p><p>下次<span class="wide-only">換新（約）</span><span class="phone-only">約 </span><b id="siteNext">—</b></p></div>
+          <div class="status-times"><p>網站<span class="wide-only">上次更新</span> <b id="siteUpdated">—</b><span class="phone-only" id="siteUpdatedWord"> 更新過，</span></p><p>下次<span class="wide-only">換新（約）</span><span class="phone-only">約 </span><b id="siteNext">—</b></p></div>
         </div>
         <div class="status-issues" id="statusIssues" hidden></div>
       </section>
@@ -69,6 +69,7 @@
         <div class="card detail-panel" id="timeline" role="region" aria-label="今天跑過什麼" hidden>
           <div class="lanes" id="scheduleTimeline"></div>
           <p class="lane-legend"><span><i class="cell is-done"></i>跑完了</span><span><i class="cell is-planned"></i>等一下才跑</span><span><i class="cell is-skipped"></i>今天已成功，不用再跑</span><span><i class="cell is-running"></i>正在跑</span><span><i class="cell is-partial"></i>只做了一部分</span><span><i class="cell is-unknown"></i>沒有紀錄</span><span>有失敗的會變紅，並排到最上面</span></p>
+          <p class="detail-note">跑完了不代表資料有進來；資料換新了沒，看上面的「資料多新」。</p>
           <p class="detail-note" id="recheckNote"></p>
           <p class="detail-note" id="runsNote"></p>
           <h3>中斷和手動執行</h3>

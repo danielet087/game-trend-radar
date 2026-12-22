@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { normalizeRun } from '../src/features/scheduler/data.js';
 import { SITE, SOURCES, duration, judgeAll } from '../src/features/scheduler/freshness.js';
 import { claudeReport, overallStatus, parseAlert } from '../src/features/scheduler/status.js';
-import { findGame, followerLimits, followersSummary, queueTimes } from '../src/features/scheduler/followers.js';
+import { findGame, followerLimits, followersSummary, queueTimes, siteGames } from '../src/features/scheduler/followers.js';
 import { knownFollowers, newsEvents, newsLine, newsView } from '../src/features/scheduler/news.js';
 import { RadarInsights } from '../src/features/insights/metrics.js';
 import { validateReview } from '../src/features/scheduler/review.js';
@@ -79,6 +79,10 @@ test('a receipt that cannot be read is 讀不到, never fine', () => {
   }
   assert.equal(status(receipts({ site: null })).state, 'unknown');
   assert.equal(status(receipts({ queue: null })).headline, '有 2 種資料讀不到');
+  // Nothing readable is the connection: one line, not seven.
+  const offline = status({ queue: null });
+  assert.deepEqual([offline.headline, offline.unreadable.length], ['有 7 種資料讀不到', 1]);
+  assert.match(offline.unreadable[0].note, /^讀不到：網站、Twitch 觀看人數、.*關注成長榜。等一下再按更新。$/);
 });
 
 test('Followers done at 23:05 is still fine at 03:20, and an empty queue always is', () => {
@@ -159,14 +163,24 @@ test('the Followers card counts the runs still to come', () => {
 });
 
 test('each game has about when it is checked, and one game can be looked up', () => {
-  const events = [{ at: iso('2026-12-22 09:03'), appid: 900, name: '大海撈針模擬器', status: 'ok', http: 200, official_followers: 6903 }];
+  // The queue's files carry Steam's English names; people type the site's.
+  const events = [{ at: iso('2026-12-22 09:03'), appid: 900, name: 'Needle In A Haystack Simulator', status: 'ok', http: 200, official_followers: 6903 }];
   const value = queue({ events }), times = queueTimes(value, now);
   assert.deepEqual([times[0], times[7], times[14]], ['今天 10:00，10:33 看得到', '今天 11:00', '今天 12:00 以後']);
   const answer = query => findGame(value, query, now).map(item => item.text);
   assert.deepEqual(answer('game 8'), ['排第 8，今天 11:00 左右查']);
   assert.deepEqual(answer('120'), ['冷門，有空檔才查（排第 21）']);
-  assert.deepEqual(answer('撈針'), ['今天 09:03 查過，6,903 人']);
+  assert.deepEqual(answer('needle'), ['今天 09:03 查過，6,903 人']);
+  assert.deepEqual(answer('撈針'), []);
   assert.deepEqual(answer('nothing'), []);
+  const games = siteGames([{ appid: 900, name: '大海撈針模擬器', nameEn: 'Needle In A Haystack Simulator', nameOriginalCn: '大海捞针模拟器', followers: 6000, followersCheckedAt: iso('2026-12-01 08:00') },
+    { appid: 2638890, name: '鬼武者 Way of the Sword', nameEn: 'Onimusha: Way of the Sword', followers: 82455, followersCheckedAt: '2026-10-03T21:02:07.414834+08:00' },
+    { appid: 7, name: '還沒查的遊戲', followers: null }, { appid: null, name: '只有主機版的遊戲' }]);
+  const site = query => findGame(value, query, now, games).map(item => [item.name, item.text]);
+  for (const query of ['撈針', '捞针', 'needle', '900']) assert.deepEqual(site(query), [['大海撈針模擬器', '今天 09:03 查過，6,903 人']], query);
+  assert.deepEqual(site('ＯＮＩＭＵＳＨＡ'), [['鬼武者 Way of the Sword', '10/03 21:02 查過，82,455 人']]);
+  assert.deepEqual(site('還沒查'), [['還沒查的遊戲', '還沒有關注人數']]);
+  assert.deepEqual([site('主機版'), site('game 8').length], [[], 1]);
 });
 
 const news = (id, time, extra = {}) => ({ id, type: 'added', appid: 5, name: 'N' + id, date: '2026-12-17', at: iso(time), ...extra });
