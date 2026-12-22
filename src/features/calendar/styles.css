@@ -129,6 +129,7 @@
   align-items: center;
   gap: 7px;
 }
+.calendar-help .day-game { width: auto; margin: 0; padding: 1px 7px; font-weight: 400; }
 .calendar-help i {
   width: 7px;
   height: 7px;

@@ -48,6 +48,26 @@ test('phones list one compact row per game, its platforms under the art', async 
   expect(heights.reduce((sum, height) => sum + height, 0) / heights.length).toBeLessThan(130);
 });
 
+test('every phone width has one column, and the number is never under the heart', async ({ page }) => {
+  await open(page, 'explore.html', phone);
+  await expect(page.locator('#gamesGrid .game-card').first()).toBeVisible();
+  for (const width of [360, 390, 430, 600]) {
+    await page.setViewportSize({ width, height: 844 });
+    const seen = await page.locator('#gamesGrid .game-card').evaluateAll(cards => ({
+      columns: new Set(cards.map(card => Math.round(card.getBoundingClientRect().left))).size,
+      covered: cards.filter(card => {
+        const heart = card.querySelector('.save-button')!.getBoundingClientRect();
+        return [...card.querySelectorAll('.card-followers')].some(item => {
+          const box = item.getBoundingClientRect();
+          return box.width > 0 && box.right > heart.left && box.top < heart.bottom - 2 && box.bottom > heart.top;
+        });
+      }).length,
+      numbers: Math.max(...cards.map(card => [...card.querySelectorAll('.card-followers')].filter(item => item.getBoundingClientRect().width > 0).length)),
+    }));
+    expect(seen, `${width}px`).toEqual({ columns: 1, covered: 0, numbers: 1 });
+  }
+});
+
 test('desktop keeps the card grid with art in the capsule shape', async ({ page }) => {
   await open(page, 'games.html', desktop);
   const card = page.locator('#gamesGrid .game-card').first();

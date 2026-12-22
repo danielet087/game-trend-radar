@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 const first = '2026-09-30T00:00:00Z', last = '2026-10-03T23:00:00Z', latest = '2026-10-22T07:00:00Z';
 function fixtures() {
@@ -61,6 +62,22 @@ test('Chinese archive search opens retained history and returns with filters int
   await expect(page.locator('.tw-archive-card')).toHaveCount(1);
   expect(liveRequests).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('a game no longer recorded gets the day it stopped, not a verdict from back then', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(latest));
+  await publishPlans(page);
+  await page.goto('twitch-game.html?game=42');
+  await expect(page.locator('#verdictPanel .tw-verdict-region')).toHaveText(['10/04 停止記錄，看不出現在適不適合開']);
+  await expect(page.locator('#dailyPanel svg').first()).toBeVisible();
+  for (const id of ['slotPanel', 'nextPanel']) await expect(page.locator('#' + id)).toBeHidden();
+  await page.locator('#pageRegion [data-region="zh"]').click();
+  await expect(page.locator('#verdictPanel .tw-verdict-region')).toHaveText(['10/04 停止記錄，看不出現在適不適合開']);
+  await expect(page.locator('#nextPanel')).toBeHidden();
+  // From the next year on, the day says its year.
+  await page.clock.setFixedTime(new Date('2027-01-02T04:00:00Z'));
+  await page.reload();
+  await expect(page.locator('#verdictPanel .tw-verdict-region')).toHaveText(['2026/10/04 停止記錄，看不出現在適不適合開']);
 });
 
 test('archive pagination, keyboard tabs, browser back and current search referral work', async ({ page }) => {

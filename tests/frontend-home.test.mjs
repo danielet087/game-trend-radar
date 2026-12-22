@@ -31,12 +31,19 @@ test('carousel candidates are upcoming Steam games within two weeks, one per gam
     steam(6, '2026-11-21', NaN), // no follower count
     console_(7, '2026-11-20', 5000),
   ];
-  assert.deepEqual(heroCandidates(games, TODAY, D).map(game => game.appid), [2, 3, 1]);
+  assert.deepEqual(heroCandidates(games, TODAY).map(game => game.appid), [2, 3, 1]);
+});
+
+test('a game whose console version opens a day apart is in the carousel once, on its Steam day', () => {
+  const version = (appid, date, followers, releasePlatforms) => steam(appid, date, followers, { key: `steam:${appid}@${date}`, identityKey: `steam:${appid}`, releasePlatforms });
+  const games = [version(1, '2026-11-26', 9000, ['NS', 'NS2']), version(1, '2026-11-27', 9000, ['Steam', 'PS5']), steam(2, '2026-11-20', 500), steam(3, '2026-11-21', 400),
+    version(4, '2026-11-22', 8000, ['NS2'])]; // only its console version is still ahead
+  assert.deepEqual(heroCandidates(games, TODAY).map(game => [game.appid, game.date]), [[1, '2026-11-27'], [2, '2026-11-20'], [3, '2026-11-21']]);
 });
 
 test('with fewer than three games in two weeks the carousel looks 45 days ahead', () => {
   const games = [steam(1, '2026-11-20', 500), steam(2, '2026-12-20', 9000), steam(3, '2027-01-02', 700), steam(4, '2027-01-04', 800)];
-  assert.deepEqual(heroCandidates(games, TODAY, D).map(game => game.appid), [2, 3, 1]);
+  assert.deepEqual(heroCandidates(games, TODAY).map(game => game.appid), [2, 3, 1]);
 });
 
 test('carousel slides keep the first five candidates whose media file has Steam hero art', async () => {

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { publishPlans } from './support/plans';
 
-// Ten whole Taipei days (09/29–10/08) of a finished game, busier later in each day.
+// Ten whole Taipei days (09/29–10/08) of a game still recorded, busier later in each day.
 function fixtures() {
   const start = Date.parse('2026-09-28T16:00:00Z');
   const months: Record<string, Record<string, string>> = {}, chunks: Record<string, any> = {};
@@ -15,13 +15,14 @@ function fixtures() {
   }
   const iso = (at: number) => new Date(at).toISOString().replace('.000Z', 'Z');
   return { chunks, index: { schema_version: 1, timezone: 'Asia/Taipei', generated_at: iso(start + 239 * 3600000 + 600000), months,
-    games: { '42': { name: '每小時測試遊戲', archive_eligible: true, tracking_status: 'ended',
+    games: { '42': { name: '每小時測試遊戲', archive_eligible: true, tracking_status: 'active',
       release_reference: { date: '2026-09-23', source: 'Steam 台灣商店', precision: 'day' },
       first_hour: iso(start), last_hour: iso(start + 239 * 3600000), months: Object.keys(months) } } } };
 }
 
 test('the daily card switches to raw hours: a week by default, a day with dots, 30 days as bars', async ({ page }) => {
   const data = fixtures();
+  await page.clock.setFixedTime(new Date('2026-10-09T00:00:00+08:00'));
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: data.index }));
   for (const [month, chunk] of Object.entries(data.chunks))

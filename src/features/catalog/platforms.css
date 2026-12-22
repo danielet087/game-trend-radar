@@ -84,33 +84,39 @@
 .day-game-other.second { background: var(--gray-95); color: var(--platform-other); }
 .day-game-other:hover { background: var(--sand-92); }
 .day-platform {
+  --chip: var(--platform-other);
   flex: 0 0 auto;
   padding: 1px 4px;
   border-radius: var(--radius-sm);
-  background: var(--platform-other);
+  background: var(--chip);
   color: var(--white);
   font-size: var(--text-xs);
   line-height: 1.7;
 }
-.day-platform.is-steam { background: var(--platform-steam); }
-.day-platform.is-nintendo { background: var(--platform-nintendo); }
-.day-platform.is-playstation { background: var(--platform-playstation); }
-.day-platform.is-xbox { background: var(--platform-xbox); }
+.day-platform.is-steam { --chip: var(--platform-steam); }
+.day-platform.is-nintendo { --chip: var(--platform-nintendo); }
+.day-platform.is-playstation { --chip: var(--platform-playstation); }
+.day-platform.is-xbox { --chip: var(--platform-xbox); }
 .day-game-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 新平台: out on another platform already. */
-.day-flag {
-  flex: 0 0 auto;
-  padding: 0 3px;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  white-space: nowrap;
-}
 /* 提前玩: the Steam version on the day its edition opens (early-play.ts). */
 .day-platform.is-early { background: var(--teal-36); }
 /* Demo: the day a Steam demo went up (demo.ts). */
 .day-platform.is-demo { background: var(--purple-39); }
+/* Light: the game is out on another platform already, and comes to this one that
+   day (the owner, 2026-12-22). The platform stays dark enough to read. */
+.day-game.is-new-platform {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.day-game.is-new-platform:hover { background: var(--paper); }
+.day-game.is-new-platform .day-game-name { font-weight: 400; }
+.day-game.is-new-platform .day-platform {
+  --edge: color-mix(in srgb, var(--chip) 38%, var(--white));
+  background: color-mix(in srgb, var(--chip) 7%, var(--white));
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--chip);
+}
 /* *: not a Taiwan day yet (an IGDB worldwide day, for instance). */
 .day-platform.is-unconfirmed::after { content: "*"; margin-left: 1px; }
 .game-card[data-source="nintendo"] .cover-link img { object-position: center 35%; }
@@ -118,5 +124,4 @@
   .day-game-platform { display: block; }
   .day-platform { display: inline-block; max-width: 100%; padding: 0 2px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; font-size: var(--text-xs); }
   .day-game-name { display: block; }
-  .day-flag { display: inline-block; margin-left: 3px; }
 }
