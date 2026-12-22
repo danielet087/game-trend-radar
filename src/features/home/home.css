@@ -43,6 +43,9 @@
   .home-tickers .flip-ticker-track :is(.flip-ticker-aside, .flip-ticker-week) {
     display: none;
   }
+  .home-tickers .flip-ticker-track .flip-ticker-time {
+    margin-left: 6px;
+  }
 }
 @media (min-width: 1101px) and (max-width: 1280px) {
   .home-tickers .flip-ticker-track .flip-ticker-time {
