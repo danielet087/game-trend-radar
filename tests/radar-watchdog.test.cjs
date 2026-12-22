@@ -59,6 +59,25 @@ test('receipts alert only past their limit or without a valid time', () => {
   assert.equal(W.receiptProblems([{ spec, value: { completed_at: '2026-11-16 10:00' } }], NOW).length, 1);
 });
 
+test('a refusal by Steam alerts while it stops the queue, and a game refused on two days until it is solved', () => {
+  const receipt = W.RECEIPTS.find(item => item.path === 'data/scheduler_queue_status.json');
+  const found = value => W.findings({ receipts: [{ spec: receipt, value: { generated_at: hoursAgo(1), ...value } }], counters: [], pages: [], latest: [] }, NOW);
+  const stop = { active: true, until: hoursAgo(-20), reason: 'steam_http_403' };
+  const game = { appid: 123, name: 'Foo @home', refused_days: ['2026-11-14', '2026-11-16'], http: 403, message: 'Sorry!\n<b>Private</b> group' };
+  const both = found({ cooldown: stop, refused_games: [game] });
+  assert.deepEqual(both.map(problem => problem.key), ['refusal:queue', 'refusal:123']);
+  assert.match(both[0].text, /先停到 2026-11-17 14:50/);
+  assert.match(both[1].text, /《Foo ＠home》（123）在 2026-11-14、2026-11-16 都被拒絕（HTTP 403，Steam 說「Sorry! b Private \/b group」）/);
+  // The 排程觀測 page gives a line that starts with a receipt's label to that receipt; these stand alone.
+  assert.ok(both.every(({ text }) => !text.includes('\n') && !W.RECEIPTS.some(item => text.startsWith(item.label + '：'))));
+  // Another reason to wait, a stop that is over, and a status from before the list existed are quiet.
+  for (const cooldown of [{ ...stop, reason: 'steam_http_429' }, { ...stop, reason: 'access_or_server_error' }, { ...stop, until: hoursAgo(1) },
+    { active: false, until: null, reason: null }]) assert.deepEqual(found({ cooldown, refused_games: [] }), []);
+  assert.deepEqual(found({}), []);
+  assert.equal(found({ refused_games: [{ appid: 5, name: 'Bar', refused_days: ['2026-11-15', '2026-11-16'], http: 401, message: null }] })[0].text,
+    'Steam 拒絕查詢：《Bar》（5）在 2026-11-15、2026-11-16 都被拒絕（HTTP 401），已排到佇列最後，要查這款是什麼問題');
+});
+
 test('failure streaks, Pages deployments and scheduled runs', () => {
   const counter = n => ({ repo: 'r', workflow: 'w.yml', state: { consecutive_failures: n, updated_at: hoursAgo(1) } });
   assert.deepEqual(W.streakProblems([counter(W.FAILURE_STREAK - 1)]), []);

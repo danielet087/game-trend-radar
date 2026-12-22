@@ -229,10 +229,10 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#slotTiles .tw-slot-tile').first()).not.toContainText('你約排');
   // The slot has closed since the launch: the four things instead of the tiles.
   await expect(page.locator('#verdictPanel .tw-verdict-tile')).toHaveCount(0);
-  // The tiers were counted at 22:00 only, before the 60-viewer tier: a range from 50 and 100.
+  // The place counts the verdict's three days; the tiers were counted at 22:00 only.
   await page.locator('#slotStart').selectOption('22');
   await page.locator('#slotEnd').selectOption('23');
-  await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 3～4 名');
+  await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 4 名');
   await page.locator('#slotViewers').selectOption('50');
   await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 4 名');
   // 我的台 moved: the verdict above follows.
@@ -240,10 +240,12 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await page.locator('#slotCompare').selectOption('20');
   const tiles = page.locator('#slotTiles .tw-slot-tile');
   await expect(tiles.nth(0).locator('.tw-slot-label')).toHaveText('22:00～23:00・你的時段');
-  await expect(tiles.nth(0).locator('strong')).toHaveText('約 2,600 人');
+  await expect(tiles.nth(0).locator('strong')).toHaveText('約 1,400 人');
+  // The same number as the verdict above.
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-fit-checks li').first()).toContainText('約 1,400 人');
   await expect(tiles.nth(1).locator('.tw-slot-label')).toHaveText('20:00～21:00・看的人較多');
-  await expect(tiles.nth(1).locator('strong')).toHaveText('約 2,800 人');
-  await expect(tiles.nth(1).locator('.tw-slot-sub').first()).toHaveText('4 台在開・每台約 700 人');
+  await expect(tiles.nth(1).locator('strong')).toHaveText('約 1,600 人');
+  await expect(tiles.nth(1).locator('.tw-slot-sub').first()).toHaveText('4 台在開・每台約 400 人');
   // No record count under the tiles (the owner, 2026-12-01 16:24); the status line only says loading or failing.
   await expect(page.locator('#slotStatus')).toBeEmpty();
   await expect(page.locator('#slotStatus')).toBeHidden();

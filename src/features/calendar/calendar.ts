@@ -4,6 +4,10 @@ import type { FilterState } from '../catalog/filter-state';
 import type { EarlyEvent } from '../catalog/early-play';
 import { isDemoEvent, type DemoEvent } from '../catalog/demo';
 import { demoDayDetail, earlyDayDetail, earlyStoreNames } from '../detail/store.js';
+import { daysBetween } from '../home/dates';
+
+// Versions less than this apart are one launch: stores open on different days.
+const NEW_PLATFORM_DAYS = 7;
 
 export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state: CatalogState, motion: { enabled: boolean }) {
   const today = filters.today;
@@ -57,7 +61,7 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
         const lead = released[0] || platforms.chips[0];
         tag.classList.add("day-game-platform", "day-game-" + lead.family);
         if (lead.exclusive) tag.classList.add("is-exclusive");
-        // A version already out elsewhere is a new platform, not the game's launch.
+        // A game already out elsewhere is drawn light: a new platform, not its launch.
         // A console-only day that is not a Taiwan day gets an asterisk; beside a
         // Steam day the console caveat stays in the hover text. Names keep their room.
         const others = D.otherPlatformReleases?.(game, releasePlatforms, today) || [];
@@ -71,12 +75,12 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
         const platform = demo ? node("span", "day-platform is-demo", "Demo") : moved ? node("span", "day-platform is-early", "提前玩")
           : node("span", `day-platform is-${lead.family}${evidence && !evidence.mixed ? " is-unconfirmed" : ""}`,
             released.length > 1 ? `${lead.label} +${released.length - 1}` : lead.label);
-        const flags = !moved && !demo && others.some((entry: any) => entry.state === "released") ? [node("span", "day-flag is-new-platform", "新平台")] : [];
+        if (!moved && !demo && others.some((entry: any) => entry.date && daysBetween(entry.date, day) >= NEW_PLATFORM_DAYS))
+          tag.classList.add("is-new-platform");
         platform.title = demo ? `${demoDayDetail(demo)}。正式上市日在遊戲頁。`
           : (moved ? `本日開放提前玩：${earlyStoreNames(moved)}（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
           `${evidence ? `（${evidence.detail}）` : ""}`) + `。${otherText ? `其他平台：${otherText}。` : ""}${platforms.scope}`;
-        tag.append(platform, ...flags,
-          node("span", "day-game-name", display.name));
+        tag.append(platform, node("span", "day-game-name", display.name));
         const interest = D.consoleInterest(game);
         tag.title = `${display.name}${display.nameEn && display.nameEn !== display.name ? ` · ${display.nameEn}` : ""}${display.edition ? ` · ${display.edition}` : ""} · ${platform.title}${interest ? ` · ${interest.text}` : ""}${Number.isFinite(game.followers) ? ` · ${number.format(game.followers)} 人關注` : ""}`;
         cell.append(tag);

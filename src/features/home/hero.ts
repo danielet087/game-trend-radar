@@ -21,14 +21,19 @@ export interface HeroContext {
   favorites: { isSaved: (target: any) => boolean; subscribeSaved: (listener: () => void) => () => void };
 }
 
-/** Steam games releasing within two weeks (else 45 days), one per game, by followers. */
-export function heroCandidates(games: CatalogGame[], today: string, D: CatalogAPI): CatalogGame[] {
+/**
+ * Steam games releasing within two weeks (else 45 days), by followers. A game
+ * is there once, on its Steam version's day: a console version a day apart is
+ * a row of its own (merge.mjs), and the slide says Steam.
+ */
+export function heroCandidates(games: CatalogGame[], today: string): CatalogGame[] {
   const pick = (days: number) => {
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     return games.filter(game => game.source !== 'nintendo' && Number.isSafeInteger(Number(game.appid)) && Number(game.appid) > 0 &&
+      (!game.releasePlatforms || game.releasePlatforms.includes('Steam')) &&
       Number.isFinite(game.followers) && game.date >= today && daysBetween(today, game.date) <= days)
       .sort((a, b) => b.followers - a.followers || a.date.localeCompare(b.date))
-      .filter(game => { const key = String(D.gameKey(game)); if (seen.has(key)) return false; seen.add(key); return true; });
+      .filter(game => { const id = Number(game.appid); if (seen.has(id)) return false; seen.add(id); return true; });
   };
   const near = pick(HERO_DAYS);
   return (near.length >= 3 ? near : pick(HERO_FALLBACK_DAYS)).slice(0, CANDIDATES);
@@ -213,7 +218,7 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
   return {
     async load(games: CatalogGame[], day: string) {
       today = day;
-      render(await heroSlides(heroCandidates(games, day, D), context.loadMedia));
+      render(await heroSlides(heroCandidates(games, day), context.loadMedia));
     },
     render,
     get current() { return current; },

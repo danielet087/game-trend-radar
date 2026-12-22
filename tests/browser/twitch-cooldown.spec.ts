@@ -246,7 +246,8 @@ test('a daily line without missing days has no dotted stretch or its note', asyn
 });
 
 test('a result from an earlier deploy says so, and a missing one leaves the records and can be retried', async ({ page }) => {
-  const data = fixtures();
+  const data = fixtures(120, 'active');
+  await page.clock.setFixedTime(new Date('2026-10-04T00:00:00+08:00'));
   await mock(page, data);
   await page.goto('twitch-game.html?region=global&game=42#historyCooldown');
   await expect(page.locator('#verdictPanel .tw-verdict-chip')).toHaveCount(2);

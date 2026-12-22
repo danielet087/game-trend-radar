@@ -251,7 +251,7 @@ test('platforms are named in the calendar, on the strip band and under the art i
   // a Taiwan day with no asterisk (2026-12-09, the owner).
   await expect(entry.locator('.day-platform')).toHaveAttribute('title', /^本日發售：PS5。/);
   await expect(entry.locator('.day-platform')).not.toHaveClass(/is-unconfirmed/);
-  await expect(entry.locator('.day-flag')).toHaveCount(0);
+  await expect(entry).not.toHaveClass(/is-new-platform/);
 });
 
 test('a console day IGDB gives only for another region keeps its region and the asterisk', async ({ page }) => {

@@ -33,9 +33,10 @@ const SITE = require("../config/site.json").site_url;
 // Each limit allows at least one missed run, so a single slow run stays quiet.
 // The limits are shared with the 排程觀測 page (config/freshness.json).
 const LIMITS = require("../config/freshness.json").max_hours;
+const QUEUE_PATH = "data/scheduler_queue_status.json";
 const RECEIPTS = [
   { path: "data/twitch_collection_status.json", field: "completed_at", maxHours: LIMITS.twitch, label: "Twitch 每小時收集" },
-  { path: "data/scheduler_queue_status.json", field: "generated_at", maxHours: LIMITS.followers, label: "Steam 收集佇列" },
+  { path: QUEUE_PATH, field: "generated_at", maxHours: LIMITS.followers, label: "Steam 收集佇列" },
   { path: "data/description_refresh_status.json", field: "generated_at", maxHours: LIMITS.descriptions, label: "Steam 簡介更新" },
   { path: "data/content_refresh_status.json", field: "generated_at", maxHours: LIMITS.content, label: "Steam 內容更新" },
   { path: "data/nintendo_refresh_status.json", field: "generated_at", maxHours: LIMITS.console, label: "Nintendo 每日更新" },
@@ -74,6 +75,28 @@ function receiptProblems(receipts, now) {
       const hours = ((now - at) / HOUR).toFixed(1);
       problems.push({ key, text: `${spec.label}：最後成功在 ${hours} 小時前（${taipei(at)}），超過 ${spec.maxHours} 小時` });
     }
+  }
+  return problems;
+}
+
+// Names and answers come from Steam: one line of plain text, no mention, no markup.
+function plain(value) {
+  return String(value ?? "").replace(/[\s<>`]+/g, " ").replace(/@/g, "＠").trim().slice(0, 120);
+}
+
+// queue: the Followers queue's status. One refusal (401/403) stops every check
+// for a day; a game refused on two days waits last in the queue, listed in
+// refused_games, until someone finds out why (the owner, 2026-12-22).
+function refusalProblems(queue, now) {
+  const problems = [], until = parseTime(queue?.cooldown?.until);
+  if (until > now && /^steam_http_40[13]$/.test(queue.cooldown.reason)) {
+    problems.push({ key: "refusal:queue", text: `Steam 拒絕查詢：所有遊戲的 Followers 先停到 ${taipei(until)}，時間到會自己再查` });
+  }
+  for (const game of Array.isArray(queue?.refused_games) ? queue.refused_games : []) {
+    const said = plain(game.message);
+    problems.push({ key: `refusal:${game.appid}`,
+      text: `Steam 拒絕查詢：《${plain(game.name)}》（${game.appid}）在 ${plain(game.refused_days?.join("、"))} 都被拒絕` +
+        `（HTTP ${game.http}${said ? `，Steam 說「${said}」` : ""}），已排到佇列最後，要查這款是什麼問題` });
   }
   return problems;
 }
@@ -266,7 +289,8 @@ async function liveBuild(fetchImpl, now) {
 }
 
 function findings(inputs, now) {
-  return [...receiptProblems(inputs.receipts, now), ...streakProblems(inputs.counters),
+  const queue = inputs.receipts.find(({ spec }) => spec.path === QUEUE_PATH)?.value;
+  return [...receiptProblems(inputs.receipts, now), ...refusalProblems(queue, now), ...streakProblems(inputs.counters),
     ...pagesProblems(inputs.pages),
     ...(inputs.deployment === undefined ? [] : deployProblems(inputs.deployment, now)),
     ...scheduledProblems(inputs.latest),

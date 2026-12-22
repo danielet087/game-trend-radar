@@ -33,6 +33,7 @@
 .tw-game-card-head h2 { margin:0; font-size:var(--text-lg); font-weight:700; }
 .tw-verdict { align-content:start; border:2px solid var(--chip-edge,var(--line)); }
 .tw-verdict[data-group="hot"] { --chip-edge:var(--plan-go-edge); }
+.tw-verdict[data-group="ended"] { align-self:flex-start; }
 .tw-verdict .tw-game-card-head h2 { font-size:var(--text-md); }
 .tw-verdict-regions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
 .tw-verdict-region { --region-bg:var(--gray-95b); display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px; border-radius:var(--radius-md); background:var(--region-bg); }

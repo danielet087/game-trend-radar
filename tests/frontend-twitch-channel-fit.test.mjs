@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { channelFit, chineseFit, fitChecks, fitGame, fitTable } from '../src/features/twitch/channel-fit.js';
 import { GROUP_SUMMARY, LABELS, afterText, checkText, fitHeadline, fitText, groupInfo, leadRegion, listedGroup, slotTrend, spreadText, watchedText } from '../src/features/twitch/fit-words.js';
 import { packHours, tableFit, unpackHours } from '../src/features/twitch/plan-file.js';
-import { FIT_SIZES, SLOT_FIRST, SLOT_SPAN_HOURS, regionHours, slotNumbers, slotView } from '../src/features/twitch/stream-slot-model.js';
+import { FIT_SIZES, SLOT_FIRST, SLOT_SPAN_HOURS, busiestSlot, regionHours, slotNumbers, slotView } from '../src/features/twitch/stream-slot-model.js';
 
 // 開台選題 for 我的台 (2026-12-22): a channel of 60 viewers unless a test says otherwise.
 const N = 60, HOUR = 3600000;
@@ -90,6 +90,14 @@ test('a slot takes three closed days, one number a day, and says 0 for an hour n
   const view = slotView(hours, null, { viewers:60, start:11, end:15 });
   assert.deepEqual([view.viewers, view.previous, view.ahead, view.week], [400, 50, 2, [50, 50, 50, 50, 1000, 100, 400]]);
   assert.deepEqual(slotView(hours, 7 * 24 + 9, { viewers:60, start:11, end:15 }), { viewers:null, ahead:1, latest:9999 });
+});
+
+test('the comparison is the busiest slot of the same length that does not overlap, over the same three days', () => {
+  // 12:00 is the busiest hour but overlaps, 16:00 had one big day and 04:00 was big a week ago: 20:00 to midnight.
+  const hours = hoursOf((d, h) => [h === 12 ? 9000 : h >= 20 ? 800 : h >= 16 ? (d === 5 ? 5000 : 300) : h >= 4 && h < 8 && d < 4 ? 7000 : 100, 5, 0, [1, 1, 1, 1]]);
+  assert.deepEqual(busiestSlot(hours, { start:11, end:15 }, null), { start:20, end:24 });
+  // Nobody watches the other hours: nothing to compare with.
+  assert.equal(busiestSlot(hoursOf((d, h) => [h === 12 ? 50 : 0, 1, 0, [0, 0, 0, 0]]), { start:11, end:15 }, null), null);
 });
 
 test('the hours come from the records: nobody streaming is 0, nothing collected is null, and they pack away whole', () => {

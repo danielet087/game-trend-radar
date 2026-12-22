@@ -6,8 +6,7 @@ import { heatStart, launchAdvice, launchDays, launchAnchor, launchTransition, si
 import { launchPeaks } from '../src/features/twitch/launches.js';
 import { adviceOf, busyHour, chineseVerdict, compactCount, firstWeekChinese, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
   launchPath, launchPulse, recentHours, regionTile, regionVerdicts, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
-import { busiestSlot, channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from '../src/features/twitch/stream-slot-model.js';
-import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
+import { channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf } from '../src/features/twitch/stream-slot-model.js';
 
 const HOUR = 3600000;
 const now = Date.parse('2026-11-11T12:00:00+08:00');
@@ -368,67 +367,35 @@ test('a sparkline keeps small changes flat under its least height', () => {
   assert.equal(sparkPoints([100, 400, 250], 100), '4.0,28.0 60.0,4.0 116.0,16.0');
 });
 
-function slotFixture({ legacyDays = 3 } = {}) {
-  const period = trialWindow(0, now);
-  const index = { months: {}, games: { '1': { release_reference: { date: '2026-11-01', precision: 'day' } } } }, chunks = {};
-  for (const [i, day] of [...period.slots, period.today].entries()) {
-    for (let hour = 0; hour < 24; hour++) {
-      const at = day + hour * HOUR;
-      if (at > now) break;
-      const stamp = iso(at), month = new Date(at + 8 * HOUR).toISOString().slice(0, 7), generated_at = iso(at + 60000);
-      (index.months[month] ||= {})[stamp] = generated_at;
-      (chunks[month] ||= { hours: {} }).hours[stamp] = { generated_at, viewer_count: 100 * hour + 1000, streamer_count: 10,
-        streamer_counts_above_viewers: i < legacyDays ? [9, 6, 2] : [9, 6, 4, 2] };
-    }
-  }
-  return { period, index, chunks };
-}
-
-test('a slot averages its hours each day and takes the median day', () => {
+test('a stream slot covers its hours, past midnight too', () => {
   assert.deepEqual(slotOf(undefined, undefined), { start: 11, end: 15 });
   assert.deepEqual(slotOf('22', '2'), { start: 22, end: 2 });
   assert.deepEqual(slotHours({ start: 22, end: 2 }), [22, 23, 24, 25]);
   assert.equal(slotLabel({ start: 20, end: 24 }), '20:00～24:00');
-  const { period, index, chunks } = slotFixture();
-  const stats = slotStats(index, chunks, '1', period, { start: 11, end: 15 }, 'global', 60);
-  assert.equal(stats.days, 7);
-  assert.equal(stats.viewers, 2250);
-  assert.equal(stats.streamers, 10);
-  assert.equal(stats.perStream, 225);
-  // Four days counted the 60-viewer tier: the rank is exact.
-  assert.deepEqual(stats.rank, { ahead: 4, days: 4 });
-  assert.equal(slotPeriod({ tracking_status: 'ended', last_hour: '2026-11-05T03:00:00Z' }, now).slots.length, 7);
 });
 
-test('before the 60-viewer tier the rank is a range between the 50 and 100 tiers', () => {
+test('before the 60-viewer tier the channels ahead are a range between the 50 and 100 tiers', () => {
   assert.deepEqual(channelsAboveRange([9, 6, 2], 60), { low: 2, high: 6, exact: false });
   assert.deepEqual(channelsAboveRange([9, 6, 4, 2], 60), { low: 4, high: 4, exact: true });
   assert.equal(channelsAboveRange([9, 6, 2], 20), null);
   assert.deepEqual(channelsAboveRange([9, 6, 2], 150), { low: 0, high: 2, exact: false });
-  const { period, index, chunks } = slotFixture({ legacyDays: 5 });
-  assert.deepEqual(slotStats(index, chunks, '1', period, { start: 11, end: 15 }, 'global', 60).rank, { low: 2, high: 6, days: 7 });
-  assert.deepEqual(slotStats(index, chunks, '1', period, { start: 11, end: 15 }, 'global', 50).rank, { ahead: 6, days: 7 });
 });
 
-test('the comparison takes the busiest slot of the same length that does not overlap', () => {
-  const { period, index, chunks } = slotFixture();
-  const best = busiestSlot(index, chunks, '1', period, { start: 11, end: 15 }, 'global', 60);
-  assert.deepEqual(best.slot, { start: 20, end: 24 });
-  assert.equal(best.viewers, 3150);
-});
-
-test('without three days of slot records, the latest hour gives 現在開的話 in both regions', () => {
-  const { index, chunks } = slotFixture();
-  // 11:00 was collected at 11:01; the 12:00 hour is not in yet at 12:00.
-  const latest = latestRanks(index, chunks, '1', now, 60);
+test('until the slot has closed once since the launch, the latest hour gives 現在開的話 in both regions', () => {
+  const tiers = { streamer_counts_above_viewers: [9, 6, 4, 2] };
+  const rows = hourly(Array(11).fill(1000)).map(row => ({ ...row, ...tiers }));
+  // 11:00 was collected at 11:10; the 12:00 hour is not in yet at 12:00.
+  const latest = latestRanks(rows, now, 60);
   assert.equal(iso(latest.at), '2026-11-11T03:00:00Z');
-  assert.deepEqual(latest.global, { low: 4, high: 4, exact: true });
-  // The fixture has no Chinese counts.
+  assert.deepEqual([latest.global, latest.viewers.global], [{ low: 4, high: 4, exact: true }, 1000]);
+  // No Chinese tiers in these hours, then some.
   assert.equal(latest.zh, null);
-  // Between tiers the place is a range; an hour older than three hours or an ended game gives none.
-  assert.deepEqual(latestRanks(index, chunks, '1', now, 70).global, { low: 2, high: 4, exact: false });
-  assert.equal(latestRanks(index, chunks, '1', now + 4 * HOUR, 60), null);
-  assert.equal(latestRanks({ ...index, games: { '1': { ...index.games['1'], tracking_status: 'ended' } } }, chunks, '1', now, 60), null);
+  const chinese = rows.map(row => ({ ...row, audience_regions: { zh: { viewer_count: 300, streamer_count: 5, streamer_counts_above_viewers: [3, 2, 1, 0] } } }));
+  assert.deepEqual(latestRanks(chinese, now, 60).zh, { low: 1, high: 1, exact: true });
+  // Between tiers the place is a range; an hour older than three hours gives none.
+  assert.deepEqual(latestRanks(rows, now, 70).global, { low: 2, high: 4, exact: false });
+  assert.equal(latestRanks(rows, now + 4 * HOUR, 60), null);
+  assert.equal(latestRanks([], now, 60), null);
 });
 
 test('before the first whole day the tiles show the hours so far instead of a blank', () => {

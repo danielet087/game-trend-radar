@@ -344,8 +344,9 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
   await app.load(official, null, native);
   const links = app.calendar.querySelectorAll('.day-game');
   assert.equal(links.length, 1);
-  assert.deepEqual(links[0].querySelectorAll('.day-flag').map(flag => [flag.className, flag.textContent]),
-    [['day-flag is-new-platform', '新平台']]);
+  // Drawn light, with no word of its own: the name has that room, and the hover text says where it is out.
+  assert.match(links[0].className, /\bis-new-platform\b/);
+  assert.equal(links[0].children.length, 2);
   // Not a Taiwan day: the platform tag carries the asterisk, and the name keeps its room.
   assert.equal(links[0].querySelector('.day-platform').className, 'day-platform is-nintendo is-unconfirmed');
   assert.equal(links[0].querySelector('.day-platform').textContent, 'NS2');
@@ -363,7 +364,7 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
     releases: [{ date: '2026-10-08', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
   // Beside the Steam day only the console part is unconfirmed: the hover text and the card say so.
   const [shared] = together.calendar.querySelectorAll('.day-game');
-  assert.deepEqual(shared.querySelectorAll('.day-flag').map(flag => flag.textContent), []);
+  assert.doesNotMatch(shared.className, /is-new-platform/);
   assert.doesNotMatch(shared.querySelector('.day-platform').className, /is-unconfirmed/);
   assert.match(shared.querySelector('.day-platform').title, /^本日發售：Steam／NS2（NS2：IGDB 全球日期，台灣上市日待確認）。/);
   const [both] = together.render();
@@ -371,6 +372,20 @@ test('a later platform\'s calendar day says it is a new platform and whose day i
   assert.equal(both.querySelector('.countdown').textContent, '4 天後登場');
   assert.equal(both.querySelector('.card-release-basis').textContent, '主機全球時間');
   assert.match(both.querySelector('time').title, /Steam 為台灣時間；NS2：IGDB 全球日期/);
+});
+
+test('versions a few days apart are one launch; only a day well after another platform is a new platform', async () => {
+  const light = async (month, steamDay, consoleDay) => {
+    const app = renderer([], 'home', `?month=${month}&view=list`);
+    await app.load({ games: [steam({ release_start: steamDay })] }, null, nintendo({
+      releases: [{ date: consoleDay, platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
+    return app.calendar.querySelectorAll('.day-game').map(link => [link.querySelector('.day-platform').textContent, /\bis-new-platform\b/.test(link.className)]);
+  };
+  // Both out (today is 10/04) and both ahead: a day apart is no new platform on either day.
+  assert.deepEqual(await light('2026-10', '2026-10-02', '2026-10-01'), [['NS2', false], ['Steam', false]]);
+  assert.deepEqual(await light('2026-10', '2026-10-20', '2026-10-21'), [['Steam', false], ['NS2', false]]);
+  // It goes by the days between the versions, whether the first one is out today or not.
+  assert.deepEqual(await light('2026-10', '2026-10-08', '2026-10-28'), [['Steam', false], ['NS2', true]]);
 });
 
 test('daily release card notes its edition under the game name while the general card for the original Steam event has no note', async () => {

@@ -122,7 +122,7 @@ test('月曆, 每日發售 and 近期新作 put the Steam version on the day its
   const entry = cell('2026-10-17').locator('.day-game').filter({ hasText: 'Nomad Drive' });
   await expect(entry.locator('.day-platform')).toHaveText('提前玩');
   await expect(entry.locator('.day-platform')).toHaveClass(/is-early/);
-  await expect(entry.locator('.day-flag')).toHaveCount(0);
+  await expect(entry).not.toHaveClass(/is-new-platform/);
   await expect(entry.locator('.day-platform')).toHaveAttribute('title',
     /^本日開放提前玩：Steam（買 Steam Deluxe Edition，這天 23:00 起就能玩，比正式上市早 3 天）。/);
   await expect(cell('2026-10-20').locator('.day-game').filter({ hasText: 'Nomad Drive' })).toHaveCount(0);

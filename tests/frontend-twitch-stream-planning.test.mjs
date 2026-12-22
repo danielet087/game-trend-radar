@@ -4,8 +4,6 @@ import { dateStart, dayOf, detailHref, fullSeriesRows, HEAT_PROJECTION, streamPl
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { CHINESE_MEASUREMENT_CHANGE_AT } from '../src/features/twitch/audience-region.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
-import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
-import { slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
 import { CURVES_SCHEMA, launchComparison, launchEntry, launchStatus, validCurves } from '../src/features/twitch/launch-curves.js';
 import { analyzeStreamHeat, streamHeatDate } from '../src/features/twitch/stream-heat-model.js';
@@ -15,14 +13,6 @@ import { globalVerdict } from '../src/features/twitch/trend-verdict.js';
 
 const now = Date.parse('2026-11-11T09:00:00+08:00');
 const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
-
-test('trial windows use the selected Taipei hour across seven closed days', () => {
-  const midnight = trialWindow('0', now);
-  assert.equal(midnight.slots.length, 7);
-  assert.equal(iso(midnight.start), '2026-11-03T16:00:00Z');
-  assert.equal(iso(midnight.end), '2026-11-09T16:00:00Z');
-  assert.equal(dayOf(midnight.end), '2026-11-10');
-});
 
 test('game page links carry the planning filters back and turn older planning parameters into the new ones', () => {
   const link = new URL(detailHref('2', '?view=streamer&sort=change&group=cooled&region=zh&q=Game&stream_date=2026-11-10'), 'https://example.com/');
@@ -197,77 +187,6 @@ test('other-stream trends pair hours across days, retain measured zero, and skip
   const mixed = [...rows.slice(0, 24), ...rows.slice(24).map(independentlyMeasured)];
   assert.deepEqual(remainingAudienceTrend(mixed, options), [{ ...paired, viewers:null, streams:null, hours:0 }]);
   assert.deepEqual(remainingAudienceTrend(rows.map(independentlyMeasured), options), [paired]);
-});
-
-function trialFixture(period, hours, counts, releaseDate) {
-  const index = { months:{}, games:{ '1':{ release_reference:{ date:releaseDate, precision:'day' } } } }, chunks = {};
-  period.slots.forEach((day, i) => hours.forEach((hour, j) => {
-    const at = day + hour * 3600000, stamp = iso(at), month = dayOf(at).slice(0, 7), generated_at = iso(at + 60000);
-    (index.months[month] ||= {})[stamp] = generated_at;
-    const values = counts[i]?.[j];
-    if (!values) return;
-    const [viewer_count, streamer_count, zh] = values;
-    (chunks[month] ||= { hours:{} }).hours[stamp] = { generated_at, viewer_count, streamer_count,
-      audience_regions: zh ? { zh:{ viewer_count:zh[0], streamer_count:zh[1] } } : undefined };
-  }));
-  return { index, chunks };
-}
-
-const hourSlot = hour => ({ start:hour, end:hour + 1 });
-
-test('a stream slot counts each region on its own days across months, from the release date', () => {
-  const period = trialWindow(0, Date.parse('2026-11-04T09:00:00+08:00')), hours = [0, 22];
-  const counts = [
-    [[9000,12],[9000,14]], [[9000,12],[9000,14]],
-    [[0,0,[0,0]],[500,15,[1,1]]], [[50000,20,[40,1]],null], [null,[60000,25,[40,1]]],
-    [[600,3,[10,1]],[500,6]], [[700,4,[20,1]],[500,8,[5,1]]],
-  ];
-  const { index, chunks } = trialFixture(period, hours, counts, '2026-10-30');
-  const midnight = slotStats(index, chunks, '1', period, hourSlot(0), 'global', 50);
-  assert.deepEqual(midnight.dates, ['2026-10-30', '2026-10-31', '2026-11-02', '2026-11-03']);
-  assert.deepEqual([midnight.viewers, midnight.streamers], [650, 3.5]);
-  const late = slotStats(index, chunks, '1', period, hourSlot(22), 'global', 50);
-  assert.deepEqual(late.dates, ['2026-10-30', '2026-11-01', '2026-11-02', '2026-11-03']);
-  assert.deepEqual([late.viewers, late.streamers], [500, 11.5]);
-  // Measured zero Chinese viewers count; a missing Chinese count does not.
-  const chinese = slotStats(index, chunks, '1', period, hourSlot(22), 'zh', 50);
-  assert.deepEqual(chinese.dates, ['2026-10-30', '2026-11-01', '2026-11-03']);
-  assert.equal(chinese.viewers, 5);
-});
-
-test('the rank needs three days with the tier and keeps a measured zero', () => {
-  const period = trialWindow(0, now), slot = hourSlot(11);
-  const counts = [[[900,10,[200,5]]], [[900,10,[200,5]]], [[900,10,[200,5]]], [[900,10,[200,5]]]];
-  const { index, chunks } = trialFixture(period, [11], counts, '2026-11-05');
-  const rows = Object.values(chunks['2026-11'].hours);
-  for (const row of rows.slice(1)) row.streamer_counts_above_viewers = [5, 3, 2];
-  rows[1].audience_regions.zh.streamer_counts_above_viewers = [2, 0, 0];
-  rows[2].audience_regions.zh.streamer_counts_above_viewers = [2, 1, 0];
-  rows[3].audience_regions.zh.streamer_counts_above_viewers = [2, 1, 0];
-  assert.deepEqual(slotStats(index, chunks, '1', period, slot, 'global', 50).rank, { ahead:3, days:3 });
-  assert.deepEqual(slotStats(index, chunks, '1', period, slot, 'zh', 100).rank, { ahead:0, days:3 });
-  rows[3].audience_regions.zh.streamer_counts_above_viewers = [50, 50, 50];
-  assert.equal(slotStats(index, chunks, '1', period, slot, 'zh', 50).rank, null);
-});
-
-test('a Chinese slot uses the collection active at the end of the period', () => {
-  const period = trialWindow(0, Date.parse('2026-11-16T09:00:00+08:00'));
-  const counts = period.slots.map(() => [[900,10,[500,5]], [900,10,[500,5]]]);
-  const { index, chunks } = trialFixture(period, [11, 22], counts, '2026-11-01');
-  const rows = chunks['2026-11'].hours;
-  for (const row of Object.values(rows)) {
-    row.streamer_counts_above_viewers = [5, 4, 2];
-    row.audience_regions.zh.streamer_counts_above_viewers = [5, 4, 2];
-  }
-  const hour = '2026-11-15T14:00:00Z';
-  rows[hour].audience_regions.zh = { viewer_count:40, streamer_count:2,
-    measurement_source:'helix_language_filter', streamer_counts_above_viewers:[1, 0, 0] };
-  // 22:00 on 11/15 comes after the switch to the language filter: only that hour counts.
-  assert.deepEqual(slotStats(index, chunks, '1', period, hourSlot(22), 'zh', 50).dates, ['2026-11-15']);
-  assert.deepEqual(slotStats(index, chunks, '1', period, hourSlot(11), 'zh', 50).rank, { ahead:4, days:7 });
-  assert.equal(slotStats(index, chunks, '1', period, hourSlot(22), 'global', 50).days, 7);
-  delete rows[hour].audience_regions.zh.measurement_source;
-  assert.equal(slotStats(index, chunks, '1', period, hourSlot(22), 'zh', 50).days, 0);
 });
 
 // A launch entry of twitch_curves.json as the deploy writes it (scripts/build_twitch_curves.mjs): days every 24 hours from its start.

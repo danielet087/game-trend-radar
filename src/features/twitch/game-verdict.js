@@ -6,7 +6,7 @@ import { dateStart, dayOf } from './series.js';
 import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
-import { slotHours, slotLabel } from './stream-slot-model.js';
+import { latestRanks, slotHours, slotLabel } from './stream-slot-model.js';
 import { adviceOf, shortDate, verdictState } from './verdict-words.js';
 import { CHECK_TITLES, LABELS, checkText, fitHeadline, fitText, slotTrend } from './fit-words.js';
 import { regionDayOf } from './region-day.js';
@@ -388,6 +388,15 @@ function regionBox(region, verdict, judged) {
   return box;
 }
 
+/** A game no longer recorded: its last days say nothing about today, so its page has no label, no slots and no forecast. */
+export const isEnded = record => record.tracking_status === 'ended';
+function endedBox(record) {
+  const box = node('div', 'tw-verdict-region'), day = dayOf(Date.parse(record.last_hour));
+  const when = day.slice(0, 4) === dayOf(Date.now()).slice(0, 4) ? shortDate(day) : day.replaceAll('-', '/');
+  box.append(node('strong', '', `${when} 停止記錄，看不出現在適不適合開`));
+  return box;
+}
+
 function tileItem(label, value, sub, href) {
   const item = node('div', 'tw-verdict-tile');
   const dd = node('dd');
@@ -500,7 +509,7 @@ const NOTHING = { old: '上市超過 3 週，不再跟同期遊戲比，也不�
 export function createGameVerdict({ $, onOpenRecord, signal }) {
   const verdictPanel = $('verdictPanel'), dailyPanel = $('dailyPanel'), nextPanel = $('nextPanel');
   const narrow = matchMedia('(max-width:560px)');
-  let state = null, region = 'global', rank = null, channel = null;
+  let state = null, region = 'global', channel = null;
   narrow.addEventListener('change', () => { if (state) renderDaily(); }, { signal });
 
   /** The region's closed days, oldest first: { date, value }. */
@@ -518,6 +527,13 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       '全球看所有台，中文區只看中文台。開台選題的清單用同一套判斷。',
       '上市（或 Steam 高級版的提前玩開放）後，你的時段還沒完整過一次之前，先看上市以來的走勢，下面放最近一小時的人數和在播台數。', line] });
     const regions = node('div', 'tw-verdict-regions');
+    if (isEnded(state.record)) {
+      regions.append(endedBox(state.record));
+      verdictPanel.dataset.group = 'ended';
+      verdictPanel.replaceChildren(wrap, regions);
+      verdictPanel.hidden = false;
+      return;
+    }
     regions.append(regionBox('global', verdicts.global, judged), regionBox('zh', verdicts.zh, judged));
     const setting = node('p', 'tw-fit-setting', `照「我的台」算：平常 ${fmt(channel.viewers)} 人・${slotLabel(channel)}・最近 3 天`);
     verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? preGroup(verdicts[region]) : judged.fit[region][0];
@@ -540,13 +556,11 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       ratio === null ? '還沒有完整的一天' : latest.date === peak.date ? '就是目前的高峰' : `高峰的 ${percent(ratio)}`)
       : hours.kind === 'hours' ? tileItem(`${area}・每小時`, `約 ${people(hours.viewers)}`, `${fmt(Math.round(hours.channels))} 台在播`)
         : tileItem(`${area}・${hours.kind === 'launch' ? `${hours.word} ${hours.hours} 小時` : '最近一小時'}`, `${fmt(hours.viewers)} 人`, `${fmt(hours.channels)} 台在播`));
-    // Without three days of slot records, the latest hour: 現在開的話.
-    const hourly = rank && !rank.rank && rank.latest?.[region] ? rank.latest : null;
-    const place = !rank ? '還在算' : rank.rank?.ahead !== undefined ? `常見第 ${fmt(rank.rank.ahead + 1)} 名`
-      : rank.rank ? `常見第 ${fmt(rank.rank.low + 1)}～${fmt(rank.rank.high + 1)} 名`
-        : hourly ? hourly.viewers[region] === 0 ? '沒人在看' : placeText(hourly[region]) : '還不能算';
-    const sub = !rank ? '' : hourly ? `${hourText(hourly.at)} 那小時・平常 ${fmt(rank.viewers)} 人` : `平常 ${fmt(rank.viewers)} 人・${rank.label} 開`;
-    tiles.append(tileItem(hourly ? '現在開的話' : '你的位置', place, sub, '#slotPanel'));
+    // The place in the latest hour: 現在開的話.
+    const latestHour = latestRanks(state.rows, Date.now(), channel.viewers);
+    const hourly = latestHour?.[region] ? latestHour : null, usual = `平常 ${fmt(channel.viewers)} 人`;
+    tiles.append(hourly ? tileItem('現在開的話', hourly.viewers[region] === 0 ? '沒人在看' : placeText(hourly[region]), `${hourText(hourly.at)} 那小時・${usual}`, '#slotPanel')
+      : tileItem('你的位置', '還不能算', `${usual}・${slotLabel(channel)} 開`, '#slotPanel'));
     return tiles;
   }
 
@@ -657,12 +671,12 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const bounds = dayBounds();
     if (!view.end || view.end > bounds.latest) view.end = bounds.latest;
     if (view.end < bounds.earliest) view.end = bounds.earliest;
-    const title = '每小時有多少人在看', month = view.span === 'month', slot = rank?.slot ?? null;
+    const title = '每小時有多少人在看', month = view.span === 'month';
     const { wrap } = infoHeading('h2', title, { id: 'dailyInfo', label: '人數怎麼算', className: 'tw-game-card-head', lines: [
       '每小時的數字是原始紀錄：那一小時同時在看這款的人數，和在播的台數。',
       month ? (region === 'zh' ? '1 個月畫成一晚一條（早上 8 點到隔天早上 8 點）：淺紫色從那晚人最少的小時到最多的小時；線是每晚的人數，跟「每天」那張一樣（一晚裡人多時段的人數）。'
         : '1 個月畫成一天一條：淺紫色從那天人最少的小時到最多的小時；線是每天的人數，跟「每天」那張一樣（一天裡每小時的中間值）。') : null,
-      !month && slot ? `淡紫色是你開台的時段（我的台：${slotLabel(slot)}）。` : null,
+      month ? null : `淡紫色是你開台的時段（我的台：${slotLabel(channel)}）。`,
       '沒收到資料的小時用淡色點線接起來，還沒到的小時先空著。滑到圖上（手機點一下）看那一小時的數字。'] });
     dailyPanel.replaceChildren(wrap, controls(bounds));
     dailyPanel.hidden = false;
@@ -675,10 +689,12 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       return;
     }
     // No sentence under the raw hours either (the owner, 2026-12-01 15:52); hovering gives each hour.
-    dailyPanel.append(hourlyChart(points, { span: view.span, slot, launchAt: anchor?.launchAt, now, title, compact }));
+    dailyPanel.append(hourlyChart(points, { span: view.span, slot: channel, launchAt: anchor?.launchAt, now, title, compact }));
   }
 
   function renderNext() {
+    nextPanel.hidden = isEnded(state.record);
+    if (nextPanel.hidden) return;
     const { now, anchor, next } = state.result, { peer: compared, checked } = next;
     const lines = [
       '跟同期比：拿差不多時間上市的新遊戲，看上市同一天還剩首日的幾成；比大部分同期遊戲多算撐得久，少算掉得快。'
@@ -690,7 +706,6 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     ];
     const { wrap } = infoHeading('h2', '接下來會怎樣', { id: 'nextInfo', label: '比較與預估怎麼算', className: 'tw-game-card-head', lines });
     nextPanel.replaceChildren(wrap);
-    nextPanel.hidden = false;
     const peer = peerSentence(compared);
     if (peer) {
       const sentence = node('p', 'tw-next-peer');
@@ -715,14 +730,12 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       render();
     },
     setRegion(value) { region = value; render(); },
-    setRank(value) {
-      const slotKey = item => item?.slot ? `${item.slot.start}-${item.slot.end}` : '';
-      const moved = slotKey(value) !== slotKey(rank);
-      rank = value;
-      if (value) channel = { viewers: value.viewers, start: value.slot.start, end: value.slot.end };
+    /** 我的台 moved: the verdict follows, and the stream hours shaded on the hourly chart. */
+    setChannel(value) {
+      const moved = channel?.start !== value.start || channel?.end !== value.end;
+      channel = value;
       if (!state) return;
       renderVerdict();
-      // The hourly chart shades 我的台's stream hours.
       if (moved && view.unit === 'hourly') renderDaily();
     },
     /** Without a result there is nothing to say. */

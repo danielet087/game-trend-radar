@@ -9,7 +9,7 @@ import { remainingAudienceTrend } from './remaining-model.js';
 import { createLaunchCurves } from './launch-curves.js';
 import { currentLaunch, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
-import { createGameVerdict } from './game-verdict.js';
+import { createGameVerdict, isEnded } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './verdict-words.js';
@@ -35,7 +35,7 @@ export function initTwitchDetail() {
   let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh'));
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
-  const slots = createStreamSlots({ $, params, onChange: syncURL, onRank: value => verdict.setRank(value), signal: events.signal });
+  const slots = createStreamSlots({ $, params, onChange: syncURL, onMove: channel => verdict.setChannel(channel), signal: events.signal });
   let metaLine = '', curveGenre = null;
   const launchCurves = createLaunchCurves({ $, params, onChange: syncURL, region: () => region,
     onShow(shown, genre) {
@@ -46,7 +46,7 @@ export function initTwitchDetail() {
     } });
   // The line under the title; in early play it says so (verdict-words.js gameMeta).
   const metaOf = (anchor = null) => [gameMeta(game, dayOf(Date.now()), anchor),
-    game.tracking_status === 'ended' ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
+    isEnded(game) ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
   let index, game, window, rows = [], fullHistoryLoader, resultLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
   let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
   let full = null;
@@ -140,6 +140,7 @@ export function initTwitchDetail() {
     if (stale()) return;
     full = history;
     renderRemaining();
+    slots.update(result);
     if (!history || !result) {
       verdict.clear();
       pageStatus(`${history ? '判斷結果' : '全期資料'}暫時無法讀取，請按重新載入。`, true);
@@ -233,7 +234,7 @@ export function initTwitchDetail() {
       $('gameMeta').textContent = metaLine;
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';
       const verdictLoad = renderVerdict();
-      slots.update(index, id, chunksFor);
+      if (!isEnded(game)) slots.show();
       launchCurves.update(id, game, window.end, refresh);
       const chunks = await chunksFor(monthsFor(window.start, window.end).filter(month => game.months.includes(month)));
       if (token !== request || disposed) return;
