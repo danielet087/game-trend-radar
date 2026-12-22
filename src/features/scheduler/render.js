@@ -126,7 +126,7 @@ function gameRow({ game, index, parked, turn }, now) {
   const kind = category(game, parked), id = `queue-row-${game.appid}`, place = parked ? "暫停" : String(game.position || index + 1);
   const facts = [`AppID ${game.appid}`, ...progress.metadata];
   if (game.last_attempt_at && instant(game.last_attempt_at)) facts.push(`上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}`);
-  const release = /^\d{4}-\d\d-\d\d$/.test(game.release_date || "") ? shortDay(Date.parse(game.release_date + "T00:00:00+08:00"), now) : "待確認";
+  const release = /^\d{4}-\d\d-\d\d$/.test(game.release_date || "") ? game.release_date.replaceAll("-", "/") : "待確認";
   return `<tr class="queue-row${parked ? " is-paused" : ""}" data-row="${id}"><td><button class="row-toggle" type="button" aria-expanded="false" aria-controls="${id}" aria-label="展開 ${esc(title)} 的細節">${esc(place)}</button></td>`
     + `<td><a href="${steamUrl(game.appid)}" ${OUT}>${esc(title)}</a><small>${parked ? "暫停" : `第 ${esc(place)}・${kind}`}</small></td>`
     + `<td>${release}</td><td>${kind}</td><td>${esc(parked ? "先解決群組資料" : turn)}</td></tr>`
