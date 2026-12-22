@@ -10,6 +10,7 @@ from radar_core.storage import data_home, documents, primary, primary_store
 from radar_core.storage.sql import SqliteClient, StorageError
 from scripts import live_site_data, site_data
 
+ROOT = Path(__file__).resolve().parent.parent
 SOURCE = site_data.REPOSITORY + "@" + site_data.BRANCH
 SEED = {
     "data/catalog.json": b'{"games": [1]}',
@@ -260,6 +261,30 @@ class SiteDataTests(unittest.TestCase):
         self.assertNotIn("data/games/3.json", site_data.site_documents(rebuilt))
         (status, report), _ = self.quiet(rebuilt, "overlay", None, "not-a-digest")
         self.assertEqual((status, report["code"]), (1, "INVALID_REVISION"))
+
+    def test_files_only_the_jobs_read_never_reach_the_site(self):
+        self.write({"data/insights-state.json": b'{"records": {}}'}, "internal")
+        root = site(self.tmp / "site", self.projected)
+        (status, report), _ = self.quiet(root, "overlay")
+        self.assertEqual((status, report["status"]), (0, "overlaid"))
+        self.assertTrue((root / "data/games/2.json").exists())
+        self.assertFalse((root / "data/insights-state.json").exists())
+        # Nor does a deploy without the database bring one back from an older live site.
+        self.live_site({**SEED, "data/insights-state.json": b"{}"})
+        root = site(self.tmp / "again", self.projected)
+        def offline():
+            raise StorageError("DATABASE_UNAVAILABLE", "offline")
+        with patch.object(primary, "client", offline):
+            (status, report), _ = self.quiet(root, "overlay")
+        self.assertEqual((status, report["status"]), (0, "restored"))
+        self.assertFalse((root / "data/insights-state.json").exists())
+
+    def test_no_page_or_check_asks_the_site_for_an_internal_file(self):
+        code = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src").rglob("*")
+                       if path.suffix in {".js", ".ts", ".vue", ".html"})
+        code += (ROOT / "scripts" / "radar-watchdog.cjs").read_text(encoding="utf-8")
+        for path in site_data.INTERNAL:
+            self.assertNotIn(Path(path).name, code)
 
     def test_site_documents_skip_views_other_files_and_reject_symlinks(self):
         root = site(self.tmp / "site", {"data/games/1.json": b"{}", "data/twitch_series/1/2026-11.json": b"{}",

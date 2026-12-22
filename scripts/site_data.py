@@ -6,6 +6,7 @@ usage: python scripts/site_data.py SITE_DIR --mode auto --data-commit SHA
 
 The storage source danielet087/game-trend-radar@main holds every data document
 the site serves, except the Twitch views (scripts/site_twitch_views.py adds them).
+It also holds a few that only the jobs read (INTERNAL); the site never gets those.
 
 auto     read data/publication/data_home.json from the database: "site":
          "database" selects overlay, anything else (or no flag) verify. The
@@ -50,13 +51,21 @@ BRANCH = "main"
 DOCUMENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 # The Twitch views come from their own database-only source.
 VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twitch_series/")
+# The jobs read these from the database and no page asks for them, so they are
+# not put on the site for anyone to download (owner 2026-12-22).
+INTERNAL = frozenset({
+    "data/excluded_appids.json", "data/excluded_date_appids.json", "data/insights-state.json",
+    "data/media_refresh_status.json", "data/steam_reference_status.json", "data/steam_sync_last_run.json",
+    "data/twitch_steam_discovery.json", "data/youtube_live.json",
+})
 # An overlay without these is not the site's data and must not replace it.
 REQUIRED = ("data/catalog.json", "data/twitch_collection_status.json")
 BUILD_RECORD = live_site_data.BUILD_RECORD
 
 
 def managed(path: str) -> bool:
-    return path.startswith("data/") and path.endswith(DOCUMENT_SUFFIXES) and not path.startswith(VIEW_PREFIXES)
+    return (path.startswith("data/") and path.endswith(DOCUMENT_SUFFIXES)
+            and not path.startswith(VIEW_PREFIXES) and path not in INTERNAL)
 
 
 def site_documents(site: Path) -> dict[str, bytes]:

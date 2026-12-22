@@ -1,10 +1,9 @@
 name: Deploy site to Pages
 run-name: "Deploy site to Pages | ${{ inputs.verify_live && format('verify live site ({0})', inputs.verify_site || 'cloudflare') || 'deploy' }}${{ inputs.live_data && ' | live data drill' || '' }} | slot=${{ inputs.target_slot || 'manual' }} | source=${{ inputs.trigger_source || github.event_name }}"
 
-# Publishes the committed tree of main exactly as the branch deploy does
-# (git archive of one commit). Deploying through Actions lets a later step add
-# the high-churn Twitch views from the database instead of Git, so this
-# repository stops growing by tens of MB a day.
+# Publishes the built pages of one commit of main with the data from the
+# database. Only the files listed in "Assemble the public files" go out; the
+# source, scripts, tests and notes never do (owner 2026-12-22).
 #
 # Until the repository's Pages source is set to "GitHub Actions", pushes stop
 # after a few seconds and a manual run only builds the artifact; deploy-pages
@@ -181,17 +180,21 @@ jobs:
           echo "SITE_URL=$site" >> "$GITHUB_ENV"
           echo "LIVE_SITE_URL=$live" >> "$GITHUB_ENV"
           echo "Site: $site"
-      - name: Assemble the committed tree
+      - name: Assemble the public files
         env:
           COMMIT: ${{ steps.target.outputs.commit }}
           PRIMARY: ${{ needs.source.outputs.primary }}
         run: |
           mkdir _site
-          git archive --format=tar "$COMMIT" | tar -x -C _site
-          expected=$(git ls-tree -r --name-only "$COMMIT" | wc -l)
+          # Everything visitors may get. data/ is only in Git after a rollback
+          # to Git; the next steps add the database's copy.
+          git ls-tree -r --name-only "$COMMIT" \
+            | grep -E '^([^/]+\.html|robots\.txt|(assets|data)/.+)$' > "$RUNNER_TEMP/public-files.txt"
+          git archive --format=tar "$COMMIT" | tar -x -C _site -T "$RUNNER_TEMP/public-files.txt"
+          expected=$(wc -l < "$RUNNER_TEMP/public-files.txt")
           actual=$(find _site -type f | wc -l)
           bytes=$(du -sb _site | cut -f1)
-          echo "files=$actual (tree $expected) bytes=$bytes"
+          echo "files=$actual (public files $expected) bytes=$bytes"
           [ "$actual" -eq "$expected" ] || { echo "::error::Assembled tree differs from the commit"; exit 1; }
           [ -f _site/index.html ] || { echo "::error::index.html missing"; exit 1; }
           # Published Pages sites may be no larger than 1 GB; the Worker's
@@ -324,6 +327,7 @@ jobs:
           fi
           python3 scripts/verify_pages_tree.py --evaluate "$RUNNER_TEMP/report.json" --skip-list "$RUNNER_TEMP/changed.txt" | tee "$RUNNER_TEMP/summary.json"
       # The whole site, for the Worker (and for GitHub Pages when it is primary).
+      # Anyone signed in to GitHub can download it, so only public files go in.
       - uses: actions/upload-pages-artifact@v5
         with:
           name: site
@@ -369,6 +373,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The commit just built, for the layout script and the Worker settings.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/cloudflare_site.py
+            cloudflare
+          sparse-checkout-cone-mode: false
       - name: Check the Cloudflare secrets
         id: secrets
         env:
@@ -392,9 +404,8 @@ jobs:
         run: |
           mkdir _site
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site
-          # The tree's own scripts and Worker settings (the commit just built).
-          python3 _site/scripts/cloudflare_site.py prepare _site _cloudflare
-          cp _site/cloudflare/wrangler.jsonc cloudflare.jsonc
+          python3 scripts/cloudflare_site.py prepare _site _cloudflare
+          cp cloudflare/wrangler.jsonc cloudflare.jsonc
           sed -i 's#"\.\./_cloudflare"#"_cloudflare"#' cloudflare.jsonc
       - uses: actions/setup-node@v7
         if: steps.secrets.outputs.ready == 'true'
@@ -406,7 +417,7 @@ jobs:
           # Every package's version and hash come from cloudflare/package-lock.json.
           # This step holds no secret and runs no package's install script.
           mkdir "$RUNNER_TEMP/wrangler"
-          cp _site/cloudflare/package.json _site/cloudflare/package-lock.json "$RUNNER_TEMP/wrangler/"
+          cp cloudflare/package.json cloudflare/package-lock.json "$RUNNER_TEMP/wrangler/"
           npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/wrangler"
       - name: Deploy to the Cloudflare Worker
         if: steps.secrets.outputs.ready == 'true'
