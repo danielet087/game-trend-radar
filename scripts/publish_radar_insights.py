@@ -42,12 +42,10 @@ TAIPEI = timezone(timedelta(hours=8))
 # lease fails before any write, so the whole publication can simply run again.
 LEASE_RETRIES = 2
 LEASE_RETRY_SECONDS = 90
-# The per-game series also live in this database-only source; once the views
-# flag moves them out of the frontend's Git history the launch curves are built
-# from that copy (a stale Git copy is then ignored).
+# The per-game series live in this database-only source; the launch curves are
+# built from it.
 VIEWS_REPOSITORY, VIEWS_BRANCH = "danielet087/game-trend-radar", "twitch-views"
 SERIES_PATH = "data/twitch_series/"
-VIEWS_FLAG = "data/publication/twitch_views.json"
 
 
 def _review_due(current, observed_at):
@@ -93,11 +91,6 @@ def _launch_curves(current, observed_at=None, *, code=CODE):
     preserve the existing projections on failure."""
     builder = [sys.executable, "-B", str(code / "scripts/build_twitch_launch_curves.py")]
     try:
-        if not (current / VIEWS_FLAG).is_file() and (current / SERIES_PATH / "index.json").is_file():
-            subprocess.run([*builder, "--data-dir", str(current / "data")],
-                           check=True, timeout=120, capture_output=True, text=True)
-            _rule_review(current, current / "data", observed_at, code)
-            return
         _, files = primary.read_files(VIEWS_REPOSITORY, paths=(SERIES_PATH,), branch=VIEWS_BRANCH)
         if SERIES_PATH + "index.json" not in files:
             return
