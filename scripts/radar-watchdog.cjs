@@ -3,7 +3,8 @@
 // Hourly health check for the whole radar pipeline. It reads the receipts the
 // published site serves and, from GitHub, the failure counters that
 // scheduled-failure-notice keeps in each repository, the daily credential
-// expiry records, recent workflow runs and the live Pages deployment. Collector
+// expiry records, the standby database's size and last full check, recent
+// workflow runs and the live Pages deployment. Collector
 // jobs use continue-on-error, so their runs stay green; these signals do not.
 // Findings go to one labelled issue that is opened, updated and closed here.
 // Its only write besides the issue is the scheduler token's reported expiry
@@ -22,6 +23,15 @@ const SCHEDULER_PATH = "credentials/scheduler.json";
 const CREDENTIAL_WARN_DAYS = 14;
 // A daily check: two missed days stay quiet, the third alerts.
 const CREDENTIAL_STALE_HOURS = 80;
+// Every storage sync (about hourly) records the standby database's size, and
+// when its once-a-day full comparison with the primary last passed.
+const STANDBY_REPO = "game-trend-radar-backend";
+const STANDBY_PATH = "storage/standby.json";
+const STANDBY_STALE_HOURS = 24;
+const FULL_CHECK_STALE_HOURS = 36;
+// Cloudflare's free D1 size per database. A full standby stops taking copies.
+const D1_LIMIT_MB = 500;
+const D1_WARN_MB = 400;
 const FAILURE_STREAK = 3;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -180,6 +190,27 @@ function credentialProblems(statuses, scheduler, now) {
   return problems;
 }
 
+// value: the record the storage sync keeps, or null when there is none.
+function standbyProblems(value, now) {
+  const checked = parseTime(value?.checked_at), passed = parseTime(value?.last_full_check_at);
+  if (value?.schema_version !== 1 || !Number.isFinite(checked) || !Number.isSafeInteger(value.d1_bytes)) {
+    return [{ key: "standby", text: `備用資料庫：${STANDBY_REPO} 的 \`${STANDBY_PATH}\` 沒有有效內容，看不到 D1 用了多少` }];
+  }
+  const problems = [];
+  if (now - checked > STANDBY_STALE_HOURS * HOUR) {
+    problems.push({ key: "standby:stale", text: `備用資料庫：最後一次同步紀錄在 ${taipei(checked)}，已超過 ${STANDBY_STALE_HOURS} 小時` });
+  }
+  if (value.d1_bytes > D1_WARN_MB * 1e6) {
+    problems.push({ key: "standby:size",
+      text: `備用資料庫：D1 已用 ${Math.round(value.d1_bytes / 1e6)} MB，上限 ${D1_LIMIT_MB} MB，滿了備援就會停止更新` });
+  }
+  if (!(now - passed <= FULL_CHECK_STALE_HOURS * HOUR)) {
+    problems.push({ key: "standby:full-check", text: "備用資料庫：每天一次的完整比對" +
+      (Number.isFinite(passed) ? `最後通過在 ${taipei(passed)}，已超過 ${FULL_CHECK_STALE_HOURS} 小時` : "還沒有通過的紀錄") });
+  }
+  return problems;
+}
+
 // The Cloudflare scheduler reports its own token's expiry ("none" or a time)
 // with each hourly dispatch. GitHub-scheduled runs carry no report and use the
 // stored one, so the two kinds of run always agree.
@@ -279,7 +310,13 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
   let scheduler = { value: null, sha: undefined };
   try { scheduler = await readScheduler(github); }
   catch (error) { errors.push(`scheduler token record: ${error.message}`); }
-  return { errors, receipts, counters, pages, deployment, latest, credentials, scheduler };
+  let standby;
+  try { standby = await readJSON(github, STANDBY_REPO, STANDBY_PATH, COUNTER_BRANCH); }
+  catch (error) {
+    if (error.status === 404) standby = null;
+    else errors.push(`standby record: ${error.message}`);
+  }
+  return { errors, receipts, counters, pages, deployment, latest, credentials, scheduler, standby };
 }
 
 // The build the site serves: site-data.json records its commit and build time.
@@ -294,7 +331,8 @@ function findings(inputs, now) {
     ...pagesProblems(inputs.pages),
     ...(inputs.deployment === undefined ? [] : deployProblems(inputs.deployment, now)),
     ...scheduledProblems(inputs.latest),
-    ...credentialProblems(inputs.credentials || [], inputs.scheduler?.value, now)];
+    ...credentialProblems(inputs.credentials || [], inputs.scheduler?.value, now),
+    ...(inputs.standby === undefined ? [] : standbyProblems(inputs.standby, now))];
 }
 
 async function report({ github, context, core, problems, errors, now }) {
@@ -347,5 +385,5 @@ async function run({ github, context, core, now = Date.now(), fetchImpl = global
 }
 
 module.exports = { RECEIPTS, SCHEDULED, FAILURE_STREAK, LABEL, CREDENTIAL_REPOS, CREDENTIAL_PATH, SCHEDULER_PATH,
-  CREDENTIAL_WARN_DAYS, DEPLOY_STALE_HOURS, taipei, receiptProblems, streakProblems, pagesProblems, deployProblems, scheduledProblems,
-  credentialProblems, schedulerReport, issueBody, previousKeys, findings, report, run };
+  CREDENTIAL_WARN_DAYS, DEPLOY_STALE_HOURS, STANDBY_REPO, STANDBY_PATH, taipei, receiptProblems, streakProblems, pagesProblems, deployProblems, scheduledProblems,
+  credentialProblems, standbyProblems, schedulerReport, issueBody, previousKeys, findings, report, run };
