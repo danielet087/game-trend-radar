@@ -3,6 +3,7 @@ import { playstationDemo, playstationEarlyPlay, playstationEarlyWindow, playstat
 import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { readRemembered, remember } from '../../shared/remembered.js';
+import { prepared } from '../../shared/first-screen.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
 // Steam Advance Access on the catalog pages (2026-11-30, the owner's ask): a
@@ -194,7 +195,7 @@ export function createEarlyPlayReminder(root: HTMLElement, { D, title, memory = 
   }
   // `memory` names this ticker's copy of its last entries (home, 排程觀測): they
   // run at once on the next visit, read again against the time it is then.
-  if (memory) {
+  if (memory && !prepared()) {
     const now = Date.now(), kept = rememberedEntries(readRemembered(memory), now);
     if (kept.entries.length || kept.demos.length) show(kept.entries, kept.demos, now);
   }

@@ -1,0 +1,148 @@
+import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+// The deploy writes each page's first screen into its HTML (scripts/first_screens.mjs): the page
+// opens with its content, and the scripts take it over without a visible change (2026-12-22, the
+// owner: 「剛進網頁…畫面會突然變動很大」). The same step runs here on the built site and the fixed data.
+const NOW = Date.parse('2026-10-16T04:00:00Z'), GAME = 'game-2315050.html';
+let site = '';
+
+/** 開台選題's files: two weeks of hours of a game watched all day and of one watched only from 20:00 to 24:00 in Taiwan. */
+function planningFiles() {
+  const HOUR = 3600000, end = Date.parse('2026-10-16T03:00:00Z'), start = end - 14 * 24 * HOUR, generated = '2026-10-16T03:12:00Z';
+  const stamp = (at: number) => new Date(at).toISOString().replace('.000Z', 'Z'), hours: Record<string, string> = {};
+  const games = [['1', '整天有人看', () => true], ['2', '晚上才有人看', (at: number) => new Date(at).getUTCHours() >= 12 && new Date(at).getUTCHours() < 16]] as const;
+  const rows: Record<string, Record<string, object>> = { 1: {}, 2: {} };
+  for (let at = start; at <= end; at += HOUR) {
+    hours[stamp(at)] = stamp(at + 720000);
+    for (const [id, , watched] of games) rows[id][stamp(at)] = { generated_at: stamp(at + 720000), viewer_count: watched(at) ? 6000 : 20, streamer_count: watched(at) ? 200 : 4,
+      largest_stream_viewer_count: watched(at) ? 600 : 9, streamer_counts_above_viewers: watched(at) ? [20, 12, 7, 4] : [0, 0, 0, 0],
+      audience_regions: { zh: { viewer_count: 0, streamer_count: 0, measurement_source: 'helix_language_filter', streamer_counts_above_viewers: [0, 0, 0, 0] } } };
+  }
+  return {
+    'twitch_live.json': { schema_version: 2, generated_at: generated, min_viewers: 5000, coverage: { collection_complete: true }, tracked_games: [],
+      candidate_games: games.map(([id, name]) => ({ game_id: id, game_name: name, viewer_count: 6000, streamer_count: 200, verification: { status: 'new', observed_at: generated } })) },
+    'twitch_series/index.json': { schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: { '2026-10': hours },
+      games: Object.fromEntries(games.map(([id, name]) => [id, { name, display_name: name, archive_eligible: true, tracking_status: 'active', months: ['2026-10'],
+        first_hour: stamp(start), last_hour: stamp(end), sample_count: 14 * 24 + 1, release_reference: { date: '2026-10-01', precision: 'day', source: 'Steam 台灣商店' } }])) },
+    ...Object.fromEntries(games.map(([id]) => [`twitch_series/${id}/2026-10-heat.json`, { schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-10',
+      projection: 'stream_heat_v2', hours: rows[id] }])),
+  };
+}
+
+test.beforeAll(async () => {
+  test.setTimeout(90_000);
+  site = mkdtempSync(join(tmpdir(), 'radar-site-'));
+  cpSync(resolve('dist'), site, { recursive: true });
+  cpSync(join(site, 'game.html'), join(site, GAME)); // As scripts/seo_pages.py does for each listed game.
+  for (const [name, json] of Object.entries(planningFiles())) {
+    mkdirSync(dirname(join(site, 'data', name)), { recursive: true });
+    writeFileSync(join(site, 'data', name), JSON.stringify(json));
+  }
+  const clock = `{ const Real = Date; globalThis.Date = class extends Real {
+    constructor(...args) { super(...(args.length ? args : [${NOW}])); } static now() { return ${NOW}; } }; }`;
+  const { written, failed } = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { firstScreens } from './scripts/first_screens.mjs';
+    console.log(JSON.stringify(await firstScreens(${JSON.stringify(site)}, { init: ${JSON.stringify(clock)} })));`],
+  { encoding: 'utf8', env: { ...process.env, CHROME_PATH: process.env.CHROME_PATH || process.env.RADAR_CHROMIUM_PATH || '' } }));
+  expect(failed).toEqual([]);
+  expect(written).toContain(GAME);
+});
+test.afterAll(() => rmSync(site, { recursive: true, force: true }));
+
+/** Opens a page of that site with its data files held back; the returned function lets them in. */
+async function open(page: Page, address: string) {
+  let release = () => {};
+  const held = new Promise<void>(done => { release = done; });
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.assign(window, { shifts });
+    new PerformanceObserver(list => { for (const entry of list.getEntries()) shifts.push((entry as unknown as { value: number }).value); })
+      .observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== '127.0.0.1') return route.abort();
+    const file = join(site, url.pathname.replace('/game-trend-radar/', ''));
+    if (url.pathname.includes('/data/')) await held;
+    return (existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' })).catch(() => {});
+  });
+  await page.goto(address);
+  return async () => {
+    release();
+    await expect(page.locator('html')).toHaveAttribute('data-content-ready', '1');
+    await page.waitForLoadState('networkidle');
+  };
+}
+const score = (page: Page) => page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
+/** The words on the first screen and where they stand. 近期新作 opens scrolled to today, so the scripts still fill it in. */
+const firstScreen = (page: Page) => page.evaluate(() => {
+  document.querySelector('main')!.normalize(); // Written in, texts side by side are one.
+  const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT), seen: string[] = [], range = document.createRange();
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (text.parentElement!.closest('#homeReleases')) continue;
+    range.selectNodeContents(text);
+    const box = range.getBoundingClientRect();
+    if (text.textContent!.trim() && box.height && box.top < innerHeight && (text.parentElement as HTMLElement).checkVisibility({ visibilityProperty: true }))
+      seen.push(`${Math.round(box.left)},${Math.round(box.top)} ${text.textContent!.trim()}`);
+  }
+  return seen;
+});
+
+for (const [address, content] of [['index.html', '.home-hero-title'], ['games.html', '.game-card'], ['upcoming.html', '.game-card'], ['growth.html', '.growth-row'], ['stream-planning.html', '.tw-plan-card'],
+  [GAME, '#gameTitle']] as const) {
+  test(`${address} opens with its content, and the live content changes nothing`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const release = await open(page, address);
+    await expect(page.locator(content).first()).toBeVisible();
+    await expect(page.locator('.site-header')).toBeVisible();
+    const before = await firstScreen(page);
+    expect(before.length).toBeGreaterThan(10);
+    await release();
+    await expect(page.locator('html')).toHaveAttribute('data-first-screen', '0');
+    expect(await firstScreen(page)).toEqual(before);
+    expect(await score(page)).toBeLessThan(0.02);
+  });
+}
+
+test('an address with a search does not show the whole list first', async ({ page }) => {
+  const release = await open(page, 'games.html?q=Nomad');
+  await expect(page.locator('#gamesGrid .game-card').first()).toBeHidden();
+  await release();
+  await expect(page.locator('#gamesGrid .game-card')).toHaveCount(1);
+  await expect(page.locator('#gamesGrid .game-card').first()).toBeVisible();
+});
+
+test('我的收藏 opens empty for a first visitor, and holds the place of saved games', async ({ page }) => {
+  await open(page, 'saved.html');
+  await expect(page.locator('#gamesGrid .empty-state')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:saved:v1', '[2315050]'));
+  await page.reload();
+  await expect(page.locator('#gamesGrid .empty-state')).toBeHidden();
+  expect((await page.locator('#gamesGrid').boundingBox())!.height).toBeGreaterThan(300);
+});
+
+test('開台選題 with a 我的台 of their own waits for that list, not showing the default one first', async ({ page }) => {
+  await (await open(page, 'stream-planning.html'))();
+  const viewers = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tile[data-region="global"] strong');
+  await expect(viewers).toHaveText('20');
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', '{"viewers":60,"start":20,"end":24}'));
+  const release = await open(page, 'stream-planning.html');
+  await expect(page.locator('#streamPlanStatus')).toHaveText(/更新・2 款/);
+  await expect(viewers).toBeHidden();
+  await release();
+  await expect(viewers).toBeVisible();
+  await expect(viewers).toHaveText('6,000');
+  await expect(page.locator('#planChannelStart')).toHaveValue('20');
+});
+
+test('a page whose first screen was not written in works as before', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto('games.html');
+  await expect(page.locator('#gamesGrid .game-card').first()).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-first-screen', /./);
+});

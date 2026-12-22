@@ -4,6 +4,7 @@ import { createGrowthView } from './growth.js';
 import { createComparisonView } from '../comparison/reference.js';
 import { createComparisonHistory } from '../comparison/history.js';
 import { registerSavedGames, savedCount } from '../../shared/state/favorites.ts';
+import { prepared, settle } from '../../shared/first-screen.js';
 
 const controllers = new WeakMap();
 export function initInsightsPage(options = {}) {
@@ -35,7 +36,7 @@ export function initInsightsPage(options = {}) {
   }
   async function load(force = false) {
     $("labRetry").hidden = true;
-    $("labStatus").textContent = "正在整理遊戲與量測紀錄…";
+    if (!prepared()) $("labStatus").textContent = "正在整理遊戲與量測紀錄…";
     const requested = ++loadGeneration;
     const results = await Promise.allSettled([
       storage.loadSources({ force }),
@@ -69,6 +70,7 @@ export function initInsightsPage(options = {}) {
       else { renderComparison(); saveURL(); }
     }
     state.initialized = true;
+    settle();
   }
   on($("labRetry"), "click", () => load(true));
   if (mode === "growth") {

@@ -287,6 +287,13 @@ jobs:
           { node scripts/seo_games.mjs _site/data "$RUNNER_TEMP/seo-games.json" \
             && python3 scripts/seo_pages.py _site "$RUNNER_TEMP/seo-games.json"; } \
             || echo "::warning::The game pages and sitemap.xml were not written."
+      - name: Write each page's first screen into its HTML
+        if: ${{ !inputs.verify_live }}
+        run: |
+          # So a page opens with its content instead of an empty frame that fills
+          # in later. The pages work without it, so a failure only warns.
+          timeout 240 node scripts/first_screens.mjs _site \
+            || echo "::warning::The first screens were not written; the pages fill in as before."
       - name: Record the data files this deploy publishes
         env:
           COMMIT: ${{ steps.target.outputs.commit }}
@@ -322,6 +329,10 @@ jobs:
           if [ -f _site/site-data.json ]; then
             # Written at build time from the files above, including the views.
             echo site-data.json >> "$RUNNER_TEMP/changed.txt"
+          fi
+          if [ -f scripts/first_screens.mjs ]; then
+            # Their first screens were written in at deploy time.
+            node scripts/first_screens.mjs --list >> "$RUNNER_TEMP/changed.txt"
           fi
           if [ -f _site/data/publication/twitch_views.json ]; then
             # The moved Twitch views were read from the database at deploy time

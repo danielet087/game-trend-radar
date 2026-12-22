@@ -3,7 +3,7 @@ import { withLatestFollowers, followerHistory } from '../../domain/followers.mjs
 import { steamMedia } from './media.js';
 import { storeFacts } from './store.js';
 import { setCanonical } from '../../shared/canonical.js';
-import { drawTogether } from '../../shared/first-screen.js';
+import { drawTogether, settle } from '../../shared/first-screen.js';
 const validActivity = value => !!value && typeof value === 'object' && Array.isArray(value.events);
 // A link keeps the day it was made with. When that game's day has changed since
 // (2026-12-05, the owner: an old link said 「不在公開清單中」), the page shows the
@@ -118,9 +118,13 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
     }
   }
   let generation = 0;
-  async function main(force = false) {
+  async function load(force = false) {
     const requested = ++generation;
     const active = () => !ctx.disposed && generation === requested;
+    await loadRoute(force, active);
+    if (active()) settle();
+  }
+  async function loadRoute(force, active) {
     updateSaveControls();
     setBackLink();
     if (twitchRoute && twitch) {
@@ -274,5 +278,5 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       if (!shown) setStatus("遊戲資訊暫時無法呈現", "請稍後再試，或返回遊戲清單。", true);
     }
   }
-  return { load: main, setStatus };
+  return { load, setStatus };
 }

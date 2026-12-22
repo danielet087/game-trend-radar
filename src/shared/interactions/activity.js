@@ -1,3 +1,4 @@
+import { prepared } from '../first-screen.js';
 import { arrive } from "../arrive.js";
 import { readRemembered, remember } from "../remembered.js";
 
@@ -106,11 +107,12 @@ const { make } = helpers;
     current = Math.max(0, kept);
     if (kept >= 0) return;
     const link = eventLink(featured[current]);
+    if (first && track.firstElementChild?.isEqualNode(link)) return;
     track.replaceChildren(link);
     if (first) arrive(link);
   }
   // The last visit's lines run at once; the full list waits for today's file.
-  const remembered = I.activityEvents(readRemembered("activity")).slice(0, FEATURED);
+  const remembered = prepared() ? [] : I.activityEvents(readRemembered("activity")).slice(0, FEATURED);
   if (remembered.length) { feature(remembered); motion(); }
   async function loadActivity() {
     const data = await storage.readJSON("./data/activity.json", value => value?.version === 1 && Array.isArray(value.events));

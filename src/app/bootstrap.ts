@@ -6,6 +6,7 @@ import { RadarDiscovery } from '../features/discovery/index.js';
 import { RadarInsights } from '../features/insights/metrics.js';
 import { RadarArtwork } from '../shared/artwork.js';
 import { mountShell } from '../shared/mount-shell.ts';
+import { painted, prepared } from '../shared/first-screen.js';
 import { initInteractions } from '../shared/interactions/index.js';
 import '../shared/styles/index.css';
 import radarMark from '../../assets/radar-mark.svg';
@@ -19,6 +20,8 @@ function installBoundary(apis: Record<string, unknown>) {
 }
 
 export async function bootstrap(page: RadarPage) {
+  // The first screen shows before any of the work below.
+  if (prepared()) await painted();
   const favicon = document.getElementById('siteFavicon') as HTMLLinkElement | null;
   if (favicon) favicon.href = radarMark;
   installBoundary({ RadarData, RadarStorage, RadarDiscovery, RadarInsights, RadarArtwork });
@@ -36,6 +39,7 @@ export async function bootstrap(page: RadarPage) {
   }
   if (page === 'game') {
     const { initGameDetail } = await import('../features/detail/index.js');
+    installBoundary({ initGameDetail }); // The deploy draws every game's first screen with it (scripts/first_screens.mjs).
     return initGameDetail({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage, enhancements: interactions?.RadarEnhancements, compare: interactions?.RadarCompare });
   }
   if (page === 'growth' || page === 'analysis') {
