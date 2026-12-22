@@ -194,15 +194,20 @@ const curveLaunch = (date, daily, extra = {}) => ({ kind:'release', date, launch
   start_at:iso(dateStart(date)), start_basis:'launch', daily, heat:daily.map(value => value === null ? null : value >= cooldownThreshold('global')), ...extra });
 const curveGame = (launches, genres = ['Action']) => ({ genres, launches });
 
+// Games 101, 102 … with one launch each.
+const curveGames = (count, launch, genres = ['Action'], from = 101) =>
+  Object.fromEntries(Array.from({ length:count }, (_, i) => [String(from + i), curveGame([launch], genres)]));
+
 test('launch curves use complete older peers in the same group and hide days that end after the selected time', () => {
   const peer = curveLaunch('2026-10-01', [100,90,80,70,60,50,40]);
-  const games = Object.fromEntries([1,2,3,4,5].map(id => [String(id), curveGame([peer])]));
-  const payload = { games:{ ...games, '6':curveGame([curveLaunch('2026-11-01', [200,200,160,150,130,110,80])]),
+  const payload = { games:{ ...curveGames(15, peer), '6':curveGame([curveLaunch('2026-11-01', [200,200,160,150,130,110,80])]),
     '7':curveGame([{ ...peer, kind:'early_access' }]), '8':curveGame([curveLaunch('2026-10-29', peer.daily)]),
     '9':curveGame([curveLaunch('2026-10-01', [100,null,80,70,60,50,40])]),
-    '10':curveGame([peer], ['Strategy']) } };
+    '10':curveGame([curveLaunch('2026-10-01', [900,800,700,600,500,400,90])], ['Strategy']) } };
   const selected = launchComparison(payload, '6', 'Action', dateStart('2026-11-04'));
-  assert.equal(selected.peers, 5);
+  assert.equal(selected.basis, 'genre');
+  assert.equal(selected.peers, 15);
+  assert.equal(selected.genrePeers, 15);
   assert.deepEqual(selected.typicalDay, peer.daily);
   assert.deepEqual(selected.launch.daily, [200,200,160,null,null,null,null]);
   assert.equal(selected.gameRemaining, null);
@@ -212,6 +217,54 @@ test('launch curves use complete older peers in the same group and hide days tha
   assert.deepEqual(selected.peerHeat, { hot:0, longest:null });
   // An hour short of the third day's end keeps it hidden.
   assert.equal(launchComparison(payload, '6', 'Action', dateStart('2026-11-04') - 3600000).closedDays, 2);
+});
+
+test('a genre with too few launches is compared with every launch of the group', () => {
+  const action = curveLaunch('2026-10-01', [100,90,80,70,60,50,40]);
+  const strategy = curveLaunch('2026-10-02', [3000,2700,2400,2100,1800,1500,600]);
+  const target = curveGame([curveLaunch('2026-11-01', [200,200,160,150,130,110,80])], ['Action', 'Strategy']);
+  // 14 of its genre are one short: the line comes from all 26, and says so.
+  const games = { ...curveGames(14, action), ...curveGames(12, strategy, ['Strategy'], 201), '6':target,
+    // Not one of them: another group, a first week that had not ended, a first week with a day missing.
+    '7':curveGame([{ ...strategy, kind:'early_access' }], ['Strategy']), '8':curveGame([curveLaunch('2026-10-29', strategy.daily)], ['Strategy']),
+    '9':curveGame([curveLaunch('2026-10-01', [3000,null,2400,2100,1800,1500,600])], ['Strategy']) };
+  const every = launchComparison({ games }, '6', 'Action');
+  assert.equal(every.basis, 'all');
+  assert.equal(every.peers, 26);
+  assert.equal(every.genrePeers, 14);
+  assert.deepEqual(every.typicalDay, [100,90,80,70,60,50,40]);
+  assert.equal(every.remainingOnDay7, 40);
+  // Which days were hot is counted over the same 26.
+  assert.deepEqual(every.peerHeat, { hot:12, longest:1 });
+  // The fifteenth makes it the genre's own line again.
+  const own = launchComparison({ games:{ ...games, '115':curveGame([action]) } }, '6', 'Action');
+  assert.equal(own.basis, 'genre');
+  assert.equal(own.peers, 15);
+  assert.deepEqual(own.peerHeat, { hot:0, longest:null });
+  // The other genre of the same game has 12: every launch again, and they are the larger half now.
+  const other = launchComparison({ games }, '6', 'Strategy');
+  assert.equal(other.basis, 'all');
+  assert.equal(other.genrePeers, 12);
+  assert.deepEqual(other.typicalDay, every.typicalDay);
+  // A game with two genres is one launch, not two.
+  const both = launchComparison({ games:{ ...games, '301':curveGame([strategy], ['Action', 'Strategy']) } }, '6', 'Strategy');
+  assert.equal(both.basis, 'all');
+  assert.equal(both.peers, 27);
+  assert.equal(both.genrePeers, 13);
+  // With too few launches of any genre there is no line; the count of its genre is still told.
+  const few = launchComparison({ games:{ ...curveGames(2, action), ...curveGames(2, strategy, ['Strategy'], 201), '6':target } }, '6', 'Action');
+  assert.equal(few.basis, null);
+  assert.equal(few.peers, 0);
+  assert.equal(few.genrePeers, 2);
+  assert.equal(few.typicalDay, null);
+  assert.equal(few.remainingOnDay7, null);
+  assert.equal(few.peerHeat, null);
+  // Five of any genre are enough for the line of every launch.
+  const five = launchComparison({ games:{ ...curveGames(2, action), ...curveGames(3, strategy, ['Strategy'], 201), '6':target } }, '6', 'Action');
+  assert.equal(five.basis, 'all');
+  assert.equal(five.peers, 5);
+  assert.deepEqual(five.typicalDay, strategy.daily);
+  assert.equal(five.remainingOnDay7, 20);
 });
 
 test('a full release is its own launch, compared with releases, and its start can come before the launch', () => {
@@ -225,6 +278,7 @@ test('a full release is its own launch, compared with releases, and its start ca
   assert.equal(launchEntry(curveGame([early]), 'full_release'), null);
   const comparison = launchComparison({ games }, '6', 'Action', Infinity, 'global', 'full_release');
   assert.equal(comparison.launch.kind, 'full_release');
+  assert.equal(comparison.basis, 'all');
   assert.equal(comparison.peers, 5);
   assert.deepEqual(comparison.launch.daily, full.daily);
   assert.equal(launchComparison({ games }, '6', 'Action', Infinity, 'global', 'early_access').peers, 0);
@@ -281,10 +335,13 @@ test('Chinese launch heat retains exact hourly threshold decisions and matches p
     measurement_sources:[legacy,legacy,legacy,legacy,legacy,independent,independent] } } })]);
   const data = { games };
   const early = launchComparison(data, '7', 'Action', dateStart('2026-11-05'), 'zh');
+  // Every launch of the group still means those measured the same way.
+  assert.equal(early.basis, 'all');
   assert.equal(early.peers, 5);
   assert.equal(early.measurementSource, legacy);
   assert.deepEqual(early.heat, { hot:2, observed:4, longest:2, firstHot:1, firstDrop:3, returnDay:null });
   const mixed = launchComparison(data, '7', 'Action', dateStart('2026-11-10'), 'zh');
+  assert.equal(mixed.basis, null);
   assert.equal(mixed.peers, 0);
   assert.equal(mixed.typicalDay, null);
   assert.equal(mixed.gameRemaining, null);

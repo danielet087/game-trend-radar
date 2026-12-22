@@ -38,9 +38,12 @@ export function initTwitchDetail() {
   const slots = createStreamSlots({ $, params, onChange: syncURL, onMove: channel => verdict.setChannel(channel), signal: events.signal });
   let metaLine = '', curveGenre = null;
   const launchCurves = createLaunchCurves({ $, params, onChange: syncURL, region: () => region,
-    onShow(shown, genre) {
+    onShow(shown, genre, basis) {
       $('moreCurves').hidden = !shown;
-      $('launchCurveTitle').textContent = shown && genre ? `同類${genre}新作的上市曲線` : '同類新作的上市曲線';
+      // A genre with too few launches is compared with every launch: the title says which.
+      const every = shown && basis === 'all';
+      $('launchCurveTitle').textContent = every ? '新作的上市曲線' : shown && genre ? `同類${genre}新作的上市曲線` : '同類新作的上市曲線';
+      $('launchCurveNote').textContent = every ? '首週每天跟全部新作比' : '首週每天跟同類比';
       curveGenre = shown ? genre : null;
       $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
     } });

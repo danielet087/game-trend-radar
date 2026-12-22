@@ -13,6 +13,10 @@ export const CURVES_PATH = './data/twitch_curves.json';
 const DAYS = 7;
 const DAY = 24 * HOUR;
 const MIN_PEERS = 5;
+// A genre's own line needs this many launches. With fewer, every launch of the group was the closer guide
+// (2026-12-22, the owner agreed: 同類太少時改跟全部新作比).
+const MIN_GENRE_PEERS = 15;
+const REFERENCE = Object.freeze({ genre:'同類', all:'全部新作' });
 const NS = 'http://www.w3.org/2000/svg';
 export const LAUNCH_KINDS = Object.freeze({ release:'Steam 商店上市', early_access:'Steam 搶先體驗', full_release:'Steam 正式上市（結束搶先體驗）' });
 const measured = value => Number.isFinite(value) && value >= 0;
@@ -70,9 +74,11 @@ function launchHeat(days) {
 const scopedCurve = (launch, region) => region === 'zh' ? launch.audience_regions?.zh : launch;
 
 /**
- * This launch's first week against same-genre launches of the same group that
- * had finished their first week before it started. Days end every 24 hours
- * from the start; `until` hides days that ended later.
+ * This launch's first week against launches of the same group that had finished
+ * their first week before it started: those of its genre when there are enough
+ * (`basis` 'genre'), otherwise every one of them ('all'); with too few of those
+ * as well there is no line (null). Days end every 24 hours from the start;
+ * `until` hides days that ended later.
  */
 export function launchComparison(data, id, genre, until = Infinity, region = 'global', kind = null) {
   const launch = launchEntry(data.games[id], kind);
@@ -84,8 +90,8 @@ export function launchComparison(data, id, genre, until = Infinity, region = 'gl
   const methods = new Set(curve?.measurement_sources?.slice(0, closedDays).filter(Boolean));
   const measurementSource = methods.size > 1 ? 'mixed' : methods.values().next().value;
   const daily = Array.from({ length: DAYS }, (_, i) => i < closedDays ? curve?.daily[i] ?? null : null);
-  const peers = Object.entries(data.games).flatMap(([otherId, other]) => {
-    if (otherId === id || !other.genres.includes(genre)) return [];
+  const older = Object.entries(data.games).flatMap(([otherId, other]) => {
+    if (otherId === id) return [];
     return other.launches.flatMap(candidate => {
       if (group(candidate.kind) !== group(launch.kind) ||
           Date.parse(candidate.start_at) + DAYS * DAY > Math.min(cutoff, start)) return [];
@@ -93,21 +99,23 @@ export function launchComparison(data, id, genre, until = Infinity, region = 'gl
       if (!peer || !peer.daily.every(measured)) return [];
       if (region === 'zh' && (!measurementSource || measurementSource === 'mixed' ||
           !peer.measurement_sources.every(source => source === measurementSource) || peer.heat.includes(null))) return [];
-      return [peer];
+      return [{ peer, sameGenre:other.genres.includes(genre) }];
     });
   });
-  const enoughPeers = peers.length >= MIN_PEERS;
-  const typicalDay = enoughPeers ? daily.map((_, i) => quantile(peers.map(peer => peer.daily[i]), .5)) : null;
+  const sameGenre = older.filter(entry => entry.sameGenre);
+  const basis = sameGenre.length >= MIN_GENRE_PEERS ? 'genre' : older.length >= MIN_PEERS ? 'all' : null;
+  const peers = (basis === 'genre' ? sameGenre : basis ? older : []).map(entry => entry.peer);
+  const typicalDay = basis ? daily.map((_, i) => quantile(peers.map(peer => peer.daily[i]), .5)) : null;
   const retained = (value, first) => measured(value) && first > 0 ? value / first * 100 : null;
-  const remainingOnDay7 = enoughPeers
+  const remainingOnDay7 = basis
     ? quantile(peers.map(peer => retained(peer.daily.at(-1), peer.daily[0])), .5) : null;
-  const peerRuns = enoughPeers && closedDays ? peers.map(peer => launchHeat(peer.heat.slice(0, closedDays)).longest)
+  const peerRuns = basis && closedDays ? peers.map(peer => launchHeat(peer.heat.slice(0, closedDays)).longest)
     .filter(run => run > 0) : [];
-  const peerHeat = enoughPeers && closedDays ? {
+  const peerHeat = basis && closedDays ? {
     hot:peerRuns.length, longest:peerRuns.length >= MIN_PEERS ? quantile(peerRuns, .5) : null,
   } : null;
   const gameRemaining = measurementSource === 'mixed' ? null : retained(daily.at(-1), daily[0]);
-  return { launch: { ...launch, daily }, peers: peers.length, typicalDay, gameRemaining,
+  return { launch: { ...launch, daily }, basis, peers: peers.length, genrePeers: sameGenre.length, typicalDay, gameRemaining,
     remainingOnDay7, closedDays, heat:launchHeat(curve?.heat.slice(0, closedDays) ?? []), peerHeat,
     region, measurementSource };
 }
@@ -158,7 +166,7 @@ function viewerChart(game, typical, region) {
   return svg;
 }
 
-function heatSummary({ closedDays, heat, peerHeat, peers }) {
+function heatSummary({ closedDays, heat, peerHeat, peers, basis }) {
   const summary = node('div', 'tw-launch-heat');
   const heading = node('h3', 'tw-region-caption', '首週熱度');
   summary.append(heading);
@@ -182,12 +190,12 @@ function heatSummary({ closedDays, heat, peerHeat, peers }) {
   if (events.length) summary.append(node('p', 'tw-launch-heat-signal', events.join(' · ')));
   if (peerHeat) {
     const duration = peerHeat.longest === null ? '' : ` · 它們最長連續的中位數 ${fmt(peerHeat.longest)} 天`;
-    summary.append(node('p', 'tw-trial-coverage', `同類 ${peerHeat.hot}／${peers} 款在前 ${closedDays} 天有過熱度${duration}`));
+    summary.append(node('p', 'tw-trial-coverage', `${REFERENCE[basis]} ${peerHeat.hot}／${peers} 款在前 ${closedDays} 天有過熱度${duration}`));
   }
   return summary;
 }
 
-function compactTable({ launch, typicalDay }) {
+function compactTable({ launch, typicalDay, basis }) {
   const table = node('table', 'tw-compare-table');
   const head = table.createTHead().insertRow();
   const labels = ['每日觀眾', '第 1 天', '第 3 天', '第 7 天'];
@@ -195,8 +203,9 @@ function compactTable({ launch, typicalDay }) {
     const cell = node('th', '', label); cell.scope = 'col'; head.append(cell);
   }
   const body = table.createTBody();
-  for (const [label, values] of [['這款遊戲', launch.daily], ['同類中位數', typicalDay]]) {
-    if (!values) continue;
+  const rows = [['這款遊戲', launch.daily]];
+  if (typicalDay) rows.push([`${REFERENCE[basis]}中位數`, typicalDay]);
+  for (const [label, values] of rows) {
     const row = body.insertRow(), cell = node('th', '', label); cell.scope = 'row'; row.append(cell);
     for (const day of [1, 3, 7]) {
       const value = values[day - 1];
@@ -209,23 +218,27 @@ function compactTable({ launch, typicalDay }) {
 export function createLaunchCurves({ $, params, onChange, region: regionOfPage = () => 'global', onShow = () => {} }) {
   const section = $('launchCurves'), genre = $('launchCurveGenre'), status = $('launchCurveStatus');
   const results = $('launchCurveResults');
-  let pending, game, gameId, cutoff, kind, token = 0, names = {};
+  let pending, game, gameId, cutoff, kind, token = 0;
 
   function render(data, id) {
     const region = regionOf(regionOfPage());
     const comparison = launchComparison(data, id, genre.value, cutoff, region, kind);
-    const { launch, peers, typicalDay, gameRemaining, remainingOnDay7 } = comparison;
+    const { launch, basis, peers, genrePeers, typicalDay, gameRemaining, remainingOnDay7 } = comparison;
+    const reference = typicalDay ? `${REFERENCE[basis]}中位數` : null;
     status.textContent = launchStatus(launch, region, comparison.measurementSource);
     results.replaceChildren();
     const legend = node('p', 'tw-launch-legend');
     legend.append(node('span', 'tw-launch-key tw-launch-key-game', '這款遊戲'));
-    if (typicalDay) legend.append(node('span', 'tw-launch-key tw-launch-key-peer', `同類中位數 · ${fmt(peers)} 款`));
+    if (typicalDay) legend.append(node('span', 'tw-launch-key tw-launch-key-peer', `${reference} · ${fmt(peers)} 款`));
     results.append(heatSummary(comparison), legend, viewerChart(launch.daily, typicalDay, region), compactTable(comparison));
-    if (!typicalDay) results.append(node('p', 'tw-trial-coverage', `同類有 ${fmt(peers)} 款首週資料齊全，還不夠多，先不畫比較線。`));
+    if (basis !== 'genre') results.append(node('p', 'tw-trial-coverage',
+      `同類有 ${fmt(genrePeers)} 款首週資料齊全，還不夠多，${basis ? '改跟全部新作比' : '先不畫比較線'}。`));
     if (gameRemaining !== null || remainingOnDay7 !== null) {
       const format = value => value === null ? '—' : `${fmt(value)}%`;
-      results.append(node('p', 'tw-trial-coverage', `第 7 天相對第 1 天的觀眾比例 · 這款 ${format(gameRemaining)}${typicalDay ? ` · 同類中位數 ${format(remainingOnDay7)}` : ''}`));
+      results.append(node('p', 'tw-trial-coverage', `第 7 天相對第 1 天的觀眾比例 · 這款 ${format(gameRemaining)}${typicalDay ? ` · ${reference} ${format(remainingOnDay7)}` : ''}`));
     }
+    // The title follows what the line stands for, so the region and the genre can change it.
+    onShow(true, data.genres[genre.value], basis);
   }
 
   const rerender = () => {
@@ -233,7 +246,6 @@ export function createLaunchCurves({ $, params, onChange, region: regionOfPage =
   };
   genre.addEventListener('change', () => {
     params.set('launch_genre', genre.value); onChange(); rerender();
-    onShow(true, names[genre.value]);
   });
   return {
     render: rerender,
@@ -259,10 +271,8 @@ export function createLaunchCurves({ $, params, onChange, region: regionOfPage =
         const option = node('option', '', data.genres[key]); option.value = key; return option;
       }));
       genre.value = entry.genres.includes(choice) ? choice : entry.genres[0];
-      names = data.genres;
       render(data, id);
       section.hidden = false;
-      onShow(true, data.genres[genre.value]);
     },
     reset() { token++; game = null; gameId = null; section.hidden = true; onShow(false); },
   };

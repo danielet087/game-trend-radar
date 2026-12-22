@@ -114,7 +114,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
     start_basis:'launch', daily:[3500,4000,300,200,100,90,80] };
   await page.route('**/data/twitch-launch-curves.json', route => route.fulfill({ json:{
     schema_version:2, generated_at:generated, genres:{ Action:'動作', Strategy:'策略' }, forecast:null, games:{
-      ...Object.fromEntries([2,3,4,5,6].map(id => [String(id), { genres:['Action'], launches:[curve] }])),
+      // Fifteen of its genre: enough for the genre's own line.
+      ...Object.fromEntries(Array.from({ length:15 }, (_, i) => [String(i + 2), { genres:['Action'], launches:[curve] }])),
       '1':{ genres:['Action','Strategy'], launches:[{ ...curve, date:'2026-11-05', launch_at:'2026-11-04T16:00:00Z',
         start_at:'2026-11-04T16:00:00Z', daily:[3000,5000,700,4000,500,400,null],
         audience_regions:{ zh:{ daily:[90,80,70,45,50,null,null], heat:[true,true,null,false,false,null,null],
@@ -252,10 +253,11 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   // The launch curves, folded under 詳細數據.
   await page.locator('#moreCurves > summary').click();
   const curves = page.locator('#launchCurves');
-  await expect(curves).toContainText('同類中位數 · 5 款');
+  await expect(curves).toContainText('同類中位數 · 15 款');
+  await expect(page.locator('#launchCurveResults')).not.toContainText('還不夠多');
   await expect(curves.locator('.tw-launch-heat-metrics dd')).toHaveText(['3 天', '2 天']);
   await expect(curves).toContainText('第 3 天熱度變低 · 第 4 天又有熱度');
-  await expect(curves).toContainText('同類 5／5 款在前 6 天有過熱度');
+  await expect(curves).toContainText('同類 15／15 款在前 6 天有過熱度');
   await expect(page.locator('#launchCurveStatus')).toHaveText('2026-11-05 · Steam 商店上市 · 全球 Twitch');
   await expect(curves.getByRole('img', {name:'上市後首週每日全球觀眾中位數'})).toBeVisible();
   // No line and no number of what counts as hot (the owner, 2026-12-22).
@@ -263,6 +265,20 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(curves).not.toContainText('門檻');
   await expect(curves.getByRole('row', {name:/這款遊戲/})).toContainText('700 人');
   await expect(curves.getByRole('row', {name:/這款遊戲/})).toContainText('—');
+  await expect(curves.getByRole('row', {name:/同類中位數/})).toContainText('300 人');
+  // Its other genre has no launch yet: the line is every launch's, and the title, the key, the table and the note say so.
+  await page.locator('#launchCurveGenre').selectOption('Strategy');
+  await expect(page.locator('#moreCurves > summary strong')).toHaveText('新作的上市曲線');
+  await expect(page.locator('#launchCurveNote')).toHaveText('首週每天跟全部新作比');
+  await expect(curves).toContainText('全部新作中位數 · 15 款');
+  await expect(curves).toContainText('全部新作 15／15 款在前 6 天有過熱度');
+  await expect(curves.getByRole('row', {name:/全部新作中位數/})).toContainText('300 人');
+  await expect(curves).toContainText('同類有 0 款首週資料齊全，還不夠多，改跟全部新作比。');
+  await expect(page.locator('#launchCurveResults')).not.toContainText('同類中位數');
+  await page.locator('#launchCurveGenre').selectOption('Action');
+  await expect(page.locator('#moreCurves > summary strong')).toHaveText('同類動作新作的上市曲線');
+  await expect(page.locator('#launchCurveNote')).toHaveText('首週每天跟同類比');
+  await expect(curves).toContainText('同類中位數 · 15 款');
   await page.locator('#moreHistory > summary').click();
   await page.locator('#moreCooldown > summary').click();
   await expect(page.locator('#cooldownRule')).toContainText('一天一天看');
@@ -285,8 +301,11 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#remainingTrend .tw-remaining-trend')).toHaveCount(0);
   await page.locator('#pageRegion [data-region="zh"]').click();
   await page.locator('#launchCurveGenre').selectOption('Strategy');
-  await expect(curves).toContainText('還不夠多，先不畫比較線');
+  // No launch measured this way in the Chinese region: no line at all.
+  await expect(curves).toContainText('同類有 0 款首週資料齊全，還不夠多，先不畫比較線。');
+  await expect(page.locator('#launchCurveResults')).not.toContainText('全部新作');
   await expect(page.locator('#moreCurves > summary strong')).toHaveText('同類策略新作的上市曲線');
+  await expect(page.locator('#launchCurveNote')).toHaveText('首週每天跟同類比');
   await page.setViewportSize({ width:320, height:844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.setViewportSize({ width:390, height:844 });
