@@ -13,6 +13,7 @@ import { createGameVerdict, isEnded } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './verdict-words.js';
+import { doorMark, doorWords } from './prerelease-words.js';
 import { cooldownRecord, validVerdict, verdictPath } from './verdict-file.js';
 import { setCanonical } from '../../shared/canonical.js';
 
@@ -36,7 +37,10 @@ export function initTwitchDetail() {
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
   const slots = createStreamSlots({ $, params, onChange: syncURL, onMove: channel => verdict.setChannel(channel), signal: events.signal });
-  let metaLine = '', curveGenre = null;
+  let metaLine = '', metaDoor = null, curveGenre = null;
+  // Before the launch the line starts with what can be streamed now (prerelease-words.js doorWords).
+  const showMeta = () => $('gameMeta').replaceChildren(...(metaDoor ? [doorMark(metaDoor, node), ' '] : []),
+    [metaDoor?.stores, metaLine, curveGenre].filter(Boolean).join('・'));
   const launchCurves = createLaunchCurves({ $, params, onChange: syncURL, region: () => region,
     onShow(shown, genre, basis) {
       $('moreCurves').hidden = !shown;
@@ -45,10 +49,10 @@ export function initTwitchDetail() {
       $('launchCurveTitle').textContent = every ? '新作的上市曲線' : shown && genre ? `同類${genre}新作的上市曲線` : '同類新作的上市曲線';
       $('launchCurveNote').textContent = every ? '首週每天跟全部新作比' : '首週每天跟同類比';
       curveGenre = shown ? genre : null;
-      $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
+      showMeta();
     } });
   // The line under the title; in early play it says so (verdict-words.js gameMeta).
-  const metaOf = (anchor = null) => [gameMeta(game, dayOf(Date.now()), anchor),
+  const metaOf = (anchor = null, official = false) => [gameMeta(game, dayOf(Date.now()), anchor, { official }),
     isEnded(game) ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
   let index, game, window, rows = [], fullHistoryLoader, resultLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
   let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
@@ -149,8 +153,10 @@ export function initTwitchDetail() {
       pageStatus(`${history ? '判斷結果' : '全期資料'}暫時無法讀取，請按重新載入。`, true);
       return;
     }
-    metaLine = [metaOf(result.anchor), result.demo].filter(Boolean).join('・');
-    $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
+    // 「查不到公開試玩」 is for a game of 提前試玩 only.
+    metaDoor = result.door && (result.door.demos.length || result.pre) ? doorWords(result.door, dayOf(Date.now())) : null;
+    metaLine = metaOf(result.anchor, Boolean(metaDoor || result.door?.early));
+    showMeta();
     verdict.update({ result, record: game, rows: history, channel: slots.channel() });
     // A deploy that could not work it out again leaves the result before.
     pageStatus(result.index_generated_at === index.generated_at ? ''
@@ -233,8 +239,8 @@ export function initTwitchDetail() {
       const name = game.display_name || game.name;
       document.title = name + '｜Twitch 遊戲頁｜Game Trend Radar'; $('pageTitle').textContent = name;
       setCanonical(`./twitch-game.html?game=${id}`);
-      metaLine = metaOf();
-      $('gameMeta').textContent = metaLine;
+      metaLine = metaOf(); metaDoor = null;
+      showMeta();
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';
       const verdictLoad = renderVerdict();
       if (!isEnded(game)) slots.show();

@@ -4,6 +4,7 @@ import { count, HOUR } from './metrics.js';
 import { quantile } from './statistics-model.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS, dayStartOf } from './stream-heat-model.js';
+import { PRE_CALLS } from './prerelease-words.js';
 import { CHART_SPAN, adviceOf, launchWord, shortDate, sparkPoints } from './verdict-words.js';
 export { VERDICT_GROUPS, adviceOf, gameMeta, launchDay, launchMeta, launchWord, shortDate, sparkPoints, verdictState } from './verdict-words.js';
 import { CHINESE_DAILY_HEAT_HITS, CONFIRM_DAYS, cooldownThreshold } from './cooldown-model.js';
@@ -175,22 +176,27 @@ function smallVerdict(outlook, launch) {
 }
 
 /**
- * Before the launch, a game streamed in the last three days (快上市,
+ * Before the launch, a game streamed in the last three days (提前試玩,
  * plan-prerelease.js prereleaseActivity) gets its conclusion as a verdict, so
  * its chip, colors and hover are the others' and the game page says the same
  * (the owner, 2026-12-02 22:34: 快上市標籤也要統一標籤作法 不要另外獨立).
  * The rule is plan-prerelease.js prereleaseCall's: an hour of 450 viewers on
  * 15 channels (EARLY_RULES.pass) is 值得試播; otherwise 先觀察 until the
  * launch day's early call, from the first hour of the launch or early play.
+ * With many channels but no demo in the stores, viewers cannot tell what is
+ * played nor can you stream it: the chip says 首日值得排 (the owner,
+ * 2026-12-23). `door` is prerelease-words.js playableNow's.
  */
 export function prereleaseVerdict(activity) {
   const { viewers, channels } = activity.peak, rule = EARLY_RULES.pass;
   if (viewers >= rule.viewers && channels >= rule.channels) {
-    return verdict('trial', '上市前就很多台在播', '上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。', '上市當天值得排');
+    if (activity.door?.demos.length) return verdict('trial', '上市前就很多台在播', 'Demo 很多台在播，不是靠一兩台撐的；現在就能試播，上市當天也值得排。', '現在就能試播');
+    return { ...verdict('trial', '上市前就很多台在播', '上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。', '上市當天值得排'),
+      ...(activity.door && { advice: PRE_CALLS.day }) };
   }
   return viewers >= rule.viewers
-    ? { ...verdict('trial', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；上市或提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true }
-    : { ...verdict('trial', '人還不多', '上市前看的人還不多；上市或提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true };
+    ? { ...verdict('trial', '多半是一兩台在播', '上市前的人數多半是一兩台大實況主帶起來的；正式上市或豪華版提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true }
+    : { ...verdict('trial', '人還不多', '上市前看的人還不多；正式上市或豪華版提前玩開放後，第一個小時就會先判斷首日。', '先觀察'), pulse: true };
 }
 
 /** Worldwide verdict from the heat analysis and the launch rules. */

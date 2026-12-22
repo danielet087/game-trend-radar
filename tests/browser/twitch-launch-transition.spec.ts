@@ -125,10 +125,11 @@ test('before its launch a game streamed only today shows its latest hour, not a 
   await mock(page);
   await publishPlans(page);
   await page.goto('twitch-game.html?game=2');
-  // The list's 快上市 conclusion here too: 3,930 and 4,472 viewers on 37 channels.
+  // The list's 提前試玩 conclusion here too: 3,930 and 4,472 viewers on 37 channels.
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
-  await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');
+  await expect(global.locator('.tw-verdict-chip')).toHaveText('首日值得排');
   await expect(global.locator('strong')).toHaveText('上市前就很多台在播');
+  await expect(page.locator('#gameMeta .door-mark')).toHaveText('查不到公開試玩');
   const tile = page.locator('#verdictPanel .tw-verdict-tile').first();
   await expect(tile.locator('dt')).toHaveText('全球・最近一小時');
   await expect(tile.locator('strong')).toHaveText('4,472 人');

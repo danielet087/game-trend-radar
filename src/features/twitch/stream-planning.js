@@ -1,7 +1,7 @@
 import { openPlace, prepared, settle as pageSettled } from '../../shared/first-screen.js';
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
-import { demoStreamText, earlyPlay, storeFacts } from '../detail/store.js';
+import { earlyPlay, storeFacts } from '../detail/store.js';
 import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
 import { archiveGames, selectArchive } from './archive-model.js';
@@ -24,7 +24,7 @@ import { FAMILIES, LABELS, LABEL_ORDER, REGIONS, REGION_NAMES, fitText, groupInf
 import { SLOT_DEFAULTS, VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
 import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { compareMine, mineKey } from './plan-ranks.js';
-import { PRE_CALLS, PRE_TAGS, earlyPlayText, prereleaseMeta, upcomingLaunch } from './prerelease-words.js';
+import { PRE_CALLS, PRE_TAGS, doorMark, doorWords, earlyPlayText, prereleaseDate, upcomingLaunch } from './prerelease-words.js';
 import { PLAN_PATH, PLAN_SLOTS_PATH, pastPlanPath, pastSlotsPath, tableFit, validPlan, validPlanSlots } from './plan-file.js';
 import { changeMark, labelsOf, planDate, planEntries, slotViews, unpackFacts } from './plan-view.js';
 
@@ -46,12 +46,14 @@ const updatedAt = value => Number.isFinite(Date.parse(value)) ? clock.format(new
 const amount = value => value == null ? '—' : fmt(value);
 const hh = hour => `${String(hour).padStart(2, '0')}:00`;
 // The ⓘ of the groups (fit-words.js groupInfo has the others').
-const PRE_INFO = ['還沒上市，但最近 3 天已經有人在播：試玩版、搶先體驗或媒體試玩。上市後照「我的台」分到其他組；Steam 高級版的提前玩一開放，就當成上市第一天，移到其他組。',
-  `${PRE_CALLS.plan}：很多台在播。以前這樣的遊戲，上市第一天多半很多人看。`,
-  `${PRE_CALLS.wait}：人多但多半是一兩台在播，或人還不多。上市或提前玩開放後第一個小時，網站就會先判斷首日。`,
+const PRE_INFO = ['還沒正式上市，但最近 3 天已經有人在播。名字下面第一行是現在能播什麼，第二行只寫一個日期：有還沒開放的豪華版就寫豪華版，沒有才寫正式上市。',
+  'Demo 可以播：Steam 或 PS5 商店有免費 Demo，誰都能下載來播。',
+  '查不到公開試玩：Steam 和 PS5 商店都沒有 Demo，可能是封測、預購測試，或只發給部分實況主。',
+  `${PRE_CALLS.plan}：很多台在播，而且有 Demo。以前這樣的遊戲，上市第一天多半很多人看。`,
+  `${PRE_CALLS.day}：很多台在播，但查不到 Demo，等上市當天再排。`,
+  `${PRE_CALLS.wait}：人多但多半是一兩台在播，或人還不多。正式上市或豪華版提前玩開放後第一個小時，網站就會先判斷首日。`,
   '中文區也有人播：中文台最近 3 天也有人看。',
-  '想搶先：Steam 商店的「提前玩」（Advance Access），買指定版本能在上市前先播；主機版沒有這項。',
-  '可能是在玩 Demo：Steam 上架了免費試玩版的遊戲，上市前的實況可能是在玩 Demo；卡片寫 Demo 上架的日期。'];
+  '豪華版提前玩是完整的遊戲：一開放就照上市判斷，移到其他組。'];
 const VIEWS = ['both', ...REGIONS];
 
 async function read(path, validate, force) {
@@ -123,7 +125,7 @@ function chip(verdict, label = verdict.label, className = '') {
 }
 
 /**
- * A 快上市 card's advice chip (adviceOf: 值得開, 值得試播, 先觀察, …) with the state
+ * A 提前試玩 card's advice chip (adviceOf: 值得開, 值得試播, 先觀察, …) with the state
  * and why behind it shown on hover (the owner, 2026-12-01 22:28: 「原因部分改成
  * hover 顯示 標籤還是要統一」). `lines` are the hint's lines; screen readers get
  * them as the chip's description.
@@ -186,7 +188,7 @@ function drawSpark(points) {
 }
 
 /**
- * A region's block: its name with the label (or nothing for 快上市), the reason, the viewers,
+ * A region's block: its name with the label (or nothing for 提前試玩), the reason, the viewers,
  * and a row of pictures: the week's line with the change, and how much the biggest channel has.
  * The number is 你的時段's unless `value.per` says otherwise in front of it.
  */
@@ -254,10 +256,10 @@ export function initStreamPlanningPage() {
   const refresh = $('streamRefresh'), filters = $('planFilters'), filterToggle = $('planFilterToggle');
   const archiveBox = $('streamArchiveMatches'), archiveMatches = $('streamGameMatches'), archiveAll = $('streamArchiveAll');
   // Steam editions that play early, one at a time (renderEarly).
-  // It leads 快上市, inside the list; the prepared page may carry it there already.
+  // It leads 提前試玩, inside the list; the prepared page may carry it there already.
   const earlyRoot = $('planEarlyPlay') ?? node('section', 'flip-ticker');
   if (!earlyRoot.id) { earlyRoot.id = 'planEarlyPlay'; earlyRoot.hidden = true; }
-  const earlyTicker = createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：買高級版提前玩，或播免費 Demo',
+  const earlyTicker = createFlipTicker(earlyRoot, { label: '提前玩', shortLabel: '提前玩', title: '提前玩：買豪華版提前玩，或播免費 Demo',
     lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' });
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   // The page came with its list (shared/first-screen.js): it stays until every file is in, then one drawing takes its place.
@@ -440,7 +442,7 @@ export function initStreamPlanningPage() {
     if (mark) card.dataset.mark = mark.kind;
     const meta = metaLine(entry.meta, mark);
     if (meta) name.append(meta);
-    // Early play open before the launch: which edition plays (as on a 快上市 card).
+    // Early play open before the launch: which edition plays (as on a 提前試玩 card).
     const early = earlyLaunch ? earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf) : '';
     if (early) name.append(node('span', 'tw-plan-early', early));
     if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
@@ -473,8 +475,8 @@ export function initStreamPlanningPage() {
     return Number.isFinite(at) ? at : launch ? dateStart(launch.date) : NaN;
   }
 
-  // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on an
-  // advice chip beside the name: 值得試播 or 先觀察, the state and why on hover.
+  // 提前試玩: one conclusion, whether to plan the launch day (plan-prerelease.js), on an
+  // advice chip beside the name: 值得試播, 首日值得排 or 先觀察, the state and why on hover.
   function buildPreCard(entry, region, sort) {
     const { game } = entry, activity = entry.plan.pre, { call, verdict, tags } = activity;
     const card = node('article', 'tw-plan-card tw-plan-pre');
@@ -482,13 +484,18 @@ export function initStreamPlanningPage() {
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
     titleRow.append(cardTitle(game.game_name), adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}`));
     name.append(titleRow);
-    const meta = prereleaseMeta(entry.record, entry.date);
-    if (meta) name.append(node('span', 'tw-plan-meta', meta));
-    const early = earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf);
-    if (early) name.append(node('span', 'tw-plan-early', early));
-    // A Steam demo out before the launch (2026-12-04, the owner: 有可能是玩DEMO).
-    const demo = demoStreamText(factsOf(entry)?.demo, entry.asOf, launchAtOf(entry));
-    if (demo) name.append(node('span', 'tw-plan-demo', demo));
+    // What can be streamed now, then one date (the owner, 2026-12-23). A list from before then has no `door`.
+    if (activity.door) {
+      const words = doorWords(activity.door, entry.date), line = node('span', 'tw-plan-door');
+      line.append(doorMark(words, node), words.stores);
+      name.append(line);
+    }
+    const on = prereleaseDate(entry.record, entry.date, activity.door?.early, namesOf(entry));
+    if (on) {
+      const line = node('span', 'tw-plan-meta', on.text);
+      if (on.detail) line.title = on.detail;
+      name.append(line);
+    }
     if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
     name.append(links(entry));
     head.append(cover(game), name);
@@ -536,8 +543,8 @@ export function initStreamPlanningPage() {
     return row;
   }
 
-  // At the top of 快上市 (11-30 evening, the owner's asks): every game before its
-  // launch whose Steam edition plays early, streamed yet (快上市) or not, in
+  // At the top of 提前試玩 (11-30 evening, the owner's asks): every game before its
+  // launch whose Steam edition plays early, streamed yet (提前試玩) or not, in
   // a ticker of its own that shows one at a time (shared/flip-ticker.js);
   // then those with a free Steam demo out (2026-12-04, the owner: 「跑馬燈
   // 多資訊通知有demo版可以玩」), the soonest launch first.
@@ -555,7 +562,7 @@ export function initStreamPlanningPage() {
     }).sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
     // One date a line in the ticker; the list sets both side by side (early-ticker.js).
     const now = (items[0] ?? demos[0])?.entry.asOf ?? Date.now();
-    // 還沒人播: no 快上市 card, or, once early play is open, no card of its own.
+    // 還沒人播: no 提前試玩 card, or, once early play is open, no card of its own.
     const listed = entry => entry.plan.pre || (entry.plan.launch?.anchor?.kind === 'early_play' && entry.state === 'ready');
     const shown = items.map(({ entry, play, launch }) => ({ name: entry.game.game_name, play, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
     const shownDemos = demos.map(({ entry, demo, launch }) => ({ name: entry.game.game_name, demo, launch: launch.label, extra: listed(entry) ? '' : '還沒人播' }));
@@ -732,7 +739,7 @@ export function initStreamPlanningPage() {
     const ranks = NOW_SORTS[sort] ? nowRanks(shown, sort, region) : null;
     for (const key of LIST_ORDER) {
       if (ranks) buckets[key] = [...buckets[key]].sort((a, b) => ranks.get(a.game.game_id) - ranks.get(b.game.game_id));
-      // 快上市: the launch days to plan first, then the busier hours.
+      // 提前試玩: the launch days to plan first, then the busier hours.
       else if (key === 'pre') buckets[key] = [...buckets[key]].sort((a, b) => Number(a.plan.pre.call !== 'plan')
         - Number(b.plan.pre.call !== 'plan') || b.plan.pre.peak.viewers - a.plan.pre.peak.viewers);
       else if (key === 'none') continue;
@@ -742,7 +749,7 @@ export function initStreamPlanningPage() {
     }
     const parts = [];
     renderEarly();
-    // 快上市 also stands for its early-play line alone.
+    // 提前試玩 also stands for its early-play line alone.
     const has = key => buckets[key].length > 0 || (key === 'pre' && !earlyRoot.hidden);
     if (group === 'all') {
       for (const key of LIST_ORDER) if (has(key)) parts.push((folds(key) && !opened.has(key) ? foldedSection : groupSection)(key, buckets[key], region, sort));

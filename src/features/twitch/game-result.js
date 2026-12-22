@@ -9,9 +9,9 @@ import { analyzeCooldown, cooldownVerdict } from './cooldown-model.js';
 import { LAUNCH_RULES, earlyCall, heatStart, launchAdvice, launchAnchor, launchDays, launchForecast, launchTransition } from './launch-model.js';
 import { launchFlagText } from './launch-advice.js';
 import { prereleaseActivity } from './plan-prerelease.js';
+import { playableNow } from './prerelease-words.js';
 import { BUSY_HOUR, busyHour, dailyValue, launchHours, launchPath, recentHours, regionVerdicts, shortDate } from './trend-verdict.js';
 import { fitChecks, fitFacts, fitGame, packFacts } from './plan-list.js';
-import { demoStreamText, storeFacts } from '../detail/store.js';
 import { VERDICT_SCHEMA } from './verdict-file.js';
 
 // What the Twitch game page says about one game, worked out in the deploy
@@ -113,9 +113,9 @@ export function cooldownResult(rows, region, now = Date.now()) {
  * One game's file. `now` is when the verdicts are asked (the hour of today's
  * list, or just after the last record of a game no longer followed), `at` the
  * real time, for the cooldown's record. `releaseTimes` are the stores' times
- * (launch-model.js storeTimes), `earlyAt` early play's opening, `facts` data/store_facts.json and `model` the forecast's ratios.
+ * (launch-model.js storeTimes), `earlyAt` early play's opening, `offers` what its stores have before the launch (plan-list.js launchTimes) and `model` the forecast's ratios.
  */
-export function gameResult({ id, record, index, chunks, now, at = now, releaseTimes = null, earlyAt = null, facts = null, model = null, appid = null }) {
+export function gameResult({ id, record, index, chunks, now, at = now, releaseTimes = null, earlyAt = null, offers = null, model = null }) {
   const full = fullSeriesRows(index, chunks, id), date = dayOf(now), rows = Object.fromEntries(REGIONS.map(region => [region, projectRows(full, region)]));
   // Early play is read around a launch still ahead or just past.
   const early = dateStart(currentLaunch(record, now)?.date) + 2 * DAY > now ? earlyAt : null;
@@ -133,15 +133,16 @@ export function gameResult({ id, record, index, chunks, now, at = now, releaseTi
   // The launch day's Chinese hours, for its verdict and tile.
   if (launch.stage === 'first') launch.zhEarly = earlyCall(rows.zh, startAt, now, launch.early?.since);
   launch.transition = launchTransition(launch, rows, days, now);
-  // Streamed before the launch (快上市): the list's conclusion here too.
-  if (launch.stage === 'prelaunch') launch.pre = prereleaseActivity(rows.global, rows.zh, now);
+  // Streamed before the launch (提前試玩): the list's conclusion here too.
+  // What can be streamed before the launch, whether anyone does yet or not.
+  const door = launch.stage === 'prelaunch' ? playableNow(offers, anchor?.launchAt, now) : null;
+  const activity = door && prereleaseActivity(rows.global, rows.zh, now);
+  if (activity) launch.pre = { ...activity, door };
   const verdicts = regionVerdicts(days, launch, rows.zh, now);
   const fit = fitFacts({ verdicts, launch, days, asOf: now, pre: launch.pre }, full, rows.zh);
-  // Before the launch the streams may be of a Steam demo out by now (2026-12-04, the owner: 有可能是玩DEMO).
-  const demo = launch.stage === 'prelaunch' && appid ? demoStreamText(storeFacts(facts, appid)?.demo ?? null, now, startAt ?? Infinity) : '';
   return {
     schema_version: VERDICT_SCHEMA, game_id: id, now, index_generated_at: index.generated_at,
-    anchor: anchor && { kind: anchor.kind, launchAt: anchor.launchAt, startAt }, heatAt: launchAt, demo,
+    anchor: anchor && { kind: anchor.kind, launchAt: anchor.launchAt, startAt }, heatAt: launchAt, door,
     pre: launch.pre ? verdicts : null, silent: fit.silent, fit: channelTable(fit), hours: packFacts(fit),
     watched: fit.watched, narrow: !fit.broad, age: fit.age,
     days: Object.fromEntries(REGIONS.map(region => [region, closedDays(days[region], region).map(({ date: day, value }) => [day, value])])),

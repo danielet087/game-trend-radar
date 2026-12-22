@@ -31,7 +31,7 @@ test('the game page says the PS5 edition plays early and the PS5 demo can be pla
   // Title card (2026-12-06, the owner: 「豪華版先玩 在 Demo 試玩上面」, 「改成TAG就好 沒有點擊效果」):
   // two lines of tags that link nowhere; 「選擇平台購買 ↓」 leads to 平台版本.
   const early = tab.locator('#gameHeroEarly');
-  await expect(early.locator('.game-hero-offer-label')).toHaveText('豪華版先玩');
+  await expect(early.locator('.game-hero-offer-label')).toHaveText('豪華版提前玩');
   await expect(early.locator('.game-hero-early-tag')).toHaveText('PS5 還有 6 天');
   const demo = tab.locator('#gameHeroDemo');
   await expect(demo.locator('.game-hero-offer-label')).toHaveText('Demo 試玩');

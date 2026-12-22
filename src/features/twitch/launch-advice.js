@@ -10,7 +10,7 @@ export const START_RULE_TEXT = `從上市時間起每 24 小時算一天（主�
   + '而且一路播到上市的（例如豪華版提前玩），從那時候起算；零星的搶先直播不算。';
 
 // The launch-day call, in one paragraph shared by both pages.
-export const EARLY_RULE_TEXT = '上市頭 24 小時（Steam 或 PS5 高級版可以提前玩的，從最早開放那一小時起，正式上市那天再判斷一次），'
+export const EARLY_RULE_TEXT = '上市頭 24 小時（Steam 或 PS5 豪華版可以提前玩的，從最早開放那一小時起，正式上市那天再判斷一次），'
   + `從第一個小時起用到目前為止每小時的中位數提早判斷：${fmt(E.pass.viewers)} 人以上而且 ${fmt(E.pass.channels)} 台以上在播，`
   + `標「首日大概過關」；${fmt(E.hot.viewers)} 人以上而且 ${fmt(E.hot.channels)} 台以上，標「首日熱門」（算值得開）；`
   + `滿 ${E.failHours} 小時還不到 ${fmt(E.fail.viewers)} 人，標「先不用排」。剛上市的人數常常是一兩個大實況主帶起來的，所以也看台數。`

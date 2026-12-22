@@ -112,13 +112,13 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     baseline: BASELINES.early,
     advice: '說會過關的對不到九成，或說熱門、說不到 300 人的對不到九成五時，提早判斷的門檻要重算。' });
   const plan = prelaunch?.plan, wait = prelaunch?.wait;
-  checks.push({ id: 'prelaunch', title: '快上市：值得試播',
+  checks.push({ id: 'prelaunch', title: '提前試玩：值得試播',
     rule: `上市前 3 天有一小時 ${E.pass.viewers} 人以上、${E.pass.channels} 台以上（很多台在播）→ 值得試播；其他有人播的 → 先觀察`,
     status: prelaunch ? status(plan.said >= R.prelaunch.min, plan.hot / plan.said < R.prelaunch.hot) : 'few',
     summary: prelaunch ? `上市前 3 天有追蹤的 ${prelaunch.followed} 次上市：說「值得試播」的 ${plan.said} 款，${plan.hot} 款首日到每天 3,000 人`
       + `（${plan.lasting} 款一週後還有 1,000 人）；其他有人播的 ${wait.said} 款，${wait.hot} 款到。` : '還沒有上市前有追蹤的上市。',
     baseline: BASELINES.prelaunch,
-    advice: '說「值得試播」的首日到每天 3,000 人不到八成時，快上市的門檻要重看。' });
+    advice: '說「值得試播」的首日到每天 3,000 人不到八成時，提前試玩的門檻要重看。' });
   // 中文區's nights (stream-heat-model.js chineseNight), asked at noon and at 22:30.
   const noon = chinese?.noon?.said?.['值得開'], evening = chinese?.evening?.said?.['值得開'];
   const share = side => side?.said ? `${side.said} 次、當晚有熱度 ${side.right} 次（${pct(side.right, side.said)}）` : '0 次';

@@ -170,7 +170,7 @@ export function sameAgeCurve(launches) {
 }
 
 /**
- * 快上市's conclusion (plan-prerelease.js) for the launches followed through
+ * 提前試玩's conclusion (plan-prerelease.js) for the launches followed through
  * the three days before them (not a full release after Early Access): the
  * games with an hour of 450 viewers on 15 channels then (plan: 值得試播)
  * and the others streamed (wait), each with how many had a first day of 3,000

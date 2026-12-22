@@ -15,9 +15,11 @@ export const VERDICT_GROUPS = Object.freeze({
  * The word a verdict's chip shows on both pages (the owner, 2026-12-01 22:05:
  * 「這個標籤很抽象 到底是推薦要播 還是不推薦」; 22:28 「標籤還是要統一」): its
  * group's advice, the list's own group names, or 先觀察 for a launch day the
- * hours have not called yet (launchPulse).
+ * hours have not called yet (launchPulse). A verdict with a word of its own
+ * (`advice`, trend-verdict.js prereleaseVerdict) keeps it.
  */
 export function adviceOf(verdict) {
+  if (verdict?.advice) return verdict.advice;
   if (verdict?.pulse) return '先觀察';
   return VERDICT_GROUPS[verdict?.group] ?? (verdict?.group === 'unknown' ? '還不能判斷' : '');
 }
@@ -40,15 +42,15 @@ function dateText(date, today) {
 }
 
 // While early play is open before the launch (launch-model.js launchAnchor,
-// kind 'early_play'), the launch it stands in for: 「12/04 上市」.
+// kind 'early_play'), the launch it stands in for: 「12/04 正式上市」.
 function openedEarly(record, date, anchor) {
   if (anchor?.kind !== 'early_play') return null;
   const launches = gameLaunches(record), official = launches ? launches.earlyAccess : record?.release_reference;
-  return Number.isFinite(dateStart(official?.date)) ? `${dateText(official.date, date)} ${launches ? '開始搶先體驗' : '上市'}` : null;
+  return Number.isFinite(dateStart(official?.date)) ? `${dateText(official.date, date)} ${launches ? '開始搶先體驗' : '正式上市'}` : null;
 }
 
 /**
- * "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 上市".
+ * "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 正式上市".
  * Without `dated`, a launch that is past keeps only its first half.
  */
 export function launchMeta(record, date, anchor = null, { dated = true } = {}) {
@@ -68,8 +70,9 @@ export function launchMeta(record, date, anchor = null, { dated = true } = {}) {
   return past(`上市第 ${launchDay(date, reference.date)} 天`, `${dateText(reference.date, date)} 上市`);
 }
 
-/** The game page's line under the title: "Steam 11/16 上市・今天第 10 天", in early play "Steam 12/04 上市・提前玩中". */
-export function gameMeta(record, date, anchor = null) {
+/** The game page's line under the title: "Steam 11/16 上市・今天第 10 天", in early play "Steam 12/04 正式上市・提前玩中".
+ * `official`: beside a demo or an edition that plays early, a launch still ahead reads "12/04 正式上市". */
+export function gameMeta(record, date, anchor = null, { official = false } = {}) {
   const store = (record?.release_reference?.source ?? '').split(/\s+/)[0], prefix = store ? `${store} ` : '';
   const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
   if (early) return `${prefix}${early}・提前玩中`;
@@ -82,7 +85,7 @@ export function gameMeta(record, date, anchor = null) {
   }
   const reference = record?.release_reference;
   if (reference?.precision !== 'day' || !Number.isFinite(dateStart(reference.date)) || !Number.isFinite(at)) return '';
-  if (at < dateStart(reference.date)) return `${prefix}${dateText(reference.date, date)} 上市`;
+  if (at < dateStart(reference.date)) return `${official ? '' : prefix}${dateText(reference.date, date)} ${official ? '正式上市' : '上市'}`;
   return `${prefix}${dateText(reference.date, date)} 上市・今天第 ${launchDay(date, reference.date)} 天`;
 }
 

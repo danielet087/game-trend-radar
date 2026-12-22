@@ -5,6 +5,7 @@ import { followerDay } from '../../domain/followers.mjs';
 import { LABELS, REGIONS, REGION_NAMES, fitText } from '../twitch/fit-words.js';
 import { MY_CHANNEL_KEY, readMyChannel } from '../twitch/my-channel.js';
 import { channelResult, validVerdict, verdictPath } from '../twitch/verdict-file.js';
+import { doorMark, doorWords } from '../twitch/prerelease-words.js';
 import { adviceOf } from '../twitch/verdict-words.js';
 
 const validIndex = value => !!value && typeof value === 'object' && !!value.games && typeof value.games === 'object' && !Array.isArray(value.games);
@@ -74,6 +75,14 @@ export function createDetailVerdict(ctx) {
     });
   }
 
+  // A game of 提前試玩: what can be streamed now, as on its card.
+  function door() {
+    if (!file.pre || !file.door) return [];
+    const words = doorWords(file.door, today), line = node('p', 'game-verdict-door');
+    line.append(doorMark(words, node), [words.stores, '還沒正式上市'].filter(Boolean).join('・'));
+    return [line];
+  }
+
   function draw() {
     const box = $('gameVerdict'), body = $('gameVerdictBody');
     box.hidden = !found?.id;
@@ -83,7 +92,7 @@ export function createDetailVerdict(ctx) {
       // Its file holds the last day's conclusion, which says nothing about now.
       const day = found.stopped.slice(0, 4) === today.slice(0, 4) ? found.stopped.slice(5) : found.stopped;
       body.replaceChildren(node('p', 'game-verdict-region is-note', `${day.replaceAll('-', '/')} 停止記錄，看不出現在的狀況`));
-    } else if (file) body.replaceChildren(...cells(verdictLines(file, readMyChannel())));
+    } else if (file) body.replaceChildren(...door(), ...cells(verdictLines(file, readMyChannel())));
     else if (file === undefined) body.replaceChildren(node('p', 'game-verdict-region is-note', '結論暫時讀不到'));
     else if (!body.children.length) body.replaceChildren(...cells(null)); // The words written in stay until the file is here.
   }

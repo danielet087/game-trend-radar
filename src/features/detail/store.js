@@ -107,7 +107,7 @@ export function spanText(ms) {
 }
 
 /**
- * 豪華版先玩's tags on the title card, one for each platform whose edition plays early,
+ * 豪華版提前玩's tags on the title card, one for each platform whose edition plays early,
  * the platform first (2026-12-06 19:39, the owner: 「PS5 還有 7 小時 STEAM 還有 16 小時」;
  * 19:42 「PS5 開放中・剩 1 天 14 小時 STEAM 還有XX小時」). Open ones lead, the one that
  * closes first first; then the rest, the first to open first; at the same time in the
@@ -208,7 +208,7 @@ export const earlyChip = (play, consoles = false) => {
  */
 export function earlyChipDetail(play, consoles = false, year) {
   const store = storeOf(play);
-  const who = consoles ? `${store} 版${buyText(play.edition)}` : `買 ${store} ${play.edition || '高級版'}`;
+  const who = consoles ? `${store} 版${buyText(play.edition)}` : `買 ${store} ${play.edition || '豪華版'}`;
   const from = `${taipeiDayWeek(play.startsAt, year)}${taipeiHour(play.startsAt)}`;
   return play.open ? `${who}，現在就能玩（${from} 起）` : `${who}，${from} 起就能玩`;
 }
@@ -231,7 +231,7 @@ export const earlyStoreNames = span => storesOf(span).map(storeOf)
  * stores opening the same day, the earliest first, each in its own words.
  */
 export const earlyDayDetail = span => storesOf(span).map(store =>
-  `買 ${storeOf(store)} ${store.edition || '高級版'}，這天 ${taipeiHour(store.startsAt)} 起就能玩，比正式上市早 ${store.lead}`).join('；');
+  `買 ${storeOf(store)} ${store.edition || '豪華版'}，這天 ${taipeiHour(store.startsAt)} 起就能玩，比正式上市早 ${store.lead}`).join('；');
 
 /** The moved card's date title: 「Steam 提前玩開始（台灣時間 09:00）」, or 「提前玩開始（台灣時間 PS5 00:00、Steam 09:00）」. */
 export const earlyStartTitle = (span, basis) => storesOf(span).length > 1
@@ -257,8 +257,8 @@ export function taipeiDayWeek(at, year = taipeiDate(at).slice(0, 4)) {
   return `${date.slice(0, 4) === String(year) ? '' : `${date.slice(0, 4)}/`}${taipeiDay(at)}（${taipeiWeekday(at)}）`;
 }
 
-/** What to buy: 「買怪物大師版」, 「買 Commander Edition」 (a space only before a Latin name), 「買高級版」. */
-export const buyText = edition => edition ? `買${/^[A-Za-z0-9]/.test(edition) ? ' ' : ''}${edition}` : '買高級版';
+/** What to buy: 「買怪物大師版」, 「買 Commander Edition」 (a space only before a Latin name), 「買豪華版」. */
+export const buyText = edition => edition ? `買${/^[A-Za-z0-9]/.test(edition) ? ' ' : ''}${edition}` : '買豪華版';
 
 /** The launch's name: 「正式上市」, or a label of its own (「開始搶先體驗」). */
 export const launchWord = (label = '上市') => label === '上市' ? '正式上市' : label;
@@ -349,25 +349,9 @@ export const deckText = value => DECK[value] || '';
 /** The demo's Steam page (Steam opens the game's page, where the demo is downloaded). */
 export const demoURL = demo => `https://store.steampowered.com/app/${demo.appid}/`;
 
-// 「12/01」, or 「2025/10/07」 in another year than `year`.
-function demoDay(at, year) {
-  const date = taipeiDate(at);
-  return `${date.slice(0, 4) === String(year) ? '' : `${date.slice(0, 4)}/`}${taipeiDay(at)}`;
-}
-
-
 /**
  * The calendar's title and the moved card's: 「Steam 免費 Demo 這天 09:00 上架，現在就能試玩」;
  * a PS5 demo can be announced for a later day, and is playable only from it.
  */
 export const demoDayDetail = (demo, now = Date.now()) => `${storeOf(demo)} 免費 Demo 這天 ${taipeiHour(demo.releasedAt)} 上架${
   storeOf(demo) === 'Steam' || demo.releasedAt <= now ? '，現在就能試玩' : ''}`;
-
-/**
- * A stream before the launch may be of the demo, when it was out by `now`:
- * 「可能是在玩 Demo（12/01 上架）」; '' otherwise.
- */
-export function demoStreamText(demo, now, launchAt = Infinity) {
-  if (!demo || !(demo.releasedAt <= now) || !(demo.releasedAt < launchAt)) return '';
-  return `可能是在玩 Demo（${demoDay(demo.releasedAt, taipeiDate(now).slice(0, 4))} 上架）`;
-}

@@ -21,7 +21,7 @@ import { forecastModel, steamAppOf } from '../src/features/twitch/launch-model.j
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { consoleOpenings, launchTimes } from '../src/features/twitch/plan-list.js';
 import { dayOf, validChunk, validIndex } from '../src/features/twitch/series.js';
-import { directoryReader } from './build_twitch_plan.mjs';
+import { directoryReader, offersReader } from './build_twitch_plan.mjs';
 
 const FOLDER = 'twitch_verdicts';
 
@@ -36,13 +36,14 @@ export function sharedFacts(read, now = Date.now(), curvesFile = null) {
   const plan = read('twitch_plan.json', true), curves = curvesFile ? JSON.parse(readFileSync(curvesFile, 'utf8')) : read('twitch-launch-curves.json', true);
   // The hour today's list was worked out from the same data, so both pages say the same.
   const listed = plan?.index_generated_at === index.generated_at && plan.date === dayOf(now) && Number.isFinite(plan.now) ? plan.now : now;
-  return { index, at: now, listed, facts: read('store_facts.json', true), openings: consoleOpenings(read('nintendo_upcoming.json', true)),
+  const facts = read('store_facts.json', true), openings = consoleOpenings(read('nintendo_upcoming.json', true));
+  return { index, at: now, listed, facts, openings, offersOf: offersReader(read, launchTimes(new Map(), facts, openings).offers),
     model: forecastModel(curves?.forecast) };
 }
 
 /** One game's result from the files `read` gives. */
 export function buildVerdict(read, shared, id) {
-  const { index, at, listed, facts, openings, model } = shared, record = index.games[id], appid = steamAppOf(record), chunks = {};
+  const { index, at, listed, facts, openings, offersOf, model } = shared, record = index.games[id], appid = steamAppOf(record), chunks = {};
   for (const month of record.months) {
     const chunk = read(`twitch_series/${id}/${month}.json`);
     if (!validChunk(chunk, id, month)) throw new Error(`${month}: invalid`);
@@ -53,8 +54,8 @@ export function buildVerdict(read, shared, id) {
   const own = document => document?.[appid] ? { [appid]: document[appid] } : {};
   const { times, early } = launchTimes(new Map(appid ? [[appid, read(`games/${appid}.json`, true)?.release_time_utc]] : []),
     { ...facts, games: own(facts?.games) }, own(openings));
-  return gameResult({ id, record, index, chunks, now: ended ? Math.min(at, last + HOUR) : listed, at, appid, facts, model,
-    releaseTimes: times.get(appid) ?? null, earlyAt: early.get(appid) ?? null });
+  return gameResult({ id, record, index, chunks, now: ended ? Math.min(at, last + HOUR) : listed, at, model,
+    releaseTimes: times.get(appid) ?? null, earlyAt: early.get(appid) ?? null, offers: offersOf(id, record) });
 }
 
 const fileOf = id => `${id}.json.gz`;

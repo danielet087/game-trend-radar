@@ -111,7 +111,7 @@ function earlyRow({ name, play, href = '', extra = '', launch = '上市' }, { no
   const label = make(href ? 'a' : 'span', 'early-row-name', name);
   if (href) label.href = href;
   const buy = make('span', 'early-row-buy', '要買 ');
-  buy.append(make('strong', '', play.edition || '高級版'));
+  buy.append(make('strong', '', play.edition || '豪華版'));
   title.append(label, buy);
   head.append(title);
   const status = play.open ? `現在就能${verb}` : earlySoon(play, now) ? openingWords(play.startsAt, now) : '';

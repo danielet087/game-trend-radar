@@ -27,6 +27,8 @@ import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { PLAN_SCHEMA, consoleOpenings, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
   releaseTimes, slotViews, storedPlan } from '../src/features/twitch/plan-list.js';
+import { steamStoreLinks } from '../src/features/twitch/identity.js';
+import { steamAppOf } from '../src/features/twitch/launches.js';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 import { forRegion } from '../src/features/twitch/audience-region.js';
 import { publicCatalog } from '../src/features/twitch/model.js';
@@ -56,6 +58,19 @@ export function currentSnapshot(read) {
     data = normalize(live, tracking, mapping, catalog);
   }
   return data;
+}
+
+/**
+ * What the stores have of a game before its launch (plan-list.js launchTimes),
+ * by its record's Steam AppID or, for a record that names none (REST STOP),
+ * the current snapshot's verified link.
+ */
+export function offersReader(read, offers) {
+  const links = new Map();
+  try {
+    for (const { game } of planEntries(currentSnapshot(read))) links.set(game.game_id, steamStoreLinks(game)[0]?.steam_appid);
+  } catch { /* Without the current snapshot the records' own AppIDs remain. */ }
+  return (id, record) => offers.get(steamAppOf(record) ?? links.get(id)) ?? null;
 }
 
 /** A game's months as the page reads them: the heat file, else the full month. */
@@ -88,8 +103,8 @@ export function closingList(read, date) {
   return latest && listedIds(latest);
 }
 
-/** Each listed game's result for the default 我的台, and what every other one's depends on. `earlyFor` gives a game's early-play openings. */
-function judgeGames(read, index, snapshot, { date, now, times, earlyFor, compare = false }) {
+/** Each listed game's result for the default 我的台, and what every other one's depends on. */
+function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, compare = false }) {
   const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [];
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
@@ -98,7 +113,7 @@ function judgeGames(read, index, snapshot, { date, now, times, earlyFor, compare
     } else {
       try {
         const chunks = chunksOf(read, index, id, record);
-        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early: earlyFor(upcoming), compare });
+        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early, offers: offersOf(id, record), compare });
         const fit = fitGame(plan.facts, channel);
         games[id] = { state, plan: storedPlan(plan), fit, slot: slotViews(plan.facts, channel) };
         if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); }
@@ -135,8 +150,8 @@ export function buildPlans(read, { now = Date.now(), previous = null, previousSl
   // Early play's openings stand in for the launch until it (store_facts.json; without it, none).
   // A console version playable before Steam counts from its own opening (nintendo_upcoming.json, 2026-12-06).
   const openings = consoleOpenings(read('nintendo_upcoming.json', true));
-  const { times, early } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), openings);
-  const { channel, games, groups, facts, befores } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: () => early, compare: true });
+  const { times, early, offers } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), openings);
+  const { channel, games, groups, facts, befores } = judgeGames(read, index, snapshot, { date, now, times, early, offersOf: offersReader(read, offers), compare: true });
   let listed;
   const before = () => listedBefore(befores, listed ??= closingList(read, yesterday));
   const heads = { schema_version: PLAN_SCHEMA, date, now, computed_at: computedAt,
@@ -162,8 +177,8 @@ export function buildPastPlans(read, date) {
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   // The current catalog has the games' release times.
   const snapshot = { ...normalize({ ...latest, schema_version: 2, candidate_games: latest.games }), public_catalog: publicCatalog(read('catalog.json', true)) };
-  const { times, early } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), consoleOpenings(read('nintendo_upcoming.json', true)));
-  const { channel, games, groups, facts } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: upcoming => upcoming ? early : null });
+  const { times, early, offers } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), consoleOpenings(read('nintendo_upcoming.json', true)));
+  const { channel, games, groups, facts } = judgeGames(read, index, snapshot, { date, now, times, early, offersOf: offersReader(read, offers) });
   const heads = { schema_version: PLAN_SCHEMA, date, now, snapshot_generated_at: snapshot.generated_at };
   return { plan: { ...heads, channel, previous: null, groups, games }, slots: { ...heads, today: fitTable(facts), previous: null, hours: hoursOf(facts) } };
 }

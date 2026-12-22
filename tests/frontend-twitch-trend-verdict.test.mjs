@@ -187,8 +187,8 @@ test('early play open before the launch goes by 提前玩, on the card and the g
   assert.equal(chineseVerdict(day, launch).reason, '提前玩 1 小時，中文區這一小時 583 人、5 台在播。');
   // The card's line and the game page's say so; at the launch they say 上市 again.
   const record = { release_reference: { date: '2026-12-04', precision: 'day', source: 'Steam 台灣商店' } };
-  assert.equal(launchMeta(record, '2026-12-01', anchor), '提前玩中・12/04 上市');
-  assert.equal(gameMeta(record, '2026-12-01', anchor), 'Steam 12/04 上市・提前玩中');
+  assert.equal(launchMeta(record, '2026-12-01', anchor), '提前玩中・12/04 正式上市');
+  assert.equal(gameMeta(record, '2026-12-01', anchor), 'Steam 12/04 正式上市・提前玩中');
   assert.equal(launchMeta(record, '2026-12-01', { ...anchor, kind: 'release' }), '還沒上市・12/04 上市');
 });
 

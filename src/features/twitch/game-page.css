@@ -14,6 +14,7 @@
 .tw-game-title h1 { margin:0; font-size:clamp(var(--text-xl),3.4vw,36px); line-height:1.2; letter-spacing:-.02em; overflow-wrap:anywhere; }
 .tw-game-meta { margin:0; color:var(--muted); font-size:var(--text-sm); line-height:1.5; }
 .tw-game-meta:empty { display:none; }
+.tw-game-meta .door-mark { margin-right:3px; }
 .tw-game-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .tw-region-toggle { display:flex; padding:4px; border-radius:var(--radius-md); background:var(--sand-92b); }
 .tw-game .tw-region-toggle button { min-height:40px; padding:0 20px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--blue-34); font-size:var(--text-sm); }

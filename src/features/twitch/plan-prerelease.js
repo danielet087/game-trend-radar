@@ -2,10 +2,10 @@ import { HOUR } from './metrics.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
 
-export { PRE_CALLS, PRE_TAGS, earlyPlayText, editionName, prereleaseMeta, taipeiClock, upcomingLaunch } from './prerelease-words.js';
+export { PRE_CALLS, PRE_TAGS, earlyPlayText, editionName, prereleaseDate, taipeiClock, upcomingLaunch } from './prerelease-words.js';
 
 
-// 快上市 (開台選題, called 上市前就有人在播 until 11-30): games before their
+// 提前試玩 (開台選題, called 上市前就有人在播 until 11-30, 快上市 until 12-23): games before their
 // launch (the Steam or IGDB date; an Early Access game launches when Early
 // Access starts) with an hour of at least 100 viewers in the last three days:
 // demos, playtests, Early Access, an edition that plays early (Steam Advance
@@ -56,10 +56,10 @@ export function prereleaseActivity(rows, zhRows, now) {
 }
 
 
-/** A 快上市 card's conclusion: 'plan' when many channels carried its busiest hour, else 'wait' (the launch day's early call decides). */
+/** A 提前試玩 card's conclusion: 'plan' when many channels carried its busiest hour, else 'wait' (the launch day's early call decides). */
 export const prereleaseCall = activity => prereleaseTags(activity).includes('broad') ? 'plan' : 'wait';
 
-/** The tags of a 快上市 card: whether the busiest hour was many channels or one or two, and whether Chinese channels play it. */
+/** The tags of a 提前試玩 card: whether the busiest hour was many channels or one or two, and whether Chinese channels play it. */
 export function prereleaseTags(activity) {
   const tags = [];
   if (activity.peak.viewers >= EARLY_RULES.pass.viewers) tags.push(activity.peak.channels >= EARLY_RULES.pass.channels ? 'broad' : 'narrow');

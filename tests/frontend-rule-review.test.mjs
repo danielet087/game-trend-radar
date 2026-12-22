@@ -66,7 +66,7 @@ test('中文區 needs another look when its 值得開 nights at noon end without
   assert.equal(byId(reviewChecks({ ...healthy, chinese: undefined })).chinese_night.summary, '還沒有中文區的重播。');
 });
 
-test('快上市 needs another look when the launch days it plans miss 3,000 viewers too often', () => {
+test('提前試玩 needs another look when the launch days it plans miss 3,000 viewers too often', () => {
   const prelaunch = plan => byId(reviewChecks({ ...healthy, prelaunch: { followed: 27, plan, wait: { said: 12, hot: 3, lasting: 3 } } })).prelaunch;
   assert.equal(prelaunch({ said: 10, hot: 7, lasting: 5 }).status, 'watch');
   assert.equal(prelaunch({ said: 10, hot: 8, lasting: 6 }).status, 'ok');

@@ -92,15 +92,16 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(quiet).toHaveAttribute('data-dim', 'true');
   await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
   await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-plan-trend')).toHaveText('↑ 比前 3 天多 85%');
-  // Streamed before its release date: listed under 快上市, after the groups
+  // Streamed before its release date: listed under 提前試玩, after the groups
   // worth streaming, with the busiest hour of the last three days and one
   // conclusion (many channels: plan the launch day).
   const beta = page.locator('.tw-plan-card[data-game="6"]');
   await expect(beta).toHaveAttribute('data-group', 'pre');
   await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'trial');
-  await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('快上市');
-  await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 上市・還有 70 天');
-  await expect(beta.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText(['值得試播']);
+  await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('提前試玩');
+  await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 正式上市・還有 70 天');
+  await expect(beta.locator('.tw-plan-door')).toHaveText('查不到公開試玩');
+  await expect(beta.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText(['首日值得排']);
   // Its advice in the advice's colors, the state and why on hover (the owner, 2026-12-02 22:34).
   await expect(beta).toHaveAttribute('data-call', 'plan');
   await expect(beta.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');

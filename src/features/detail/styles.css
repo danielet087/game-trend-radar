@@ -545,6 +545,7 @@ body[data-page="game"] .button.primary:hover {
 }
 .game-verdict-body {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
 }
@@ -560,6 +561,18 @@ body[data-page="game"] .button.primary:hover {
   background: var(--gray-95b);
   color: var(--ink);
   font-size: var(--text-md);
+  line-height: 1.5;
+}
+/* Before the launch: what can be streamed now, on a line above both regions. */
+.game-verdict-door {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  color: var(--blue-27);
+  font-size: var(--text-sm);
+  font-weight: 700;
   line-height: 1.5;
 }
 .game-verdict-region[data-group="hot"] {
@@ -583,9 +596,10 @@ body[data-page="game"] .button.primary:hover {
   .game-verdict-body {
     grid-row: 2;
     grid-column: 1 / -1;
-    flex-direction: column;
+    flex-flow: column;
     gap: 8px;
   }
+  .game-verdict-door,
   .game-verdict-region {
     flex: none;
     min-height: 44px;

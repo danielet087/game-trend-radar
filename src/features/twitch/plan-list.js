@@ -8,7 +8,7 @@ import { prereleaseVerdict } from './trend-verdict.js';
 import { storeFacts } from '../detail/store.js';
 import { nintendoSteamIdentity } from '../../domain/identity.mjs';
 import { nintendoReleaseAudited, officialTaiwanReleaseTime } from '../../domain/release-audit.mjs';
-import { consoleEarlyAccess } from '../../domain/offers.mjs';
+import { consoleDemo, consoleEarlyAccess } from '../../domain/offers.mjs';
 
 // 開台選題's list, worked out once each hour: scripts/build_twitch_plan.mjs
 // runs this in the deploy (pages-deploy.yml) and publishes
@@ -40,8 +40,9 @@ export function releaseTimes(snapshot) {
  * 開台選題用最早能玩的平台 「改」; 進擊的巨人３: PS5 at 00:00, Steam at 09:00
  * Taiwan time, and its PS5 deluxe edition at 00:00 three days before): by Steam
  * AppID, from data/nintendo_upcoming.json, the PS5 release time the Taiwan
- * PlayStation Store lists and when a PS5 edition plays early.
- * { appid: { release_at, early_at } } (ISO times or null), only games with one.
+ * PlayStation Store lists, when a PS5 edition plays early (its name and the
+ * release it is early for) and when a PS5 demo goes up.
+ * { appid: { release_at, early_at, early_edition?, early_release_at?, demo_at? } } (ISO times or null), only games with one.
  */
 export function consoleOpenings(document) {
   const result = {};
@@ -51,16 +52,19 @@ export function consoleOpenings(document) {
     const release = raw.releases.filter(row => row?.platform === 'PS5' && row.precision === 'day' &&
       row.timezone_status === 'taiwan_official_date' && nintendoReleaseAudited(row))
       .map(officialTaiwanReleaseTime).filter(Number.isFinite);
-    const early = consoleEarlyAccess(raw.platform_early_access?.PS5, 'PS5')?.startsAt;
+    const early = consoleEarlyAccess(raw.platform_early_access?.PS5, 'PS5'), demo = consoleDemo(raw.platform_demos?.PS5, 'PS5');
     const iso = at => Number.isFinite(at) ? new Date(at).toISOString().replace('.000Z', 'Z') : null;
-    if (release.length || Number.isFinite(early)) result[String(appid)] = { release_at: iso(release.length ? Math.min(...release) : NaN), early_at: iso(early) };
+    if (!release.length && !early && !demo) continue;
+    result[String(appid)] = { release_at: iso(release.length ? Math.min(...release) : NaN), early_at: iso(early?.startsAt),
+      ...(early && { early_edition: early.editions[0] ?? '', early_release_at: iso(early.releaseAt) }), ...(demo && { demo_at: iso(demo.releasedAt) }) };
   }
   return result;
 }
 
 /**
- * Each game's launch times (launch-model.js storeTimes) and early-play openings by AppID, from
- * Steam's release times by AppID, data/store_facts.json and consoleOpenings.
+ * Each game's launch times (launch-model.js storeTimes), early-play openings and what its stores
+ * offer before the launch (`offers`, for prerelease-words.js playableNow) by AppID, from Steam's
+ * release times by AppID, data/store_facts.json and consoleOpenings.
  */
 export function launchTimes(steam, facts, openings) {
   const early = earlyStarts(facts), started = earlyAccessStarts(facts), consoles = openings && typeof openings === 'object' ? openings : {};
@@ -70,7 +74,9 @@ export function launchTimes(steam, facts, openings) {
     const starts = Date.parse(value?.early_at);
     if (Number.isFinite(starts)) early.set(appid, Math.min(early.get(appid) ?? Infinity, starts));
   }
-  return { times: release, early };
+  const offers = new Map([...new Set([...Object.keys(facts?.games ?? {}), ...Object.keys(consoles)])]
+    .map(appid => [appid, { steam: storeFacts(facts, appid), ps5: consoles[appid] ?? null }]));
+  return { times: release, early, offers };
 }
 
 /** Early play's openings (Steam Advance Access) by AppID, from data/store_facts.json. */
@@ -106,7 +112,7 @@ export function storedPlan(plan) {
   const { tiles, pre, asOf, launch, horse, silent, watched } = plan, anchor = launch.anchor;
   // Early play keeps its kind and the launch's own instant, for the card's line and the early-play ticker.
   const early = anchor?.kind === 'early_play' ? { kind: anchor.kind, releaseAt: anchor.releaseAt } : {};
-  // 快上市: the conclusion and the tags with the hours behind them.
+  // 提前試玩: the conclusion and the tags with the hours behind them.
   const judged = pre && { ...pre, call: prereleaseCall(pre), tags: prereleaseTags(pre), verdict: prereleaseVerdict(pre) };
   return { tiles, pre: judged, asOf, horse, silent, watched,
     launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
