@@ -273,6 +273,13 @@ jobs:
             -o "$RUNNER_TEMP/live-plan.json" || rm -f "$RUNNER_TEMP/live-plan.json"
           node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-plan.json" \
             || echo "::warning::The stream planning list was not worked out; the page works it out in the browser."
+      - name: Write each game's own page and the sitemap
+        if: ${{ !inputs.verify_live }}
+        run: |
+          # For search engines. The site works without them, so a failure
+          # only warns and the new data still goes out.
+          python3 scripts/seo_pages.py _site \
+            || echo "::warning::The game pages and sitemap.xml were not written."
       - name: Record the data files this deploy publishes
         env:
           COMMIT: ${{ steps.target.outputs.commit }}

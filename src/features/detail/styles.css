@@ -140,6 +140,15 @@ body[data-game-hero]::after {
   color: var(--muted);
   line-height: 1.9;
 }
+/* A game's own page (scripts/seo_pages.py) says what it is about while the data loads. */
+.game-summary {
+  display: grid;
+  max-width: 720px;
+  gap: 10px;
+}
+.game-summary h1 {
+  font-size: var(--text-2xl);
+}
 .game-profile-status a {
   color: var(--game-accent);
   font-size: var(--text-sm);

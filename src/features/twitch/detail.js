@@ -17,6 +17,7 @@ import { renderRemainingTrend } from './remaining-trend.js';
 import { gameMeta } from './trend-verdict.js';
 import { demoStreamText, storeFacts } from '../detail/store.js';
 import { PLAN_PATH, validPlan } from './plan-file.js';
+import { setCanonical } from '../../shared/canonical.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -300,6 +301,7 @@ export function initTwitchDetail() {
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;
       document.title = name + '｜Twitch 遊戲頁｜Game Trend Radar'; $('pageTitle').textContent = name;
+      setCanonical(`./twitch-game.html?game=${id}`);
       metaLine = metaOf();
       $('gameMeta').textContent = metaLine;
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';

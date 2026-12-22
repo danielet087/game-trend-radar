@@ -1,0 +1,1 @@
+function e(e,t=globalThis.document,n=globalThis.location?.href){if(!t?.head||!n)return;let r=t.querySelector(`link[rel="canonical"]`);r||(r=t.createElement(`link`),r.rel=`canonical`,t.head.append(r)),r.href=new URL(e,n).href}export{e as t};

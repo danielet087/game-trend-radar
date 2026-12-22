@@ -2,6 +2,7 @@ import { detailCatalog } from '../../data/publication.mjs';
 import { withLatestFollowers, followerHistory } from '../../domain/followers.mjs';
 import { steamMedia } from './media.js';
 import { storeFacts } from './store.js';
+import { setCanonical } from '../../shared/canonical.js';
 const validActivity = value => !!value && typeof value === 'object' && Array.isArray(value.events);
 // A link keeps the day it was made with. When that game's day has changed since
 // (2026-12-05, the owner: an old link said 「不在公開清單中」), the page shows the
@@ -40,7 +41,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         $("detailStatusBack").textContent = "返回開台選題";
         return;
       }
-      if (previous.pathname.endsWith("/game.html")) {
+      if (/\/game(?:-\d+)?\.html$/.test(previous.pathname)) {
         const stored = JSON.parse(window.sessionStorage.getItem("game-trend-radar:return:v1") || "null");
         if (stored && Date.now() - stored.at < 3600000) {
           const destination = new URL(stored.path, location.href);
@@ -90,6 +91,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       if (game.steamAppid && !sourcesDone) return;
       if (movedFrom) movedLink(window, D.detailURL(game));
       render(game, enriched, !sourcesDone, { activity, movedFrom });
+      setCanonical(`./game.html?igdb=${igdbId}`, document, location?.href);
       shown = true;
     }
     try {
@@ -137,6 +139,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       }
       try {
         const shown = await twitch.load(twitchId, { force, active });
+        if (active() && shown) setCanonical(`./game.html?twitch=${twitchId}`, document, location?.href);
         if (active() && !shown) setStatus("這款遊戲目前沒有資料",
           "雷達沒有這款遊戲的 Twitch 紀錄或 IGDB 資料；請稍後再試，或返回 Twitch 頁看看其他遊戲。", true);
       } catch (error) {
@@ -211,6 +214,8 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
         media, mediaDone, activity, store, record: rawGame || record, history: followerHistory(record, history),
         descriptionPending: !gameDone && awaitsDescription(catalog, appid), movedFrom,
       });
+      // A game with its own data file has its own page (scripts/seo_pages.py).
+      setCanonical(rawGame ? `./game-${appid}.html` : `./game.html?appid=${appid}`, document, location?.href);
       shown = true;
       if (catalogDone && !catalog && !preview) {
         $("recommendationSummary").textContent = "相似遊戲暫時無法讀取";

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { resolve } from 'node:path';
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const pages = ['index', 'games', 'upcoming', 'released', 'saved', 'date', 'explore', 'game', 'growth', 'analysis', 'twitch', 'stream-planning', 'twitch-game', 'scheduler', 'discover'];
 const root = resolve(import.meta.dirname, 'src/pages');
@@ -12,11 +12,31 @@ const fixtures = 'tests/fixtures/site-data';
 const siteData = () => resolve(import.meta.dirname, process.env.RADAR_SITE_DATA ||
   (existsSync(resolve(import.meta.dirname, 'data')) ? 'data' : fixtures));
 
+// The search and sharing tags, from each page's own title and description.
+// These pages show something else for each parameter: their script sets the canonical.
+const byParameter = ['game', 'date', 'twitch-game'];
+const siteURL = JSON.parse(readFileSync(resolve(import.meta.dirname, 'config/site.json'), 'utf8')).site_url;
+function seoTags(html, { filename }) {
+  const page = basename(filename, '.html');
+  const title = /<title>([^<]+)<\/title>/.exec(html)?.[1];
+  const description = /<meta\s+name="description"\s+content="([^"]+)"/.exec(html)?.[1];
+  if (!title || !description) return html; // The redirect pages carry their own canonical.
+  const url = siteURL + (page === 'index' ? '' : `${page}.html`);
+  const og = { type: 'website', site_name: 'Game Trend Radar', locale: 'zh_TW', title, description };
+  if (!byParameter.includes(page)) og.url = url;
+  const tags = ['<!--seo-->',
+    ...(og.url ? [`<link rel="canonical" href="${url}" />`] : []),
+    ...Object.entries(og).map(([key, value]) => `<meta property="og:${key}" content="${value}" />`),
+    '<meta name="twitter:card" content="summary" />', '<!--/seo-->'];
+  return html.replace('</title>', () => `</title>\n    ${tags.join('\n    ')}`);
+}
+
 export default defineConfig({
   root,
   base: '/game-trend-radar/',
   plugins: [
     vue(),
+    { name: 'seo-tags', transformIndexHtml: { order: 'pre', handler: seoTags } },
     {
       name: 'public-data-snapshot',
       closeBundle() {
