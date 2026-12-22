@@ -6,14 +6,14 @@
 //
 // usage: node scripts/rule_review.mjs DATA_DIR OUT_JSON [GENERATED_AT]
 //   DATA_DIR is laid out like the site's ./data/ (twitch_series, catalog.json,
-//   store_facts.json, twitch-launch-curves.json). The publisher of the radar
+//   store_facts.json, nintendo_upcoming.json, twitch-launch-curves.json). The publisher of the radar
 //   insights runs it with the first projection of each Taiwan month.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EARLY_RULES, LAUNCH_RULES, PEER_CURVE } from '../src/features/twitch/launch-model.js';
 import { readLaunches } from './launch_sample.mjs';
-import { chineseOutcome, cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, firstWeekOutcome, prelaunchOutcome, ruleOutcome, sameAgeCurve,
+import { chineseOutcome, cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, firstWeekOutcome, prelaunchOutcome, releaseDayOutcome, ruleOutcome, sameAgeCurve,
   sameAgeOutcome, smallLaunches, trialRule } from './rule_checks.mjs';
 
 // When a rule needs another look, and how many cases it takes to say so.
@@ -28,6 +28,7 @@ export const REVIEW_RULES = Object.freeze({
   prelaunch: { min: 8, hot: 0.8 },
   chinese: { min: 30, hot: 0.75 },
   firstWeek: { min: 20 },
+  releaseDay: { min: 10, right: 0.9 },
 });
 
 // What each rule was validated on (11-25, with each launch's start as #122 counts it).
@@ -43,13 +44,14 @@ export const BASELINES = Object.freeze({
   prelaunch: '11-30：上市前 3 天有追蹤的 27 次上市，說「值得試播」的 10 款首日全部到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。',
   chinese: '12-02：重播 11-17～12-01 的 15 晚，中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次對 77 次（84%）；改之前中午 144 次對 78 次（54%）。',
   firstWeek: '12-03：重播 11-17～11-30 每天 12:30，改標先觀察的 29 次，3 晚內中文區有一小時過 100 人 10 次（34%）；上市一週內、全球先不用排或已退燒的 108 次裡 15 次（14%）；上市一週後全球值得播、中文區先不用排的 18 次裡 1 次。',
+  releaseDay: '12-22：Steam 283 款量到開賣時間，270 款（95%）日期對，不對的都是提早不到 3 小時、剛好跨過午夜；NS、NS2 從 12-23 開始量。',
 });
 
 const pct = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '—';
 const status = (enough, drifted) => !enough ? 'few' : drifted ? 'watch' : 'ok';
 
 /** The checks, each with its status and a one-line Chinese summary, from the computed outcomes. */
-export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch, chinese, firstWeek }) {
+export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch, chinese, firstWeek, releaseDay }) {
   const R = REVIEW_RULES, checks = [];
   checks.push({ id: 'trial', title: '小遊戲試播標準',
     rule: `首 24 小時 ${LAUNCH_RULES.firstDay} 人以上、最近一天還有 ${LAUNCH_RULES.trialDay} 人以上 → 值得試播（回測看上市第 3 天）`,
@@ -137,6 +139,15 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
       + `（${pct(week.control.reached, week.control.said)}）。` : '還沒有上市一週內的重播。',
     baseline: BASELINES.firstWeek,
     advice: '改標先觀察的，3 晚內有一小時過 100 人的比例不比全球不值得播的高時，這條要重看（縮短天數，或改回先不用排）。' });
+  // Each side on its own: hundreds of Steam games must not hide a wrong Nintendo rule.
+  const sides = releaseDay ? [releaseDay.nintendo, releaseDay.steam].filter(side => side.measured >= R.releaseDay.min) : [];
+  const right = side => `${side.measured} 款、日期對 ${side.right} 款（${pct(side.right, side.measured)}）`;
+  checks.push({ id: 'release_day', title: '上市時間準不準',
+    rule: '商店說得出真正開賣時間的版本，開賣那天（台灣日期）跟網站寫的是同一天',
+    status: status(sides.length > 0, sides.some(side => side.right / side.measured < R.releaseDay.right)),
+    summary: releaseDay ? `NS、NS2 量到 ${right(releaseDay.nintendo)}；Steam 量到 ${right(releaseDay.steam)}。` : '還沒有量到開賣時間的版本。',
+    baseline: BASELINES.releaseDay,
+    advice: 'NS、NS2 或 Steam 任一邊的日期對不到九成時，看主機後端 08:30 回條的 nintendo_launch_times，找是哪一條上市時間規則不準。' });
   return checks;
 }
 
@@ -145,8 +156,8 @@ export function ruleReview(dir, generatedAt) {
   const { games, launches: all } = readLaunches(dir);
   const launches = all.filter(l => l.value(0) !== null);
   const index = JSON.parse(readFileSync(join(dir, 'twitch_series/index.json'), 'utf8'));
-  const curvesPath = join(dir, 'twitch-launch-curves.json');
-  const forecast = existsSync(curvesPath) ? JSON.parse(readFileSync(curvesPath, 'utf8')).forecast ?? null : null;
+  const optional = name => existsSync(join(dir, name)) ? JSON.parse(readFileSync(join(dir, name), 'utf8')) : null;
+  const forecast = optional('twitch-launch-curves.json')?.forecast ?? null;
   const checks = reviewChecks({
     trial: ruleOutcome(smallLaunches(launches), trialRule),
     dark: darkHorseOutcome(darkHorseLaunches(launches)),
@@ -158,6 +169,8 @@ export function ruleReview(dir, generatedAt) {
     prelaunch: prelaunchOutcome(all),
     chinese: { noon: chineseOutcome(games, { clocks: [4.5] }), evening: chineseOutcome(games, { clocks: [14.5] }) },
     firstWeek: firstWeekOutcome(games, { launches: all }),
+    releaseDay: releaseDayOutcome({ catalog: optional('catalog.json'), facts: optional('store_facts.json'), consoles: optional('nintendo_upcoming.json') },
+      Date.parse(generatedAt)),
   });
   return { schema_version: 1, generated_at: generatedAt, data_through: index.generated_at ?? null,
     launches: launches.length, attention: checks.filter(check => check.status === 'watch').length, checks };
