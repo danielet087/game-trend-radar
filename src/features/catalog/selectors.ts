@@ -35,9 +35,18 @@ export function undatedOrder(games: CatalogGame[]): CatalogGame[] {
   return [...games].sort((a, b) => end(a).localeCompare(end(b)) || a.name.localeCompare(b.name, 'zh-TW'));
 }
 
-/** `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
+/** The first whole days of `games` (by day) that bring a list of `listed` rows up to `least`. */
+export function fillDays(games: CatalogGame[], listed: number, least: number): CatalogGame[] {
+  const missing = least - listed;
+  if (missing <= 0 || !games.length) return [];
+  const last = games[Math.min(missing, games.length) - 1].date;
+  return games.filter(game => game.date <= last);
+}
+
+/** `month`: the calendar's, unless another is asked for. `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
-  discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null) {
+  discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null,
+  month: string = filters.state.month) {
   if (!data) return { source: [], items: [], events: [] };
   const f = filters.state, mode: CatalogMode = filters.mode, today = filters.today;
   const listed: CatalogGame[] = data.demoListed || [];
@@ -47,7 +56,7 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
     : domain.selectGames(data, mode, today, f.date);
   let undated = UNDATED_MODES.includes(mode) ? listed : [];
   if (mode === 'explore') source = source.filter(game => game.date >= today);
-  if (mode === 'home') source = source.filter(game => game.date.startsWith(f.month));
+  if (mode === 'home') source = source.filter(game => game.date.startsWith(month));
   if (mode === 'saved') {
     source = source.filter(game => domain.isSaved(game, saved));
     undated = undated.filter(game => domain.isSaved(game, saved));

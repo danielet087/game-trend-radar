@@ -3,6 +3,7 @@ import { arrive } from '../../shared/arrive.js';
 import { artShape } from '../../shared/artwork.js';
 import { releaseEventGames } from '../catalog/selectors';
 import type { CatalogAPI, CatalogGame } from '../catalog/types';
+import { picturesReady, prepared } from '../../shared/first-screen.js';
 import { addDays, dotDate, longDate, weekStart } from './dates';
 
 /** 近期新作: a sideways strip of release days from a week ago to three weeks
@@ -34,7 +35,7 @@ export function openingDay(days: ReleaseDay[], today: string) {
 
 function languageBadge(game: CatalogGame) {
   if (game.source === 'nintendo' || !game.releasePlatforms?.includes('Steam') && game.releasePlatforms?.length)
-    return { label: '語言待確認', tone: 'unknown' };
+    return null; // Not known: not written.
   const languages = game.languages || {};
   if (languages.tchinese === true) return { label: '支援繁中', tone: 'tchinese' };
   if (languages.schinese === true) return { label: '支援簡中', tone: 'schinese' };
@@ -98,8 +99,8 @@ export function createReleaseStrip(root: HTMLElement, context: {
       ...(display.edition ? [node('span', 'release-card-edition', display.edition)] : []));
     const meta = node('p', 'release-card-meta');
     const interest = Number.isFinite(game.followers) ? `${number.format(game.followers)} 人關注`
-      : D.consoleInterest(game)?.text || '關注數待確認';
-    meta.append(node('span', 'release-card-interest', interest));
+      : D.consoleInterest(game)?.text?.replace(/^IGDB /, '') || '';
+    if (interest) meta.append(node('span', 'release-card-interest', interest));
     const badge = languageBadge(game);
     if (badge) meta.append(node('span', `release-card-badge badge-${badge.tone}`, badge.label));
     item.append(link, meta);
@@ -159,18 +160,30 @@ export function createReleaseStrip(root: HTMLElement, context: {
   for (const button of weeks) button.addEventListener('click', () => scrollToDate(weekTarget(Number(button.dataset.week))), listen);
   scroller.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(syncWeeks); }, listen);
 
+  const open = () => { scrollToDate(openingDay(days, today), false); syncWeeks(); };
+  // Phones leave the strip to the list below (home.css); a wider screen finds it on today.
+  if (typeof matchMedia === 'function') matchMedia('(max-width: 620px)').addEventListener?.('change', open, listen);
+
+  let drawing = 0;
   return {
-    render(games: CatalogGame[], day0: string) {
+    async render(games: CatalogGame[], day0: string) {
+      const turn = ++drawing;
       today = day0;
       days = releaseDays(games, today, D);
+      const drawn = days.map(day);
+      // The cards written in at deploy stay until the live ones can take their place at once.
+      if (prepared()) {
+        const from = days.findIndex(entry => entry.date === openingDay(days, today));
+        await picturesReady(drawn.slice(Math.max(0, from - 1), from + 6));
+        if (turn !== drawing) return;
+      }
       root.hidden = !days.length;
       const first = scroller.getAttribute('aria-busy') === 'true';
       scroller.removeAttribute('aria-busy');
-      scroller.replaceChildren(...days.map(day));
+      scroller.replaceChildren(...drawn);
       if (first) arrive(...scroller.children);
       for (const button of weeks) button.disabled = !weekTarget(Number(button.dataset.week));
-      scrollToDate(openingDay(days, today), false);
-      syncWeeks();
+      open();
     },
     scrollToDate,
     get days() { return days; },

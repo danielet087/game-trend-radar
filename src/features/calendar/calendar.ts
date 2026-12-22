@@ -12,6 +12,19 @@ const NEW_PLATFORM_DAYS = 7;
 export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state: CatalogState, motion: { enabled: boolean }) {
   const today = filters.today;
   const number = new Intl.NumberFormat('zh-TW');
+  /** Under the month: only the marks its days really have. */
+  function renderLegend(marks: Set<string>, unconfirmed: { family: string; label: string } | null) {
+    const help = document.getElementById("calendarHelp");
+    if (!help) return;
+    help.hidden = !marks.size;
+    for (const item of help.querySelectorAll<HTMLElement>("[data-legend]")) {
+      item.hidden = !marks.has(item.dataset.legend!);
+      if (item.dataset.legend !== "unconfirmed" || !unconfirmed) continue;
+      const chip = item.querySelector("b")!;
+      chip.className = `day-platform is-${unconfirmed.family} is-unconfirmed`;
+      chip.textContent = unconfirmed.label;
+    }
+  }
   function renderCalendar(games: CatalogGame[]) {
     const [year, month] = filters.state.month.split("-").map(Number);
     $("monthLabel").textContent = `${year}.${String(month).padStart(2, "0")}`;
@@ -27,6 +40,8 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
     });
     byDate.forEach((list) => list.sort(D.popularityCompare));
     const fragment = document.createDocumentFragment();
+    const marks = new Set<string>();
+    let unconfirmed: { family: string; label: string } | null = null;
     for (let i = 0; i < count; i++) {
       const day = new Date(first.getTime() + (i - dayOffset) * 86400000)
         .toISOString()
@@ -77,6 +92,12 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
             released.length > 1 ? `${lead.label} +${released.length - 1}` : lead.label);
         if (!moved && !demo && others.some((entry: any) => entry.date && daysBetween(entry.date, day) >= NEW_PLATFORM_DAYS))
           tag.classList.add("is-new-platform");
+        if (demo) marks.add("demo");
+        else if (moved) marks.add("early");
+        else {
+          if (tag.classList.contains("is-new-platform")) marks.add("new-platform");
+          if (evidence && !evidence.mixed) { marks.add("unconfirmed"); unconfirmed ||= lead; }
+        }
         platform.title = demo ? `${demoDayDetail(demo)}。正式上市日在遊戲頁。`
           : (moved ? `本日開放提前玩：${earlyStoreNames(moved)}（${earlyDayDetail(moved)}）` : `本日發售：${(released.length ? released.map((chip: any) => chip.label) : releasePlatforms).join("／")}` +
           `${evidence ? `（${evidence.detail}）` : ""}`) + `。${otherText ? `其他平台：${otherText}。` : ""}${platforms.scope}`;
@@ -101,6 +122,7 @@ export function createCalendarFeature(D: CatalogAPI, filters: FilterState, state
       fragment.append(cell);
     }
     $("calendarGrid").replaceChildren(fragment);
+    renderLegend(marks, unconfirmed);
     if (motion.enabled && !state.loading && $("calendarGrid").animate)
       $("calendarGrid").animate(
         [

@@ -5,11 +5,11 @@ import { steamMedia } from '../detail/media.js';
 import type { CatalogAPI, CatalogGame } from '../catalog/types';
 import { daysBetween, dotDate, longDate } from './dates';
 
-/** The top carousel: upcoming Steam games with Steam hero art, most followed first. */
+/** The top carousel: upcoming Steam games with Steam hero art, most followed first.
+    It changes only when a visitor chooses another game (2026-12-22, the owner). */
 export const HERO_SIZE = 5;
 export const HERO_DAYS = 14;
 export const HERO_FALLBACK_DAYS = 45;
-export const HERO_INTERVAL = 6000;
 const CANDIDATES = 8;
 const number = new Intl.NumberFormat('zh-TW');
 
@@ -58,15 +58,12 @@ const svg = (paths: string[]) => {
   }
   return icon;
 };
-const PAUSE = ['M9 6v12', 'M15 6v12'], PLAY = ['M8 5.5v13l11-6.5z'];
 const HEART = ['M20.8 4.8a5.6 5.6 0 0 0-7.9 0L12 5.7l-.9-.9a5.6 5.6 0 0 0-7.9 7.9L12 21l8.8-8.3a5.6 5.6 0 0 0 0-7.9Z'];
 
 export function createHomeHero(root: HTMLElement, context: HeroContext, signal?: AbortSignal) {
   const { D, artwork, favorites } = context;
-  let slides: HeroSlide[] = [], current = 0, today = D.todayInTaipei(), timer: ReturnType<typeof setInterval> | undefined;
-  let stopped = false, hovering = false, focused = false, unsubscribe = () => {};
+  let slides: HeroSlide[] = [], current = 0, today = D.todayInTaipei(), unsubscribe = () => {};
   const listen = { signal };
-  const motionOn = () => window.RadarMotion?.enabled !== false;
 
   function saveState() {
     for (const button of root.querySelectorAll<HTMLButtonElement>('button[data-save]')) {
@@ -88,23 +85,6 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     });
     const count = root.querySelector('.home-hero-count');
     if (count) count.textContent = `${current + 1} / ${slides.length}`;
-  }
-
-  function schedule() {
-    clearInterval(timer);
-    timer = undefined;
-    const pause = root.querySelector<HTMLButtonElement>('.home-hero-pause');
-    if (pause) {
-      const playing = !stopped && motionOn();
-      pause.setAttribute('aria-label', playing ? '暫停輪播' : '播放輪播');
-      pause.setAttribute('aria-pressed', String(!playing));
-      pause.replaceChildren(svg(playing ? PAUSE : PLAY));
-      pause.hidden = slides.length < 2 || !motionOn();
-    }
-    if (stopped || slides.length < 2 || !motionOn()) return;
-    timer = setInterval(() => {
-      if (!hovering && !focused && document.visibilityState !== 'hidden') show(current + 1);
-    }, HERO_INTERVAL);
   }
 
   function slide(item: HeroSlide, index: number) {
@@ -166,7 +146,7 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     const text = node('span', 'home-hero-tab-text');
     text.append(node('span', 'home-hero-tab-name', display.name), node('span', 'home-hero-tab-date', dotDate(game.date)));
     button.append(thumb, text);
-    button.addEventListener('click', () => { stopped = true; show(index); schedule(); }, listen);
+    button.addEventListener('click', () => show(index), listen);
     return button;
   }
 
@@ -176,13 +156,10 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     slides = items;
     unsubscribe();
     const first = root.getAttribute('aria-busy') === 'true';
-    if (!slides.length) { root.removeAttribute('aria-busy'); root.hidden = true; root.replaceChildren(); clearInterval(timer); return; }
+    if (!slides.length) { root.removeAttribute('aria-busy'); root.hidden = true; root.replaceChildren(); return; }
     const stage = node('div', 'home-hero-stage');
     const controls = node('div', 'home-hero-controls');
-    const pause = node('button', 'home-hero-pause') as HTMLButtonElement;
-    pause.type = 'button';
-    pause.addEventListener('click', () => { stopped = !stopped; schedule(); }, listen);
-    controls.append(node('span', 'home-hero-count'), pause);
+    controls.append(node('span', 'home-hero-count'));
     stage.append(...slides.map(slide), controls);
     const tabs = node('div', 'home-hero-tabs');
     tabs.setAttribute('role', 'tablist');
@@ -192,9 +169,7 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
       const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -current, End: slides.length - 1 - current };
       if (!(event.key in keys)) return;
       event.preventDefault();
-      stopped = true;
       show(current + keys[event.key], true);
-      schedule();
     }, listen);
     // What holds the place now (aria-busy gives it its height) stays until the first picture can be painted at once.
     await picturesReady([stage.querySelector('.home-hero-slide') as Element, tabs]);
@@ -205,15 +180,8 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     show(0);
     saveState();
     unsubscribe = favorites.subscribeSaved(saveState);
-    schedule();
     if (first) arrive(...stage.querySelectorAll('.home-hero-slide:not([hidden])'), ...tabs.children);
   }
-
-  root.addEventListener('pointerenter', () => { hovering = true; }, listen);
-  root.addEventListener('pointerleave', () => { hovering = false; }, listen);
-  root.addEventListener('focusin', () => { focused = true; }, listen);
-  root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget as Node)) focused = false; }, listen);
-  document.addEventListener('radar:motionchange', schedule, listen);
 
   return {
     async load(games: CatalogGame[], day: string) {
@@ -222,6 +190,6 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     },
     render,
     get current() { return current; },
-    dispose() { clearInterval(timer); unsubscribe(); },
+    dispose() { unsubscribe(); },
   };
 }

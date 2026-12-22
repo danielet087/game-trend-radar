@@ -36,6 +36,13 @@ export function earlySentence({ name, play, verb = '玩', launch = '上市', ext
  * 「買 Commander Edition・12/04（五）正式上市」. Phones keep the day and the
  * name. `extra` adds a flag such as 還沒人播; `href` makes it a link.
  */
+/** The line's last words: what a narrow line leaves to 「全部」 (home.css), then the launch day. */
+function meta(aside, day = '') {
+  const item = make('span', 'flip-ticker-meta');
+  item.append(make('span', 'flip-ticker-aside', aside), day);
+  return item;
+}
+
 export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = '上市', extra = '', now = Date.now() }) {
   const buy = buyText(play.edition), word = launchWord(launch), year = yearOf(now);
   const sentence = earlySentence({ name, play, verb, launch, extra, now });
@@ -49,7 +56,7 @@ export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = 
         make('span', 'flip-ticker-time', taipeiHour(play.startsAt)), verb === '播' ? ' 可以播' : ' 開放');
     }
     item.append(when, make('span', 'flip-ticker-name', name),
-      make('span', 'flip-ticker-meta', play.open ? `${buy}・${taipeiDayWeek(play.releaseAt, year)}${word}` : `${buy}・比${word}早 ${play.lead}`),
+      play.open ? meta(`${buy}・`, `${taipeiDayWeek(play.releaseAt, year)}${word}`) : meta(`${buy}・比${word}早 ${play.lead}`),
       ...(extra ? [make('span', 'flip-ticker-flag', extra)] : []));
     item.title = sentence;
     if (!clone) item.setAttribute('aria-label', sentence);
@@ -77,7 +84,7 @@ export function demoTickerItem({ name, demo, href = '', verb = '玩', launch = '
     const item = make(href ? 'a' : 'span', 'flip-ticker-item');
     if (href) item.href = href;
     item.append(make('span', 'flip-ticker-when is-demo', `Demo 可以${verb}`), make('span', 'flip-ticker-name', name),
-      make('span', 'flip-ticker-meta', `${shopOf(demo)}免費・${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`),
+      meta(`${shopOf(demo)}免費・`, `${taipeiDayWeek(demo.releaseAt, yearOf(now))}${launchWord(launch)}`),
       ...(extra ? [make('span', 'flip-ticker-flag', extra)] : []));
     item.title = sentence;
     if (!clone) item.setAttribute('aria-label', sentence);

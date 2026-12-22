@@ -25,7 +25,7 @@ export function createHomeFeatures({ D, storage, artwork, favorites, signal }: {
     hero, strip,
     /** `days` are the release days of 近期新作, with any Steam version moved to its early day (early-play.ts). */
     render(data: CatalogDataset, today: string, days: CatalogGame[] = data.games) {
-      strip?.render(days, today);
+      strip?.render(days, today).catch(() => { stripRoot!.hidden = true; });
       hero?.load(data.games, today).catch(() => hero.render([]));
     },
     unavailable() {

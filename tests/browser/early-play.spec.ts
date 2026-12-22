@@ -31,7 +31,11 @@ test('the home page runs every edition a visitor can still use, one date a line,
   await open(page, 'index.html');
   const ticker = page.locator('#earlyPlay');
   await expect(ticker).toBeVisible();
-  await expect(page.locator('#earlyPlay + #homeHero')).toHaveCount(1);
+  // Beside 雷達動態 on a desktop, both above the carousel.
+  const [news, own, hero] = await Promise.all(['#activityTicker', '#earlyPlay', '#homeHero'].map(async id => (await page.locator(id).boundingBox())!));
+  expect(own.y).toBe(news.y);
+  expect(own.x).toBeGreaterThan(news.x + news.width);
+  expect(hero.y).toBeGreaterThan(own.y + own.height);
   await expect(ticker.locator('.flip-ticker-label')).toHaveText('提前玩');
   const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
   // Open already: no opening time, the launch named instead.
