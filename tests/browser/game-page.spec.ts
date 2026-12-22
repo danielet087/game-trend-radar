@@ -98,8 +98,8 @@ test('a console game with a Steam version opens on the Steam version from either
 
 test('lists date a console game shown on its Steam version by the console release and link to the Steam page', async ({ page }) => {
   await page.goto('games.html?q=Monster');
-  const link = page.locator('a[href*="game.html?appid=2246340"]').first();
-  await expect(link).toHaveAttribute('href', './game.html?appid=2246340&date=2026-12-04');
+  const link = page.locator('a[href*="game-2246340.html"]').first();
+  await expect(link).toHaveAttribute('href', './game-2246340.html?date=2026-12-04');
   const card = page.locator('.game-card, article').filter({ has: link }).first();
   // The card's date is the console release; the earlier Steam launch is named apart, never as this day.
   // IGDB has only the worldwide day: New York's 00:00, 13:00 in Taiwan (2026-12-09, the owner).
@@ -110,7 +110,7 @@ test('lists date a console game shown on its Steam version by the console releas
   await expect(card.locator('.platform-chip.is-elsewhere').filter({ hasText: 'Steam' })).toHaveAttribute('title', 'Steam 2025/02/27 已上市');
   // The console link and the Steam link are one page, on the same day.
   await page.goto('game.html?igdb=279661&date=2026-12-04');
-  await expect(page).toHaveURL(/game\.html\?appid=2246340&date=2026-12-04$/);
+  await expect(page).toHaveURL(/\/game-2246340\.html\?date=2026-12-04$/);
   await expect(page.locator('#gameHeroLabel')).toHaveText('Nintendo Switch 2 版發售・台灣時間');
   await expect(page.locator('#gameHeroOthers li')).toHaveText(['Steam 版2025.02.27（四）已發售', 'PS5 版日期未收錄']);
 });

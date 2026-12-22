@@ -14,6 +14,7 @@
     // The default would 307 /game.html to /game and change the site's URLs;
     // _redirects serves the folders' index.html instead.
     "html_handling": "none",
-    "not_found_handling": "none"
+    // A missing page answers 404 with the nearest 404.html (cloudflare_site.py writes them).
+    "not_found_handling": "404-page"
   }
 }

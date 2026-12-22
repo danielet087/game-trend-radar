@@ -18,6 +18,9 @@ test('every listed game has one row, console-only games under their IGDB id', ()
   for (const id of listed) assert.ok(ids.includes(id), id);
   assert.ok(ids.some(id => id.startsWith('igdb-')));
   assert.ok(ids.every(id => /^(igdb-)?[1-9]\d*$/.test(id)));
+  // The lists link to those pages.
+  for (const game of [...data.games, ...data.recent, ...data.demoListed])
+    assert.ok(ids.includes(/^\.\/game-((?:igdb-)?\d+)\.html(?:\?date=[\d-]+)?$/.exec(D.detailURL(game))?.[1]), game.name);
 });
 
 test('a row holds the names, description, days and store the game page shows', () => {

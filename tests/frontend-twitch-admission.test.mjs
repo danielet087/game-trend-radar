@@ -151,7 +151,7 @@ test('database-admitted catalog row survives the same authoritative detail datas
 // category its admission names (the old game.html?twitch=… address moves there).
 test('a listed game Twitch admitted is the page of the Twitch category its admission names', () => {
   const pages = twitchCatalogPages({ games: [hauntedHeist(), { ...hauntedHeist(), appid: 5, twitch_admission: null }] });
-  assert.deepEqual([...pages], [['2056280692', './game.html?appid=4024440']]);
+  assert.deepEqual([...pages], [['2056280692', './game-4024440.html']]);
   assert.equal(twitchCatalogPages(null).size, 0);
   assert.equal(twitchCatalogPages({ games: [{ ...hauntedHeist(), steam_type: 'dlc' }] }).size, 0);
 });

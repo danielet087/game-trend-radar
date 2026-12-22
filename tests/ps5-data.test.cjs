@@ -99,7 +99,7 @@ test('exact Steam product identity merges PS5 same-day releases and preserves di
       assert.equal(game.platformLinks.PS5.url, psURL);
       assert.equal(D.isSaved(game, new Set(['igdb:348210'])), true);
       assert.equal(D.isSaved(game, new Set([2963950])), true);
-      assert.equal(D.detailURL(game), `./game.html?appid=2963950&date=${game.date}`);
+      assert.equal(D.detailURL(game), `./game-2963950.html?date=${game.date}`);
     }
     assert.deepEqual(result.games[0].releasePlatforms, steamDate === '2027-02-18' ? ['Steam', 'PS5'] : ['PS5']);
   }
@@ -116,7 +116,7 @@ test('unadmitted Steam products do not lend Steam dates, follower counts or lang
   assert.equal(game.languages.tchinese, null);
   assert.equal(D.cardPlatformBadge(game).label, 'PC＋主機');
   assert.ok(game.releases.every(row => row.platform !== 'Steam'));
-  assert.equal(D.detailURL(game), './game.html?igdb=348210&date=2027-02-18');
+  assert.equal(D.detailURL(game), './game-igdb-348210.html?date=2027-02-18');
 });
 
 test('NS, NS2 and PS5 same-day events deduplicate and later ports retain one game identity', () => {
@@ -148,7 +148,7 @@ test('multiple verified native records share an admitted Steam identity without 
     assert.equal(game.releases.length, 4);
     assert.deepEqual(game.igdbIds, [348210, 348211]);
     assert.equal(D.isSaved(game, new Set(['igdb:348211'])), true);
-    assert.equal(D.detailURL(game), `./game.html?appid=2963950&date=${game.date}`);
+    assert.equal(D.detailURL(game), `./game-2963950.html?date=${game.date}`);
   }
   assert.equal(D.cardGames(result.games).length, 1);
 });

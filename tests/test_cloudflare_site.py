@@ -26,12 +26,22 @@ class CloudflareSiteTests(unittest.TestCase):
             (site / "data" / "a.json").write_text("{}", encoding="utf-8")
             summary = cloudflare.prepare(site, tmp / "out")
             self.assertEqual(summary["errors"], [])
-            self.assertEqual(summary["files"], 4)
+            self.assertEqual(summary["files"], 6)
             self.assertTrue((tmp / "out" / "game-trend-radar" / "index.html").is_file())
             self.assertTrue((tmp / "out" / "game-trend-radar" / "data" / "a.json").is_file())
             self.assertIn("/game-trend-radar/ /game-trend-radar/index.html 200",
                           (tmp / "out" / "_redirects").read_text(encoding="utf-8"))
             self.assertIn("immutable", (tmp / "out" / "_headers").read_text(encoding="utf-8"))
+
+    def test_a_missing_page_answers_with_the_game_page_and_missing_data_with_next_to_nothing(self):
+        with TemporaryDirectory() as temporary:
+            tmp = Path(temporary)
+            (tmp / "_site").mkdir()
+            (tmp / "_site" / "game.html").write_text("<html>the game page", encoding="utf-8")
+            cloudflare.prepare(tmp / "_site", tmp / "out")
+            base = tmp / "out" / "game-trend-radar"
+            self.assertEqual((base / "404.html").read_text(encoding="utf-8"), "<html>the game page")
+            self.assertLessEqual((base / "data" / "404.html").stat().st_size, 1)
 
     def test_limits_fail_clearly_and_nothing_is_laid_out(self):
         with TemporaryDirectory() as temporary:
@@ -70,6 +80,7 @@ class CloudflareSiteTests(unittest.TestCase):
         self.assertEqual(body["name"], "radar")
         self.assertNotIn("main", body)
         self.assertEqual(body["assets"]["html_handling"], "none")
+        self.assertEqual(body["assets"]["not_found_handling"], "404-page")
         self.assertNotIn("run_worker_first", body["assets"])
 
     def test_every_response_gets_security_headers_and_non_pages_get_noindex(self):

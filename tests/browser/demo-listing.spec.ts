@@ -66,7 +66,7 @@ test('即將上市 ends with 「日期未定・有 Demo」: Steam\'s estimate, n
   await expect(card.locator('.card-release-date time')).toHaveText('預計 2027 年第一季');
   await expect(card.locator('.card-demo-lead')).toHaveText('有免費 Demo 可以玩');
   await expect(card.locator('.card-title')).toHaveText('Breakout Baby');
-  await expect(card.locator('a.card-names')).toHaveAttribute('href', './game.html?appid=4272560');
+  await expect(card.locator('a.card-names')).toHaveAttribute('href', './game-4272560.html');
   await expect(page.locator('#gamesGrid .game-card[data-appid="4224290"] .card-release-date time')).toHaveText('預計 2027 年');
 });
 
@@ -75,7 +75,7 @@ test('月曆 has the listed game on its demo\'s day only, tagged Demo', async ({
   const cell = (day: string) => page.locator('.calendar-day').filter({ has: page.locator(`a.date-link[href="./date.html?date=${day}"]`) });
   const entry = cell('2026-10-05').locator('.day-game').filter({ hasText: 'Breakout Baby' });
   await expect(entry.locator('.day-platform')).toHaveText('Demo');
-  await expect(entry).toHaveAttribute('href', './game.html?appid=4272560');
+  await expect(entry).toHaveAttribute('href', './game-4272560.html');
   await expect(page.locator('.calendar-day .day-game').filter({ hasText: /Breakout Baby|Skroll/ })).toHaveCount(1);
 });
 

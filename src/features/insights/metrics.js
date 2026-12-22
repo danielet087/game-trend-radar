@@ -87,7 +87,7 @@ function activityChange(value) {
 function activityURL(value) {
   const event = activityEvent(value);
   return !event ? null : event.source === "nintendo"
-    ? `./game.html?igdb=${event.igdb_id}&date=${event.date}` : `./game.html?appid=${event.appid}`;
+    ? `./game-igdb-${event.igdb_id}.html?date=${event.date}` : `./game-${event.appid}.html`;
 }
 function activityPlatform(value) {
   const event = activityEvent(value);

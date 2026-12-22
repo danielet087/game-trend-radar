@@ -54,5 +54,5 @@ test('a game Steam moved to a later window keeps its page, leaves the calendar a
   const item = page.locator('#activityTrack .activity-item').first();
   await expect(item.locator('.activity-kind.is-delay')).toHaveText('延期');
   await expect(item.locator('.activity-change')).toHaveText('2026/12/08 → 2027 年第一季');
-  await expect(item).toHaveAttribute('href', `./game.html?appid=${moved.appid}`);
+  await expect(item).toHaveAttribute('href', `./game-${moved.appid}.html`);
 });

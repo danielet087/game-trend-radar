@@ -117,7 +117,7 @@ for (const [label, game, route] of [
     await expect(page.locator('#gameTitle')).toHaveText(game.name);
     await expect(page.locator('#gameHeroNote')).toContainText('發售日已更新（原為 2020.01.02）');
     // The address follows the game's day now.
-    await expect(page).toHaveURL(new RegExp(game.source === 'nintendo' ? `igdb=${game.igdbId}&date=${game.date}$` : `appid=${game.appid}`));
+    await expect(page).toHaveURL(new RegExp(game.source === 'nintendo' ? `/game-igdb-${game.igdbId}\\.html\\?date=${game.date}$` : `/game-${game.appid}\\.html`));
     expect(page.url()).not.toContain('2020-01-02');
   });
 }
@@ -190,7 +190,7 @@ test('ticker shows collector reasons for Twitch-discovered Steam, daily Steam ch
   await page.route('**/data/activity.json', route => route.fulfill({ json: payload }));
   await page.goto(`index.html?month=${month}`);
   await expect(page.locator('#activityTrack .activity-origin').first()).toHaveText('Twitch 排行榜');
-  await expect(page.locator('#activityTrack .activity-item')).toHaveAttribute('href', `./game.html?appid=${steam.appid}`);
+  await expect(page.locator('#activityTrack .activity-item')).toHaveAttribute('href', `./game-${steam.appid}.html`);
   await expect(page.locator('#activityTrack .activity-origin').first()).toHaveAttribute('title', '更新原因：Twitch 排行榜；平台：Steam');
   await page.locator('#activityMore').click();
   await expect(page.locator('#activityList .activity-origin')).toHaveText(['Twitch 排行榜', '每日 Steam 搜尋', 'IGDB 更新', '更新來源未記錄']);
@@ -198,7 +198,7 @@ test('ticker shows collector reasons for Twitch-discovered Steam, daily Steam ch
   await expect(changed).toContainText('2026/11/05 → 2026/11/06');
   await expect(changed).toHaveAttribute('aria-label', /更新原因：每日 Steam 搜尋；平台：Steam/);
   const igdb = page.locator('#activityList .activity-item').nth(2);
-  await expect(igdb).toHaveAttribute('href', `./game.html?igdb=${native.igdbId}&date=2026-11-05`);
+  await expect(igdb).toHaveAttribute('href', `./game-igdb-${native.igdbId}.html?date=2026-11-05`);
   await expect(igdb.locator('.activity-origin')).toHaveAttribute('title', '更新原因：IGDB 更新；平台：PS5');
   await expect(page.locator('#activityList .activity-platform')).toHaveText(['Steam', 'Steam', 'PS5', 'Steam']);
 });

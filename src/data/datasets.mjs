@@ -1,6 +1,6 @@
 // Public dataset coordination and per-source update provenance.
 import { awareTime } from '../domain/dates.mjs';
-import { detailURL, unique } from '../domain/collections.mjs';
+import { detailURL, steamRoute, unique } from '../domain/collections.mjs';
 import { attachPageVersions, mergePlatformGames } from '../domain/merge.mjs';
 import { normalize, normalizeReference } from './steam.mjs';
 import { consoleData } from './native.mjs';
@@ -20,12 +20,12 @@ export function steamReferences(payload) {
 /**
  * The game page of a Twitch game whose IGDB lists one Steam page (2026-12-08,
  * the owner's 34 Twitch games): that Steam version, by Twitch category id.
- * Its link (detailURL) or null.
+ * Its link (steamRoute: most have no page of their own) or null.
  */
 export function twitchReferencePages(payload) {
   const pages = new Map();
   for (const row of steamReferences(payload))
-    for (const id of row.referenceTwitchIds) if (!pages.has(id)) pages.set(id, detailURL(row));
+    for (const id of row.referenceTwitchIds) if (!pages.has(id)) pages.set(id, steamRoute(row));
   return pages;
 }
 

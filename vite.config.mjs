@@ -31,6 +31,12 @@ function seoTags(html, { filename }) {
   return html.replace('</title>', () => `</title>\n    ${tags.join('\n    ')}`);
 }
 
+// The deploy writes each listed game's own page (scripts/seo_pages.py); here every one is the game page itself.
+const ownPages = server => server.middlewares.use((req, _res, next) => {
+  req.url = req.url.replace(/^(\/game-trend-radar\/game)-(?:igdb-)?\d+(?=\.html(?:$|\?))/, '$1');
+  next();
+});
+
 export default defineConfig({
   root,
   base: '/game-trend-radar/',
@@ -46,6 +52,7 @@ export default defineConfig({
         writeFileSync(resolve(output, '.nojekyll'), '');
       },
       configureServer(server) {
+        ownPages(server);
         // Data stays at its existing publication path, outside the source tree.
         server.middlewares.use('/game-trend-radar/data', async (req, res, next) => {
           const { default: sirv } = await import('sirv');
@@ -53,6 +60,7 @@ export default defineConfig({
         });
       },
       configurePreviewServer(server) {
+        ownPages(server);
         // A preview serves the chosen data folder, whatever the build copied.
         if (!process.env.RADAR_SITE_DATA) return;
         server.middlewares.use('/game-trend-radar/data', async (req, res, next) => {

@@ -89,12 +89,12 @@ test('rows carry the platform chips, date, release state and interest', () => {
   assert.equal(rush.date, '2026-09-24');
   assert.equal(rush.status, '已上市');
   assert.equal(rush.interest, '8,570 人關注');
-  assert.equal(rush.url, './game.html?appid=4259190');
+  assert.equal(rush.url, './game-4259190.html');
   const [harbor] = searchIndex(index, '港灣').games;
   assert.deepEqual(harbor.chips, [{ label: 'PS5', family: 'playstation' }]);
   assert.equal(harbor.interest, 'IGDB 40 hypes');
   assert.equal(harbor.status, '10 天後');
-  assert.match(harbor.url, /igdb=99/);
+  assert.match(harbor.url, /^\.\/game-igdb-99\.html\?date=/);
 });
 
 test('release state and highlighting', () => {

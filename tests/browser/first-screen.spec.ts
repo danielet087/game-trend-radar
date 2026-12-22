@@ -109,6 +109,13 @@ for (const [address, content] of [['index.html', '.home-hero-title'], ['games.ht
   });
 }
 
+test('a card in the first screen opens the game at once, before any data is in', async ({ page }) => {
+  await open(page, 'upcoming.html');
+  await page.locator('#gamesGrid a[href="./game-2315050.html"]').first().click();
+  await expect(page).toHaveURL(/\/game-2315050\.html$/);
+  await expect(page.locator('#gameTitle')).toBeVisible();
+});
+
 test('an address with a search does not show the whole list first', async ({ page }) => {
   const release = await open(page, 'games.html?q=Nomad');
   await expect(page.locator('#gamesGrid .game-card').first()).toBeHidden();

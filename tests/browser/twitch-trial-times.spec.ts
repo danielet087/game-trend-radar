@@ -129,7 +129,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const profile = card.getByRole('link', { name:'遊戲頁（試播遊戲）', exact:true });
   await expect(card.getByRole('heading', { name:'試播遊戲', exact:true })).toBeVisible();
   await expect(card.getByRole('heading').getByRole('link')).toHaveCount(0);
-  await expect(profile).toHaveAttribute('href', './game.html?appid=88001');
+  await expect(profile).toHaveAttribute('href', './game-88001.html');
   await expect(card.locator('.tw-plan-links a')).toHaveText(['遊戲頁', '詳細分析 →']);
   await expect(page.locator('#streamTrendResults a[href^="https://store.steampowered.com/"]')).toHaveCount(0);
   const date = page.getByLabel('觀測日期（台灣）');
@@ -157,7 +157,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   expect(seriesRequests[0]).toBe('2026-11-heat.json');
   expect(seriesRequests.includes('2026-11.json')).toBe(!servesHeat);
   const consoleProfile = page.locator('.tw-plan-card[data-game="3"]').getByRole('link', { name:'遊戲頁（遊戲 3）', exact:true });
-  await expect(consoleProfile).toHaveAttribute('href', './game.html?igdb=303&date=2026-11-20');
+  await expect(consoleProfile).toHaveAttribute('href', './game-igdb-303.html?date=2026-11-20');
   await expect(page.locator('.tw-plan-card[data-game="4"]').getByRole('link', { name:'遊戲頁（遊戲 4）', exact:true }))
     .toHaveAttribute('href', './game.html?appid=88004');
   await expect(page.locator('.tw-plan-card[data-game="5"]').getByRole('link', { name:'遊戲頁（遊戲 5）', exact:true }))

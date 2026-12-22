@@ -127,7 +127,7 @@ test('merged PC and console card names each known platform, with the evidence on
   assert.equal(card.querySelector('.card-title').title, 'Hela：鼠鼠奇旅');
   assert.equal(card.querySelector('.card-english').title, 'Hela: Of Mice & Magic');
   assert.deepEqual(card.querySelector('.card-names').children.map(node => node.className), ['card-title', 'card-english']);
-  assert.equal(card.querySelector('.card-names').href, './game.html?appid=3167930&date=2026-12-01');
+  assert.equal(card.querySelector('.card-names').href, './game-3167930.html?date=2026-12-01');
   assert.equal(card.querySelector('.steam-store-link').href, 'https://store.steampowered.com/app/3167930/');
   assert.equal(card.querySelectorAll('.card-compare').length, 0);
 });
@@ -161,7 +161,7 @@ test('a later native-port event shows only the earliest verified date and uses i
   assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：NS2 12/01 發售（全球時間）');
   assert.match(card.querySelector('.card-platforms').getAttribute('aria-label'), /；其他平台：NS2 12\/01 發售（全球時間）$/);
   assert.equal(card.querySelector('.card-release-basis'), null);
-  assert.equal(card.querySelector('.card-detail-link').href, './game.html?appid=3167930&date=2026-12-01');
+  assert.equal(card.querySelector('.card-detail-link').href, './game-3167930.html?date=2026-12-01');
 });
 
 test('Steam card keeps support languages directly above the dates-and-interest separator, outside its footer', () => {
@@ -305,7 +305,7 @@ test('October calendar list names the game and notes the Nintendo edition under 
   assert.deepEqual(cards.map(card => card.querySelector('time').dateTime), ['2026-10-08', '2026-10-09']);
   assert.deepEqual(cards.map(filled), [['NS2'], ['Steam']]);
   assert.deepEqual(cards.map(card => card.querySelector('.card-detail-link').href), [
-    './game.html?appid=3167930&date=2026-10-08', './game.html?appid=3167930&date=2026-10-09',
+    './game-3167930.html?date=2026-10-08', './game-3167930.html?date=2026-10-09',
   ]);
   // The card names the game, as its page does; the edition sold is the small line.
   assert.equal(cards[0].querySelector('.card-title').textContent, 'Hela：鼠鼠奇旅');
@@ -333,7 +333,7 @@ test('October calendar list names the game and notes the Nintendo edition under 
   assert.match(calendarLinks[1].querySelector('.day-platform').title, /本日發售：Steam/);
   assert.equal(calendarLinks[0].querySelector('.day-game-name').textContent, 'Hela：鼠鼠奇旅');
   assert.match(calendarLinks[0].title, /^Hela：鼠鼠奇旅 · Hela: Of Mice & Magic · Deluxe版 · 本日發售：NS2/);
-  assert.equal(calendarLinks[0].href, './game.html?appid=3167930&date=2026-10-08');
+  assert.equal(calendarLinks[0].href, './game-3167930.html?date=2026-10-08');
 });
 
 test('a later platform\'s calendar day says it is a new platform and whose day it is, and its card says the same', async () => {
@@ -449,7 +449,7 @@ test('month calendar names the platform releasing that day and adds 獨佔 only 
     assert.match(links[0].className, /day-game-nintendo/);
     assert.match(tags[0].title, /Nintendo Switch 2|NS2/);
     assert.match(tags[0].title, /本日發售：NS2/);
-    assert.equal(links[0].href, './game.html?igdb=314449&date=2026-12-01');
+    assert.equal(links[0].href, './game-igdb-314449.html?date=2026-12-01');
   }
 });
 
@@ -486,7 +486,7 @@ test('PS5 calendar event retains its release date, own shop and unknown language
   assert.doesNotMatch(card.querySelector('.card-languages').textContent, /支援繁中|支援簡中/);
   assert.equal(card.querySelector('.steam-store-link').href, ps5Store);
   assert.match(card.querySelector('.steam-store-link').textContent, /PlayStation 商店/);
-  assert.equal(card.querySelector('.card-names').href, './game.html?appid=3167930&date=2027-01-15');
+  assert.equal(card.querySelector('.card-names').href, './game-3167930.html?date=2027-01-15');
   assert.deepEqual(chips(card), ['Steam', 'PS5']);
   assert.match(card.querySelector('.card-platforms').title, /本次發售：PS5。已確認平台：PC（Steam）／PS5。/);
 });

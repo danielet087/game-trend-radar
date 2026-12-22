@@ -38,7 +38,7 @@ test('Hela exact Steam product identity merges a same-day Nintendo event without
   assert.equal(game.dateReleases.length, 2);
   assert.equal(game.languages.tchinese, true);
   assert.equal(game.languageBadges[0].label, '支援繁中');
-  assert.equal(D.detailURL(game), './game.html?appid=3161310&date=2026-12-01');
+  assert.equal(D.detailURL(game), './game-3161310.html?date=2026-12-01');
 });
 
 test('different platform dates remain independent calendar events and consolidate only after list filters', () => {

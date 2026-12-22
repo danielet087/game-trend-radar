@@ -315,7 +315,7 @@ test('a console link to a game shown on its Steam page opens that Steam page on 
   const moves = [];
   const { elements: e } = await display('?igdb=366896&date=2027-03-19', crossPlatformSample(), steamCatalog(), [],
     { location: { replace: url => moves.push(url) } });
-  assert.deepEqual(moves, ['./game.html?appid=632950&date=2027-03-19']);
+  assert.deepEqual(moves, ['./game-632950.html?date=2027-03-19']);
   // Nothing is drawn while the browser moves to the Steam page.
   assert.equal(e.get('gameTitle').textContent, '');
   assert.equal(e.get('gameHeroDate').textContent, '');
@@ -945,7 +945,7 @@ test('detail recommendations name the game and note the candidate release editio
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.equal(e.get('gameRelatedGrid').children.length, 1);
   const card = e.get('gameRelatedGrid').children[0];
-  assert.equal(card.href, './game.html?igdb=366896&date=2027-01-15');
+  assert.equal(card.href, './game-igdb-366896.html?date=2027-01-15');
   const names = card.children[1].children[0];
   assert.equal(names.className, 'related-names');
   assert.equal(names.children[0].textContent, '惡靈古堡 2');

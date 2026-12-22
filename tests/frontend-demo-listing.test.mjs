@@ -78,7 +78,7 @@ test('a game listed for its demo is a list row without a day, with Steam\'s esti
   assert.equal(game.twitchAdmission.twitch_game_id, '250350212');
   // Its page is the same row (pageOnly), at its Steam address.
   assert.equal(result.pageOnly[0].demoListing.precision, 'quarter');
-  assert.equal(D.detailURL(game), './game.html?appid=4272560');
+  assert.equal(D.detailURL(game), './game-4272560.html');
 });
 
 test('Steam\'s estimate reads 「2027 年第一季」「2027 年」「2027 年 3 月」, or Steam\'s own 「即將推出」', () => {
@@ -147,7 +147,7 @@ test('月曆 and 每日發售 show a listed game on its demo\'s day only, tagged
   assert.deepEqual(month('2026-08'), [['Breakout Baby', '2026-08-11', true]]);
   assert.deepEqual(month('2026-12'), [['Dated', '2026-12-20', false]]);
   const day = selectCatalog(result, filters('date', 'date=2026-08-11'), D, R, new Set(), both).items;
-  assert.deepEqual(day.map(game => [game.name, isDemoEvent(game), D.detailURL(game)]), [['Breakout Baby', true, './game.html?appid=4272560']]);
+  assert.deepEqual(day.map(game => [game.name, isDemoEvent(game), D.detailURL(game)]), [['Breakout Baby', true, './game-4272560.html']]);
   // Without the store file there is no demo day, and the undated rows stay off the calendar.
   const plain = month => selectCatalog(result, filters('home', `month=${month}`), D, R, new Set()).items.map(game => game.name);
   assert.deepEqual([plain('2026-08'), plain('2026-12')], [[], ['Dated']]);
@@ -182,7 +182,7 @@ test('the header search finds a listed game, with Steam\'s estimate for its stat
   const index = buildIndex(view, D, R, TODAY);
   const found = searchIndex(index, 'breakout');
   assert.deepEqual(found.games.map(game => [game.name, game.date, game.status, game.statusKind, game.url]),
-    [['Breakout Baby', '', '預計 2027 年第一季', 'unknown', './game.html?appid=4272560']]);
+    [['Breakout Baby', '', '預計 2027 年第一季', 'unknown', './game-4272560.html']]);
   assert.equal(found.pageCount, 1);
   assert.equal(searchIndex(index, 'soon').games[0].status, '即將推出');
   assert.deepEqual(searchIndex(index, 'dated').games.map(game => game.status), ['11 天後']);

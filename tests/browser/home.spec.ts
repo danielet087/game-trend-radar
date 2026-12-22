@@ -118,7 +118,7 @@ test('近期新作 opens on today with the past week to the left, and the week b
   await expect(strip.locator('.release-day.is-today')).toHaveAttribute('data-date', '2026-10-01');
   await expect(strip.locator('.release-day.is-today .release-day-label')).toContainText('今天');
   await expect(strip.locator('.release-day.is-past').first()).toBeAttached();
-  await expect(strip.locator('.release-card-link').first()).toHaveAttribute('href', /game\.html\?/);
+  await expect(strip.locator('.release-card-link').first()).toHaveAttribute('href', /^\.\/game-(?:igdb-)?\d+\.html/);
 
   const week = (label: string) => strip.locator('.releases-weeks').getByRole('button', { name: label });
   await expect(week('本週')).toHaveAttribute('aria-current', 'true');
