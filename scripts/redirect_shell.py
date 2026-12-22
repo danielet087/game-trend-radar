@@ -79,7 +79,8 @@ def build(site: Path, out: Path, target: str) -> list[str]:
     if out.exists():
         raise SystemExit(f"{out} already exists")
     # Google Search Console's verification file is not a page (it lives on the new address only).
-    names = sorted(path.name for path in site.glob("*.html") if not path.name.startswith("google"))
+    # Nor are the games' own pages (scripts/seo_pages.py): 404.html sends those paths on.
+    names = sorted(path.name for path in site.glob("*.html") if not path.name.startswith(("google", "game-")))
     if "index.html" not in names:
         raise SystemExit(f"{site} has no index.html")
     out.mkdir(parents=True)

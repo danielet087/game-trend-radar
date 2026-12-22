@@ -2,8 +2,11 @@ import { RadarData } from '../../domain/index.mjs';
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarDiscovery } from '../discovery/index.js';
 
-export function parseDetailRoute(search) {
+export function parseDetailRoute(search, pathname = '') {
   const query = new URLSearchParams(search);
+  // A game's own page (scripts/seo_pages.py) names its Steam AppID in the file name.
+  const own = /\/game-([1-9][0-9]{0,9})\.html$/.exec(pathname)?.[1];
+  if (own) { for (const key of ['igdb', 'twitch']) query.delete(key); query.set('appid', own); }
   const positiveId = value => /^[1-9][0-9]{0,9}$/.test(value || '') ? Number(value) : null;
   // Twitch category IDs: a game the radar follows on Twitch without a Steam or console page.
   const twitchId = /^[1-9][0-9]{0,15}$/.test(query.get('twitch') || '') ? query.get('twitch') : null;
@@ -38,7 +41,7 @@ export function createDetailContext(options = {}) {
     ...(typeof options.now === 'function' ? { now: options.now } : {}),
     enhancements: options.enhancements || window.RadarEnhancements,
     motion: options.motion || window.RadarMotion,
-    ...parseDetailRoute((options.location || window.location).search),
+    ...parseDetailRoute((options.location || window.location).search, (options.location || window.location).pathname),
     interestText: game => isNativeConsole(game)
       ? game.popularityBasis === 'igdb_popscore' ? D.consoleInterest(game).text
         : Number.isSafeInteger(game.hypes) ? `IGDB hypes ${number.format(game.hypes)}` : 'IGDB hypes 未知'

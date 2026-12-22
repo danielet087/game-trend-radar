@@ -1,4 +1,5 @@
 import { element as $ } from '../catalog/dom';
+import { setCanonical } from '../../shared/canonical.js';
 import { PAGE_SIZE } from '../catalog/filter-state';
 import type { FilterState } from '../catalog/filter-state';
 import type { CatalogAPI, CatalogState } from '../catalog/types';
@@ -29,6 +30,7 @@ export function createDateNavigation(D: CatalogAPI, filters: FilterState, state:
       $('dateWeekday').textContent = new Intl.DateTimeFormat('zh-TW', { weekday: 'long', timeZone: 'Asia/Taipei' }).format(new Date(date + 'T12:00:00Z'));
       $<HTMLAnchorElement>('backCalendar').href = `./index.html?month=${date.slice(0, 7)}`;
       document.title = `${date} 發售遊戲｜Game Trend Radar`;
+      setCanonical(`./date.html?date=${date}`);
     } else {
       $('dateTitle').textContent = '選擇發售日期'; $('dateWeekday').textContent = '';
       $<HTMLAnchorElement>('backCalendar').href = './index.html'; document.title = '找不到指定日期｜Game Trend Radar';
