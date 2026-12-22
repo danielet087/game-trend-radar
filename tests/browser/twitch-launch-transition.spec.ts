@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 // Seen at 2026-12-02 20:40 (Taiwan), like Hela：鼠鼠奇旅 that evening: game 1
 // launched on Steam at 12/01 18:00 after days of 0 (followed before its
@@ -70,6 +71,7 @@ async function mock(page: Page) {
 test('after the first 24 hours the card keeps the hours since the launch until its first whole day', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mock(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   const card = page.locator('.tw-plan-card[data-game="1"]');
   await expect(card).toHaveAttribute('data-group', 'trial');

@@ -10,26 +10,26 @@ import { forRegion } from './audience-region.js';
 import { steamStoreLinks } from './identity.js';
 import { canonicalID, HOUR } from './metrics.js';
 import { audienceNote, node, pendingLegacyMeasurement } from './presentation.js';
-import { PLANNING_SORTS, dateStart, dayOf, detailHref, heatPath, validChunk, validHeatChunk, validIndex } from './series.js';
-import { streamHeatDate, streamHeatThrough } from './stream-heat-model.js';
-import { cooldownThreshold } from './cooldown-model.js';
+import { PLANNING_SORTS, dateStart, dayOf, detailHref, validIndex } from './series.js';
 import { select } from './selection.js';
 import { latestHistorySnapshot } from './history.js';
 import { readCurrentTwitchSnapshot, readPublishedJSON } from './load.js';
 import { normalize } from './snapshot.js';
 import { publicCatalog } from './model.js';
-import { steamAppOf } from './launch-model.js';
-import { formatCount as fmt } from './number-format.js';
+import { steamAppOf } from './launches.js';
+import { compactCount, formatCount as fmt } from './number-format.js';
 import { bindInfoNotes, infoHeading } from './info-notes.js';
-import { adviceOf, compactCount, launchMeta, prereleaseVerdict, shortDate, sparkPoints, verdictState } from './trend-verdict.js';
+import { CHART_SPAN, adviceOf, launchMeta, shortDate, sparkPoints, verdictState } from './verdict-words.js';
 import { FAMILIES, LABELS, LABEL_ORDER, REGIONS, REGION_NAMES, fitText, groupInfo, groupSummary, leadRegion, listedGroup, slotTrend, spreadText, watchedText } from './fit-words.js';
 import { SLOT_DEFAULTS, VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
 import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { compareMine, mineKey } from './plan-ranks.js';
-import { PRE_CALLS, PRE_TAGS, earlyPlayText, prereleaseCall, prereleaseMeta, prereleaseTags, upcomingLaunch } from './plan-prerelease.js';
-import { largestShare } from './plan-tags.js';
-import { PLAN_PATH, PLAN_SLOTS_PATH, changeMark, earlyStarts, fitGame, labelsOf, launchTimes, listedBefore, listedIds, planEntries, releaseTimes,
-  slotViews, tableFit, unpackFacts, validPlan, validPlanSlots } from './plan-list.js';
+import { PRE_CALLS, PRE_TAGS, earlyPlayText, prereleaseMeta, upcomingLaunch } from './prerelease-words.js';
+import { PLAN_PATH, PLAN_SLOTS_PATH, pastPlanPath, pastSlotsPath, tableFit, validPlan, validPlanSlots } from './plan-file.js';
+import { changeMark, labelsOf, planDate, planEntries, planThrough, slotViews, unpackFacts } from './plan-view.js';
+
+// Every judgement on this page was worked out by the deploy (plan-file.js names
+// the files); the page shows them and works out only the slot's own numbers.
 
 const SORTS = PLANNING_SORTS;
 // The current hour's sorts order games as the old observation list did.
@@ -38,7 +38,6 @@ const NOW_SORTS = { now: 'viewers', streamers: 'streamers', median: 'median' };
 const LIST_ORDER = [...LABEL_ORDER, 'none'];
 const GROUP_TITLES = { ...LABELS, none: '沒有每小時紀錄' };
 const CHIP_GROUPS = FAMILIES.flatMap(([, labels]) => labels);
-const CONCURRENCY = 6;
 // A group shows its first cards; the rest open with a button.
 const GROUP_PREVIEW = 6;
 const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -82,26 +81,20 @@ async function readHistoricalPlanningSnapshot(date) {
   return { ...snapshot, public_catalog: publicCatalog(catalog) };
 }
 
-// The games of yesterday's list as it closed, for the cards' 今天新進 and
-// 昨天還… while today's list is worked out here; null without that day's snapshot.
-async function readYesterdayList(date) {
-  try {
-    const latest = await readClosingSnapshot(date);
-    return latest ? listedIds(latest) : null;
-  } catch { return null; }
+// The list of a date as the deploy worked it out; null when it cannot be read. Until
+// the first deploy after midnight, yesterday's is still the one published for today.
+async function readResult(paths, validate, force) {
+  for (const path of paths) {
+    const result = await RadarStorage.readJSONResult(path, validate, { force, allowStale: false }).catch(() => null);
+    if (result?.data) return result.data;
+  }
+  return null;
 }
-
-// Today's list as the deploy worked it out (plan-list.js); null when it cannot be read.
-async function readPublishedPlan(force) {
-  const result = await RadarStorage.readJSONResult(PLAN_PATH, validPlan, { force, allowStale: false });
-  return result.data ?? null;
-}
-
-// The labels of every other 我的台, from the same run as `plan` (any, when it is not known yet); null when it cannot be read.
-async function readSlots(plan, force = false) {
-  const result = await RadarStorage.readJSONResult(PLAN_SLOTS_PATH, value => validPlanSlots(value, plan), { force, allowStale: false }).catch(() => null);
-  return result?.data ?? null;
-}
+const readPlan = (date, today, force) => date === today ? readResult([PLAN_PATH], validPlan, force)
+  : readResult([pastPlanPath(date), PLAN_PATH], value => validPlan(value) && value.date === date, force);
+// The labels of every other 我的台, from the same run as `plan` (any, when it is not known yet).
+const readSlots = (date, today, plan, force = false) => date === today ? readResult([PLAN_SLOTS_PATH], value => validPlanSlots(value, plan), force)
+  : readResult([pastSlotsPath(date), PLAN_SLOTS_PATH], value => validPlanSlots(value, plan) && value.date === date, force);
 
 function initials(name) {
   const text = String(name || '').trim();
@@ -169,7 +162,7 @@ function cardTitle(text) {
   return element;
 }
 
-// The line under the name: 今天新進 or 昨天還… (plan-list.js changeMark) before the launch's line.
+// The line under the name: 今天新進 or 昨天還… (plan-view.js changeMark) before the launch's line.
 function metaLine(text, mark) {
   const meta = text ? node('span', 'tw-plan-meta', text) : null;
   if (!mark) return meta;
@@ -224,7 +217,7 @@ function slotTile(region, slot, plan) {
   const trend = slotTrend(slot);
   return { per: '你的時段', value: compactCount(slot.viewers), trend: trend.text, direction: trend.direction,
     // The Chinese line's height is at least its heat line: a few viewers are not drawn as a surge.
-    spark: sparkPoints(slot.week, region === 'zh' ? cooldownThreshold('zh') : 0),
+    spark: sparkPoints(slot.week, CHART_SPAN[region]),
     watched: watchedText(region === 'zh' ? plan.watched : { night: null, count: slot.watched }), share: slot.share };
 }
 
@@ -235,7 +228,7 @@ function preTile(region, activity) {
     trend: `那小時 ${fmt(activity.peak.channels)} 台在播`, spark: sparkPoints(activity.values.global) };
   const { viewers, channels } = activity.zh;
   return { per: '最近 3 天最高', value: compactCount(viewers), trend: viewers ? `最多 ${fmt(channels)} 台` : '還沒人播',
-    spark: sparkPoints(activity.values.zh, cooldownThreshold('zh')) };
+    spark: sparkPoints(activity.values.zh, CHART_SPAN.zh) };
 }
 
 export function initStreamPlanningPage() {
@@ -252,11 +245,12 @@ export function initStreamPlanningPage() {
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   // The page came with its list (shared/first-screen.js): it stays until every file is in, then one drawing takes its place.
   let hold = false;
-  let entries = [], loaded = null, data = null, group = 'all', done = 0;
+  let entries = [], loaded = null, data = null, group = 'all';
   // `channel` is what the cards show; `wanted` what is set, until its labels are ready (moveChannel).
   let view = 'current', started = false, channel = readMyChannel(), wanted = channel, facts = null;
-  // Where the labels come from: the published list, its file for every other 我的台, and yesterday's facts of the games worked out here.
-  let published = null, slots = null, before = null, marks = null;
+  // Where the labels come from: the published list of the date and its file for every other 我的台.
+  // `unread` while that second file cannot be read: the cards then keep the setting they have.
+  let published = null, slots = null, marks = null, unread = false;
   const expanded = new Set();
   bindInfoNotes($('streamPlanning'), signal);
   // The history archive (formerly a tab of Twitch 新作觀測) is the second tab.
@@ -347,7 +341,9 @@ export function initStreamPlanningPage() {
     const strong = value => node('strong', '', amount(value));
     line.append(`${game.observation_status === 'retained' ? `上次觀測 ${updatedAt(game.observation_at)}` : label} `, strong(view.viewer_count),
       ' 人看・', strong(view.streamer_count), ' 台在播・每台中位數 ', ...(median == null ? ['—'] : [strong(median), ' 人']), `（${qualified}）`);
-    const share = game.observation_status === 'retained' ? null : largestShare(view);
+    // Counted in the hour the list was worked out from.
+    const share = game.observation_status === 'retained' || published?.snapshot_generated_at !== data?.generated_at ? null
+      : published?.games[game.game_id]?.largest?.[region];
     if (share) line.append('・最大一台占 ', node('strong', '', `${Math.round(share * 100)}%`));
     return line;
   }
@@ -355,16 +351,15 @@ export function initStreamPlanningPage() {
   /**
    * An entry's labels and slot numbers for 我的台 ({ fit, slot }), kept per
    * setting: the published list has the default one's, its other file every
-   * other's, and a game worked out here its own. Null while none has them.
+   * other's. Null while that one is not read.
    */
   function judged(entry, setting = channel) {
     const key = channelKey(setting);
     entry.judged ||= {};
     if (entry.judged[key]) return entry.judged[key];
-    const id = entry.game.game_id, { facts: own } = entry.plan ?? {};
+    const id = entry.game.game_id;
     let result = null;
-    if (own) result = { fit: fitGame(own, setting), slot: slotViews(own, setting) };
-    else if (published && key === channelKey(published.channel)) result = { fit: entry.fit, slot: entry.slot };
+    if (published && key === channelKey(published.channel)) result = { fit: entry.fit, slot: entry.slot };
     else if (entry.plan?.pre) result = { fit: entry.fit, slot: {} };
     else if (slots) {
       const fit = tableFit(slots.today, id, setting), hours = slots.hours[id];
@@ -379,7 +374,7 @@ export function initStreamPlanningPage() {
     const key = channelKey(channel);
     if (marks?.key !== key) marks = { key, labels: new Map() };
     if (!marks.labels.has(id)) {
-      const own = before?.get(id), fit = own ? fitGame(own, channel) : slots ? tableFit(slots.previous, id, channel) : null;
+      const fit = slots ? tableFit(slots.previous, id, channel) : null;
       marks.labels.set(id, published && key === channelKey(published.channel) ? published.previous?.groups[id] ?? null : fit && labelsOf(fit));
     }
     return marks.labels.get(id);
@@ -387,7 +382,7 @@ export function initStreamPlanningPage() {
 
   // 今天新進 / 昨天還…: today's list against the end of yesterday's (plan-list.js).
   function markOf(entry) {
-    if (entry.state !== 'ready' || !(before || published?.previous)) return null;
+    if (entry.state !== 'ready' || !published?.previous || published.date !== entry.date) return null;
     return changeMark(labelsOf(judged(entry).fit), yesterdayOf(entry.game.game_id), regionSelect.value);
   }
 
@@ -472,7 +467,7 @@ export function initStreamPlanningPage() {
   // 快上市: one conclusion, whether to plan the launch day (plan-prerelease.js), on the
   // advice chips like every card: 值得試播 or 先觀察, the state and why on hover.
   function buildPreCard(entry, region) {
-    const { game } = entry, activity = entry.plan.pre, call = prereleaseCall(activity), verdict = prereleaseVerdict(activity);
+    const { game } = entry, activity = entry.plan.pre, { call, verdict, tags } = activity;
     const card = node('article', 'tw-plan-card tw-plan-pre');
     card.dataset.game = game.game_id; card.dataset.group = 'pre'; card.dataset.call = call;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name'), titleRow = node('div', 'tw-plan-title-row');
@@ -489,7 +484,6 @@ export function initStreamPlanningPage() {
     head.append(cover(game), name);
     const advice = node('div', 'tw-plan-advice');
     advice.append(adviceChip(verdict, [hintLine(verdict)], `tip-${game.game_id}-advice`, 'tw-chip-advice'));
-    const tags = prereleaseTags(activity);
     if (tags.length) {
       const box = node('div', 'tw-plan-tags');
       box.append(...tags.map(key => tag(PRE_TAGS[key], key === 'narrow' ? 'warn' : 'open')));
@@ -514,7 +508,7 @@ export function initStreamPlanningPage() {
     const row = node('article', 'tw-plan-card tw-plan-plain');
     row.dataset.game = entry.game.game_id; row.dataset.group = entry.state;
     const head = node('div', 'tw-plan-game'), name = node('div', 'tw-plan-name');
-    name.append(node('h3', '', entry.game.game_name), node('span', 'tw-plan-meta', entry.state === 'loading' ? '判斷中…' : entry.message ?? ''),
+    name.append(node('h3', '', entry.game.game_name), node('span', 'tw-plan-meta', entry.message ?? ''),
       nowLine(entry.game, region));
     head.append(cover(entry.game), name);
     row.append(head);
@@ -631,11 +625,10 @@ export function initStreamPlanningPage() {
     return sorted.sort((a, b) => compareMine(keys.get(a), keys.get(b)));
   }
 
-  // Where an entry is listed: a group, 判斷中 while loading, or nowhere (a
+  // Where an entry is listed: a group, or nowhere (a
   // game before its release that nobody streams).
   function bucketOf(entry) {
     if (entry.state === 'hidden' || (entry.upcoming && entry.state !== 'ready')) return null;
-    if (entry.state === 'loading') return 'loading';
     if (entry.state !== 'ready') return 'none';
     return listedGroup(labelsFor(entry), regionSelect.value);
   }
@@ -671,7 +664,7 @@ export function initStreamPlanningPage() {
     const refocus = holdFocus();
     // The current hour's line and sorts read 全球 while both regions are shown.
     const region = regionSelect.value === 'zh' ? 'zh' : 'global', sort = sortSelect.value, ids = visibleIds();
-    const buckets = Object.fromEntries([...LIST_ORDER, 'loading'].map(key => [key, []]));
+    const buckets = Object.fromEntries(LIST_ORDER.map(key => [key, []]));
     const shown = [];
     for (const entry of entries) {
       const key = ids.has(entry.game.game_id) ? bucketOf(entry) : null;
@@ -681,8 +674,8 @@ export function initStreamPlanningPage() {
     for (const key of LIST_ORDER) {
       if (ranks) buckets[key] = [...buckets[key]].sort((a, b) => ranks.get(a.game.game_id) - ranks.get(b.game.game_id));
       // 快上市: the launch days to plan first, then the busier hours.
-      else if (key === 'pre') buckets[key] = [...buckets[key]].sort((a, b) => Number(prereleaseCall(a.plan.pre) !== 'plan')
-        - Number(prereleaseCall(b.plan.pre) !== 'plan') || b.plan.pre.peak.viewers - a.plan.pre.peak.viewers);
+      else if (key === 'pre') buckets[key] = [...buckets[key]].sort((a, b) => Number(a.plan.pre.call !== 'plan')
+        - Number(b.plan.pre.call !== 'plan') || b.plan.pre.peak.viewers - a.plan.pre.peak.viewers);
       else if (key === 'none') continue;
       else buckets[key] = sortGroup(buckets[key], sort);
       // 今天新進 and 昨天還… first in their group.
@@ -693,13 +686,7 @@ export function initStreamPlanningPage() {
     if (group === 'all') {
       for (const key of LIST_ORDER) if (buckets[key].length) parts.push(groupSection(key, buckets[key], region, sort));
     } else if (buckets[group].length) parts.push(groupSection(group, buckets[group], region, sort));
-    else if (!buckets.loading.length) parts.push(node('p', 'tw-plan-empty', `目前沒有「${GROUP_TITLES[group]}」的遊戲。`));
-    if (buckets.loading.length) {
-      const box = node('section', 'tw-plan-group tw-plan-loading');
-      box.dataset.group = 'loading';
-      box.append(node('h2', '', '判斷中'), ...buckets.loading.map(entry => plainRow(entry, region)));
-      parts.push(box);
-    }
+    else parts.push(node('p', 'tw-plan-empty', `目前沒有「${GROUP_TITLES[group]}」的遊戲。`));
     if (data && !shown.length) parts.push(node('p', 'tw-plan-empty', search.value.trim() ? '找不到遊戲，試試英文名稱或遊戲 ID。' : '這個條件下沒有符合的遊戲。'));
     results.replaceChildren(...parts);
     refocus?.();
@@ -718,44 +705,18 @@ export function initStreamPlanningPage() {
 
   function writeStatus(count) {
     if (!data) return;
-    if (channelKey(wanted) !== channelKey(channel)) { status.textContent = '正在照新設定重算…'; return; }
-    const pending = entries.filter(entry => entry.state === 'loading').length;
+    if (!unread && channelKey(wanted) !== channelKey(channel)) { status.textContent = '正在照新設定重算…'; return; }
     const today = dayOf(Date.now()) === data.date;
     const when = today ? `${updatedAt(data.generated_at)} 更新` : `${updatedAt(data.generated_at)} 的觀測`;
-    status.textContent = pending ? `${when}・正在判斷 ${fmt(done)}／${fmt(entries.length)} 款…`
-      : `${when}・${fmt(count)} 款・趨勢算到 ${shortDate(data.through)}`;
+    // The deploy kept an earlier list: say from when.
+    const judgedAt = published?.snapshot_generated_at !== data.generated_at && updatedAt(published?.computed_at);
+    status.textContent = `${when}・${fmt(count)} 款・趨勢算到 ${shortDate(data.through)}${judgedAt ? `・判斷是 ${judgedAt} 算的` : ''}`
+      + (unread ? `・暫時讀不到你設定的判斷，先照平常 ${fmt(channel.viewers)} 人、${slotLabel(channel)} 顯示` : '');
   }
 
-  // A game's months, read once a visit: the heat file (about a fifth of the
-  // month), else the full month while a heat file is missing or from another version.
-  async function chunksFor(entry, archive) {
-    const id = entry.game.game_id;
-    return Object.fromEntries(await Promise.all(entry.record.months.map(async month => {
-      if (!Object.hasOwn(archive.index.months, month)) throw new Error('觀測月份無法確認');
-      const key = `${id}/${month}`;
-      if (!archive.chunks.has(key)) {
-        const pending = read(heatPath(id, month), value => validHeatChunk(value, id, month), archive.force)
-          .catch(() => read(`./data/twitch_series/${key}.json`, value => validChunk(value, id, month), archive.force));
-        archive.chunks.set(key, pending);
-        pending.catch(() => { if (archive.chunks.get(key) === pending) archive.chunks.delete(key); });
-      }
-      return [month, await archive.chunks.get(key)];
-    })));
-  }
-
-  // A game worked out here: another date, or one today's published list lacks.
-  async function observeGame(entry, archive, date, now, times, early, compare) {
-    const { record } = entry;
-    if (!archive) return { message: '逐時資料暫時無法讀取' };
-    if (!Array.isArray(record?.months) || !record.months.length) return { message: '尚無逐時紀錄' };
-    try {
-      const [{ analyzeGame }, chunks] = await Promise.all([import('./plan-analysis.js'), chunksFor(entry, archive)]);
-      return { ...analyzeGame({ id: entry.game.game_id, record, index: archive.index, chunks, upcoming: entry.upcoming, date, now, times, early, compare }), chunks };
-    } catch { return { message: '逐時資料暫時無法讀取' }; }
-  }
-
-  // An entry from its analysis (worked out here or published): a card, or a plain row with the reason.
-  function settle(entry, result) {
+  // An entry from its published result: a card, or a plain row with the reason. One the list
+  // lacks came in after an earlier list was kept.
+  function settle(entry, result = { message: '下次更新時判斷' }) {
     if (result.plan) {
       const { plan, fit = null, slot = null } = result;
       Object.assign(entry, { state: result.state, plan, fit, slot, asOf: plan.asOf,
@@ -764,24 +725,21 @@ export function initStreamPlanningPage() {
   }
 
   /**
-   * Shows the labels of the 我的台 now set, once they are all ready: from the
-   * list's other file, or from every game's hours when it cannot be read. The
-   * cards of the old one stay until then, and the list is grouped again once.
+   * Shows the labels of the 我的台 now set, once they are ready: from the
+   * list's other file. The cards of the old one stay until then, and when that
+   * file cannot be read, with a line that says so.
    */
-  let moving = null, workOutAll = async () => {};
+  let moving = null, askSlots = async () => null;
+  const ready = setting => entries.every(entry => entry.state !== 'ready' || judged(entry, setting));
   function moveChannel() {
     if (!data) { channel = wanted; return; }
     const token = request, next = wanted, current = () => token === request && !signal.aborted && channelKey(next) === channelKey(wanted);
-    const ready = () => entries.every(entry => entry.state !== 'ready' || judged(entry, next));
-    const show = () => { channel = next; schedule(); };
-    if (ready()) return show();
+    const show = () => { unread = !ready(next); if (!unread) channel = next; schedule(); };
+    unread = false;
+    if (ready(next)) return show();
     writeStatus();
-    moving ??= readSlots(published).then(file => { if (token === request) slots = file; });
-    moving.then(async () => {
-      if (!current()) return;
-      if (!ready()) await workOutAll(token);
-      if (current()) show();
-    });
+    moving ??= askSlots().then(file => { if (token !== request) return; slots = file; if (!file) moving = null; });
+    moving.then(() => { if (current()) show(); });
   }
 
   function profileLink(entry) {
@@ -793,7 +751,7 @@ export function initStreamPlanningPage() {
   }
 
   async function load(force = false) {
-    const now = Date.now(), today = dayOf(now), date = streamHeatDate(selectedDate, now);
+    const now = Date.now(), today = dayOf(now), date = planDate(selectedDate, now);
     dateInput.max = today;
     dateInput.value = date;
     saveURL();
@@ -801,7 +759,7 @@ export function initStreamPlanningPage() {
     const active = () => token === request && !signal.aborted;
     hold = token === 1 && prepared();
     if (!hold) { status.textContent = '正在讀取選題清單…'; results.replaceChildren(); openPlace(); }
-    entries = []; data = null; done = 0; facts = null; published = null; slots = null; before = null; marks = null; moving = null; channel = wanted;
+    entries = []; data = null; facts = null; published = null; slots = null; marks = null; moving = null; unread = false; channel = wanted;
     // What adds to cards already shown: console pages, early play. A page drawn once waits
     // for them too, so there they are asked for with the rest.
     const extras = [], fresh = { force, allowStale: false };
@@ -810,15 +768,14 @@ export function initStreamPlanningPage() {
     results.setAttribute('aria-busy', 'true'); refresh.disabled = true;
     if (!source || force) {
       const pending = read('./data/twitch_series/index.json', validIndex, force)
-        .then(index => ({ index, games: archiveGames(index), chunks: new Map(), force }))
+        .then(index => ({ index, games: archiveGames(index) }))
         .catch(() => { if (source === pending) source = null; return null; });
       source = pending;
     }
-    // Today's list as the deploy worked it out (plan-list.js); other dates are worked out here, also
-    // with the console openings it carries (launchTimes).
-    const planned = readPublishedPlan(force).catch(() => null);
-    // Another 我的台 than the default reads its labels before the first cards, so they are grouped once.
-    const planSlots = date === today && channelKey(channel) !== channelKey(SLOT_DEFAULTS) ? readSlots(null, force) : null;
+    const planned = readPlan(date, today, force);
+    // Another 我的台 than the list's reads its labels before the first cards, so they are grouped once.
+    askSlots = async () => published && readSlots(date, today, published, true);
+    const planSlots = channelKey(channel) !== channelKey(SLOT_DEFAULTS) ? readSlots(date, today, null, force) : null;
     // A Twitch game whose IGDB lists one Steam page links that Steam version's page
     // (2026-12-08, the owner's 34 Twitch games), not the simple one.
     const referenced = RadarStorage.loadSteamReferences({ force })
@@ -835,7 +792,7 @@ export function initStreamPlanningPage() {
         return;
       }
       const upcoming = snapshotData.legacy ? [] : snapshotData.upcoming_games ?? [];
-      data = { games: snapshotData.games, upcoming, generated_at: snapshotData.generated_at, date, through: streamHeatThrough(date, now) };
+      data = { games: snapshotData.games, upcoming, generated_at: snapshotData.generated_at, date, through: plan && planThrough(plan.date, plan.now) };
       const steamPages = new Map((snapshotData.public_catalog?.games || []).flatMap(raw => {
         const profile = RadarData.normalize(raw, true);
         return profile ? [[String(profile.appid), RadarData.detailURL(profile)]] : [];
@@ -844,26 +801,19 @@ export function initStreamPlanningPage() {
         const record = archive?.index.games[game.game_id];
         const profileHref = steamStoreLinks(game).map(item => steamPages.get(item.steam_appid)).find(Boolean)
           ?? referencePages.get(String(game.game_id)) ?? null;
-        return { game, record, date, state: 'loading', profileHref, consoleId: profileHref ? null : canonicalID(game.igdb_id),
+        return { game, record, date, state: 'none', profileHref, consoleId: profileHref ? null : canonicalID(game.igdb_id),
           href: record?.archive_eligible === true && Array.isArray(record.months) && record.months.length ? heatHref(game.game_id, date, record) : null };
       };
       entries = planEntries(snapshotData).map(({ game, upcoming: before }) => before ? { ...entryOf(game), upcoming: true } : entryOf(game));
-      // The published list when it was worked out from this very snapshot and index; a game it lacks is worked out here.
-      let usable = Boolean(plan && archive && plan.date === date && plan.snapshot_generated_at === snapshotData.generated_at
-        && plan.index_generated_at === archive.index.generated_at);
-      if (usable && channelKey(channel) !== channelKey(plan.channel)) {
-        const file = await (planSlots ?? readSlots(plan, force));
+      if (!plan) throw new Error('判斷結果暫時無法讀取');
+      published = plan;
+      for (const entry of entries) settle(entry, plan.games[entry.game.game_id]);
+      if (channelKey(channel) !== channelKey(plan.channel)) {
+        // The two files can come from two deploys, one after the other.
+        const file = await planSlots;
+        slots = validPlanSlots(file, plan) ? file : await askSlots();
         if (!active()) return;
-        if (validPlanSlots(file, plan)) slots = file; else usable = false;
-      }
-      if (usable) {
-        published = plan;
-        for (const entry of entries) {
-          const item = plan.games[entry.game.game_id];
-          if (!item) continue;
-          settle(entry, item);
-          done++;
-        }
+        if (!ready(channel)) { unread = true; channel = { ...plan.channel }; }
       }
       // A game with neither a Steam nor a console page gets the simple game
       // page of its IGDB and Twitch data, once no console page is found.
@@ -895,60 +845,17 @@ export function initStreamPlanningPage() {
           if (consoles.map(twitchPage).some(Boolean)) schedule();
         }));
       }
-      // Steam Advance Access for the games before their release: the cards' early-play line, and early
-      // play's opening, from which a game worked out here is judged as if launched (plan-list.js earlyStarts).
-      let early = Promise.resolve(null);
+      // Steam Advance Access for the games before their release: the cards' early-play line.
       if (upcoming.length) {
         const pending = { document: null };
         facts = pending;
         const loading = (ahead.facts ?? RadarStorage.loadStoreFacts(fresh)).catch(() => null);
-        // A console version playable before Steam opens early play then (the published list's openings).
-        early = loading.then(document => launchTimes(null, earlyStarts(document), plan?.openings).early);
         extras.push(loading.then(document => {
           if (!active() || facts !== pending || !document) return;
           pending.document = document;
           for (const entry of entries) if (entry.plan?.pre || entry.plan?.launch?.anchor?.kind === 'early_play') entry.cards = null;
           schedule();
         }));
-      }
-      // Worked out here, today's cards also hold yesterday's facts for their marks.
-      const compare = date === today && !usable;
-      const yesterday = compare ? readYesterdayList(dayOf(dateStart(date) - 1)) : null;
-      const keepBefore = async listed => { before = new Map(listedBefore(entries.filter(entry => entry.plan).map(entry => [entry.game.game_id, entry.plan.before]), listed)); marks = null; };
-      // Where a console version can be played before Steam, its time (plan-list.js launchTimes).
-      const times = launchTimes(releaseTimes(snapshotData), null, plan?.openings).times;
-      // The visible games first, a few at a time.
-      const first = visibleIds();
-      const order = entries.filter(entry => entry.state === 'loading')
-        .sort((a, b) => Number(first.has(b.game.game_id)) - Number(first.has(a.game.game_id)));
-      const inTurn = async (list, take, going) => {
-        let next = 0;
-        const worker = async () => { while (next < list.length && going()) await take(list[next++]); };
-        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-      };
-      // Every game here after all, for a 我的台 whose file cannot be read; the cards stay until all are done.
-      workOutAll = async token => {
-        const going = () => token === request && !signal.aborted, listed = date === today ? readYesterdayList(dayOf(dateStart(date) - 1)) : null, found = [];
-        await inTurn(entries.filter(entry => entry.state === 'ready' && !entry.plan.facts), async entry => {
-          found.push([entry, await observeGame(entry, archive, date, now, times, entry.upcoming ? await early : null, date === today)]);
-        }, going);
-        const known = await listed;
-        if (!going()) return;
-        for (const [entry, result] of found) settle(entry, result);
-        if (date === today) { published = null; await keepBefore(known); }
-      };
-      await inTurn(order, async entry => {
-        const result = await observeGame(entry, archive, date, now, times, entry.upcoming ? await early : null, compare);
-        if (!active()) return;
-        done++;
-        settle(entry, result);
-        schedule();
-      }, active);
-      if (!active()) return;
-      if (compare) {
-        await keepBefore(await yesterday);
-        if (!active()) return;
-        for (const entry of entries) entry.cards = null;
       }
       if (hold) await Promise.allSettled(extras);
       if (!active()) return;
@@ -970,7 +877,7 @@ export function initStreamPlanningPage() {
 
   const rerender = () => { saveURL(); render(); };
   dateInput.addEventListener('change', () => {
-    const now = Date.now(), date = streamHeatDate(dateInput.value, now);
+    const now = Date.now(), date = planDate(dateInput.value, now);
     selectedDate = date === dayOf(now) ? null : date;
     load();
   }, { signal });
@@ -1073,7 +980,7 @@ export function initStreamPlanningPage() {
   }, { signal });
 
   const params = new URLSearchParams(location.search);
-  const now = Date.now(), date = streamHeatDate(params.get('stream_date'), now);
+  const now = Date.now(), date = planDate(params.get('stream_date'), now);
   selectedDate = date === dayOf(now) ? null : date;
   showView();
   return { destroy() { events.abort(); archive.destroy(); earlyTicker?.dispose(); clearTimeout(searchTimer); if (frame) cancelAnimationFrame(frame); } };

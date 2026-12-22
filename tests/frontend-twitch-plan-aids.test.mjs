@@ -175,7 +175,7 @@ test('a card compares today with the list as it stood at the end of yesterday', 
   const kept = storedPlan(plan);
   assert.deepEqual(Object.keys(kept).sort(), ['asOf', 'horse', 'launch', 'pre', 'silent', 'tiles', 'watched']);
   assert.deepEqual(JSON.parse(JSON.stringify(kept)), kept);
-  const file = { schema_version:2, date:'2026-11-30', snapshot_generated_at:'2026-11-30T05:15:00Z', channel:{ viewers:60, start:11, end:15 },
+  const file = { schema_version:2, date:'2026-11-30', now, snapshot_generated_at:'2026-11-30T05:15:00Z', channel:{ viewers:60, start:11, end:15 },
     previous:{ date:'2026-11-29', source:'published', groups:{} }, groups:{}, games:{} };
   assert.equal(validPlan(file), true);
   assert.equal(validPlan({ ...file, previous:null }), true);

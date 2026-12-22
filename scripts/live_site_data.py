@@ -1,6 +1,10 @@
 """Record the data a deploy publishes, and restore it from the live site.
 
 usage: python scripts/live_site_data.py record SITE_DIR [--commit SHA]
+       python scripts/live_site_data.py restore SITE_DIR FOLDER
+
+restore puts the live site's copy of one folder of results in place (under
+data/, for example data/twitch_plans/) for a step that only renews part of it.
 
 Every deploy writes site-data.json at the site root: the sha256 and size of each
 file under data/. When a later deploy cannot read the database, the data steps
@@ -187,9 +191,17 @@ def main(argv=None) -> int:
     command = commands.add_parser("record")
     command.add_argument("site", type=Path)
     command.add_argument("--commit", default="")
+    command = commands.add_parser("restore")
+    command.add_argument("site", type=Path)
+    command.add_argument("folder")
     args = parser.parse_args(argv)
     try:
-        report = record(args.site.resolve(), args.commit.strip() or None)
+        if args.command == "restore":
+            if not re.fullmatch(r"data/[a-z0-9_-]+/", args.folder):
+                parser.error("FOLDER must be one folder under data/, with a slash at its end")
+            report = restore(args.site.resolve(), lambda path: path.startswith(args.folder))
+        else:
+            report = record(args.site.resolve(), args.commit.strip() or None)
     except LiveDataError as error:
         print(json.dumps({"status": "error", "code": error.code}))
         return 1

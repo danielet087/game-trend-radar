@@ -3,6 +3,8 @@ import { dateStart } from './series.js';
 import { quantile } from './statistics-model.js';
 import { currentLaunch } from './launches.js';
 
+export { steamAppOf } from './launches.js';
+
 const DAY = 24 * HOUR;
 
 // Thresholds from the 2026-10/11 launch backtest (global viewers, days counted
@@ -85,14 +87,6 @@ export function peerComparison(days, first = days?.[0]?.median) {
   const ratio = latest.median / first;
   const verdict = ratio >= curve[2] ? 'outlasting' : ratio <= curve[0] ? 'fading' : 'typical';
   return { verdict, day: latest.index, ratio, typical: curve[1] };
-}
-
-/** The Steam app a tracked Twitch game is matched to, if any. */
-export function steamAppOf(record) {
-  const reference = record?.release_reference?.steam_appid;
-  if (reference) return String(reference);
-  const source = (record?.admission_sources || []).find(value => typeof value === 'string' && value.startsWith('steam:'));
-  return source ? source.slice(6) : null;
 }
 
 /**

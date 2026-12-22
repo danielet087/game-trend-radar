@@ -267,18 +267,32 @@ jobs:
         run: |
           # A commit published by verify_live may predate this step.
           [ -f scripts/build_twitch_plan.mjs ] || { echo "No planning list step in this commit."; exit 0; }
-          # 開台選題 reads today's list from data/twitch_plan.json instead of
-          # judging every game in each visitor's browser. The list the live
-          # site shows now holds yesterday's groups for the cards' marks. When
-          # this step fails the page works the list out itself, as before.
-          # twitch_plan_slots.json is the same for every other 我的台.
+          # 開台選題 reads today's list from data/twitch_plan.json, and
+          # twitch_plan_slots.json for every other 我的台; the page judges
+          # nothing itself. The pair the live site shows now holds yesterday's
+          # groups for the cards' marks, and stays when this step fails: the
+          # page then says when it was worked out.
           for name in twitch_plan twitch_plan_slots; do
             curl -fsS --max-time 30 "$LIVE_SITE_URL/data/$name.json?run=$GITHUB_RUN_ID" \
               -o "$RUNNER_TEMP/live-$name.json" || rm -f "$RUNNER_TEMP/live-$name.json"
           done
-          node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-twitch_plan.json" \
-            --previous-slots "$RUNNER_TEMP/live-twitch_plan_slots.json" \
-            || echo "::warning::The stream planning list was not worked out; the page works it out in the browser."
+          if ! node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-twitch_plan.json" \
+            --previous-slots "$RUNNER_TEMP/live-twitch_plan_slots.json"; then
+            echo "::warning::The stream planning list was not worked out; the live site's stays."
+            for name in twitch_plan twitch_plan_slots; do
+              if [ -f "$RUNNER_TEMP/live-$name.json" ]; then cp "$RUNNER_TEMP/live-$name.json" "_site/data/$name.json"; fi
+            done
+          fi
+      - name: Work out the stream planning lists of past dates
+        if: ${{ !inputs.verify_live }}
+        run: |
+          # data/twitch_plans/: all days again in the first deploy of a day or
+          # after a change of the code, otherwise only yesterday. A failure
+          # keeps the live site's copies.
+          python scripts/live_site_data.py restore _site data/twitch_plans/ \
+            || echo "::warning::The live site's past planning lists could not be read; all are worked out again."
+          timeout 420 node scripts/build_twitch_plans.mjs _site/data \
+            || echo "::warning::The past planning lists were not worked out; the live site's stay."
       - name: Write each game's own page and the sitemap
         if: ${{ !inputs.verify_live }}
         run: |

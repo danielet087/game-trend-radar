@@ -8,8 +8,9 @@
 //   store_facts.json, twitch_series/, twitch_history_close/). Writes
 //   DATA_DIR/twitch_plan.json, the list for the default 我的台, and
 //   DATA_DIR/twitch_plan_slots.json, the labels and the slot's hours for every
-//   other one, unless --out and --out-slots say otherwise. Without the second
-//   file the page works another 我的台 out itself, so it never holds back the list.
+//   other one, unless --out and --out-slots say otherwise. Both or neither: the
+//   page judges nothing itself, so when this fails the deploy keeps the live
+//   site's pair, and the page says when that was worked out.
 //   --previous is the file the live site serves now. The groups it showed at
 //   the end of yesterday become `previous`, what each card's 今天新進 and
 //   昨天還… compare with. Without it (the first deploy of this step, or when
@@ -27,6 +28,9 @@ import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { PLAN_SCHEMA, consoleOpenings, earlyStarts, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
   releaseTimes, slotViews, storedPlan } from '../src/features/twitch/plan-list.js';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
+import { forRegion } from '../src/features/twitch/audience-region.js';
+import { publicCatalog } from '../src/features/twitch/model.js';
+import { largestShare } from '../src/features/twitch/plan-tags.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -68,15 +72,50 @@ function chunksOf(read, index, id, record) {
   return chunks;
 }
 
-/** The games of a day's list as it closed, or null without that day's snapshot. */
-export function closingList(read, date) {
+/** A day's last snapshot, or null. */
+function closingSnapshot(read, date) {
   const end = dateStart(date) + 24 * HOUR - 1;
   for (const name of [`twitch_history_close/${date}.json`, `twitch_history/${date}.json`]) {
     const latest = latestHistorySnapshot(read(name, true), end);
-    if (latest) return listedIds(latest);
+    if (latest) return latest;
   }
   return null;
 }
+
+/** The games of a day's list as it closed, or null without that day's snapshot. */
+export function closingList(read, date) {
+  const latest = closingSnapshot(read, date);
+  return latest && listedIds(latest);
+}
+
+/** Each listed game's result for the default 我的台, and what every other one's depends on. `earlyFor` gives a game's early-play openings. */
+function judgeGames(read, index, snapshot, { date, now, times, earlyFor, compare = false }) {
+  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [];
+  for (const { game, upcoming } of planEntries(snapshot)) {
+    const id = game.game_id, record = index.games[id];
+    if (!Array.isArray(record?.months) || !record.months.length) {
+      games[id] = { state: upcoming ? 'hidden' : 'none', message: '尚無逐時紀錄' };
+    } else {
+      try {
+        const chunks = chunksOf(read, index, id, record);
+        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early: earlyFor(upcoming), compare });
+        const fit = fitGame(plan.facts, channel);
+        games[id] = { state, plan: storedPlan(plan), fit, slot: slotViews(plan.facts, channel) };
+        if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); }
+        befores.push([id, plan.before]);
+      } catch {
+        games[id] = { state: upcoming ? 'hidden' : 'none', message: '逐時資料暫時無法讀取' };
+      }
+    }
+    if (games[id].state === 'none') groups[id] = { global: 'none', zh: 'none' };
+    // The 現在 line's 最大一台占 X%, of the snapshot's own hour.
+    const largest = { global: largestShare(game), zh: largestShare(forRegion(game, 'zh')) };
+    if (largest.global || largest.zh) games[id].largest = largest;
+  }
+  return { channel, games, groups, facts, befores };
+}
+
+const hoursOf = facts => Object.fromEntries(facts.filter(([, value]) => !value.pre).map(([id, value]) => [id, packFacts(value)]));
 
 /** Yesterday's part of a published file ("groups" or "today"): as the live file last showed it, else null. */
 function publishedBefore(previous, key, date, yesterday) {
@@ -97,26 +136,7 @@ export function buildPlans(read, { now = Date.now(), previous = null, previousSl
   // A console version playable before Steam counts from its own opening (nintendo_upcoming.json, 2026-12-06).
   const openings = consoleOpenings(read('nintendo_upcoming.json', true));
   const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), openings);
-  const channel = { ...SLOT_DEFAULTS };
-  const games = {}, groups = {}, facts = [], befores = [];
-  for (const { game, upcoming } of planEntries(snapshot)) {
-    const id = game.game_id, record = index.games[id];
-    if (!Array.isArray(record?.months) || !record.months.length) {
-      games[id] = { state: upcoming ? 'hidden' : 'none', message: '尚無逐時紀錄' };
-    } else {
-      try {
-        const chunks = chunksOf(read, index, id, record);
-        const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early, compare: true });
-        const fit = fitGame(plan.facts, channel);
-        games[id] = { state, plan: storedPlan(plan), fit, slot: slotViews(plan.facts, channel) };
-        if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); }
-        befores.push([id, plan.before]);
-      } catch {
-        games[id] = { state: upcoming ? 'hidden' : 'none', message: '逐時資料暫時無法讀取' };
-      }
-    }
-    if (games[id].state === 'none') groups[id] = { global: 'none', zh: 'none' };
-  }
+  const { channel, games, groups, facts, befores } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: () => early, compare: true });
   let listed;
   const before = () => listedBefore(befores, listed ??= closingList(read, yesterday));
   const heads = { schema_version: PLAN_SCHEMA, date, now, computed_at: computedAt,
@@ -126,8 +146,26 @@ export function buildPlans(read, { now = Date.now(), previous = null, previousSl
   groups, games, openings };
   const slots = () => ({ ...heads, today: fitTable(facts), previous: publishedBefore(previousSlots, 'today', date, yesterday)
     ?? { date: yesterday, source: 'recomputed', ...fitTable(before()) },
-  hours: Object.fromEntries(facts.filter(([, value]) => !value.pre).map(([id, value]) => [id, packFacts(value)])) });
+  hours: hoursOf(facts) });
   return { plan, slots };
+}
+
+/**
+ * A past date's pair as published in data/twitch_plans/ (build_twitch_plans.mjs),
+ * seen from that day's last moment; null without that day's snapshot. The same
+ * data gives the same files: nothing in them says when they were worked out.
+ */
+export function buildPastPlans(read, date) {
+  const latest = closingSnapshot(read, date);
+  if (!latest) return null;
+  const index = read('twitch_series/index.json'), now = dateStart(date) + 24 * HOUR;
+  if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
+  // The current catalog has the games' release times.
+  const snapshot = { ...normalize({ ...latest, schema_version: 2, candidate_games: latest.games }), public_catalog: publicCatalog(read('catalog.json', true)) };
+  const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), consoleOpenings(read('nintendo_upcoming.json', true)));
+  const { channel, games, groups, facts } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: upcoming => upcoming ? early : null });
+  const heads = { schema_version: PLAN_SCHEMA, date, now, snapshot_generated_at: snapshot.generated_at };
+  return { plan: { ...heads, channel, previous: null, groups, games }, slots: { ...heads, today: fitTable(facts), previous: null, hours: hoursOf(facts) } };
 }
 
 /** Today's list as published in data/twitch_plan.json. */
@@ -156,17 +194,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     writeFileSync(option(args, name) ?? join(dir, fallback), text);
     return `${Math.round(text.length / 1024)} KB`;
   };
-  let started = Date.now();
+  const started = Date.now();
   const { plan, slots } = buildPlans(directoryReader(dir), { now, previous: live('--previous'), previousSlots: live('--previous-slots') });
-  const size = write('--out', 'twitch_plan.json', plan);
+  const others = slots(), size = write('--out', 'twitch_plan.json', plan), othersSize = write('--out-slots', 'twitch_plan_slots.json', others);
   const states = Object.values(plan.games).reduce((counts, item) => ({ ...counts, [item.state]: (counts[item.state] ?? 0) + 1 }), {});
   console.log(`twitch_plan.json for ${plan.date}: ${Object.keys(plan.games).length} games ${JSON.stringify(states)}, `
-    + `yesterday ${plan.previous.source} (${Object.keys(plan.previous.groups).length} games), ${size}, ${Date.now() - started} ms`);
-  started = Date.now();
-  try {
-    const value = slots();
-    console.log(`twitch_plan_slots.json: ${value.today.codes.length} results, yesterday ${value.previous.source}, ${write('--out-slots', 'twitch_plan_slots.json', value)}, ${Date.now() - started} ms`);
-  } catch (error) {
-    console.log(`::warning::twitch_plan_slots.json was not worked out (${error.message}); the page works another 我的台 out in the browser.`);
-  }
+    + `yesterday ${plan.previous.source} (${Object.keys(plan.previous.groups).length} games), ${size}; `
+    + `twitch_plan_slots.json: ${others.today.codes.length} results, yesterday ${others.previous.source}, ${othersSize}; ${Date.now() - started} ms`);
 }

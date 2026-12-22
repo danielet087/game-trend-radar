@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from scripts import live_site_data as live
 
@@ -121,6 +122,16 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(restored["data/twitch_series/index.json"], b'{"games": ["git"]}')
         self.assertEqual((self.site / "index.html").read_bytes(), b"<html>new code</html>")
         self.assertTrue(all(url.endswith("?deploy=run-1") for url in self.live.requests))
+
+    def test_the_command_restores_one_folder_only(self):
+        with mock.patch.object(live, "restore", return_value={"status": "restored"}) as restore, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(live.main(["restore", str(self.site), "data/twitch_plans/"]), 0)
+        select = restore.call_args.args[1]
+        self.assertTrue(select("data/twitch_plans/2026-12-20.json.gz"))
+        self.assertFalse(select("data/twitch_plan.json"))
+        for folder in ("data/", "data/../", "assets/x/", "data/twitch_plans"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                live.main(["restore", str(self.site), folder])
 
     def test_any_mismatch_or_gap_changes_nothing(self):
         before = documents(self.site)

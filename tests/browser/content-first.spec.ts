@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { publishPlans } from './support/plans';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -137,11 +138,14 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
     candidate_games: ['1', '2', '3'].map((id, index) => ({ game_id: id, game_name: `遊戲 ${id}`,
       viewer_count: 20000 - index * 1000, streamer_count: 4, verification: { status: 'new', observed_at: generated } })),
   } }));
+  await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: {
+    schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: {}, games: {} } }));
   for (const name of ['twitch_tracking', 'twitch_steam_mapping'])
     await page.route(`**/data/${name}.json`, route => route.fulfill({ json: {
       schema_version: 1, updated_at: generated, games: {} } }));
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   await page.setViewportSize(phone);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('.tw-plan-card').first()).toBeVisible();
@@ -166,6 +170,7 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('#planFilterToggle')).toBeHidden();
   // A link to a source button (until 2026-12-01) opens the list and drops it from the address.
+  await publishPlans(page);
   await page.goto('stream-planning.html?state=all');
   await expect(page.locator('.tw-plan-card').first()).toBeVisible();
   await expect(page).not.toHaveURL(/state=/);

@@ -1,12 +1,9 @@
 import { HOUR } from './metrics.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_FLOORS } from './stream-heat-model.js';
-import { gameLaunches } from './launches.js';
-import { dateStart } from './series.js';
-import { shortDate } from './trend-verdict.js';
-import { buyText, earlyPlay, taipeiClock } from '../detail/store.js';
 
-export { editionName, taipeiClock } from '../detail/store.js';
+export { PRE_CALLS, PRE_TAGS, earlyPlayText, editionName, prereleaseMeta, taipeiClock, upcomingLaunch } from './prerelease-words.js';
+
 
 // 快上市 (開台選題, called 上市前就有人在播 until 11-30): games before their
 // launch (the Steam or IGDB date; an Early Access game launches when Early
@@ -26,13 +23,9 @@ export { editionName, taipeiClock } from '../detail/store.js';
 // 12 others streamed then (mostly one or two big streamers), 3 reached 3,000.
 // The monthly review reruns it (scripts/rule_review.mjs).
 
-const DAY = 24 * HOUR;
 export const PRE_RULES = Object.freeze({ hours: 72, minViewers: 100, zhViewers: STREAM_HEAT_FLOORS.zh });
 // The launch-day rule's channels (launch-model.js EARLY_RULES.pass): an hour
 // of 450 viewers on fewer than 15 channels is one or two big streamers.
-export const PRE_TAGS = Object.freeze({
-  broad: '很多台在播', narrow: '多半是一兩台在播', zh: '中文區也有人播',
-});
 
 const observed = (row, now) => row?.status === 'observed' && Number.isFinite(row.viewer_count) && !(Date.parse(row.generated_at) > now);
 
@@ -62,7 +55,6 @@ export function prereleaseActivity(rows, zhRows, now) {
   };
 }
 
-export const PRE_CALLS = Object.freeze({ plan: '值得試播', wait: '先觀察' });
 
 /** A 快上市 card's conclusion: 'plan' when many channels carried its busiest hour, else 'wait' (the launch day's early call decides). */
 export const prereleaseCall = activity => prereleaseTags(activity).includes('broad') ? 'plan' : 'wait';
@@ -73,40 +65,4 @@ export function prereleaseTags(activity) {
   if (activity.peak.viewers >= EARLY_RULES.pass.viewers) tags.push(activity.peak.channels >= EARLY_RULES.pass.channels ? 'broad' : 'narrow');
   if (activity.zh.viewers >= PRE_RULES.zhViewers) tags.push('zh');
   return tags;
-}
-
-/** The launch a game waits for: { date, label } (上市 or 開始搶先體驗), or null. */
-export function upcomingLaunch(record) {
-  const launches = gameLaunches(record);
-  if (launches?.earlyAccess) return { date: launches.earlyAccess.date, label: '開始搶先體驗' };
-  const reference = record?.release_reference;
-  return reference?.precision === 'day' && Number.isFinite(dateStart(reference.date)) ? { date: reference.date, label: '上市' } : null;
-}
-
-// "12/03", or "2027/01/20" in another year (as trend-verdict.js launchMeta).
-const dateText = (value, today) => value.slice(0, 4) === today.slice(0, 4) ? shortDate(value) : value.replaceAll('-', '/');
-
-/** "12/03 上市・還有 3 天・11/25 起有人播". */
-export function prereleaseMeta(record, date) {
-  const launch = upcomingLaunch(record), parts = [];
-  if (launch) {
-    const left = Math.round((dateStart(launch.date) - dateStart(date)) / DAY);
-    parts.push(`${dateText(launch.date, date)} ${launch.label}`);
-    if (Number.isFinite(left) && left >= 0) parts.push(left ? `還有 ${left} 天` : `今天${launch.label}`);
-  }
-  const first = Date.parse(record?.first_live_hour);
-  if (Number.isFinite(first)) parts.push(`${shortDate(new Date(first + 8 * HOUR).toISOString().slice(0, 10))} 起有人播`);
-  return parts.join('・');
-}
-
-/**
- * Steam Advance Access on a 快上市 card: "想搶先：買 Commander Edition，12/01
- * 00:00 起可以播", or once open "想搶先：買 Commander Edition 已經可以播
- * （12/01 00:00 起）". Empty without access before the launch.
- */
-export function earlyPlayText(access, names, launchAt, now) {
-  const play = earlyPlay(access, launchAt, names, now);
-  if (!play) return '';
-  const buy = buyText(play.edition);
-  return play.open ? `想搶先：${buy} 已經可以播（${taipeiClock(play.startsAt)} 起）` : `想搶先：${buy}，${taipeiClock(play.startsAt)} 起可以播`;
 }

@@ -3,8 +3,7 @@ import { steamAppOf } from './launch-model.js';
 import { planGame } from './plan-game.js';
 import { prereleaseActivity } from './plan-prerelease.js';
 
-// The heavy half of 開台選題's list (plan-list.js): the deploy runs it, and the
-// page reads it only when it has to work a game out itself.
+// The heavy half of 開台選題's list (plan-list.js), which only the deploy runs.
 
 /**
  * One game's analysis from its hourly chunks. Before its release a game is
