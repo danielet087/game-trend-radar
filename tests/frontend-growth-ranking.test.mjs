@@ -29,10 +29,15 @@ function fixture(search = '') {
     enhancements:{ make:element },
   });
   const histories = new Map();
+  ctx.state.growthData = { version:1, games:[] };
   const add = (appid, baseline, latest, { date = '2026-12-01', stale = false } = {}) => {
     // Weekly measurements: a latest point more than 8 days old is stale.
     const latestDay = stale ? '2026-11-01' : today;
     ctx.state.games.push({ appid, name:`Game ${appid}`, nameEn:'', date, followers:latest });
+    // Marked when the data is built (scripts/build_radar_insights.py).
+    const row = { appid, ...(latest >= 5000 ? { ranked:true } : {}) };
+    ctx.state.growthData.games.push(row);
+    ctx.state.observations.set(appid, row);
     histories.set(appid, [
       ...[1, 7, 30].flatMap(span => baseline === null ? [] : [observation(RadarInsights.offset(latestDay, -span), baseline)]),
       observation(latestDay, latest),
@@ -49,7 +54,6 @@ function fixture(search = '') {
   add(8, 5000, 20000, { date:'2026-10-10' });
   add(9, 5000, 20000, { date:'2027-11-11' });
   add(10, 6000, 6600);
-  ctx.state.growthData = { version:1 };
   const view = createGrowthView(ctx, {
     history:game => histories.get(game.appid),
     cover:() => element('div'), gameLink:game => element('a', '', game.name),
@@ -99,7 +103,7 @@ test('legacy absolute-count sort links keep percentage ranking through period, s
 });
 
 for (const span of [7, 30]) {
-  test(`${span}-day ranking includes 5,000 and excludes 4,999 based on the latest measurement`, () => {
+  test(`${span}-day ranking follows the mark in the data, not the catalog count`, () => {
     const { ctx, view, add, get } = fixture();
     ctx.state.span = span;
     add(11, 1, 4999);
@@ -118,3 +122,10 @@ for (const span of [7, 30]) {
     assert.equal(get('growthTracked').textContent, '10');
   });
 }
+
+test('data from before the marks still ranks', () => {
+  const { ctx, view, get } = fixture();
+  for (const row of ctx.state.growthData.games) delete row.ranked;
+  view.render();
+  assert.ok(get('growthRows').children.length > 0);
+});

@@ -2,8 +2,9 @@ import { instant, dateLabel, esc } from "./primitives.js";
 
 // The monthly rule review: scripts/rule_review.mjs reruns the checks behind the
 // launch and heat rules with the first projection of each Taiwan month and the
-// site publishes the result as data/rule_review.json. The page only reports it;
-// a rule marked 要注意 is looked at again with the backtest scripts.
+// site publishes each rule's name and state as data/rule_status.json. The rules
+// and the numbers behind them stay in the database (site_data.INTERNAL, owner
+// 2026-12-22); a rule marked 要注意 is looked at again with the backtest scripts.
 const STATES = Object.freeze({
   watch: Object.freeze({ label: "要注意", tone: "state-interrupted" }),
   few: Object.freeze({ label: "樣本不足", tone: "state-waiting" }),
@@ -19,9 +20,8 @@ export function validateReview(value) {
   const generatedAt = instant(value.generated_at);
   if (generatedAt === null) return null;
   const checks = value.checks
-    .filter(check => check && typeof check === "object" && text(check.id) && text(check.title) && text(check.summary) && Object.hasOwn(STATES, check.status))
-    .map(check => ({ id: text(check.id), title: text(check.title), status: check.status, rule: text(check.rule),
-      summary: text(check.summary), baseline: text(check.baseline), advice: text(check.advice) }));
+    .filter(check => check && typeof check === "object" && text(check.id) && text(check.title) && Object.hasOwn(STATES, check.status))
+    .map(check => ({ id: text(check.id), title: text(check.title), status: check.status }));
   if (!checks.length) return null;
   return { generatedAt, stamp: value.generated_at, dataThrough: instant(value.data_through),
     launches: Number.isSafeInteger(value.launches) && value.launches >= 0 ? value.launches : null, checks };
@@ -52,20 +52,16 @@ function reviewShort(review) {
   return `${dayLabel(review.generatedAt)} ${watch ? `${watch} 項要注意` : few ? `${few} 項案例不夠` : "正常"}`;
 }
 
-/** The row's date, note and one small cell per rule (its name and state; the facts open on click). */
+/** The row's date, note and one small cell per rule (its name and state). */
 export function reviewPanel(review) {
-  if (!review) return { date: "尚未重算", note: "每月重算還沒有產生；每月第一次整理動態時會自動執行。", summary: "尚未重算", short: "尚未重算",
-    items: '<li class="empty-state">還沒有重算結果。</li>' };
+  if (!review) return { date: "讀不到", note: "每月重算的結果讀不到，沒有把它當成正常。等一下再按更新。", summary: "讀不到", short: "讀不到", items: "" };
   const facts = [`${dateLabel(review.generatedAt)} 重算`];
   if (review.dataThrough !== null) facts.push(`資料到 ${dateLabel(review.dataThrough)}`);
   if (review.launches !== null) facts.push(`有首日紀錄的新作 ${review.launches.toLocaleString("zh-TW")} 款`);
   const checks = [...review.checks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const items = checks.map(check => {
     const state = STATES[check.status];
-    const rows = [["這次", check.summary], ["驗證時", check.baseline], ["何時重看", check.advice]].filter(([, value]) => value);
-    return `<li class="review-check is-${check.status}"><details><summary class="review-check-head"><h3>${esc(check.title)}</h3><span class="event-state ${state.tone}">${state.label}</span></summary>`
-      + (check.rule ? `<p class="review-rule">${esc(check.rule)}</p>` : "")
-      + `<dl class="review-facts">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></details></li>`;
+    return `<li class="review-check is-${check.status}"><h3>${esc(check.title)}</h3><span class="event-state ${state.tone}">${state.label}</span></li>`;
   });
   return { date: dayLabel(review.generatedAt) + " 重算", note: facts.join(" · ") + "。" + reviewVerdict(review), items: items.join(""),
     summary: reviewSummary(review), short: reviewShort(review) };

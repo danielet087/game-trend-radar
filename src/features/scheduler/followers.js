@@ -1,6 +1,7 @@
 import { HOUR, DAY, JOBS, num, appid, instant, day } from "./primitives.js";
 import { queueGameState, wishlistQueueCounts } from "./queue.js";
 import { clock, when } from "./freshness.js";
+import { normalize } from "../../shared/search/match.ts";
 
 // The Steam Followers queue in plain words: when the important games are done,
 // about when each game's turn comes, and where one game is. Pure functions.
@@ -88,21 +89,31 @@ export function followersSummary(queue, now) {
 }
 
 /**
- * 查一款遊戲: up to `limit` answers { name, text } for a name or App ID. The
- * queue and the paused games first, then the last 100 checks.
+ * The site's Steam games by App ID: { name, names, followers, at }. The queue
+ * and its checks only carry Steam's English names; people type the site's.
  */
-export function findGame(queue, query, now, limit = 3) {
-  const text = String(query ?? "").trim().toLocaleLowerCase();
+export function siteGames(games) {
+  return new Map(games.flatMap(game => {
+    const id = appid(game.appid);
+    return id === null ? [] : [[id, { name: game.name, followers: num(game.followers), at: instant(game.followersCheckedAt),
+      names: [game.name, game.nameEn, game.nameOriginalTw, game.nameOriginalCn, ...(game.nameSearchAliases || [])].filter(Boolean).map(normalize) }]];
+  }));
+}
+
+/**
+ * 查一款遊戲: up to `limit` answers { name, text } for a name or App ID. The
+ * queue and the paused games first, then the last 100 checks, then the other
+ * games on the site (`games`, from siteGames) with their last count.
+ */
+export function findGame(queue, query, now, games = null, limit = 3) {
+  const text = normalize(query);
   if (!text || !queue) return [];
   const id = appid(text), found = [];
-  const rank = game => {
-    const name = String(game.name ?? "").toLocaleLowerCase();
-    return id !== null && Number(game.appid) === id || name === text ? 0 : name.startsWith(text) ? 1 : name.includes(text) ? 2 : null;
-  };
+  const rank = (number, names) => number === id || names.includes(text) ? 0 : names.some(name => name.startsWith(text)) ? 1 : names.some(name => name.includes(text)) ? 2 : null;
   const add = (game, order, answer) => {
-    const score = rank(game);
-    if (score !== null && !found.some(item => item.appid === Number(game.appid)))
-      found.push({ appid: Number(game.appid), name: game.name || `App ID ${game.appid}`, score, order, answer });
+    const number = Number(game.appid), site = games?.get(number), score = rank(number, [normalize(game.name), ...(site?.names ?? [])]);
+    if (score !== null && !found.some(item => item.appid === number))
+      found.push({ appid: number, name: site?.name || game.name || `App ID ${number}`, score, order, answer });
   };
   queue.queue.forEach((game, index) => add(game, 0, () => {
     const place = `排第 ${count(game.position || index + 1)}`, state = queueGameState(game, queue, now);
@@ -121,5 +132,7 @@ export function findGame(queue, query, now, limit = 3) {
       : event.status !== "ok" ? `${dayTime(at, now)} 查過但沒查到，會再查`
       : `${dayTime(at, now)} 查過${followers === null ? "" : `，${count(followers)} 人`}`);
   }
+  for (const [number, { name, followers, at }] of games ?? [])
+    add({ appid: number, name }, 3, () => followers === null || at === null ? "還沒有關注人數" : `${dayTime(at, now)} 查過，${count(followers)} 人`);
   return found.sort((a, b) => a.score - b.score || a.order - b.order).slice(0, limit).map(({ name, answer, appid: found }) => ({ appid: found, name, text: answer() }));
 }

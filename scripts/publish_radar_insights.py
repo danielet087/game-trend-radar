@@ -30,9 +30,13 @@ from scripts import sync_scheduler_queue_status as queue
 CODE = Path(__file__).resolve().parents[1]
 FRONTEND = "danielet087/game-trend-radar"
 
-REVIEW = "data/rule_review.json"
+# The review holds the rules and their numbers and stays in the database
+# (site_data.INTERNAL); the site gets each rule's name and state.
+REVIEW, REVIEW_STATUS = "data/rule_review.json", "data/rule_status.json"
+# A name that gave its number away in reviews written before 2026-12-22.
+REVIEW_NAMES = {"threshold_cooldown": "退燒：跟熱門線比"}
 PATHS = ("data/insights-state.json", "data/activity.json", "data/growth.json", "data/followers.json",
-         "data/scheduler_queue_status.json", "data/twitch-launch-curves.json", REVIEW)
+         "data/scheduler_queue_status.json", "data/twitch-launch-curves.json", REVIEW, REVIEW_STATUS)
 TAIPEI = timezone(timedelta(hours=8))
 # Heavy Steam jobs can hold the storage lease past one bounded wait. A busy
 # lease fails before any write, so the whole publication can simply run again.
@@ -70,6 +74,18 @@ def _rule_review(current, data, observed_at, code=CODE):
                        check=True, timeout=120, capture_output=True, text=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
         print("The monthly rule review could not run; keeping the previous one.", file=sys.stderr)
+
+
+def _review_status(current):
+    """Write the public file from the review: names and states, no rule and no number."""
+    try:
+        review = json.loads((current / REVIEW).read_text(encoding="utf-8"))
+        status = {key: review[key] for key in ("schema_version", "generated_at", "data_through", "launches") if key in review}
+        status["checks"] = [{"id": check["id"], "title": REVIEW_NAMES.get(check["id"], check["title"]), "status": check["status"]}
+                            for check in review["checks"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return  # No readable review: the previous public file stays.
+    (current / REVIEW_STATUS).write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def _launch_curves(current, observed_at=None, *, code=CODE):
@@ -133,6 +149,7 @@ def publish(root, *, code=CODE, observed_at=None, repository=None, queue_snapsho
                         "--data-dir", str(current / "data"), "--observed-at", observation],
                        check=True, timeout=120, capture_output=True, text=True)
         _launch_curves(current, clock, code=code)
+        _review_status(current)
         if frozen is not None:
             queue.sync_snapshot(current / "data/scheduler_queue_status.json",
                                 fetcher=lambda: deepcopy(frozen))

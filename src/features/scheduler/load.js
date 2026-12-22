@@ -19,7 +19,7 @@ const FILES = {
   queue: ["scheduler_queue_status.json", validateQueue],
   growth: ["growth.json"], content: ["content_refresh_status.json"], twitch: ["twitch_collection_status.json"],
   igdb: ["nintendo_refresh_status.json"], descriptions: ["description_refresh_status.json"],
-  review: ["rule_review.json", data => { const review = validateReview(data); if (!review) throw new Error("shape"); return review; }],
+  review: ["rule_status.json", data => { const review = validateReview(data); if (!review) throw new Error("shape"); return review; }],
 };
 const record = data => { if (!isRecord(data)) throw new Error("shape"); return data; };
 /**

@@ -13,11 +13,12 @@ import { earlyList } from '../detail/early-ticker.js';
 import { buyText, taipeiHour, taipeiWeekday } from '../detail/store.js';
 import type { BoundaryInput } from '../../domain/contracts';
 import { shortDay } from './freshness.js';
+import { siteGames } from './followers.js';
 import { knownFollowers, newsEvents, newsLine, newsView, readSeen, writeSeen } from './news.js';
 
 interface NewsContext {
   /** The page's controller: its first drawing, its data and each later drawing. */
-  scheduler: { firstDraw: Promise<unknown>; onDraw(listener: () => void): () => void; state: any };
+  scheduler: { firstDraw: Promise<unknown>; onDraw(listener: () => void): () => void; knowGames(games: ReturnType<typeof siteGames> | false): void; state: any };
   data: any; discovery: any; insights: any;
   storage: { readJSON: Function; loadSources: Function; loadNintendo: Function; loadNintendoResult?: Function; loadStoreFacts?: Function };
 }
@@ -144,10 +145,11 @@ async function mountEarlyPlay({ scheduler, storage, data: D, discovery: R }: New
     const { viewModel } = facts && sources ? normalizeCatalog({ official: sources.catalog, preview: sources.preview, native,
       references: sources.references ?? null, followers: (sources.followers ?? null) as BoundaryInput['followers'] }, 'home', R) : { viewModel: null };
     if (!viewModel) throw new Error('catalog');
+    scheduler.knowGames(siteGames(viewModel.games));
     const offers = earlyOffers(viewModel.games, facts, D, Date.now());
     remember(REMINDER_MEMORY, [...offers.entries, ...offers.demos]);
     show(offers);
-  } catch (error) { if (!known) root.hidden = true; throw error; }
+  } catch (error) { if (!known) root.hidden = true; if (!scheduler.state.games) scheduler.knowGames(false); throw error; }
 }
 
 export async function mountSchedulerNews(context: NewsContext) {

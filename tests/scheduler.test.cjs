@@ -373,6 +373,11 @@ test('a code push deploy running when :30 comes due covers the hourly deploy slo
   assert.match(event.detail, /^程式更新觸發 → /);
   const insights = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:19:00Z' });
   assert.match(eventHistory(queue(), [insights], null, now).find(item => item.id === 'run-' + insights.id).detail, /^資料更新觸發 → /);
+  // A pull request's own check is nobody's manual run; one that failed is still listed.
+  const checked = conclusion => eventHistory(queue(), [maintenance('radar-watchdog.yml', 'game-trend-radar', null, { event: 'pull_request', conclusion, created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:17:00Z' })], null, now)
+    .find(item => item.job_id === 'frontend_watchdog');
+  assert.deepEqual([checked('success').routine, checked('failure').routine], [true, false]);
+  assert.match(checked('failure').detail, /^改程式時的檢查 → /);
 });
 
 test('a GitHub fallback cron run stands in for a missing Worker slot, and only for maintenance jobs', () => {

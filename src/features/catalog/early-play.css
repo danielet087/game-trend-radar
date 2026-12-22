@@ -147,6 +147,7 @@ a.flip-ticker-item:hover .flip-ticker-name {
   font-size: var(--text-lg);
 }
 .flip-ticker-close {
+  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 50%;

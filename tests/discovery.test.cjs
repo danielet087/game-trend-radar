@@ -225,7 +225,7 @@ test("catalog descriptions explain the verified Twitch admission without univers
   const { join } = require("node:path");
   // The shipped catalog writes its coverage text and page notes here.
   const script = ["status.ts", "index.ts"].map(file => readFileSync(join(__dirname, "..", "src/features/catalog", file), "utf8")).join("\n");
-  assert.match(script, /Steam 新作需至少 5,000 人關注，已驗證 Twitch 新作可另行收錄/);
+  assert.match(script, /Steam 新作要有足夠的人關注才收錄，已驗證 Twitch 新作可另行收錄/);
   assert.doesNotMatch(script, /款具備明確日期、至少 5,000 人關注的遊戲|僅列出近 30 天內、已確認發售且關注人數嚴格超過 3,000/);
   assert.doesNotMatch(script, /(?:upcoming|released|date|explore): ["'][^"'\n]*(?:至少 5,000|關注人數超過 3,000)/);
   for (const page of ["index", "date", "explore", "upcoming", "released", "games", "saved"]) {
