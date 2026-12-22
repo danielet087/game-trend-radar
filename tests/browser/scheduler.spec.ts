@@ -97,6 +97,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('#timeline')).toBeHidden();
     await expect(page.locator('#pendingQueue tr.queue-row')).toHaveCount(20);
     await expect(page.locator('#pendingQueue tr.queue-row td:last-child').first()).toHaveText('今天 16:00');
+    await expect(page.locator('#pendingQueue tr.queue-row td:nth-child(3)').first()).toHaveText('2027/01/10');
     await page.locator('#queueMore').click();
     await expect(page.locator('#pendingQueue tr.queue-row')).toHaveCount(25);
     await page.locator('#pendingQueue tr.queue-row').first().locator('td').nth(2).click();
