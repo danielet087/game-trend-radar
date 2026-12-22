@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://images.igdb.com" />
     <link rel="dns-prefetch" href="https://cdn.akamai.steamstatic.com" />
     <link rel="dns-prefetch" href="https://video.akamai.steamstatic.com" />
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/game-YcQ5Wyho.js"></script>
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/game-Cqt3mMaG.js"></script>
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/carry-settings-942oVRaO.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/rolldown-runtime-DK3Fl9T5.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/first-screen-C9GKcdo3.js">
@@ -36,10 +36,10 @@
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-CXfvy2kB.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/arrive-DHApUSA-.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/remembered-DDyL2m76.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-CiOA_eUS.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-BmOcYq0y.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-EtuaCM6l.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/game-2g1XWvfh.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-CjhWjO2c.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/game-0Y6jnok2.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-IYVeLc0m.css">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-DvMG-SJs.css">
 </head>
   <body data-page="game" data-game-hero="on">
@@ -131,6 +131,11 @@
                 </div>
               </div>
             </div>
+            <div class="game-verdict" id="gameVerdict" role="group" aria-labelledby="gameVerdictTitle" hidden>
+              <h2 id="gameVerdictTitle">值得開嗎</h2>
+              <div class="game-verdict-body" id="gameVerdictBody"></div>
+              <a class="game-section-link" id="gameVerdictLink" href="./stream-planning.html">詳細分析 <span aria-hidden="true">→</span></a>
+            </div>
           </div>
         </section>
 
@@ -149,7 +154,6 @@
         <section class="game-section game-wrap" id="gameNews" aria-labelledby="gameNewsTitle" hidden>
           <div class="game-section-heading">
             <div>
-              <p class="eyebrow">RADAR NEWS</p>
               <h2 id="gameNewsTitle">雷達快報</h2>
             </div>
           </div>
@@ -160,7 +164,6 @@
           <div class="game-wrap game-story-inner">
             <div class="game-section-heading">
               <div>
-                <p class="eyebrow">STORY</p>
                 <h2 id="gameStoryTitle">遊戲簡介</h2>
               </div>
             </div>
@@ -176,7 +179,6 @@
         <section class="game-section game-wrap" id="gameVersions" aria-labelledby="gameVersionsTitle">
           <div class="game-section-heading">
             <div>
-              <p class="eyebrow">VERSIONS</p>
               <h2 id="gameVersionsTitle">平台版本</h2>
             </div>
           </div>
@@ -201,7 +203,6 @@
           <div class="game-wrap">
             <div class="game-section-heading">
               <div>
-                <p class="eyebrow">MEDIA</p>
                 <h2 id="gameMediaTitle">影音</h2>
               </div>
               <a class="game-section-link" id="gameMediaStore" href="./index.html" target="_blank" rel="noopener noreferrer"
@@ -222,7 +223,6 @@
         <section class="game-section game-wrap" id="gameHeat" aria-labelledby="gameHeatTitle">
           <div class="game-section-heading">
             <div>
-              <p class="eyebrow">RADAR HEAT</p>
               <h2 id="gameHeatTitle">熱度</h2>
             </div>
             <a class="game-section-link" id="gameGrowthLink" href="./growth.html">到關注成長榜 <span aria-hidden="true">↗</span></a>
@@ -231,12 +231,17 @@
             <article class="game-heat-card followers-intel">
               <div class="game-heat-summary">
                 <div>
-                  <h3 class="intel-label" id="gameInterestLabel">Steam 關注數</h3>
+                  <div class="tw-info-anchor">
+                    <h3 class="intel-label" id="gameInterestLabel">Steam 關注數</h3>
+                    <button type="button" class="tw-info" aria-label="數字從哪裡來" aria-expanded="false" aria-controls="gameHeatInfo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.1"></path></svg></button>
+                    <div class="tw-info-note" id="gameHeatInfo" role="note" hidden>
+                      <p id="gameInterestCaption">Steam Followers · 非願望清單數</p>
+                      <p id="gameFollowersMeasured" hidden></p>
+                    </div>
+                  </div>
                   <p class="follower-number">
                     <strong id="gameFollowers"></strong><span id="gameInterestUnit">人</span>
                   </p>
-                  <p class="intel-caption" id="gameInterestCaption">Steam Followers · 非願望清單數</p>
-                  <p class="intel-caption" id="gameFollowersMeasured" hidden></p>
                   <p class="intel-caption game-heat-console" id="gameHeatConsole" hidden></p>
                 </div>
                 <ul class="game-heat-changes" id="gameHeatChanges" aria-label="關注數變化" hidden></ul>
@@ -245,22 +250,12 @@
                 <div class="game-heat-plot" id="gameHeatPlot"></div>
               </figure>
             </article>
-            <article class="game-heat-card game-twitch" id="gameTwitch" aria-labelledby="gameTwitchTitle">
-              <span class="game-twitch-icon" aria-hidden="true">
-                <svg viewBox="0 0 80 80"><rect x="15" y="25" width="50" height="38" rx="10" /><path d="m28 12 12 13 12-13M29 72h22M31 39v8m18-8v8" /></svg>
-              </span>
-              <h3 id="gameTwitchTitle">Twitch 實況</h3>
-              <p class="game-twitch-text" id="gameTwitchText"></p>
-              <p class="game-twitch-status" id="gameTwitchStatus" data-state="waiting"></p>
-              <a class="game-section-link" id="gameTwitchLink" href="./stream-planning.html" hidden>看 Twitch 每小時紀錄 ↗</a>
-            </article>
           </div>
         </section>
 
         <section class="game-section game-wrap" id="gameInfo" aria-labelledby="gameInfoTitle">
           <div class="game-section-heading">
             <div>
-              <p class="eyebrow">GAME INFO</p>
               <h2 id="gameInfoTitle">遊戲資訊</h2>
             </div>
           </div>
@@ -280,53 +275,13 @@
           aria-labelledby="gameRelatedTitle"
         >
           <div class="game-wrap">
-            <div class="game-discovery-heading game-section-heading">
+            <div class="game-section-heading">
               <div>
-                <p class="eyebrow">MORE LIKE THIS</p>
                 <h2 id="gameRelatedTitle">喜歡這種感覺？再找一款</h2>
-                <p>選一個 TAG，先看看 3 款相近遊戲；想找更多，再到 TAG 頁探索。</p>
               </div>
+              <a class="game-section-link" id="tagExplore" href="./explore.html">探索所有 TAG <span aria-hidden="true">↗</span></a>
             </div>
-            <div class="discovery-layout">
-              <aside class="game-tag-panel" aria-label="依 TAG 預覽相近遊戲">
-                <p class="tag-panel-label">挑個 TAG，預覽相近遊戲</p>
-                <button class="tag-option tag-all" id="allRelatedTags" type="button" data-tag="" aria-pressed="true" aria-controls="gameRelatedGrid"><span>綜合推薦</span></button>
-                <div
-                  class="game-tags"
-                  id="gameTags"
-                  role="group"
-                  aria-label="選擇 TAG 預覽相近遊戲"
-                ></div>
-                <button
-                  class="tags-expand"
-                  id="showTags"
-                  type="button"
-                  aria-expanded="false"
-                  aria-controls="gameTags"
-                  hidden
-                >
-                  展開所有 TAG ＋
-                </button>
-                <p class="tags-empty" id="tagsEmpty" hidden>
-                  這款遊戲尚未提供 TAG，先看看發售時間相近的新作。
-                </p>
-              </aside>
-              <div class="discovery-results">
-                <div class="recommendation-heading">
-                  <p
-                    id="recommendationSummary"
-                    role="status"
-                    aria-live="polite"
-                  ></p>
-                  <a class="discovery-all" id="tagExplore" href="./explore.html">
-                    <span id="tagExploreLabel">探索所有 TAG</span>
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-                <div class="game-related-grid" id="gameRelatedGrid"></div>
-                <p class="recommendation-basis" id="recommendationBasis"></p>
-              </div>
-            </div>
+            <div class="game-related-grid" id="gameRelatedGrid"></div>
           </div>
         </section>
         <div class="game-mobile-actions game-dock" id="gameDock" aria-label="遊戲操作">

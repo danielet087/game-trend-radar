@@ -1,6 +1,6 @@
-/* Shared by 開台選題 and the Twitch game page: verdict colors by group,
+/* Shared by 開台選題, the Twitch game page and the game page: verdict colors by group,
    the verdict chips and the ⓘ notes beside headings. */
-:is(.tw-plan,.tw-game) {
+:is(.tw-plan,.tw-game,.game-page-shell) {
 /* Three families: 可以開 blue (值得開 solid), 等等看 yellow, 先不要 gray. */
   --plan-hot-ink:var(--white); --plan-hot-bg:var(--blue); --plan-hot-edge:var(--blue);
   --plan-go-ink:var(--blue-27b); --plan-go-bg:var(--blue-91); --plan-go-edge:var(--blue-84);

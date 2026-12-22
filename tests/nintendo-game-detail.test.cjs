@@ -32,7 +32,6 @@ async function display(search, nintendo = sample(), catalog = null, stored = [],
   for (const id of ['gameSave', 'gameSaveMobile']) {
     const label = new Element('span'); label.setAttribute('data-save-label', ''); elements.get(id).append(label);
   }
-  elements.get('allRelatedTags').dataset.tag = '';
   const storage = new Map([['game-trend-radar:saved:v1', JSON.stringify(stored)]]);
   const savedCount = new Element('span');
   const calls = { steam: 0, nintendo: 0, sources: 0 };
@@ -41,8 +40,7 @@ async function display(search, nintendo = sample(), catalog = null, stored = [],
     querySelectorAll: selector => selector === '[data-game-save]' ? [elements.get('gameSave'), elements.get('gameSaveMobile')]
       : selector === '[data-game-steam]' ? [elements.get('gameSteam'), elements.get('gameSteamMobile')]
       : selector === '[data-saved-count]' ? [savedCount]
-      : selector === '.game-tag-panel .tag-option' ? [elements.get('allRelatedTags')]
-      : selector === '#gameTags button' ? elements.get('gameTags').querySelectorAll('button') : [],
+      : [],
     dispatchEvent() { return true; },
   });
   const localStorage = { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) };
@@ -247,7 +245,7 @@ test('merged Steam detail preserves its Steam date, separate hypes and Nintendo 
   assert.equal(savedCount.textContent, '2');
 });
 
-test('tag recommendation counts treat separate platform release dates as one game', async () => {
+test('similar games treat separate platform release dates as one game', async () => {
   const catalog = steamCatalog();
   catalog.games[0].tags = ['Action'];
   catalog.games.push({ appid: 632951, name: 'Another Game', followers: 7000,
@@ -255,8 +253,6 @@ test('tag recommendation counts treat separate platform release dates as one gam
   const nintendo = crossPlatformSample();
   nintendo.games[0].websites = [{ url: 'https://store.steampowered.com/app/632951/' }];
   const { elements: e } = await display('?appid=632950', nintendo, catalog);
-  assert.equal(e.get('gameTags').children[0].children[1].textContent, '1 款');
-  assert.match(e.get('recommendationSummary').textContent, /串起 1 款/);
   assert.equal(e.get('gameRelatedGrid').children.length, 1);
 });
 
@@ -328,13 +324,13 @@ test('a console link to a game shown on its Steam page opens that Steam page on 
   assert.match(own.get('gameFollowersMeasured').textContent, /^IGDB 資料確認 · 2026\/10\/03\s23:56（台灣）$/);
 });
 
-test('platforms on different days each say where they stand, and the big date names its version', async () => {
+test('platforms on different days: only the one still to come has a state chip, and the big date names its version', async () => {
   const catalog = { version: 3, generated_at: '2026-10-03T15:56:37Z',
     games: [{ appid: 632950, name: 'Steam Game', followers: 6000, release_start: '2026-09-20' }] };
   const { elements: e } = await display('?appid=632950', crossPlatformSample(), catalog);
-  assert.deepEqual(titleChips(e), ['Steam 已發售', 'NS2 即將上市', 'Steam', 'NS2']);
-  assert.deepEqual(e.get('gamePlatforms').children.slice(0, 2).map(chip => chip.className),
-    ['game-title-chip is-state is-released', 'game-title-chip is-state is-upcoming']);
+  assert.deepEqual(titleChips(e), ['NS2 即將上市', 'Steam', 'NS2']);
+  assert.deepEqual(e.get('gamePlatforms').children.slice(0, 1).map(chip => chip.className),
+    ['game-title-chip is-state is-upcoming']);
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
@@ -1118,20 +1114,20 @@ test('versions sharing a day and languages each show them in their own row, with
   assert.equal(e.get('gameSteam').textContent, '選擇平台購買↓');
 });
 
-test('the title says when a game has no official Chinese name, and the info card names it only when it has one', async () => {
+test('the title says when a game has no official Chinese name, and the info card repeats neither name', async () => {
   const labels = e => e.get('gameFacts').children.map(row => row.children[0].textContent);
   const { elements: e } = await display('?igdb=366896');
   assert.equal(e.get('gameTitle').textContent, "Fire Emblem: Fortune's Weave");
   assert.equal(e.get('gameTitle').lang, 'en');
   assert.equal(e.get('gameEnglish').textContent, '暫無官方中文名稱');
   assert.equal(e.get('gameEnglish').dataset.kind, 'missing');
-  assert.deepEqual(labels(e), ['原名']);
+  assert.deepEqual(labels(e), []);
   const { elements: zh } = await display('?igdb=366896', sample({ name_zh_tw: '聖火降魔錄 命運織錦' }));
   assert.equal(zh.get('gameTitle').textContent, '聖火降魔錄 命運織錦');
   assert.equal(zh.get('gameTitle').lang, 'zh-Hant');
   assert.equal(zh.get('gameEnglish').textContent, "Fire Emblem: Fortune's Weave");
   assert.equal(zh.get('gameEnglish').dataset.kind, 'original');
-  assert.deepEqual(labels(zh), ['中文名稱', '原名']);
+  assert.deepEqual(labels(zh), []);
 });
 
 test('platforms the radar does not track are named once and outlined, and the Steam build is never one of them', async () => {
@@ -1159,25 +1155,25 @@ test('PS4 is never named; other platforms the radar does not track still are, an
   assert.equal(ps4.get('gameVersionSources'), undefined);
 });
 
-test('a released game says so in the title card and never calls its date overdue', async () => {
+test('a released game says so once, in the countdown, and never calls its date overdue', async () => {
   const { elements: e } = await display('?igdb=366896', sample({
     releases: [{ date: '2026-09-20', platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' }] }));
   assert.equal(e.get('detailPage').hidden, false);
-  assert.deepEqual(titleChips(e), ['已發售', 'NS2 獨佔']);
+  assert.deepEqual(titleChips(e), ['NS2 獨佔']);
   assert.equal(e.get('gameHeroLabel').textContent, '發售日・全球時間（IGDB）');
   assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.equal(e.get('gameHeroCountdown').dataset.state, 'released');
   assert.doesNotMatch(pageText(e), /原定日期已過/);
 });
 
-test('a console game shows its IGDB genres, tags, companies, artwork, screenshots and YouTube trailer', async () => {
+test('a console game shows its IGDB tags, companies, artwork, screenshots and YouTube trailer', async () => {
   const { elements: e } = await display('?igdb=366896', sample({
     igdb_genres: ['Role-playing (RPG)', 'Tactical'], igdb_themes: ['Fantasy'],
     developers: ['Intelligent Systems'], publishers: ['Nintendo'], franchises: ['Fire Emblem'],
     media: { screenshots: ['sc0001', 'sc0002', 'sc0003'], artworks: ['ar0001'],
       videos: [{ id: 'dQw4w9WgXcQ', name: 'Announcement Trailer' }] } }));
   const facts = Object.fromEntries(e.get('gameFacts').children.map(row => [row.children[0].textContent, row.children[1].textContent]));
-  assert.equal(facts['類型'], '角色扮演、策略');
+  assert.ok(!('類型' in facts), 'the hero has the genres');
   assert.equal(facts['開發商'], 'Intelligent Systems');
   assert.equal(facts['發行商'], 'Nintendo');
   assert.equal(facts['系列'], 'Fire Emblem');

@@ -11,12 +11,13 @@ import { directoryReader } from '../scripts/build_twitch_plan.mjs';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
 import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 import { fitChecks, fitFacts, fitGame } from '../src/features/twitch/channel-fit.js';
-import { checkText, slotTrend } from '../src/features/twitch/fit-words.js';
+import { LABELS, checkText, fitText, slotTrend } from '../src/features/twitch/fit-words.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { regionVerdicts } from '../src/features/twitch/trend-verdict.js';
 import { launchAdvice, launchAnchor, launchDays } from '../src/features/twitch/launch-model.js';
 import { fullSeriesRows, dayOf } from '../src/features/twitch/series.js';
 import { channelResult, cooldownRecord, validVerdict } from '../src/features/twitch/verdict-file.js';
+import { stoppedDay, twitchEntry, verdictLines } from '../src/features/detail/verdict.js';
 
 // The game pages' results, worked out in the deploy (scripts/build_twitch_verdicts.mjs, game-result.js) and
 // read by the page (verdict-file.js).
@@ -109,6 +110,32 @@ test('the page reads the same labels, four things and cooldown out of the file a
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the game page says each region\'s label and why for 我的台, in the words of the 開台選題 card', () => {
+  const { dir } = site();
+  try {
+    const read = directoryReader(dir), file = JSON.parse(JSON.stringify(buildVerdict(read, sharedFacts(read, NOW), '1')));
+    for (const channel of [{ viewers: 30, start: 11, end: 15 }, { viewers: 100, start: 20, end: 24 }]) {
+      const { fit, slot, early } = channelResult(file, channel), lines = verdictLines(file, channel);
+      for (const region of ['global', 'zh']) assert.deepEqual(lines[region], { group: fit[region][0], label: LABELS[fit[region][0]],
+        why: fitText(fit[region], { ahead: slot[region]?.ahead, early }) });
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a game finds its Twitch record by its Steam AppID, or for a console game by one exact name', () => {
+  const entry = (name, more) => ({ name, aliases: [], steam_appids: [], tracking_status: 'active', last_hour: '2026-10-04T10:00:00Z', ...more });
+  const index = { games: { 5: entry('Alpha', { steam_appids: ['70'], peak_viewer_count: 5 }), 6: entry('Alpha Two', { steam_appids: ['70'], peak_viewer_count: 9 }),
+    7: entry('Beta', { aliases: ['B'] }), 8: entry('Gamma'), 9: entry('gamma') } };
+  assert.equal(twitchEntry({ appid: 70 }, index).id, '6');
+  assert.equal(twitchEntry({ appid: 70, referenceTwitchIds: ['5'] }, index).id, '5');
+  assert.equal(twitchEntry({ appid: 71 }, index), null);
+  assert.equal(twitchEntry({ source: 'nintendo', name: '貝塔', nameEn: ' b ' }, index).id, '7');
+  assert.equal(twitchEntry({ source: 'nintendo', name: 'Gamma' }, index), null);
+  assert.equal(twitchEntry({ appid: 70 }, null), null);
+  assert.equal(stoppedDay(index.games[5]), '');
+  assert.equal(stoppedDay(entry('Alpha', { tracking_status: 'ended' })), '2026-10-04');
+});
+
 test('no file carries a rule\'s setting', () => {
   const { dir } = site();
   try {
@@ -117,7 +144,7 @@ test('no file carries a rule\'s setting', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the game page loads no module that judges', () => {
+test('the game page and 詳細分析 load no module that judges', () => {
   const root = resolve(import.meta.dirname, '../src/features/twitch'), seen = new Set();
   const follow = file => {
     if (seen.has(file)) return;
@@ -125,6 +152,7 @@ test('the game page loads no module that judges', () => {
     for (const [, name] of readFileSync(file, 'utf8').matchAll(/(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']/g)) if (/\.(?:js|mjs|ts)$/.test(name)) follow(resolve(dirname(file), name));
   };
   follow(join(root, 'detail.js'));
+  follow(join(root, '../detail/index.js'));
   for (const name of ['game-verdict', 'cooldown', 'verdict-file', 'launch-curves']) assert.ok(seen.has(join(root, `${name}.js`)), name);
   assert.deepEqual(ruleModules(seen), []);
 });

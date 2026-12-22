@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { RadarData } from '../../src/domain/index.mjs';
 import { chooseDescription } from '../../src/domain/descriptions.mjs';
+import { publishPlans } from './support/plans';
 
 // The game page sections on the frozen data the preview serves (tests/fixtures/site-data).
 const DATA = 'tests/fixtures/site-data';
@@ -46,8 +47,6 @@ test('game page opens on the key art, title card and the sections that have cont
     const target = await link.getAttribute('data-section');
     await expect(page.locator(`#${target}`)).toBeVisible();
   }
-  await expect(page.locator('#gameNews')).toBeVisible();
-  await expect(page.locator('#gameNewsList li').first()).toBeVisible();
   await expect(page.locator('#gameHeat')).toBeVisible();
   await expect(page.locator('#gameFacts')).toContainText(media.developers[0]);
   expect(failures).toEqual([]);
@@ -349,7 +348,7 @@ test('while a console version is coming every version shows its price, a sale in
   expect(failures).toEqual([]);
 });
 
-test('the Steam version says when a deluxe edition played early, and the Twitch record when streams began', async ({ page }) => {
+test('the Steam version says when a deluxe edition played early, and its stopped Twitch record gives no conclusion', async ({ page }) => {
   // Warhammer Survivors: released 2026-11-10 17:51 Taiwan time, before the frozen clock.
   const appid = 3669620;
   const facts = readData('store_facts.json');
@@ -357,7 +356,7 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
   await page.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: {
     schema_version: 1, timezone: 'Asia/Taipei', generated_at: '2026-11-18T10:00:00Z', months: {},
-    games: { 9001: { name: 'Warhammer Survivors', months: [], archive_eligible: true, tracking_status: 'active',
+    games: { 9001: { name: 'Warhammer Survivors', months: [], archive_eligible: true, tracking_status: 'ended',
       steam_appids: [String(appid)], first_hour: '2026-10-27T10:00:00Z', first_live_hour: '2026-11-06T13:00:00Z',
       last_hour: '2026-11-18T09:00:00Z', sample_count: 528, peak_viewer_count: 4321 } } } }));
   await page.goto(`game.html?appid=${appid}`);
@@ -367,10 +366,40 @@ test('the Steam version says when a deluxe edition played early, and the Twitch 
   await expect(steam.locator('.game-version-dates .game-version-meta')).toHaveCount(0);
   // Released already: nothing left to play early, so no line under the date.
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
-  await page.locator('#gameHeat').scrollIntoViewIfNeeded();
-  await expect(page.locator('#gameTwitchText')).toHaveText(
-    '雷達記錄到的最高觀看是 4,321 人（2026/10/27～2026/11/18，528 個小時）。上市前 3 天就有人實況（11/6 21:00 起）。');
-  await expect(page.locator('#gameTwitchStatus')).toHaveText('目前：每小時記錄中');
+  await expect(page.locator('#gameVerdictBody')).toHaveText('11/18 停止記錄，看不出現在的狀況');
+  await expect(page.locator('#gameVerdictLink')).toHaveAttribute('href', './twitch-game.html?game=9001');
+});
+
+test('值得開嗎 stands under the title card, one conclusion for each region, and follows 我的台', async ({ page }) => {
+  const appid = 3669620, id = '9001', from = Date.parse('2026-11-10T09:00:00Z'), to = Date.parse('2026-11-18T09:00:00Z');
+  const iso = (at: number) => new Date(at).toISOString().replace('.000Z', 'Z'), hours: Record<string, any> = {}, generated: Record<string, string> = {};
+  for (let at = from; at <= to; at += 3600000) {
+    const evening = new Date(at + 8 * 3600000).getUTCHours() >= 18;
+    generated[iso(at)] = iso(at + 600000);
+    hours[iso(at)] = { generated_at: iso(at + 600000), viewer_count: evening ? 5200 : 2600, streamer_count: evening ? 90 : 40,
+      streamer_counts_above_viewers: evening ? [40, 25, 12, 6] : [9, 6, 4, 2], largest_stream_viewer_count: 500 };
+  }
+  await page.clock.setFixedTime(new Date(to + 1800000));
+  await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: { schema_version: 1, timezone: 'Asia/Taipei',
+    generated_at: iso(to + 600000), months: { '2026-11': generated }, games: { [id]: { name: 'Warhammer Survivors', months: ['2026-11'],
+      archive_eligible: true, tracking_status: 'active', steam_appids: [String(appid)], first_hour: iso(from), last_hour: iso(to),
+      release_reference: { date: '2026-11-10', precision: 'day', source: 'Steam', steam_appid: appid } } } } }));
+  await page.route(`**/data/twitch_series/${id}/2026-11.json`, route => route.fulfill({ json: { schema_version: 1,
+    timezone: 'Asia/Taipei', game_id: id, month: '2026-11', hours } }));
+  await publishPlans(page);
+  await page.goto(`game.html?appid=${appid}`);
+  const line = page.locator('#gameVerdict'), regions = line.locator('.game-verdict-region');
+  await expect(line).toBeVisible();
+  await expect(regions.locator('small')).toHaveText(['全球', '中文區']);
+  await expect(regions.locator('.tw-verdict-chip')).toHaveText([/./, /./]);
+  await expect(page.locator('#gameVerdictLink')).toHaveAttribute('href', `./twitch-game.html?game=${id}`);
+  const words = await regions.allTextContents(), box = (await line.boundingBox())!;
+  // Another 我的台, set on 開台選題: the words change, the line stays where it was.
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', JSON.stringify({ viewers: 100, start: 11, end: 15 })));
+  await page.reload();
+  await expect(regions.locator('.tw-verdict-chip')).toHaveText([/./, /./]);
+  expect(await regions.allTextContents()).not.toEqual(words);
+  expect((await line.boundingBox())!.y).toBe(box.y);
 });
 
 // 2026-12-06, the owner (FINAL FANTASY VII REVELATION): a long 「適用：…」 is one line

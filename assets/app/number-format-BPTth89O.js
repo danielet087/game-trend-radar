@@ -1,0 +1,1 @@
+var e=new Intl.NumberFormat(`zh-TW`,{maximumFractionDigits:1}),t=new Intl.NumberFormat(`zh-TW`,{maximumFractionDigits:0});function n(n){return Math.abs(n)>=100?t.format(n):e.format(n)}function r(e){if(!Number.isFinite(e)||e<0)return`—`;if(e<100)return n(Math.round(e));let t=10**(Math.floor(Math.log10(e))-1),r=Math.round(e/t)*t;return r>=1e4?`${n(r/1e4)} 萬`:n(r)}export{n,r as t};

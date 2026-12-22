@@ -8,10 +8,9 @@ import { cardPlatformNames, hiddenPlatformIDs } from '../../domain/constants.mjs
 import { consoleProfile, igdbImage } from '../../domain/console-profile.mjs';
 import { releaseWindowText } from '../../domain/dates.mjs';
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
-import { followerDay } from '../../domain/followers.mjs';
-import { waitingText } from '../twitch/launches.js';
 import { hasChineseName } from './overview.js';
 import { weekday } from './radar.js';
+import { stoppedDay } from './verdict.js';
 import { platformTone, releaseDayText } from './versions.js';
 
 const CLAMP_CHARS = 180;
@@ -20,7 +19,7 @@ const PRECISIONS = new Set(['day', 'month', 'quarter', 'year']);
 const STORE_LABELS = { steam: 'Steam 商店', epic: 'Epic Games Store', gog: 'GOG', playstation: 'PlayStation Store',
   xbox: 'Xbox 商店', nintendo: 'Nintendo 商店', app_store: 'App Store', google_play: 'Google Play', itch: 'itch.io' };
 const NATIVE = { 130: 'NS', 508: 'NS2', 167: 'PS5' };
-const HIDDEN = ['gameNews', 'gameVersions', 'gameMedia', 'gameDiscovery'];
+const HIDDEN = ['gameNews', 'gameVersions', 'gameMedia', 'gameHeat', 'gameDiscovery'];
 
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit = 240) => typeof value === 'string' && value.trim() ? value.trim().slice(0, limit) : '';
@@ -94,14 +93,12 @@ export function twitchProfileView(profile, record, twitchId) {
   };
 }
 
-export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
-  const { $, node, D, R, storage, document, state, number, today } = ctx;
+export function createTwitchProfilePage(ctx, { translation, navigation, verdict } = {}) {
+  const { $, node, D, R, storage, document, state, today } = ctx;
   const releaseDays = date => Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
 
   function hideUnfilled() {
     for (const id of HIDDEN) if ($(id)) $(id).hidden = true;
-    document.querySelector?.('.followers-intel')?.setAttribute('hidden', '');
-    if ($('gameGrowthLink')) $('gameGrowthLink').hidden = true;
     // Saving needs a Steam AppID or a console listing.
     document.querySelectorAll('[data-game-save]').forEach(button => { button.hidden = true; });
   }
@@ -188,7 +185,8 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
   function renderChips(view, days) {
     const status = !view.release.date ? ['日期未定', 'unknown'] : days === null ? ['即將上市', 'upcoming']
       : days > 0 ? ['即將上市', 'upcoming'] : days === 0 ? ['今天發售', 'today'] : ['已發售', 'released'];
-    const chips = [node('span', `game-title-chip is-state is-${status[1]}`, status[0])];
+    // The countdown beside the title says 已發售.
+    const chips = status[1] === 'released' ? [] : [node('span', `game-title-chip is-state is-${status[1]}`, status[0])];
     for (const platform of view.platforms) {
       const code = NATIVE[platform.id];
       const chip = node('span', `game-title-chip is-${code ? platformTone(code) : 'other'}`, platformLabel(platform));
@@ -196,7 +194,7 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
       chips.push(chip);
     }
     $('gamePlatforms').replaceChildren(...chips);
-    $('gamePlatforms').hidden = false;
+    $('gamePlatforms').hidden = !chips.length;
   }
 
   function renderDescription(view) {
@@ -240,28 +238,6 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
     });
   }
 
-  function renderTwitch(view) {
-    const record = view.record, link = $('gameTwitchLink'), status = $('gameTwitchStatus');
-    link.hidden = false;
-    $('gameTwitchText').hidden = false;
-    link.href = `./twitch-game.html?game=${view.twitchId}`;
-    link.textContent = '看 Twitch 詳細分析 ↗';
-    if (!record) {
-      $('gameTwitchText').textContent = '雷達有這款遊戲的 Twitch 紀錄。';
-      status.textContent = '目前：Twitch 紀錄暫時讀不到';
-      status.dataset.state = 'waiting';
-      return;
-    }
-    const peak = Number.isSafeInteger(record.peak_viewer_count) ? number.format(record.peak_viewer_count) : null;
-    const first = followerDay(record.first_hour), last = followerDay(record.last_hour);
-    $('gameTwitchText').textContent = peak
-      ? `雷達記錄到的最高同時觀看是 ${peak} 人${first && last ? `（${first.replaceAll('-', '/')}～${last.replaceAll('-', '/')}，${number.format(record.sample_count || 0)} 個小時）` : ''}。`
-      : '雷達有這款遊戲的 Twitch 每小時紀錄。';
-    const waiting = record.tracking_status === 'active' ? null : waitingText(record);
-    status.textContent = record.tracking_status === 'active' ? '目前：每小時記錄中' : waiting ? `目前：${waiting}` : '目前：已停止記錄';
-    status.dataset.state = record.tracking_status === 'active' ? 'active' : waiting ? 'waiting' : 'ended';
-  }
-
   function fact(label, value, lang) {
     const row = node('div', 'game-fact');
     const detail = node('dd', '', typeof value === 'string' ? value : null);
@@ -274,11 +250,6 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
   function renderFacts(view) {
     const latin = value => /^[\x20-\x7e]+$/.test(value) ? 'en' : undefined;
     const rows = [];
-    if (hasChineseName(view.name)) rows.push(fact('中文名稱', view.name));
-    const original = view.nameEn && view.nameEn !== view.name ? view.nameEn : !hasChineseName(view.name) ? view.name : '';
-    if (original) rows.push(fact('原名', original, latin(original)));
-    const genres = view.genres.slice(0, 4).map(genre => R.genreLabel(genre));
-    if (genres.length) rows.push(fact('類型', genres.join('、')));
     if (view.platforms.length) rows.push(fact('平台', view.platforms.map(platformLabel).join('、')));
     if (view.developers.length) rows.push(fact('開發商', view.developers.join('、'), latin(view.developers.join(''))));
     if (view.publishers.length) rows.push(fact('發行商', view.publishers.join('、'), latin(view.publishers.join(''))));
@@ -322,7 +293,7 @@ export function createTwitchProfilePage(ctx, { translation, navigation } = {}) {
     renderButtons(view);
     renderCover(view);
     renderHero(view);
-    renderTwitch(view);
+    verdict?.show({ id: view.twitchId, stopped: view.record ? stoppedDay(view.record) : '' });
     renderFacts(view);
     document.title = `${view.name}｜遊戲資訊・Game Trend Radar`;
     $('detailStatus').hidden = true;

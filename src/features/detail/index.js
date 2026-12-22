@@ -7,6 +7,7 @@ import { createDetailMetadata } from './metadata.js';
 import { createRelatedGames } from './related.js';
 import { createDetailMedia } from './media.js';
 import { createDetailRadar } from './radar.js';
+import { createDetailVerdict } from './verdict.js';
 import { createDetailOverview } from './overview.js';
 import { createDetailVersions } from './versions.js';
 import { createDescriptionTranslation } from './translate.js';
@@ -28,12 +29,12 @@ export function initGameDetail(options = {}) {
   const artwork = createDetailArtwork(ctx);
   const metadata = createDetailMetadata(ctx);
   const related = createRelatedGames(ctx);
-  const sections = { media: createDetailMedia(ctx), radar: createDetailRadar(ctx),
+  const sections = { media: createDetailMedia(ctx), radar: createDetailRadar(ctx), verdict: createDetailVerdict(ctx),
     overview: createDetailOverview(ctx), versions: createDetailVersions(ctx, policy),
     translation: createDescriptionTranslation(ctx), navigation: createDetailSections(ctx) };
   const render = createDetailRenderer(ctx, policy, release, metadata, artwork, favorites, related, sections);
-  const twitch = createTwitchProfilePage(ctx, { translation: sections.translation, navigation: sections.navigation });
-  const loader = createDetailLoader(ctx, render, favorites, related, twitch);
+  const twitch = createTwitchProfilePage(ctx, { translation: sections.translation, navigation: sections.navigation, verdict: sections.verdict });
+  const loader = createDetailLoader(ctx, render, favorites, related, twitch, sections.verdict);
   ctx.on(ctx.$('detailRetry'), 'click', async () => {
     ctx.$('detailRetry').disabled = true;
     ctx.$('detailStatusTitle').textContent = '正在重新讀取…';
@@ -46,7 +47,7 @@ export function initGameDetail(options = {}) {
     destroy() {
       ctx.disposed = true;
       related.destroy(); artwork.destroy(); favorites.destroy();
-      sections.media.destroy(); sections.radar.destroy(); sections.navigation.destroy();
+      sections.media.destroy(); sections.navigation.destroy();
       ctx.dispose();
       controllers.delete(host);
     },
@@ -55,4 +56,5 @@ export function initGameDetail(options = {}) {
   return controller;
 }
 export { createReleasePolicy } from './release-policy.js';
+export { bindInfoNotes } from '../twitch/info-notes.js';
 export { parseDetailRoute } from './context.js';

@@ -93,7 +93,7 @@ const gamePictures = async files => {
   for (const file of files) {
     const plain = await plainPage(file), page = new URL(file, location.href);
     main.innerHTML = plain.querySelector('main').innerHTML;
-    for (const key of Object.keys(document.body.dataset)) if (!(key in body)) delete document.body.dataset[key];
+    for (const key of Object.keys(document.body.dataset)) if (!(key in body) || key.startsWith('twitch')) delete document.body.dataset[key];
     document.documentElement.dataset.firstScreen = '1'; // Drawn once, when all its files are in.
     const game = initGameDetail({ ...shared, location: { href: page.href, pathname: page.pathname, search: '', replace() {} } });
     await game.ready;

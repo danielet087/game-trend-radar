@@ -89,8 +89,8 @@ test('the reference supplies tags and its description to the merged game', () =>
 test('the game page news keeps the console version events of a Steam-based game', () => {
   const game = normalizeCatalog(input, 'all', R).viewModel.games.find(row => row.appid === 2552450);
   const event = (igdb_id, name) => ({ source: 'nintendo', igdb_id, game_id: `igdb:${igdb_id}`, platforms: ['NS2'],
-    type: 'added', name, date: '2026-10-20', at: '2026-10-02T01:00:00Z', update_reason: 'igdb_update' });
+    type: 'platform_added', name, date: '2026-10-20', at: '2026-10-02T01:00:00Z', update_reason: 'igdb_update' });
   const activity = { events: [event(2933, 'Kingdom Hearts III'), event(1, 'Another console game')] };
-  const items = newsItems({ game, record: null, history: [], activity, media: null, today: TODAY, number: new Intl.NumberFormat('zh-TW') });
-  assert.equal(items.filter(item => item.kind === 'added').length, 1);
+  const items = newsItems({ game, activity, today: TODAY });
+  assert.deepEqual(items.map(item => item.text), ['新增平台：NS2']);
 });
