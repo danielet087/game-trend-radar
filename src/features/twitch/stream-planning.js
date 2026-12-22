@@ -1,3 +1,4 @@
+import { openPlace, prepared, settle as pageSettled } from '../../shared/first-screen.js';
 import { RadarStorage } from '../../data/storage.ts';
 import { RadarData } from '../../domain/index.mjs';
 import { demoStreamText, earlyPlay, storeFacts } from '../detail/store.js';
@@ -112,7 +113,8 @@ function cover(game) {
   if (game.box_art_url) {
     const image = node('img', 'tw-plan-cover');
     image.src = game.box_art_url; image.alt = ''; image.width = 44; image.height = 58;
-    image.loading = 'lazy'; image.decoding = 'async';
+    // Drawn at once where a prepared card shows the same cover.
+    image.loading = 'lazy'; image.decoding = prepared() ? 'sync' : 'async';
     return image;
   }
   const box = node('div', 'tw-plan-cover', initials(game.game_name));
@@ -248,6 +250,8 @@ export function initStreamPlanningPage() {
   const earlyTicker = earlyRoot ? createFlipTicker(earlyRoot, { label: '想搶先開播', shortLabel: '搶先播', title: '想搶先開播：買高級版提前玩，或播免費 Demo',
     lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' }) : null;
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
+  // The page came with its list (shared/first-screen.js): it stays until every file is in, then one drawing takes its place.
+  let hold = false;
   let entries = [], loaded = null, data = null, group = 'all', done = 0;
   // `channel` is what the cards show; `wanted` what is set, until its labels are ready (moveChannel).
   let view = 'current', started = false, channel = readMyChannel(), wanted = channel, facts = null;
@@ -662,6 +666,7 @@ export function initStreamPlanningPage() {
 
   function render() {
     frame = 0;
+    if (hold) return;
     // Before any card moves: a kept card goes into a new group at once.
     const refocus = holdFocus();
     // The current hour's line and sorts read 全球 while both regions are shown.
@@ -794,9 +799,14 @@ export function initStreamPlanningPage() {
     saveURL();
     const token = ++request;
     const active = () => token === request && !signal.aborted;
-    status.textContent = '正在讀取選題清單…';
+    hold = token === 1 && prepared();
+    if (!hold) { status.textContent = '正在讀取選題清單…'; results.replaceChildren(); openPlace(); }
     entries = []; data = null; done = 0; facts = null; published = null; slots = null; before = null; marks = null; moving = null; channel = wanted;
-    results.replaceChildren();
+    // What adds to cards already shown: console pages, early play. A page drawn once waits
+    // for them too, so there they are asked for with the rest.
+    const extras = [], fresh = { force, allowStale: false };
+    const ahead = hold ? { consoles: RadarStorage.loadNintendo(fresh), facts: RadarStorage.loadStoreFacts(fresh) } : {};
+    for (const file of Object.values(ahead)) file.catch(() => {}); // Handled where it is used, if it is.
     results.setAttribute('aria-busy', 'true'); refresh.disabled = true;
     if (!source || force) {
       const pending = read('./data/twitch_series/index.json', validIndex, force)
@@ -820,6 +830,7 @@ export function initStreamPlanningPage() {
       if (archive) $('archiveCount').textContent = fmt(archive.games.length);
       if (!snapshotData) {
         status.textContent = `${shortDate(date)} 沒有已發布的觀測快照。`;
+        results.replaceChildren();
         renderArchive(new Set());
         return;
       }
@@ -866,7 +877,7 @@ export function initStreamPlanningPage() {
       render();
       const consoles = entries.filter(entry => entry.consoleId);
       if (consoles.length) {
-        RadarStorage.loadNintendo({ force, allowStale: false }).then(catalog => {
+        extras.push((ahead.consoles ?? RadarStorage.loadNintendo(fresh)).then(catalog => {
           if (!active()) return;
           const pages = new Map();
           for (const profile of RadarData.nintendoGames(catalog)) {
@@ -882,7 +893,7 @@ export function initStreamPlanningPage() {
           // Console profiles are independent of the observation list.
           if (!active()) return;
           if (consoles.map(twitchPage).some(Boolean)) schedule();
-        });
+        }));
       }
       // Steam Advance Access for the games before their release: the cards' early-play line, and early
       // play's opening, from which a game worked out here is judged as if launched (plan-list.js earlyStarts).
@@ -890,15 +901,15 @@ export function initStreamPlanningPage() {
       if (upcoming.length) {
         const pending = { document: null };
         facts = pending;
-        const loading = RadarStorage.loadStoreFacts({ force, allowStale: false }).catch(() => null);
+        const loading = (ahead.facts ?? RadarStorage.loadStoreFacts(fresh)).catch(() => null);
         // A console version playable before Steam opens early play then (the published list's openings).
         early = loading.then(document => launchTimes(null, earlyStarts(document), plan?.openings).early);
-        loading.then(document => {
+        extras.push(loading.then(document => {
           if (!active() || facts !== pending || !document) return;
           pending.document = document;
           for (const entry of entries) if (entry.plan?.pre || entry.plan?.launch?.anchor?.kind === 'early_play') entry.cards = null;
           schedule();
-        });
+        }));
       }
       // Worked out here, today's cards also hold yesterday's facts for their marks.
       const compare = date === today && !usable;
@@ -939,6 +950,9 @@ export function initStreamPlanningPage() {
         if (!active()) return;
         for (const entry of entries) entry.cards = null;
       }
+      if (hold) await Promise.allSettled(extras);
+      if (!active()) return;
+      hold = false;
       if (frame) cancelAnimationFrame(frame);
       render();
     } catch {
@@ -946,7 +960,11 @@ export function initStreamPlanningPage() {
       status.textContent = '觀測資料暫時無法讀取。請按重新讀取。';
       results.replaceChildren();
     } finally {
-      if (active()) { results.setAttribute('aria-busy', 'false'); refresh.disabled = false; }
+      if (active()) {
+        hold = false;
+        results.setAttribute('aria-busy', 'false'); refresh.disabled = false;
+        Promise.allSettled(extras).then(() => { if (active()) pageSettled(); });
+      }
     }
   }
 

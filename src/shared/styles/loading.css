@@ -33,3 +33,20 @@
 #growthRows:empty {
   min-height: 100vh;
 }
+/* A page that came with its first screen has nothing to announce: no entrances. */
+html[data-first-screen] body .game-title-card,
+html[data-first-screen] body .game-hero-image:not([hidden]) {
+  animation: none;
+}
+html[data-first-screen="1"] body .cover-link img {
+  transition: none;
+}
+/* Where this visitor's page differs from the first screen written in (their saved games, a
+   filter or another day in the address), its place stays empty until the live content is in. */
+html[data-first-screen="off"] :is(#gamesGrid, #resultCount, #growthRows),
+html[data-other-day] .game-hero-release {
+  visibility: hidden;
+}
+html[data-first-screen="off"] #gamesGrid {
+  min-height: calc(var(--saved-rows, 2) * 420px);
+}

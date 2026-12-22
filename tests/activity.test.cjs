@@ -186,7 +186,7 @@ async function display(events, animated = false, payloadOverrides = {}) {
     performance: { getEntriesByType: () => [] }, URL, setTimeout: callback => { timeouts.push(callback); return timeouts.length; },
     clearTimeout() {}, queueMicrotask, console });
   // The shipped ticker module runs against the same minimal DOM.
-  const source = ['arrive.js', 'remembered.js', 'interactions/activity.js']
+  const source = ['first-screen.js', 'arrive.js', 'remembered.js', 'interactions/activity.js']
     .map(file => readFileSync(join(__dirname, '..', 'src/shared', file), 'utf8')).join('\n')
     .replace(/^import .*$/gm, '').replace(/^export /gm, '');
   vm.runInContext(source, context);

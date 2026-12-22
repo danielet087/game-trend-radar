@@ -56,7 +56,10 @@ export function createFlipTicker(root, { label, shortLabel = '', title, lead = n
   more.type = 'button';
   more.setAttribute('aria-haspopup', 'dialog');
   // A root the page shows from the start holds its line until the first render().
-  if (!root.hidden) {
+  const ready = root.querySelector('.flip-ticker-track > :not(.load-bar)'), readyMore = root.querySelector('.flip-ticker-more');
+  if (ready && readyMore) {
+    track.append(ready); pause.textContent = 'Ⅱ'; more.append(...readyMore.childNodes);
+  } else if (!root.hidden) {
     track.append(make('span', 'load-bar is-now'));
     pause.textContent = 'Ⅱ';
     more.append(make('span', 'flip-ticker-more-text', `全部 — ${unit}`), make('span', '', ' ↗'));

@@ -18,6 +18,7 @@ import { createCatalogMotion } from './motion';
 import { createCatalogStatus } from './status';
 import { createFilterSheet } from './filter-sheet';
 import { mountPhoneSlots } from '../../shared/phone-slots';
+import { picturesReady, prepared, settle } from '../../shared/first-screen.js';
 import { createHomeFeatures } from '../home/index';
 import { addDays, dotDate, longDate } from '../home/dates';
 import { normalizeCatalog } from './boundary';
@@ -72,7 +73,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   // Phones show the month as a dated list only: seven columns of ~51px cannot hold game names.
   const phoneList = mode === 'home' && typeof matchMedia === 'function' ? matchMedia('(max-width: 620px)') : null;
   const homeView = () => (phoneList?.matches ? 'list' : filters.state.view);
-  let showEarlier = false, earlierMonth = '';
+  let showEarlier = false, earlierMonth = '', held: HTMLElement[] = [];
 
   function syncControls() {
     for (const key of Object.keys(fieldIds) as (keyof typeof fieldIds)[]) {
@@ -87,7 +88,10 @@ export function initCatalogPage(context: CatalogContext = {}) {
   function cardsFor(area: HTMLElement, games: CatalogGame[], event = false) {
     const retained = new Map([...area.querySelectorAll<HTMLElement>('.game-card[data-appid]')]
       .map(card => [card.dataset.gameKey || card.dataset.appid, card]));
+    const waiting = new Map(held.map(card => [cards.gameFor(card), card]));
     const next = games.map(game => {
+      const ready = waiting.get(game);
+      if (ready) return ready;
       const old = retained.get(String(D.gameKey(game)));
       return old && cards.gameFor(old) === game ? old : cards.create(game, { event, eager: false, priority: false });
     });
@@ -231,7 +235,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     }
     const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
-    if (state.loading) { if (mode === 'home') calendar.render([]); return; }
+    if (state.loading) { if (mode === 'home' && !prepared()) calendar.render([]); return; }
     const unit = mode === 'home' ? '筆發售' : '款';
     // Demos going up are counted apart from the releases.
     const demos = items.filter(isDemoEvent).length, releases = items.length - demos;
@@ -309,7 +313,8 @@ export function initCatalogPage(context: CatalogContext = {}) {
     if (running || disposed) return;
     running = true; state.loading = true; $('notice').hidden = true;
     const facts = storeDocument.value ? null : loadStoreFacts();
-    $('updateText').textContent = $('resultCount').textContent = '正在讀取遊戲資料…'; $('gamesGrid').setAttribute('aria-busy', 'true');
+    if (!prepared()) $('updateText').textContent = $('resultCount').textContent = '正在讀取遊戲資料…';
+    $('gamesGrid').setAttribute('aria-busy', 'true');
     try {
       // The calendar and the day page wait for the small store file, so a
       // Steam version does not jump to its early day after the first paint.
@@ -347,7 +352,18 @@ export function initCatalogPage(context: CatalogContext = {}) {
       console.error('Unable to render game data', error); state.model = null; state.viewModel = null;
       home?.unavailable(); reminder?.unavailable();
       $('updateText').textContent = '資料格式暫時無法讀取'; $('notice').textContent = '遊戲資料格式暫時無法讀取，請稍後再試。'; $('notice').hidden = false;
-    } finally { state.loading = false; running = false; if (!disposed) render(); }
+    } finally {
+      state.loading = false; running = false;
+      if (!disposed) {
+        // The prepared cards stay until the live ones can take their place at once.
+        if (prepared() && $('gamesGrid').querySelector('.game-card')) {
+          held = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos()).items.slice(0, state.limit)
+            .map(game => cards.create(game, { event: mode === 'date' || mode === 'home', eager: false, priority: false }));
+          await picturesReady(held.slice(0, 12));
+        }
+        render(); held = []; settle();
+      }
+    }
   }
   const favorites = createCatalogFavorites(filters, render, cards.gameFor, notify, motion.celebrate, collection);
   const unsubscribeReminder = mode === 'saved' ? collection.subscribeSaved(renderReminder) : () => {};

@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawTogether } from '../src/shared/first-screen.js';
+import vm from 'node:vm';
+import { drawTogether, openPlace, prepared, settle } from '../src/shared/first-screen.js';
+import { beforePaint, withFirstScreen } from '../scripts/first_screens.mjs';
 
 /** Frames and a document for one test, run by hand. */
-function frames(t, hidden = false) {
+function frames(t, hidden = false, dataset = {}) {
   const queue = [], before = { requestAnimationFrame: globalThis.requestAnimationFrame, document: globalThis.document };
   globalThis.requestAnimationFrame = callback => queue.push(callback);
-  globalThis.document = { hidden };
+  globalThis.document = { hidden, documentElement: { dataset } };
   t.after(() => Object.assign(globalThis, before));
   return { queue, next: () => queue.splice(0).forEach(callback => callback()) };
 }
@@ -62,4 +64,98 @@ test('a page in a background tab, or without frames, still draws', async t => {
   delete globalThis.requestAnimationFrame;
   drawTogether(() => { draws++; }).ask();
   assert.equal(draws, 2);
+});
+
+test('a page that came with its first screen draws once, when every file is in', t => {
+  const dataset = { firstScreen: '1' }, { queue } = frames(t, false, dataset);
+  let draws = 0;
+  const drawing = drawTogether(() => { draws++; });
+  assert.equal(prepared(), true);
+  drawing.ask(); drawing.ask();
+  assert.equal(queue.length, 0);
+  assert.equal(draws, 0);
+  drawing.finish();
+  assert.equal(draws, 1);
+  settle();
+  assert.equal(prepared(), false);
+  assert.deepEqual(dataset, { firstScreen: '0', contentReady: '1' });
+});
+
+test('settling a plain page only says its content stands', t => {
+  const dataset = {};
+  frames(t, false, dataset);
+  openPlace();
+  settle();
+  assert.deepEqual(dataset, { contentReady: '1' });
+});
+
+test('a place kept empty for the visitor opens when the page fills it in as it goes, or once its content stands', t => {
+  const dataset = { firstScreen: 'off' };
+  frames(t, false, dataset);
+  openPlace();
+  assert.deepEqual(dataset, { firstScreen: '0' });
+  Object.assign(dataset, { firstScreen: '1', ownChannel: '', otherDay: '' });
+  openPlace();
+  assert.equal(prepared(), true);
+  settle();
+  assert.deepEqual(dataset, { firstScreen: '0', contentReady: '1' });
+});
+
+const page = `<!doctype html><html lang="zh-Hant-TW"><head><title>Game</title></head>
+  <body data-page="game"><div id="siteHeader"></div><main class="shell" id="mainContent"><p>Loading</p></main><div id="siteFooter"></div></body></html>`;
+
+test('the first screen goes into the page, and what surrounds it stays', () => {
+  const html = withFirstScreen(page, { header: '<header>Bar $1</header>', footer: '<footer>Foot</footer>', main: "<h1>$& Game</h1>",
+    data: { page: 'game', gameTheme: 'a"b<c' }, day: '2026-10-20' }, '/site/first.js');
+  assert.match(html, /<html data-first-screen="1" data-first-day="2026-10-20" lang="zh-Hant-TW">/);
+  assert.match(html, /<title>Game<\/title><link rel="expect" href="#siteFooter" blocking="render" \/><script src="\/site\/first.js"><\/script><\/head>/);
+  assert.match(html, /<body data-page="game" data-game-theme="a&quot;b&lt;c">/);
+  assert.match(html, /<div id="siteHeader"><header>Bar \$1<\/header><\/div><main class="shell" id="mainContent"><h1>\$& Game<\/h1><\/main>/);
+  assert.match(html, /<div id="siteFooter"><footer>Foot<\/footer><\/div>/);
+});
+
+test('a page that shows something else for each address gets its bar and foot only', () => {
+  const html = withFirstScreen(page, { header: '<header>Bar</header>', footer: '<footer>Foot</footer>' }, '/site/first.js');
+  assert.match(html, /<header>Bar<\/header>/);
+  assert.match(html, /<p>Loading<\/p>/);
+  assert.doesNotMatch(html, /data-first-screen|first\.js/);
+  assert.throws(() => withFirstScreen('<html></html>', { header: '', footer: '' }, ''), /no place/);
+});
+
+/** What the small script before the first paint leaves on <html>, for one address and one visitor. */
+function visit(address, { dataset = { firstScreen: '1' }, saved = null, channel = null, storage = true } = {}) {
+  const url = new URL(address, 'https://example.test/game-trend-radar/'), style = {};
+  const root = { dataset: { ...dataset }, style: { setProperty: (name, value) => { style[name] = value; } } };
+  vm.runInNewContext(`(${beforePaint})()`, { document: { documentElement: root }, location: url, URLSearchParams, JSON, Math,
+    localStorage: { getItem: key => {
+      if (!storage) throw new Error('blocked');
+      const value = key.includes('my-channel') ? channel : saved;
+      return value && JSON.stringify(value);
+    } } });
+  return { ...root.dataset, ...style };
+}
+
+test('the first screen steps aside where this visitor sees something else', () => {
+  assert.deepEqual(visit('games.html'), { firstScreen: '1' });
+  assert.deepEqual(visit('games.html', { saved: [1, 2] }), { firstScreen: '1' });
+  assert.deepEqual(visit('games.html', { storage: false }), { firstScreen: '1' });
+  assert.deepEqual(visit('games.html?q=star'), { firstScreen: 'off' });
+  assert.deepEqual(visit('saved.html', { saved: [] }), { firstScreen: '1', '--saved-rows': 0 });
+  assert.deepEqual(visit('saved.html', { saved: [1, 2, 3, 4, 5] }), { firstScreen: 'off', '--saved-rows': 2 });
+  assert.deepEqual(visit('games.html?q=star', { dataset: {} }), {});
+});
+
+test('開台選題 keeps its list back for a visitor with a 我的台 of their own', () => {
+  const channel = { viewers: 100, start: 20, end: 24 };
+  assert.deepEqual(visit('stream-planning.html'), { firstScreen: '1' });
+  assert.deepEqual(visit('stream-planning.html', { channel }), { firstScreen: '1', ownChannel: '' });
+  assert.deepEqual(visit('stream-planning.html?view=archive', { channel }), { firstScreen: 'off' });
+  assert.deepEqual(visit('games.html', { channel }), { firstScreen: '1' });
+});
+
+test("another of a game's release days changes the day's box only", () => {
+  const dataset = { firstScreen: '1', firstDay: '2026-10-20' };
+  assert.deepEqual(visit('game-42.html', { dataset }), dataset);
+  assert.deepEqual(visit('game-42.html?date=2026-10-20', { dataset }), dataset);
+  assert.deepEqual(visit('game-42.html?date=2026-11-01', { dataset }), { ...dataset, otherDay: '' });
 });
