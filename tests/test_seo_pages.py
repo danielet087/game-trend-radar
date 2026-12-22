@@ -109,6 +109,12 @@ class SeoPagesTests(unittest.TestCase):
         # The old address sends /game-123.html on with its 404 page, not with one file per game.
         self.assertEqual(redirect_shell.build(root, root.parent / "shell", SITE), ["game.html", "index.html"])
 
+    def test_text_that_cannot_be_written_costs_only_its_own_page(self):
+        root = self.build([game(id="1", name="壞字 \ud83d"), game()])
+        self.assertEqual([path.name for path in root.glob("game-*.html")], ["game-123.html"])
+        self.assertIn("game-123.html", (root / "sitemap.xml").read_text(encoding="utf-8"))
+        self.assertNotIn("game-1.html", (root / "sitemap.xml").read_text(encoding="utf-8"))
+
     def test_robots_names_the_sitemap_and_blocks_nothing(self):
         robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
         self.assertIn(f"Sitemap: {SITE}sitemap.xml", robots)

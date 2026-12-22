@@ -11,7 +11,7 @@ const queue = (extra = {}) => ({ schema_version: 1, generated_at: '2026-10-03T07
   queue: [{ appid: 1 }, { appid: 2 }], parked: [], events: [], ...extra });
 const catchup = (hour, overrides = {}) => {
   const at = Date.parse('2026-10-03T00:00:00+08:00') + hour * 3600000;
-  return normalizeRun({ id: String(40000000000 + hour), path: '.github/workflows/steam-official-daily-catchup-250.yml',
+  return normalizeRun({ head_repository: { full_name: 'danielet087/' + 'game-trend-radar-backend' }, id: String(40000000000 + hour), path: '.github/workflows/steam-official-daily-catchup-250.yml',
     display_title: 'Observed | slot=' + new Date(at).toISOString().replace('.000Z', 'Z') + ' | source=cloudflare',
     created_at: new Date(at + 20000).toISOString(), run_started_at: new Date(at + 60000).toISOString(),
     updated_at: new Date(at + 600000).toISOString(), status: 'completed', conclusion: 'success', ...overrides }, 'game-trend-radar-backend');
@@ -75,4 +75,10 @@ test('the queue card reads its next run and daily limit from the snapshot when i
   assert.equal(nextFollowersRun(queue(), now), Date.parse('2026-10-03T08:00:00Z'));
   assert.equal(dailyFollowerLimit(queue()), 120);
   assert.equal(dailyFollowerLimit(queue({ summary: { ...queue().summary, daily_request_limit: 150 } })), 150);
+});
+
+test('a run from a fork, or from a deleted one, is not this repository\'s run', () => {
+  assert.ok(catchup(3));
+  for (const head_repository of [{ full_name: 'outsider/game-trend-radar-backend' }, null, undefined])
+    assert.equal(catchup(3, { head_repository }), null);
 });

@@ -16,8 +16,7 @@ run-name: "Deploy site to Pages | ${{ inputs.verify_live && format('verify live 
 # scheduler dispatches one deploy each hour at :30 that publishes everything
 # committed since, so data reaches the site within about an hour. Any push
 # that changes something outside data/** (code, pages, workflows) still
-# deploys at once; frontend-build.yml dispatches a deploy after it commits a
-# new static build.
+# deploys at once; pull requests carry the static build they need.
 #
 # Since the host move (2026-12-21) the site lives on its own Cloudflare Worker
 # (config/site.json primary: cloudflare). The cloudflare job publishes the
@@ -293,10 +292,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ steps.target.outputs.commit }}
+          VERIFY_SITE: ${{ inputs.verify_site || 'cloudflare' }}
         run: |
           set -o pipefail
           python3 scripts/verify_pages_tree.py _site "$SITE_URL" --report "$RUNNER_TEMP/report.json"
-          if [ "${{ inputs.verify_site || 'cloudflare' }}" = cloudflare ]; then
+          if [ "$VERIFY_SITE" = cloudflare ]; then
             latest=$(curl -fsS "$SITE_URL/site-data.json?after=$GITHUB_RUN_ID" | jq -r .commit)
           else
             latest=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=1" --jq '.[0].sha')
@@ -400,6 +400,14 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           node-version: '24'
+      - name: Install the locked wrangler
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          # Every package's version and hash come from cloudflare/package-lock.json.
+          # This step holds no secret and runs no package's install script.
+          mkdir "$RUNNER_TEMP/wrangler"
+          cp _site/cloudflare/package.json _site/cloudflare/package-lock.json "$RUNNER_TEMP/wrangler/"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/wrangler"
       - name: Deploy to the Cloudflare Worker
         if: steps.secrets.outputs.ready == 'true'
         env:
@@ -407,7 +415,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -o pipefail
-          if ! npx --yes wrangler@4.175.0 deploy --config cloudflare.jsonc 2>&1 | tee "$RUNNER_TEMP/wrangler.log"; then
+          if ! "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --config cloudflare.jsonc 2>&1 | tee "$RUNNER_TEMP/wrangler.log"; then
             echo "::error::The site was not deployed to the Cloudflare Worker; GitHub Pages keeps its previous version."
             exit 1
           fi

@@ -9,7 +9,7 @@ function queue() {
     queue: [{ appid: 1, priority: true }, { appid: 2, priority: false }], parked: [{ appid: 3 }], events: [] };
 }
 function run(workflow = 'steam-official-daily-catchup-250.yml', repo = 'game-trend-radar-backend', overrides = {}) {
-  return normalizeRun({ id: '37105223144', path: '.github/workflows/' + workflow,
+  return normalizeRun({ head_repository: { full_name: 'danielet087/' + repo }, id: '37105223144', path: '.github/workflows/' + workflow,
     display_title: 'Observed | slot=2026-10-03T07:00:00Z | source=cloudflare',
     created_at: '2026-10-03T07:00:20Z', run_started_at: '2026-10-03T07:01:00Z', updated_at: '2026-10-03T07:10:00Z',
     status: 'completed', conclusion: 'success', ...overrides }, repo);
@@ -26,7 +26,7 @@ function scheduled(workflow, hour, overrides = {}) {
 let nextMaintenanceId = 50000000000;
 function maintenance(workflow, repo, slot, overrides = {}) {
   const created = overrides.created_at ? Date.parse(overrides.created_at) : Date.parse(slot) + 16000;
-  return normalizeRun({ id: String(nextMaintenanceId++), path: '.github/workflows/' + workflow,
+  return normalizeRun({ head_repository: { full_name: 'danielet087/' + repo }, id: String(nextMaintenanceId++), path: '.github/workflows/' + workflow,
     display_title: `Observed | slot=${slot ?? 'manual'} | source=${overrides.event === 'schedule' ? 'schedule' : 'cloudflare'}`,
     event: 'workflow_dispatch', created_at: new Date(created).toISOString(), run_started_at: new Date(created + 15000).toISOString(),
     updated_at: new Date(created + 120000).toISOString(), status: 'completed', conclusion: 'success', ...overrides }, repo);

@@ -15,7 +15,7 @@ function gameRow(game, index, parked = false) {
   const [kind, tone] = category(game, parked), id = `queue-row-${game.appid}`;
   const facts = [`AppID ${game.appid}`, ...progress.metadata];
   if (game.last_attempt_at && instant(game.last_attempt_at)) facts.push(`上次 Followers 嘗試 ${dateLabel(instant(game.last_attempt_at))}${/rate_limit/.test(game.last_attempt_status || "") ? " · 429" : ""}`);
-  return `<tr class="queue-row${parked ? " is-paused" : ""}" data-row="${id}"><td><button class="row-toggle" type="button" aria-expanded="false" aria-controls="${id}" aria-label="展開 ${esc(title)} 的細節">${parked ? "暫停" : game.position || index + 1}</button></td>`
+  return `<tr class="queue-row${parked ? " is-paused" : ""}" data-row="${id}"><td><button class="row-toggle" type="button" aria-expanded="false" aria-controls="${id}" aria-label="展開 ${esc(title)} 的細節">${parked ? "暫停" : esc(game.position || index + 1)}</button></td>`
     + `<td><a href="${steamUrl(game.appid)}" target="_blank" rel="noopener noreferrer">${esc(title)} <span aria-hidden="true">↗</span></a></td>`
     + `<td>${game.release_date ? esc(game.release_date) : "待確認"}</td><td>${badge(kind, tone)}</td><td>${esc(progress.label || "等待查詢")}</td></tr>`
     + `<tr class="queue-row-detail" id="${id}" hidden><td colspan="5"><p class="queue-meta">${esc(facts.join(" · "))}</p><p class="queue-card-note">${esc(progress.detail)}</p></td></tr>`;

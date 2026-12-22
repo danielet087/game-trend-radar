@@ -141,11 +141,12 @@ def build(root: Path, games: list, site: str) -> list[str]:
             print(f"::warning::{str(game_id)[:40]!r} is not a game id; it got no page")
             continue
         try:
-            page = game_page(template, game, site)
+            # Half a surrogate pair cannot be written: that game goes without, not the ones after it.
+            page = game_page(template, game, site).encode("utf-8")
         except ValueError as error:
             print(f"::warning::Game {game_id} got no page: {error}")
             continue
-        (root / f"game-{game_id}.html").write_text(page, encoding="utf-8")
+        (root / f"game-{game_id}.html").write_bytes(page)
         ids.append(game_id)
     (root / "sitemap.xml").write_text(sitemap(site, ids), encoding="utf-8")
     return ids
