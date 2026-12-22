@@ -1,10 +1,10 @@
 """Write the pages search engines read into the built site.
 
-    python scripts/seo_pages.py SITE_DIR
+    python scripts/seo_pages.py SITE_DIR GAMES_FILE
 
-- game-<appid>.html for every game in data/games/: game.html with that game's
-  title, description, og tags, canonical and a readable summary; the page's
-  script then takes over as on game.html?appid=... . They sit beside
+- game-<id>.html for every game in GAMES_FILE (scripts/seo_games.mjs: a Steam
+  appid, or igdb-<IGDB id> for a console-only game): game.html with its title, description, og tags, canonical and a readable summary; the page's
+  script then takes over as on game.html?appid=... or ?igdb=... . They sit beside
   game.html because the pages use relative addresses.
 - sitemap.xml: the home page, the list pages and every game page.
 
@@ -27,9 +27,7 @@ CONFIG = Path(__file__).resolve().parent.parent / "config" / "site.json"
 # twitch-game (need a parameter), scheduler (noindex), discover and twitch (redirects).
 LISTS = ("", "games.html", "upcoming.html", "released.html", "explore.html", "growth.html",
          "analysis.html", "stream-planning.html")
-GAME_FILE = re.compile(r"^[1-9]\d{0,9}$", re.ASCII)
-CONSOLES = {"NS2": "Nintendo Switch 2", "NS": "Nintendo Switch", "PS5": "PlayStation 5"}
-MACHINE = ("steam_machine_zh_tw", "igdb_machine_zh_tw")
+GAME_ID = re.compile(r"(?:igdb-)?[1-9]\d{0,9}", re.ASCII)
 SLOTS = {
     "title": r"<title>[^<]*</title>",
     "description": r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
@@ -58,62 +56,41 @@ def https(value: object) -> str:
         return ""
 
 
-def game_name(game: dict) -> str:
-    # As the page shows it (src/domain/names.mjs unwrapTitle).
-    name = text(game.get("display_name")) or text(game.get("name")) or text(game.get("name_en"))
-    wrapped = re.fullmatch(r"《([^《》]+)》", name)
-    return wrapped[1].strip() if wrapped else name
-
-
-def game_description(game: dict) -> tuple[str, str]:
-    """The text and its language, by the page's rule: no retired machine translations."""
-    chinese = text(game.get("short_description"))
-    if chinese and game.get("short_description_language") == "zh-TW" and game.get("short_description_source") not in MACHINE:
-        return chinese, "zh-Hant"
-    english = text(game.get("short_description_en"))
-    if not english and str(game.get("short_description_language")).startswith("en"):
-        english = chinese
-    return english, "en"
-
-
-def release_day(game: dict) -> tuple[str, str]:
+def day_text(day: str) -> str:
     try:
-        day = date.fromisoformat(game.get("release_start"))
+        parsed = date.fromisoformat(day)
     except (TypeError, ValueError):
-        return "", "日期未定"
-    if game.get("release_precision") != "day":
-        return "", "日期未定"
-    return day.isoformat(), f"{day.year} 年 {day.month} 月 {day.day} 日"
+        return ""
+    return f"{parsed.year} 年 {parsed.month} 月 {parsed.day} 日"
 
 
-def console_versions(nintendo: object) -> dict[int, tuple[list[str], str]]:
-    """Steam appid → the console versions the site lists for it, and their Chinese title."""
-    found: dict[int, set[str]] = {}
-    titles: dict[int, str] = {}
-    for row in (nintendo.get("games") if isinstance(nintendo, dict) else None) or []:
-        if isinstance(row, dict) and isinstance(row.get("steam_appid"), int):
-            codes = {p.get("code") for p in row.get("platforms") or [] if isinstance(p, dict)}
-            found.setdefault(row["steam_appid"], set()).update(codes)
-            titles[row["steam_appid"]] = titles.get(row["steam_appid"]) or text(row.get("name_zh_tw"))
-    return {appid: ([name for code, name in CONSOLES.items() if code in codes], titles[appid]) for appid, codes in found.items()}
+def release_lines(releases: object) -> list[tuple[str, str, str, str]]:
+    """(platforms, ISO day or "", day in words, whose time), platforms of one day together."""
+    lines: dict[tuple[str, str, str], list[str]] = {}
+    for row in releases if isinstance(releases, list) else []:
+        platform = text(row.get("platform"), 60)
+        if platform:
+            day = row.get("date") if day_text(row.get("date")) else ""
+            words = day_text(day) or text(row.get("note"), 40) or "日期未定"
+            lines.setdefault((day, words, text(row.get("basis"), 40)), []).append(platform)
+    return [("、".join(names), *line) for line, names in lines.items()]
 
 
-def game_page(template: str, game: dict, appid: str, site: str, consoles: list[str], chinese: str = "") -> str:
-    name = game_name(game)
-    if chinese and not re.search(r"[\u4e00-\u9fff]", name):
-        name = game_name({"display_name": chinese})  # Steam has only the English title.
+def game_page(template: str, game: dict, site: str) -> str:
+    name = text(game.get("name"))
     if not name:
         raise ValueError("no name")
     english = text(game.get("name_en"))
     english = "" if english == name else english
-    body, language = game_description(game)
-    day, day_text = release_day(game)
-    platforms = "、".join(["PC（Steam）", *consoles])
+    body = text(game.get("description"))
+    language = "zh-Hant" if game.get("language") == "zh-Hant" else "en"
+    lines = release_lines(game.get("releases"))
     title = f"{name}｜遊戲資訊・Game Trend Radar"
-    summary = f"{name}{f'（{english}）' if english else ''}：發售日 {day_text}，平台 {platforms}。{body}"
+    days = "；".join(f"{platforms} {words}" for platforms, _, words, _ in lines)
+    summary = f"{name}{f'（{english}）' if english else ''}：{f'發售日 {days}。' if days else ''}{body}"
     summary = summary if len(summary) <= 160 else summary[:159] + "…"
-    url = f"{site}game-{appid}.html"
-    image = https(game.get("header_image"))
+    url = f"{site}game-{game['id']}.html"
+    image = https(game.get("image"))
     metas = [("og:type", "website"), ("og:site_name", "Game Trend Radar"), ("og:locale", "zh_TW"),
              ("og:title", title), ("og:description", summary), ("og:url", url)]
     if image:
@@ -121,7 +98,9 @@ def game_page(template: str, game: dict, appid: str, site: str, consoles: list[s
     seo = [f'<link rel="canonical" href="{attr(url)}">',
            *(f'<meta property="{key}" content="{attr(value)}">' for key, value in metas),
            f'<meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">']
-    shown_day = f'<time datetime="{day}">{day_text}</time>（台灣時間）' if day else day_text
+    shown = [f"{escape(platforms)}：" + (f'<time datetime="{day}">{words}</time>（{escape(basis)}）' if day else escape(words))
+             for platforms, day, words, basis in lines]
+    store = https(game.get("store_url"))
     values = {
         "title": f"<title>{escape(title)}</title>",
         "description": f'<meta name="description" content="{attr(summary)}">',
@@ -130,9 +109,9 @@ def game_page(template: str, game: dict, appid: str, site: str, consoles: list[s
             '<div class="game-summary">',
             f"<h1>{escape(name)}</h1>",
             f'<p lang="en">{escape(english)}</p>' if english else "",
-            f"<p>發售日：{shown_day}<br>平台：{escape(platforms)}</p>",
+            f"<p>發售日<br>{'<br>'.join(shown)}</p>" if shown else "",
             f'<p lang="{language}">{escape(body)}</p>' if body else "",
-            f'<p><a href="https://store.steampowered.com/app/{appid}/" rel="noopener noreferrer">Steam 商店頁 ↗</a></p>',
+            f'<p><a href="{attr(store)}" rel="noopener noreferrer">{escape(text(game.get("store_label"), 60) or "商店頁")} ↗</a></p>' if store else "",
             "</div>"]),
     }
     used: list[str] = []
@@ -147,47 +126,38 @@ def game_page(template: str, game: dict, appid: str, site: str, consoles: list[s
     return page
 
 
-def sitemap(site: str, appids: list[str]) -> str:
-    urls = [site + page for page in LISTS] + [f"{site}game-{appid}.html" for appid in appids]
+def sitemap(site: str, ids: list[str]) -> str:
+    urls = [site + page for page in LISTS] + [f"{site}game-{game_id}.html" for game_id in ids]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "".join(f"<url><loc>{escape(url)}</loc></url>\n" for url in urls) + "</urlset>\n")
 
 
-def read(path: Path) -> object:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def build(root: Path, site: str) -> list[str]:
+def build(root: Path, games: list, site: str) -> list[str]:
     template = (root / "game.html").read_text(encoding="utf-8")
-    consoles = console_versions(read(root / "data" / "nintendo_upcoming.json"))
-    appids = []
-    for path in sorted((root / "data" / "games").glob("*.json")):
-        appid = path.stem
-        game = read(path)
-        if not GAME_FILE.match(appid) or not isinstance(game, dict) or str(game.get("appid")) != appid:
-            print(f"::warning::{path.name!r} got no page: not a game's own file")
+    ids = []
+    for game in games:
+        game_id = game.get("id") if isinstance(game, dict) else None
+        if not isinstance(game_id, str) or not GAME_ID.fullmatch(game_id):
+            print(f"::warning::{str(game_id)[:40]!r} is not a game id; it got no page")
             continue
         try:
-            page = game_page(template, game, appid, site, *consoles.get(int(appid), ([], "")))
+            page = game_page(template, game, site)
         except ValueError as error:
-            print(f"::warning::Game {appid} got no page: {error}")
+            print(f"::warning::Game {game_id} got no page: {error}")
             continue
-        (root / f"game-{appid}.html").write_text(page, encoding="utf-8")
-        appids.append(appid)
-    (root / "sitemap.xml").write_text(sitemap(site, appids), encoding="utf-8")
-    return appids
+        (root / f"game-{game_id}.html").write_text(page, encoding="utf-8")
+        ids.append(game_id)
+    (root / "sitemap.xml").write_text(sitemap(site, ids), encoding="utf-8")
+    return ids
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
+    if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
     site = json.loads(CONFIG.read_text(encoding="utf-8"))["site_url"].rstrip("/") + "/"
-    appids = build(Path(argv[0]), site)
-    print(f"Game pages: {len(appids)}; sitemap: {len(appids) + len(LISTS)} addresses")
+    ids = build(Path(argv[0]), json.loads(Path(argv[1]).read_text(encoding="utf-8")), site)
+    print(f"Game pages: {len(ids)}; sitemap: {len(ids) + len(LISTS)} addresses")
     return 0
 
 

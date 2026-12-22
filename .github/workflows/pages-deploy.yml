@@ -278,7 +278,8 @@ jobs:
         run: |
           # For search engines. The site works without them, so a failure
           # only warns and the new data still goes out.
-          python3 scripts/seo_pages.py _site \
+          { node scripts/seo_games.mjs _site/data "$RUNNER_TEMP/seo-games.json" \
+            && python3 scripts/seo_pages.py _site "$RUNNER_TEMP/seo-games.json"; } \
             || echo "::warning::The game pages and sitemap.xml were not written."
       - name: Record the data files this deploy publishes
         env:
