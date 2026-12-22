@@ -31,12 +31,14 @@ const DAY = 24 * HOUR;
 // The site's address lives in config/site.json (one place for the host move).
 const SITE = require("../config/site.json").site_url;
 // Each limit allows at least one missed run, so a single slow run stays quiet.
+// The limits are shared with the 排程觀測 page (config/freshness.json).
+const LIMITS = require("../config/freshness.json").max_hours;
 const RECEIPTS = [
-  { path: "data/twitch_collection_status.json", field: "completed_at", maxHours: 3, label: "Twitch 每小時收集" },
-  { path: "data/scheduler_queue_status.json", field: "generated_at", maxHours: 6, label: "Steam 收集佇列" },
-  { path: "data/description_refresh_status.json", field: "generated_at", maxHours: 13, label: "Steam 簡介更新" },
-  { path: "data/content_refresh_status.json", field: "generated_at", maxHours: 25, label: "Steam 內容更新" },
-  { path: "data/nintendo_refresh_status.json", field: "generated_at", maxHours: 30, label: "Nintendo 每日更新" },
+  { path: "data/twitch_collection_status.json", field: "completed_at", maxHours: LIMITS.twitch, label: "Twitch 每小時收集" },
+  { path: "data/scheduler_queue_status.json", field: "generated_at", maxHours: LIMITS.followers, label: "Steam 收集佇列" },
+  { path: "data/description_refresh_status.json", field: "generated_at", maxHours: LIMITS.descriptions, label: "Steam 簡介更新" },
+  { path: "data/content_refresh_status.json", field: "generated_at", maxHours: LIMITS.content, label: "Steam 內容更新" },
+  { path: "data/nintendo_refresh_status.json", field: "generated_at", maxHours: LIMITS.console, label: "Nintendo 每日更新" },
 ];
 const SCHEDULED = [
   { repo: "game-trend-radar-backend", workflow: "storage-evidence-retention.yml", label: "資料庫每日清理" },
@@ -50,7 +52,7 @@ const PAGES = ["pages build and deployment", "Deploy site to Pages"];
 // The site's own site-data.json says when it was built (since the host move,
 // 2026-12-21, GitHub Pages only serves redirect pages, so its deployments say
 // nothing). Two missed hours stay quiet; the third alerts.
-const DEPLOY_STALE_HOURS = 3;
+const DEPLOY_STALE_HOURS = LIMITS.site;
 const MARKER = /<!-- radar-watchdog keys=(\[.*?\]) -->/;
 
 function taipei(ms) {

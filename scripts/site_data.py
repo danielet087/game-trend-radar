@@ -52,7 +52,7 @@ DOCUMENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 VIEW_PREFIXES = ("data/twitch_history/", "data/twitch_history_close/", "data/twitch_series/")
 # An overlay without these is not the site's data and must not replace it.
 REQUIRED = ("data/catalog.json", "data/twitch_collection_status.json")
-BUILD_RECORD = "site-build.json"
+BUILD_RECORD = live_site_data.BUILD_RECORD
 
 
 def managed(path: str) -> bool:

@@ -53,7 +53,7 @@ test('daily total stays visible when the entire planned workload is completed', 
   assert.equal(result.remaining, 0);
 });
 
-test('the row renders its count and completion progress directly without a tooltip', () => {
+test('the timeline says its count and completion progress directly without a tooltip', () => {
   const realNow = Date.now;
   Date.now = () => now;
   try {
@@ -66,9 +66,10 @@ test('the row renders its count and completion progress directly without a toolt
     state.queue = { ...snapshot(), schema_version: 1, today_taipei: '2026-11-09', generated_at: '2026-11-09T04:05:00Z',
       summary: { total_pending: 0, normal_pending: 0, twitch_priority_pending: 0, parked: 0, ready_pending: 0 },
       queue: [], parked: [], events: [], cooldown: {} };
-    createSchedulerRenderer(state, $).render();
-    assert.match($('scheduleTimeline').innerHTML, /schedule-result is-confirmed.*今天需回查 763 款/);
-    assert.match($('scheduleTimeline').innerHTML, /已完成 12 · 尚待 751/);
-    assert.match($('scheduleTimeline').innerHTML, /盤點完成/);
+    const renderer = createSchedulerRenderer(state, $);
+    renderer.setPanel('timeline');
+    renderer.render();
+    assert.equal($('recheckNote').textContent, '要回查的清單：今天需回查 763 款，已完成 12 · 尚待 751。');
+    assert.match($('scheduleTimeline').innerHTML, /class="cell is-done" title="[^"]*盤點完成/);
   } finally { Date.now = realNow; }
 });

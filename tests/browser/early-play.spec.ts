@@ -216,20 +216,21 @@ test('the game page shows 豪華版先玩 as a tag and a gold bar under the Stea
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
 });
 
-// 2026-12-21, the owner: 「排程觀測 補上兩個跑馬燈 這樣我就不用一直切到主頁去看」.
-test('排程觀測 shows the home page\'s two tickers with the same entries', async ({ page }) => {
+// 2026-12-22, the owner's pick A: the same offers stand still there, with the same list.
+test('排程觀測 shows the home page\'s 提前玩 as two lines and the same list', async ({ page }) => {
   await open(page, 'index.html');
   await expect(page.locator('#earlyPlay')).toBeVisible();
-  await expect(page.locator('#activityTrack')).not.toHaveText('正在整理最新動態…');
-  const homeEarly = await page.locator('#earlyPlay .flip-ticker-more').textContent();
-  const homeActivity = await page.locator('#activityTrack').textContent();
+  await expect(page.locator('#earlyPlay .flip-ticker-more')).toContainText(/\d/);
+  const count = (await page.locator('#earlyPlay .flip-ticker-more').textContent())!.match(/\d+/)![0];
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('scheduler.html');
-  await expect(page.locator('#earlyPlay')).toBeVisible();
-  await expect(page.locator('#earlyPlay .flip-ticker-label')).toHaveText('提前玩');
-  await expect(page.locator('#earlyPlay .flip-ticker-more')).toHaveText(homeEarly!);
-  await expect(page.locator('#activityTrack')).toHaveText(homeActivity!);
-  await expect(page.locator('#statusBar')).toBeVisible();
+  await expect(page.locator('#earlyPlayTitle')).toHaveText(`提前玩 ${count} 款`);
+  await expect(page.locator('#earlySoonest')).toContainText('現在可以玩');
+  await page.locator('#earlyMore').click();
+  await expect(page.locator('#earlyDialog')).toBeVisible();
+  await expect(page.locator('#earlyBody .early-row')).toHaveCount(Number(count));
+  await page.locator('#earlyClose').click();
+  await expect(page.locator('#earlyMore')).toBeFocused();
   expect(errors).toEqual([]);
 });

@@ -275,6 +275,7 @@ test('IGDB saved data is rendered as saved without a Git publication claim', con
     return nodes.get(id);
   };
   const renderer = createSchedulerRenderer(state, $);
+  renderer.setPanel('sources');
   renderer.render();
   assert.match($('sourcesDetails').innerHTML, /資料已保存於/);
   assert.doesNotMatch($('sourcesDetails').innerHTML, /完整發布於/);
@@ -342,7 +343,9 @@ test('IGDB partial retention is visible as a retryable historical lookup', conte
     if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', value: '', closest: () => null });
     return nodes.get(id);
   };
-  createSchedulerRenderer(state, $).render();
+  const renderer = createSchedulerRenderer(state, $);
+  renderer.setPanel('sources');
+  renderer.render();
   assert.match($('sourcesDetails').innerHTML, /公開資料已保存於/);
   assert.match($('sourcesDetails').innerHTML, /歷史候選待查/);
   assert.match($('sourcesDetails').innerHTML, /保留原查詢時間，下次排程再試/);
@@ -585,22 +588,44 @@ test('a GitHub fallback cron run stands in for a missing Worker slot, and only f
   assert.match(eventHistory(queue(), [fallback], null, now).find(event => event.id === 'run-' + fallback.id).detail, /^GitHub 備援排程 → 11:13 開始 → 11:15 結束/);
 });
 
-test('timeline marks the maintenance group once and draws the credential lane as one note button', context => {
-  context.mock.method(Date, 'now', () => now);
-  const state = createSchedulerState();
-  state.runs = CREDENTIAL_REPOS.map(([repo]) => maintenance('credential-expiry.yml', repo, '2026-10-02T21:30:00Z'));
+function drawTimeline(state) {
   const nodes = new Map();
   const $ = id => {
     if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', value: '', closest: () => null });
     return nodes.get(id);
   };
-  createSchedulerRenderer(state, $).render();
-  const html = $('scheduleTimeline').innerHTML;
-  assert.equal(html.match(/class="schedule-group"/g).length, 1);
-  assert.ok(html.indexOf('IGDB 主機新作') < html.indexOf('schedule-group'));
-  assert.ok(html.indexOf('schedule-group') < html.indexOf('整體健康檢查'));
-  assert.equal(html.match(/<strong>憑證到期檢查<\/strong>/g).length, 1);
-  assert.match(html, /<button class="schedule-slot is-success"[^>]*data-slot-note="05:30 · 憑證到期檢查 · 4 個儲存庫皆為「流程完成」"/);
+  const renderer = createSchedulerRenderer(state, $);
+  renderer.setPanel('timeline');
+  renderer.render();
+  return $;
+}
+const REPOS = ['game-trend-radar', 'game-trend-radar-backend', 'game-trend-radar-twitch-backend', 'game-trend-radar-content-backend'];
+
+test('the timeline draws 24 cells a lane, the credential checks as one, a failed lane first', context => {
+  context.mock.method(Date, 'now', () => now);
+  const state = createSchedulerState();
+  state.repoChecks = Object.fromEntries(REPOS.map(repo => [repo, now]));
+  const failed = maintenance('collect.yml', 'game-trend-radar-twitch-backend', '2026-10-03T06:00:00Z', { conclusion: 'failure' });
+  state.runs = [failed, ...CREDENTIAL_REPOS.map(([repo]) => maintenance('credential-expiry.yml', repo, '2026-10-02T21:30:00Z'))];
+  const lanes = drawTimeline(state)('scheduleTimeline').innerHTML.split('<div class="lane').slice(2);
+  assert.equal(lanes.length, 14);
+  assert.match(lanes[0], /^ is-failed"><span class="lane-name">Twitch 觀看人數/);
+  assert.ok(lanes.every(lane => lane.match(/class="cell/g).length === 24));
+  assert.match(lanes[0], new RegExp(`<a class="cell is-failed"[^>]*href="${failed.url}"`));
+  const credentials = lanes.find(lane => lane.includes('憑證檢查'));
+  assert.match(credentials, /<span class="cell is-done" title="05:30 · 憑證檢查 · 4 個儲存庫皆為「流程完成」"/);
+});
+
+test('a repository whose runs cannot be read says so instead of an empty day', context => {
+  context.mock.method(Date, 'now', () => now);
+  const state = createSchedulerState();
+  state.repoChecks = { 'game-trend-radar': now };
+  state.repoErrors = { 'game-trend-radar-twitch-backend': 'GitHub API 限流' };
+  const $ = drawTimeline(state), lane = name => $('scheduleTimeline').innerHTML.split('<div class="lane').find(html => html.includes(`>${name}<`));
+  assert.match(lane('Twitch 觀看人數'), /執行紀錄讀不到/);
+  assert.match(lane('Steam Followers'), /讀取中/);
+  assert.match(lane('網站上線'), /class="cell is-unknown"/);
+  assert.match($('runsNote').textContent, /GitHub API 限流/);
 });
 
 test('Actions runs are read from an hour before Taiwan midnight, up to 100 per repository', async context => {
@@ -678,24 +703,17 @@ test('a full page is completed by one earlier-range request that the cache reuse
   assert.equal(requested.length, 2, 'it stays active, so it is read again');
 });
 
-test('the event list folds routine successes per job and keeps failures and manual runs one by one', context => {
+test('under the timeline only interruptions and manual runs are listed; every run stays linked from its cell', context => {
   context.mock.method(Date, 'now', () => now);
   const state = createSchedulerState();
+  state.repoChecks = Object.fromEntries(REPOS.map(repo => [repo, now]));
   const twitch = hour => maintenance('collect.yml', 'game-trend-radar-twitch-backend', `2026-10-03T0${hour}:00:00Z`);
   const failed = twitch(6); failed.conclusion = 'failure';
   const manual = maintenance('collect.yml', 'game-trend-radar-twitch-backend', null, { created_at: '2026-10-03T06:30:00Z' });
   state.runs = [twitch(3), twitch(4), twitch(5), failed, manual];
-  const nodes = new Map();
-  const $ = id => {
-    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', value: '', closest: () => null });
-    return nodes.get(id);
-  };
-  createSchedulerRenderer(state, $).render();
-  const html = $('eventTimeline').innerHTML;
-  assert.equal(html.match(/class="timeline-event /g).length, 3, 'failure, manual run and one folded group');
-  assert.match(html, /id="run-[0-9]+"[^>]*>[^]*執行失敗/);
+  const $ = drawTimeline(state), html = $('eventTimeline').innerHTML;
+  assert.equal(html.match(/class="run-event /g).length, 2);
+  assert.match(html, /執行失敗/);
   assert.match(html, /手動／其他入口/);
-  assert.match(html, /<summary>Twitch 新作觀測 · 今天 3 次例行執行完成<\/summary>/);
-  assert.equal(html.match(/href="https:\/\/github\.com\/danielet087\/game-trend-radar-twitch-backend\/actions\/runs\/[0-9]+"/g).length, 5, 'every run stays linked');
-  assert.ok(html.indexOf('id="routine-twitch"') > html.indexOf('timeline-group-label') && html.indexOf('timeline-group-label') > html.indexOf('手動／其他入口'), 'folded groups come after the listed events, under one label');
+  assert.equal($('scheduleTimeline').innerHTML.match(/<a class="cell/g).length, 4);
 });

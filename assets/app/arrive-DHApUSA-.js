@@ -1,0 +1,1 @@
+function e(...e){if(globalThis.window?.RadarMotion?.enabled!==!1)for(let t of e)t?.animate?.([{opacity:0},{opacity:1}],{duration:200,easing:`ease`})}export{e as t};

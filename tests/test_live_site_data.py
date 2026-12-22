@@ -75,6 +75,16 @@ class RecordTests(unittest.TestCase):
                           "bytes": len(LIVE["data/catalog.json"])})
         self.assertNotIn("index.html", value["files"])
 
+    def test_record_adds_the_build_time_to_the_small_build_record(self):
+        root = write(self.tmp / "site", {**LIVE, live.BUILD_RECORD: b'{"schema_version": 1, "revision": 7}'})
+        live.record(root)
+        built_at = json.loads((root / live.RECORD).read_text())["built_at"]
+        self.assertEqual(json.loads((root / live.BUILD_RECORD).read_text()),
+                         {"schema_version": 1, "revision": 7, "built_at": built_at})
+        (root / live.BUILD_RECORD).unlink()
+        live.record(root)
+        self.assertIn("built_at", json.loads((root / live.BUILD_RECORD).read_text()))
+
     def test_record_refuses_symlinks(self):
         root = write(self.tmp / "site", LIVE)
         (root / "data/link.json").symlink_to(root / "data/catalog.json")

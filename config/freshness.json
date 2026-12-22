@@ -1,0 +1,13 @@
+{
+  "comment": "Hours without new data before it counts as stopped. The hourly watchdog (scripts/radar-watchdog.cjs) and the 排程觀測 page (src/features/scheduler/freshness.js) both read these.",
+  "max_hours": {
+    "site": 3,
+    "twitch": 3,
+    "followers": 6,
+    "descriptions": 13,
+    "content": 25,
+    "console": 30,
+    "steam_new": 44,
+    "growth": 44
+  }
+}

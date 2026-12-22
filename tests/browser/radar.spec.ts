@@ -240,7 +240,7 @@ for (const route of [`index.html?month=${month}`, 'games.html', steamRoute, 'str
     else if (route.startsWith('games')) await expect(page.locator('#gamesGrid .game-card')).toHaveCount(36);
     else if (route.startsWith('stream-planning')) await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
     else if (route.startsWith('index')) await expect(page.locator('#resultCount')).not.toContainText('正在');
-    else await expect(page.locator('#jobChips .job-chip').first()).toBeVisible();
+    else await expect(page.locator('#statusSummary')).not.toContainText('正在');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }

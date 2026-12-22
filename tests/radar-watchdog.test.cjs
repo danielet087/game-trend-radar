@@ -220,3 +220,9 @@ test('run reads receipts, counters and runs from GitHub', async () => {
   assert.match(created.body, /game-trend-radar-twitch-backend \/ `collect\.yml`：連續失敗 4 次/);
   assert.match(created.body, /資料庫每日清理/);
 });
+
+test('the hour limits come from the settings that the 排程觀測 page reads too', () => {
+  const limits = require('../config/freshness.json').max_hours;
+  assert.deepEqual(W.RECEIPTS.map(item => item.maxHours), [limits.twitch, limits.followers, limits.descriptions, limits.content, limits.console]);
+  assert.deepEqual([limits.site, ...W.RECEIPTS.map(item => item.maxHours)], [3, 3, 6, 13, 25, 30]);
+});

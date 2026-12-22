@@ -3,6 +3,30 @@ import { readRemembered, remember } from "../remembered.js";
 
 const FEATURED = 8;
 
+const dateLabel = value => String(value || "").replaceAll("-", "/");
+/** One event as a link with all its facts: a line of the ticker, or of the 14-day list. */
+export function activityLink(event, { insights: I, make }, clone = false) {
+  const a = make("a", "activity-item");
+  a.href = I.activityURL(event);
+  const addedDay = I.taipeiDay(event.at);
+  const added = make("time", "activity-added-at", addedDay ? dateLabel(addedDay) : "日期未提供");
+  if (addedDay) added.dateTime = addedDay;
+  added.title = "這則動態的新增日期（台灣時間）";
+  const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : event.type === "demo" ? "is-demo" : "is-date"),
+    event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : event.type === "demo" ? "Demo 上架" : "日期更新");
+  a.append(added, type);
+  const reason = make("span", "activity-kind activity-origin", I.activityReason(event));
+  reason.title = `更新原因：${I.activityReason(event)}；平台：${I.activityPlatform(event)}`;
+  a.append(reason);
+  a.append(make("span", "activity-kind activity-platform", I.activityPlatform(event)));
+  a.append(make("span", "activity-name", event.name));
+  a.append(make("span", "activity-change", I.activityChange(event)));
+  a.title = [...a.children].map(child => child === reason ? reason.title : child.textContent).join(" · ");
+  a.setAttribute("aria-label", a.title);
+  if (clone) { a.tabIndex = -1; a.setAttribute("aria-hidden", "true"); }
+  return a;
+}
+
 // `motion` below is the ticker's own update function; the shared preference is motionState.
 export function createActivity({ insights: I, storage, motion: motionState, helpers }) {
 const { make } = helpers;
@@ -16,28 +40,7 @@ const { make } = helpers;
   const list = document.getElementById("activityList");
   open.disabled = true;
   let manualPause = false, events = [], featured = [], current = 0, timer = null, flip = null;
-  const dateLabel = value => String(value || "").replaceAll("-", "/");
-  function eventLink(event, clone = false) {
-    const a = make("a", "activity-item");
-    a.href = I.activityURL(event);
-    const addedDay = I.taipeiDay(event.at);
-    const added = make("time", "activity-added-at", addedDay ? dateLabel(addedDay) : "日期未提供");
-    if (addedDay) added.dateTime = addedDay;
-    added.title = "這則動態的新增日期（台灣時間）";
-    const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : event.type === "demo" ? "is-demo" : "is-date"),
-      event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : event.type === "demo" ? "Demo 上架" : "日期更新");
-    a.append(added, type);
-    const reason = make("span", "activity-kind activity-origin", I.activityReason(event));
-    reason.title = `更新原因：${I.activityReason(event)}；平台：${I.activityPlatform(event)}`;
-    a.append(reason);
-    a.append(make("span", "activity-kind activity-platform", I.activityPlatform(event)));
-    a.append(make("span", "activity-name", event.name));
-    a.append(make("span", "activity-change", I.activityChange(event)));
-    a.title = [...a.children].map(child => child === reason ? reason.title : child.textContent).join(" · ");
-    a.setAttribute("aria-label", a.title);
-    if (clone) { a.tabIndex = -1; a.setAttribute("aria-hidden", "true"); }
-    return a;
-  }
+  const eventLink = (event, clone = false) => activityLink(event, { insights: I, make }, clone);
   function cancelFlip() {
     if (!flip) return;
     const animation = flip;

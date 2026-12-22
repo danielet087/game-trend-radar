@@ -114,8 +114,8 @@ export function gamePlaystationDemo(game: CatalogGame, now: number) {
   return demo && now < releaseAt ? { releasedAt: demo.releasedAt, releaseAt, platform: 'PS5' } : null;
 }
 
-interface EarlyEntry { id: string; name: string; href: string; play: EarlyPlayInfo }
-interface DemoEntry { id: string; name: string; href: string; demo: { releasedAt: number; releaseAt: number; platform?: string } }
+export interface EarlyEntry { id: string; name: string; href: string; play: EarlyPlayInfo }
+export interface DemoEntry { id: string; name: string; href: string; demo: { releasedAt: number; releaseAt: number; platform?: string } }
 
 /** Remembered entries as they are now: launched ones gone, opened ones playable. */
 export function rememberedEntries(items: unknown[], now: number): { entries: EarlyEntry[]; demos: DemoEntry[] } {
@@ -136,6 +136,46 @@ export const REMINDER_TITLES: Partial<Record<string, string>> = {
 };
 export const REMINDER_LEAD = (count: number) => `${count} 款・正式上市前就能先玩：買指定的 Steam 或 PS5 版本，或玩免費 Demo（Steam、PS5）`;
 export const REMINDER_NOTE = '時間都是台灣時間。點名稱開遊戲頁。';
+
+/** Every edition and free demo a visitor can still use: the soonest opening first, demos by the soonest launch. */
+export function earlyOffers(games: CatalogGame[], document: unknown, D: CatalogAPI, now: number): { entries: EarlyEntry[]; demos: DemoEntry[] } {
+  const byGame = new Map<number, CatalogGame>();
+  for (const game of games) {
+    const id = steamIdOf(game), known = byGame.get(id);
+    if (Number.isSafeInteger(id) && id > 0 && (!known || (known.source === 'nintendo' && game.source !== 'nintendo'))) byGame.set(id, game);
+  }
+  const nameOf = (game: CatalogGame) => (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name;
+  const entries: EarlyEntry[] = [...byGame.values()].flatMap(game => {
+    const found = steamAccess(document, game, D, true);
+    const play = found ? earlyPlay(found.access, found.releaseAt, found.names, now) as EarlyPlayInfo | null : null;
+    if (!play) return [];
+    const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(play.releaseAt) });
+    return [{ id: String(steamIdOf(game)), name: nameOf(game), play, href }];
+  });
+  const demos: DemoEntry[] = [...byGame.values()].flatMap(game => {
+    const demo = gameDemo(document, game, now);
+    if (!demo) return [];
+    const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(demo.releaseAt) });
+    return [{ id: String(steamIdOf(game)), name: nameOf(game), demo, href }];
+  });
+  // PS5 editions and demos (2026-12-05): one entry per game and offer, the
+  // edition named with its store (「買 PS5 數位豪華版」).
+  const consoles = new Map<string, CatalogGame>();
+  for (const game of games) {
+    const key = String(game.identityKey || game.appid);
+    if ((game.platforms || []).includes('PS5') && !consoles.has(key)) consoles.set(key, game);
+  }
+  for (const [key, game] of consoles) {
+    const play = playstationEarlyPlay(game, now) as EarlyPlayInfo | null;
+    if (play) entries.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game),
+      play: { ...play, edition: `PS5 ${play.edition || '豪華版'}` } });
+    const demo = gamePlaystationDemo(game, now);
+    if (demo) demos.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game), demo });
+  }
+  entries.sort((a, b) => a.play.startsAt - b.play.startsAt || a.play.releaseAt - b.play.releaseAt);
+  demos.sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
+  return { entries, demos };
+}
 
 /**
  * The ticker at the top of the home page and 我的收藏 (the owner, 11-30 22:43:
@@ -162,41 +202,7 @@ export function createEarlyPlayReminder(root: HTMLElement, { D, title, memory = 
     /** Nothing to run: its file or the catalog could not be read. */
     unavailable: () => ticker.render([]),
     render(games: CatalogGame[], document: unknown, now = Date.now()) {
-      const byGame = new Map<number, CatalogGame>();
-      for (const game of games) {
-        const id = steamIdOf(game), known = byGame.get(id);
-        if (Number.isSafeInteger(id) && id > 0 && (!known || (known.source === 'nintendo' && game.source !== 'nintendo'))) byGame.set(id, game);
-      }
-      const nameOf = (game: CatalogGame) => (D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name }).name;
-      const entries: EarlyEntry[] = [...byGame.values()].flatMap(game => {
-        const found = steamAccess(document, game, D, true);
-        const play = found ? earlyPlay(found.access, found.releaseAt, found.names, now) as EarlyPlayInfo | null : null;
-        if (!play) return [];
-        const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(play.releaseAt) });
-        return [{ id: String(steamIdOf(game)), name: nameOf(game), play, href }];
-      });
-      const demos: DemoEntry[] = [...byGame.values()].flatMap(game => {
-        const demo = gameDemo(document, game, now);
-        if (!demo) return [];
-        const href = D.detailURL(game.source === 'nintendo' ? game : { ...game, linkDate: undefined, date: taipeiDate(demo.releaseAt) });
-        return [{ id: String(steamIdOf(game)), name: nameOf(game), demo, href }];
-      });
-      // PS5 editions and demos (2026-12-05): one entry per game and offer, the
-      // edition named with its store (「買 PS5 數位豪華版」).
-      const consoles = new Map<string, CatalogGame>();
-      for (const game of games) {
-        const key = String(game.identityKey || game.appid);
-        if ((game.platforms || []).includes('PS5') && !consoles.has(key)) consoles.set(key, game);
-      }
-      for (const [key, game] of consoles) {
-        const play = playstationEarlyPlay(game, now) as EarlyPlayInfo | null;
-        if (play) entries.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game),
-          play: { ...play, edition: `PS5 ${play.edition || '豪華版'}` } });
-        const demo = gamePlaystationDemo(game, now);
-        if (demo) demos.push({ id: `ps5:${key}`, name: nameOf(game), href: D.detailURL(game), demo });
-      }
-      entries.sort((a, b) => a.play.startsAt - b.play.startsAt || a.play.releaseAt - b.play.releaseAt);
-      demos.sort((a, b) => a.demo.releaseAt - b.demo.releaseAt);
+      const { entries, demos } = earlyOffers(games, document, D, now);
       show(entries, demos, now);
       if (memory) remember(memory, [...entries, ...demos]);
     },

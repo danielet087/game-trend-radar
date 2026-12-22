@@ -39,6 +39,9 @@ def site_url() -> str:
 
 LIVE_SITE = site_url()
 RECORD = "site-data.json"
+# The data version the site was built from (site_data.py), about 300 B. The
+# 排程觀測 page reads it every minute for the build time; site-data.json is too big for that.
+BUILD_RECORD = "site-build.json"
 DRILL = "RADAR_DEPLOY_LIVE_DATA"
 WORKERS = 16
 ATTEMPTS = 3
@@ -71,11 +74,22 @@ def site_files(site: Path) -> dict[str, dict]:
 
 def record(site: Path, commit: str | None = None) -> dict:
     files = site_files(site)
-    value = {"schema_version": 1, "commit": commit,
-             "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-             "files": files}
+    built_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    value = {"schema_version": 1, "commit": commit, "built_at": built_at, "files": files}
     (site / RECORD).write_text(json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    stamp_build(site, built_at)
     return {"status": "recorded", "files": len(files), "bytes": sum(item["bytes"] for item in files.values())}
+
+
+def stamp_build(site: Path, built_at: str) -> None:
+    """Add the build time to site-build.json, or write it with only that."""
+    target = site / BUILD_RECORD
+    try:
+        value = json.loads(target.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        value = None
+    value = {**(value if isinstance(value, dict) else {"schema_version": 1}), "built_at": built_at}
+    target.write_text(json.dumps(value, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _fetch(url: str) -> bytes | None:
