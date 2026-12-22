@@ -19,6 +19,9 @@ const TAIPEI_CLOCK = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
+const slashDay = date => date.replaceAll('-', '/');
+const fromJapan = row => `日本官網 ${slashDay(row.japan_date)}，日本 0 點是台灣前一天晚上 11 點`;
+
 // The official sources a Taiwan date may cite (the game page's own rule).
 const OFFICIAL_HOSTS = /(^|\.)(igdb\.com|nintendo\.com|nintendo\.com\.hk|nintendo\.co\.jp|sega\.com|konami\.com|playtombraider\.com|layton\.jp)$/;
 export function officialSourceURL(value) {
@@ -46,22 +49,21 @@ export function releaseEvidence(row) {
     row.date_basis === 'taiwan_official_calendar_day' && row.timezone_status === 'taiwan_official_date' &&
     officialSourceURL(row.official_source_url) && nintendoReleaseAudited(row))
     return { taiwan: true, label: '台灣官方', badge: '台灣官方', short: '', source: 'official',
-      title: row.official_date ? `日本 eShop 日本時間 0 點開放，換算台灣時間（台灣官網 ${row.official_date.replaceAll('-', '/')}）`
-        : '台灣官方公布的上市日' };
+      title: row.official_date ? `${fromJapan(row)}（台灣官網 ${slashDay(row.official_date)}）` : `台灣官網 ${slashDay(row.date)}` };
   const hongKong = ['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'hong_kong' &&
     row.timezone_status === 'hong_kong_official_date' && nintendoReleaseAudited(row);
   if (hongKong)
     return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official',
-      title: row.official_date ? `日本 eShop 日本時間 0 點開放，換算台灣時間（香港官網 ${row.official_date.replaceAll('-', '/')}）`
-        : '香港官方公布的上市日（與台灣同時區）' };
+      title: row.official_date ? `${fromJapan(row)}（香港官網 ${slashDay(row.official_date)}）`
+        : `香港官網 ${slashDay(row.date)}（與台灣同時區）` };
   // Nintendo Japan's own day comes before IGDB's while Taiwan's is unknown (2026-12-05).
   if (['NS', 'NS2'].includes(row?.platform) && row?.source === 'official_registry' && row.region === 'japan' &&
     row.timezone_status === 'japan_official_taipei_time' && nintendoReleaseAudited(row))
-    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: '日本官方日期（日本 0 點）換算台灣時間' };
+    return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'official', title: fromJapan(row) };
   // Only IGDB's worldwide or North American day: New York's 00:00 (2026-12-09, the owner).
   if (usDateInTaipei(row) !== null)
     return { taiwan: true, label: '台灣時間', badge: '台灣時間', short: '', source: 'us_eastern',
-      title: 'IGDB 只有美國日期，以美東 0 點換算台灣時間' };
+      title: `IGDB 的美國日期 ${slashDay(row.source_date)}，商店還沒公布開賣時間` };
   const source = row?.source === 'IGDB' ? 'IGDB' : 'other';
   // A Taiwan day without a verified official source is still only a claim.
   if (row?.region === 'taiwan')
@@ -93,21 +95,37 @@ export function dayEvidence(rows) {
     detail: mixed ? `${pending.join('、')}：${evidence.title}` : evidence.title };
 }
 
-/** The Taiwan clock time a source gives for a release day, or null. */
+/**
+ * The Taiwan clock time a store gives for a release day, or null: Steam's, or a PS5
+ * version's on the Taiwan PlayStation Store. Any other console time is worked out from
+ * a day alone, so it is never shown (estimatedRelease; 2026-12-22, the owner).
+ */
 export function releaseClock(row) {
   if (!row || !validDate(row.date)) return null;
   let instant = null;
   if (row.platform === 'Steam') {
     instant = awareTime(row.time_utc);
     if (instant !== null && todayInTaipei(new Date(instant)) !== row.date) instant = null;
-  } else if (releaseEvidence(row).source === 'official') {
+  } else if (row.platform === 'PS5' && releaseEvidence(row).source === 'official') {
     instant = officialTaiwanReleaseTime(row);
-  } else {
-    instant = usDateInTaipei(row);
   }
   if (instant === null) return null;
   return { time: TAIPEI_CLOCK.format(new Date(instant)), utc: new Date(instant).toISOString(),
-    source: row.platform === 'Steam' ? 'steam' : releaseEvidence(row).source === 'us_eastern' ? 'us_eastern' : 'official' };
+    source: row.platform === 'Steam' ? 'steam' : 'official' };
+}
+
+/**
+ * Whether a version's day is worked out, no store giving its time: every NS and NS2
+ * version, and a PS5 one without a Taiwan store time. It says the day alone and counts
+ * 「還有約 N 天」, in days to the end (2026-12-22 21:10, the owner: 「只保留 "還有約36天"」).
+ */
+export function estimatedRelease(row) {
+  return !!row && nativePlatformOrder.includes(row.platform) && validDate(row.date) && releaseClock(row) === null;
+}
+
+/** Whether every version of one day is estimated: a store's time among them speaks for the day. */
+export function estimatedDay(rows) {
+  return !!rows?.length && rows.every(estimatedRelease);
 }
 
 export function releaseState(date, today) {

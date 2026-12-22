@@ -16,6 +16,8 @@ export interface SearchGame {
   fields: string[];
   /** A game listed for its free demo with no day: Steam's estimate (「預計 2027 年第一季」), shown for its status. */
   estimate?: string;
+  /** No store gives the day's versions a time: 「約 N 天後」. */
+  about?: boolean;
 }
 export interface SearchTag { key: string; label: string; count: number; url: string; fields: string[] }
 export interface SearchIndex {
@@ -48,11 +50,11 @@ export function daysBetween(today: string, date: string): number {
   return Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
 }
 
-export function releaseStatus(today: string, date: string): { status: string; kind: string } {
+export function releaseStatus(today: string, date: string, about = false): { status: string; kind: string } {
   const days = daysBetween(today, date);
   if (!Number.isFinite(days)) return { status: '', kind: 'unknown' };
   if (days === 0) return { status: '今天', kind: 'today' };
-  return days > 0 ? { status: `${days} 天後`, kind: 'upcoming' } : { status: '已上市', kind: 'released' };
+  return days > 0 ? { status: `${about ? '約 ' : ''}${days} 天後`, kind: 'upcoming' } : { status: '已上市', kind: 'released' };
 }
 
 /** The first place the query appears, marked; an unmatched text stays whole. */
@@ -101,7 +103,7 @@ export function searchIndex(index: SearchIndex | null, input: string, limits = L
   return {
     query: term,
     games: games.slice(0, limits.games).map(({ game, exact: isExact }) => {
-      const { status, kind } = game.estimate ? { status: game.estimate, kind: 'unknown' } : releaseStatus(index.today, game.date);
+      const { status, kind } = game.estimate ? { status: game.estimate, kind: 'unknown' } : releaseStatus(index.today, game.date, game.about);
       return { ...game, exact: isExact, status, statusKind: kind,
         titleParts: highlight(game.name, isExact ? '' : term), subParts: highlight(game.sub, isExact ? '' : term) };
     }),
@@ -126,6 +128,8 @@ interface Domain {
   cardPlatformChips(game: any, platforms: string[] | null): { chips: { label: string; family: string }[] };
   consoleInterest(game: any): { text: string } | null;
   estimateText?(listing: any): string;
+  platformFirstReleases?(game: any): { row: any }[];
+  estimatedDay?(rows: any[]): boolean;
 }
 interface Discovery { label(tag: string): string; url(tag?: string): string }
 
@@ -141,6 +145,8 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
     const names = D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name, nameEn: game.nameEn, edition: '' };
     const sub = names.nameEn && names.nameEn !== names.name ? names.nameEn : names.edition || '';
     const followers = Number.isFinite(game.followers) ? game.followers : null;
+    const date = game.demoListing && !game.date ? '' : cardDate(game);
+    const dayRows = (D.platformFirstReleases?.(game) || []).map(entry => entry.row).filter(row => row && row.date === date);
     return {
       key: String(game.identityKey || game.appid || game.igdbId || names.name),
       name: names.name,
@@ -148,7 +154,8 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
       appid: game.appid ? String(game.appid) : '',
       url: D.detailURL(game),
       art: String(game.art || ''),
-      date: game.demoListing && !game.date ? '' : cardDate(game),
+      date,
+      ...(D.estimatedDay?.(dayRows) ? { about: true } : {}),
       ...(game.demoListing && !game.date ? { estimate: game.demoListing.end
         ? `預計 ${D.estimateText?.(game.demoListing) || ''}` : D.estimateText?.(game.demoListing) || '日期未定' } : {}),
       chips: (D.cardPlatformChips(game, null)?.chips || []).map(chip => ({ label: chip.label, family: chip.family })),

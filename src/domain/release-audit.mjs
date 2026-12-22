@@ -105,24 +105,23 @@ export function japanInTaipei(release) {
 }
 
 /**
- * A Taiwan or Hong Kong official NS/NS2 day carrying Nintendo Japan's (`japan_date`:
- * the same day or the next one, which the backend checks): Nintendo publishes no
- * unlock times and each eShop opens at its own region's 00:00, Japan's being the
- * steadiest (2026-12-08 17:16, the owner), so the version counts down to Japan's
- * 00:00 in Taiwan time, 23:00 the day before; the calendar shows that day. The
- * official day stays as `official_date` for its source note.
+ * A Taiwan or Hong Kong official NS/NS2 day whose Japan day (`japan_date`) is the next
+ * one: it opens at Japan's 00:00, 23:00 that same day in Taiwan (2026-12-08 17:16, the
+ * owner). When Japan lists the same day, the official day stands as it is, from 00:00 in
+ * Taiwan (2026-12-22 21:10, the owner; it was the day before at 23:00). The official day
+ * stays as `official_date` for its source note.
  */
 export function officialInJapanTime(release) {
   if (!["taiwan_official_date", "hong_kong_official_date"].includes(release?.timezone_status) ||
     !["NS", "NS2"].includes(release.platform) || !validDate(release.date) || !validDate(release.japan_date) ||
     release.official_release_time_utc != null) return release;
   const later = (Date.parse(`${release.japan_date}T00:00:00Z`) - Date.parse(`${release.date}T00:00:00Z`)) / 86400000;
-  if (later !== 0 && later !== 1) return release;
+  if (later !== 1) return release;
   const opens = new Date(`${release.japan_date}T00:00:00+09:00`);
   return { ...release, date: todayInTaipei(opens), official_date: release.date, official_release_time_utc: opens.toISOString() };
 }
 
-/** Taiwan and Hong Kong official rows in Japan's time and Japan's own rows, in Taiwan time. */
+/** Japan's own rows, and official rows a day before Japan's, in Taiwan time. */
 export function nintendoInTaipei(release) {
   return officialInJapanTime(japanInTaipei(release));
 }
@@ -143,9 +142,9 @@ export function easternMidnight(day) {
 
 /**
  * An NS/NS2/PS5 version with only IGDB's worldwide or North American day (2026-12-09
- * 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」): it counts down to that day's
- * 00:00 in New York, 13:00 Taiwan time in winter and 12:00 in summer. The day itself
- * stays (it is Taiwan's day too); otherwise null.
+ * 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」): that day's 00:00 in New York,
+ * 13:00 Taiwan time in winter and 12:00 in summer, which is what makes it Taiwan's day
+ * too; otherwise null. The time itself is an estimate and is not shown (2026-12-22).
  */
 export function usDateInTaipei(release) {
   if (!["NS", "NS2", "PS5"].includes(release?.platform) || release.source !== "IGDB" ||

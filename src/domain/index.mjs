@@ -9,7 +9,7 @@ import { platformEdition, nintendoEdition, releaseEditionBadges, releaseDisplayN
 import { japanInTaipei, nintendoReleaseAudited, officialTaiwanReleaseTime, officialInJapanTime, usDateInTaipei } from './release-audit.mjs';
 import { detailURL, popularityCompare, calendarFeatured, unique, cardGames, selectGames } from './collections.mjs';
 import { consoleInterest, consoleInterestCompare, popscoreTop } from './interest.mjs';
-import { releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
+import { releaseEvidence, dayEvidence, releaseClock, estimatedRelease, estimatedDay, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases } from './release-display.mjs';
 import { imageURL, exactReleaseDate, hasTwitchAdmission, hasTaiwanStoreDateAuthority, isTwitchQualified, normalize, normalizeDelayed,
   estimateText } from '../data/steam.mjs';
@@ -33,7 +33,7 @@ export const RadarData = {
   releaseEditionBadges, releaseDisplayNames, releaseCardNames, nintendoGames, detailURL,
   popularityCompare, calendarFeatured, unique, cardGames, datasets, selectGames,
   consoleInterest, consoleInterestCompare, popscoreTop,
-  releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
+  releaseEvidence, dayEvidence, releaseClock, estimatedRelease, estimatedDay, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
   withPageVersions, twitchReferencePages, twitchCatalogPages,
 };
@@ -50,7 +50,7 @@ export {
   releaseEditionBadges, releaseDisplayNames, releaseCardNames, nintendoGames, detailURL,
   popularityCompare, calendarFeatured, unique, cardGames, datasets, selectGames,
   consoleInterest, consoleInterestCompare, popscoreTop,
-  releaseEvidence, dayEvidence, releaseClock, releaseState, platformFirstReleases, platformsOnDate,
+  releaseEvidence, dayEvidence, releaseClock, estimatedRelease, estimatedDay, releaseState, platformFirstReleases, platformsOnDate,
   otherPlatformReleases, releaseStatusGroups, releaseStateText, unlistedReleaseNote, shortReleaseDay, otherPlatformPhrases,
   withPageVersions, twitchReferencePages, twitchCatalogPages,
 };

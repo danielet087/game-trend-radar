@@ -285,6 +285,12 @@ Handoff tickets of 2026-12-06, 23:06 and 23:10 (`claude/交接單-2026-12-06-標
 - The title card's release column is `flex: 1 1 400px` (was 380px): Windows draws the big date's Arial 800 as Arial Black, about 45px wider, and the time fell to the next line at 380px (the owner, 23:00: 「右欄加寬」). It also holds an other line with whose time and its countdown.
 - The other platforms' lines under the big date say whose time their day is before the countdown, as 平台版本's tags (`policy.timeBasis`, shared with `versions.js`; `countdownText` in hours within 3 days): 「Steam 版 2027.03.25（四） 23:00 台灣時間 還有 109 天」. A line's time has a 5ch box of its own (`.game-hero-other-clock`), left blank (`is-blank`) on the lines without one while any line has one, so 台灣時間／全球時間 line up (23:08: 「NS2版沒有 23:00 請空出空間對齊」). The separate 「全球時間・台灣待確認」 line is gone; 已發售, 今天發售, 日期未定 and 日期未收錄 lines are as before.
 
+Handoff ticket of 2026-12-22, 21:10 (`claude/交接單-2026-12-22-上市時間第1和4題-官網日與還有約N天`; it replaces the clock times of `-倒數標籤寫台灣時間-日本換算台灣時間` for the consoles, and the hours within 3 days for estimated days):
+- An NS or NS2 version whose Taiwan (or Hong Kong) official day is also Japan's stands on that official day, from 00:00 in Taiwan, on every page (`officialInJapanTime` moved it to 23:00 the day before). A version Japan lists a day later, and one only Japan's store sells, keep the day Japan's 00:00 falls on in Taiwan.
+- A version no store gives a time is estimated (`estimatedRelease`): every NS and NS2 one, and a PS5 one without a Taiwan PlayStation Store time. It says its day alone, before and after launch, never an hour, and counts 「還有約 N 天」 in days to the end (「約 N 天後登場」 on a card, 「約 N 天後」 on a phone's card and in the search); the day itself is 今天發售. 約 is only in the countdown: no tag of its own, none beside the date (the owner: 「只保留 "還有約36天"　右上角 "約" 這個tag 不要」).
+- On hover the date, the countdown and the tag say where the day comes from, with the official site's own day: 「日本官網 2027/02/04，日本 0 點是台灣前一天晚上 11 點」, 「台灣官網 2027/01/28」 (`releaseEvidence`).
+- A store's time (Steam's, the Taiwan PlayStation Store's) is shown as before, in hours within 3 days, and one on the title card's day speaks for that day (`estimatedDay`).
+
 Handoff ticket of 2026-12-22 (`claude/交接單-2026-12-22-壞掉的地方`), six repairs:
 - Lists have one column at every width up to 620px (421–620px had two), and a phone row shows one number, never under the heart.
 - The home carousel shows a game once, on its Steam version's day; a console version a day apart is a row of its own in the data.

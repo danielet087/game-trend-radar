@@ -111,14 +111,14 @@ test('Nintendo detail uses its own public source, hypes and verified native excl
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・全球時間（IGDB）');
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
   assert.equal(e.get('gameHeroWeekday').textContent, '（五）');
-  assert.equal(e.get('gameHeroCountdown').textContent, '還有 103 天');
+  assert.equal(e.get('gameHeroCountdown').textContent, '還有約 103 天');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
   assert.equal(e.get('gameHeroOthers').hidden, true);
   // 平台版本: the NS2 row, and where its date and (missing) languages come from.
   const ns2 = versionRow(e, 'NS2');
   assert.equal(ns2.dataset.selected, 'true');
   assert.equal(versionCell(ns2, 'platform').textContent, 'NS2 獨佔Nintendo Switch 2 版');
-  assert.equal(versionCell(ns2, 'dates').textContent, '2027/01/15（五）全球時間 還有 103 天');
+  assert.equal(versionCell(ns2, 'dates').textContent, '2027/01/15（五）全球時間 還有約 103 天');
   assert.deepEqual(languageChips(ns2), ['語言待確認']);
   // One store too: the buy button scrolls to 平台版本 (2026-12-06, the owner:
   // 「只有單一平台的這個按鈕都改成 選擇平台購買」); its row opens the shop.
@@ -141,13 +141,13 @@ test('Nintendo date route selects the requested native-platform release and save
   // The NS version's own day is listed under the big date, so it is never read as this day.
   assert.equal(e.get('gameHeroOthers').hidden, false);
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS 版2027.01.15（五）日本時間 還有 103 天']);
+    ['NS 版2027.01.15（五）日本時間 還有約 103 天']);
   assert.deepEqual(titleChips(e), ['即將上市', 'NS', 'NS2']);
   assert.deepEqual(versionDates(e), [['NS', '2027-01-15'], ['NS2', '2027-03-19']]);
   assert.equal(versionRow(e, 'NS2').dataset.selected, 'true');
   assert.equal(versionRow(e, 'NS').dataset.selected, undefined);
   // The other version counts down to its own date.
-  assert.equal(versionCell(versionRow(e, 'NS'), 'dates').textContent, '2027/01/15（五）日本時間 還有 103 天');
+  assert.equal(versionCell(versionRow(e, 'NS'), 'dates').textContent, '2027/01/15（五）日本時間 還有約 103 天');
   e.get('gameSave').listeners.click({ currentTarget: e.get('gameSave') });
   assert.deepEqual(JSON.parse(storage.get('game-trend-radar:saved:v1')), [632950, 'igdb:366896']);
   assert.equal(e.get('gameSave').attributes['aria-pressed'], 'true');
@@ -211,13 +211,13 @@ test('merged Steam detail preserves its Steam date, separate hypes and Nintendo 
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15'], ['NS2', '2027-03-19']]);
   assert.equal(versionRow(e, 'Steam').dataset.selected, 'true');
   assert.equal(versionCell(versionRow(e, 'Steam'), 'dates').textContent, '2027/01/15（五）台灣時間 還有 103 天');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/03/19（五）日本時間 還有 166 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/03/19（五）日本時間 還有約 166 天');
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.equal(e.get('gameHeroCountdown').textContent, '還有 103 天');
   assert.equal(e.get('gameHeroNote').hidden, true);
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS2 版2027.03.19（五）日本時間 還有 166 天']);
+    ['NS2 版2027.03.19（五）日本時間 還有約 166 天']);
   assert.equal(e.get('gameFollowers').textContent, '6,000');
   assert.equal(e.get('gameInterestCaption').textContent, 'Steam Followers · 非願望清單數');
   assert.deepEqual(titleChips(e), ['即將上市', 'Steam', 'NS2']);
@@ -334,7 +334,7 @@ test('platforms on different days: only the one still to come has a state chip, 
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.equal(e.get('gameHeroCountdown').textContent, '已發售');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS2 版2027.03.19（五）日本時間 還有 166 天']);
+    ['NS2 版2027.03.19（五）日本時間 還有約 166 天']);
 });
 
 test('the other platforms under the big date go newest first, undated last', async () => {
@@ -407,7 +407,7 @@ test('versions sharing a day and state share one line under the big date', async
   const { elements: e } = await display('?appid=632950', payload, catalog);
   assert.equal(e.get('gameHeroLabel').textContent, 'Steam 版發售・台灣時間');
   assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent),
-    ['NS、NS2、PS5 版2027.01.14（四）全球時間 還有 102 天']);
+    ['NS、NS2、PS5 版2027.01.14（四）全球時間 還有約 102 天']);
   const { elements: day } = await display('?appid=632950&date=2027-01-14', payload, catalog);
   assert.equal(day.get('gameHeroLabel').textContent, 'NS、NS2、PS5 版發售・全球時間（IGDB）');
   assert.deepEqual(day.get('gameHeroOthers').children.map(item => item.textContent), ['Steam 版2027.01.15（五）01:00台灣時間 還有 103 天']);
@@ -415,7 +415,7 @@ test('versions sharing a day and state share one line under the big date', async
 
 test('the other lines say whose time it is and line up their countdowns, keeping a blank time box', async () => {
   // The owner, 2026-12-06 23:08: 「Steam 版2027.03.25（四） 23:00 台灣時間 還有 109 天」「NS2 版2027.03.25（四）
-  // 全球時間 還有 109 天」「並且NS2版沒有 23:00 請空出空間對齊」; within 3 days in hours, as 平台版本's tags.
+  // 全球時間 還有 109 天」「並且NS2版沒有 23:00 請空出空間對齊」; within 3 days a store's time in hours, as 平台版本's tags.
   const row = (platform, date, before) => ({ date, platform, precision: 'day', region: 'worldwide', source: 'IGDB',
     source_date: before, source_timestamp: Date.parse(`${before}T18:00:00Z`) / 1000, source_region: 'worldwide',
     date_basis: 'igdb_timestamp_taipei', timezone_status: 'converted_to_taipei', time_zone: 'Asia/Taipei',
@@ -430,7 +430,7 @@ test('the other lines say whose time it is and line up their countdowns, keeping
   const { elements: e } = await display('?appid=632950&date=2026-10-05', payload, catalog, [], { now: '2026-10-04T08:00:00Z' });
   const lines = e.get('gameHeroOthers').children;
   assert.deepEqual(lines.map(item => item.textContent),
-    ['Steam 版2026.10.06（二）01:00台灣時間 還有 33 小時', 'NS2 版2026.10.06（二）全球時間 還有 32 小時']);
+    ['Steam 版2026.10.06（二）01:00台灣時間 還有 33 小時', 'NS2 版2026.10.06（二）全球時間 還有約 2 天']);
   assert.deepEqual(lines.map(item => item.children.map(part => part.className)), [
     ['', 'game-hero-other-date', 'game-hero-other-clock', 'game-hero-other-state'],
     ['', 'game-hero-other-date', 'game-hero-other-clock is-blank', 'game-hero-other-state']]);
@@ -486,22 +486,26 @@ const officialRelease = (overrides = {}) => ({
   ...overrides,
 });
 
-// 2026-12-08 17:16, the owner: a Taiwan day carrying Nintendo Japan's same or next day opens at Japan's 00:00.
-test('a Taiwan official day with Japan\'s same or next day counts down to Japan 00:00 in Taiwan time', async () => {
+// 2026-12-22 21:10, the owner: Taiwan's day stands, with no time, whatever day Japan lists.
+test('a Taiwan official day stays its own day, without a time, beside Japan\'s', async () => {
   const show = async fields => (await display('?igdb=366896', sample({ releases: [officialRelease(fields)] }))).elements;
   let e = await show({ japan_date: '2027-01-17' });
-  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16T15:00:00.000Z');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16');
+  assert.equal(e.get('gameHeroTime').hidden, true);
+  assert.equal(e.get('gameHeroCountdown').textContent, '還有約 104 天');
+  assert.equal(e.get('gameHeroCountdown').title, '日本官網 2027/01/17，日本 0 點是台灣前一天晚上 11 點（台灣官網 2027/01/16）');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六） 23:00台灣時間 還有 104 天');
-  // Japan's same day: the evening before here.
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
+  // Japan's same day: Taiwan's day, not the evening before.
   e = await show({ japan_date: '2027-01-16' });
-  assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
-  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15T15:00:00.000Z');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五） 23:00台灣時間 還有 103 天');
+  assert.equal(e.get('gameHeroDate').textContent, '2027.01.16');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16');
+  assert.equal(e.get('gameHeroCountdown').title, '台灣官網 2027/01/16');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
   // Further apart: Taiwan's day as before.
   e = await show({ japan_date: '2027-01-18' });
   assert.equal(e.get('gameHeroDate').dateTime, '2027-01-16');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
 });
 
 test('official Taiwan dates are 台灣時間 in the title card and their version row', async () => {
@@ -511,8 +515,8 @@ test('official Taiwan dates are 台灣時間 in the title card and their version
   // A verified Taiwan announcement needs no caveat in the title card.
   assert.equal(e.get('gameHeroNote').hidden, true);
   // No 台灣官方 badge: whose time it is heads the tag, the source on hover (2026-12-06 21:57).
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').children[0].children.at(-1).title, '台灣官方公布的上市日');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').children[0].children.at(-1).title, '台灣官網 2027/01/16');
 });
 
 test('Hong Kong official Nintendo dates are Taiwan time, Taiwan sharing Hong Kong\'s time zone', async () => {
@@ -525,18 +529,11 @@ test('Hong Kong official Nintendo dates are Taiwan time, Taiwan sharing Hong Kon
   // The owner, 2026-12-06 21:57: 「台灣平台 或 香港平台 或 日本平台／都是有轉成台灣時間的話／那就統一用 "台灣時間"」.
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
   assert.equal(e.get('gameHeroNote').hidden, true);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
   assert.doesNotMatch(pageText(e), /已確認台灣上市日|台灣官方|08:00/);
-  const { elements: timed } = await display('?igdb=366896', sample({ releases: [{ ...hk,
-    official_release_time_utc: '2027-01-15T18:00:00Z' }] }));
-  assert.equal(timed.get('gameHeroDate').textContent, '2027.01.16');
-  assert.equal(timed.get('gameHeroDate').dateTime, '2027-01-15T18:00:00.000Z');
-  assert.equal(timed.get('gameHeroTime').textContent, '02:00');
-  assert.equal(timed.get('gameHeroNote').hidden, true);
-  assert.equal(versionCell(versionRow(timed, 'NS2'), 'dates').textContent, '2027/01/16（六） 02:00台灣時間 還有 104 天');
 });
 
-test('Nintendo Japan days show in Taiwan time, 23:00 the day before, as 台灣時間', async () => {
+test('Nintendo Japan days show in Taiwan time, the day before, as 台灣時間 without the hour', async () => {
   const jp = officialRelease({ date: '2027-01-14', region: 'japan', source_date: '2027-01-15', source_timestamp: 1799971200,
     timestamp_taipei_date: '2027-01-15', date_basis: 'japan_official_calendar_day', timezone_status: 'japan_official_date',
     taiwan_release_confirmed: false, official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770',
@@ -545,24 +542,24 @@ test('Nintendo Japan days show in Taiwan time, 23:00 the day before, as 台灣�
   // The owner, 2026-12-06 22:00: 「換成台灣時間，統一標『台灣時間』」: 00:00 on 01/14 in Japan is 01/13 23:00 here.
   const { elements: e } = await display('?igdb=366896', sample({ releases: [jp] }));
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.13');
-  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-13T15:00:00.000Z');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-13');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
-  assert.equal(e.get('gameHeroTime').textContent, '23:00');
+  assert.equal(e.get('gameHeroTime').hidden, true);
   assert.equal(e.get('gameHeroNote').hidden, true);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/13（三） 23:00台灣時間 還有 101 天');
-  assert.deepEqual(rowTag(e, 'NS2'), ['sprout', '台灣時間 還有 101 天']);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').children[0].children.at(-1).title, '日本官方日期（日本 0 點）換算台灣時間');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/13（三）台灣時間 還有約 101 天');
+  assert.deepEqual(rowTag(e, 'NS2'), ['sprout', '台灣時間 還有約 101 天']);
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').children[0].children.at(-1).title, '日本官網 2027/01/14，日本 0 點是台灣前一天晚上 11 點');
   assert.doesNotMatch(pageText(e), /已確認台灣上市日|日本官方|台灣待確認/);
 });
 
-test('a Japan day in Taiwan time launches at 23:00 the day before: 今天發售 from that day, hours to it', async () => {
+test('a Japan day in Taiwan time launches the day before: 今天發售 from that day, days to it', async () => {
   const jp = date => officialRelease({ date, region: 'japan', source_date: date, timestamp_taipei_date: date, source_timestamp: null,
     date_basis: 'japan_official_calendar_day', timezone_status: 'japan_official_date', taiwan_release_confirmed: false,
     official_source_url: 'https://store-jp.nintendo.com/item/software/D70010000101770', official_source_name: 'Nintendo 日本 eShop',
     official_verified_at: '2026-09-05T00:30:00Z', official_release_time_utc: null, official_product_id: null, official_concept_id: null });
-  for (const [japan, date, label, text] of [['2026-10-05', '2026-10-04', '今天發售・台灣時間', '2026/10/04（日） 23:00今天發售'],
-    ['2026-10-02', '2026-10-01', '發售日・台灣時間', '2026/10/01（四） 23:00新上市'],
-    ['2026-10-06', '2026-10-05', '預定發售・台灣時間', '2026/10/05（一） 23:00台灣時間 還有 31 小時']]) {
+  for (const [japan, date, label, text] of [['2026-10-05', '2026-10-04', '今天發售・台灣時間', '2026/10/04（日）今天發售'],
+    ['2026-10-02', '2026-10-01', '發售日・台灣時間', '2026/10/01（四）新上市'],
+    ['2026-10-06', '2026-10-05', '預定發售・台灣時間', '2026/10/05（一）台灣時間 還有約 1 天']]) {
     const { elements: e } = await display(`?igdb=366896&date=${date}`, sample({ releases: [jp(japan)] }), null, [],
       { now: '2026-10-04T08:00:00Z' });
     assert.equal(e.get('gameHeroLabel').textContent, label, japan);
@@ -580,18 +577,18 @@ test('a version out says 新上市 or 今天發售 alone, without whose time it 
   assert.equal(versionCell(versionRow(today, 'NS2'), 'dates').textContent, '2026/10/04（日）今天發售');
 });
 
-test('every version row ends its date with a tag in its leaf color, in hours within 3 days', async () => {
+test('every version row ends its date with a tag in its leaf color, an estimated day always in days', async () => {
   // The owner, 2026-12-06 21:36: 「底色我要拿掉 是把底色的色號拿去給TAG用」; 21:43: 3 天內「倒數幾小時」;
   // 21:28 and 21:33: 今天發售, 新上市 for 7 days, then 已發售.
   const now = '2026-10-04T08:00:00Z'; // 16:00 in Taiwan
   const row = date => ({ date, platform: 'NS2', precision: 'day', region: 'worldwide', source: 'IGDB' });
-  for (const [date, tag] of [['2026-10-08', ['sprout', '全球時間 還有 4 天']], ['2026-10-07', ['bud', '全球時間 還有 56 小時']],
-    ['2026-10-05', ['bud', '全球時間 還有 8 小時']], ['2026-10-04', ['new', '今天發售']], ['2026-09-27', ['new', '新上市']],
+  for (const [date, tag] of [['2026-10-08', ['sprout', '全球時間 還有約 4 天']], ['2026-10-07', ['bud', '全球時間 還有約 3 天']],
+    ['2026-10-05', ['bud', '全球時間 還有約 1 天']], ['2026-10-04', ['new', '今天發售']], ['2026-09-27', ['new', '新上市']],
     ['2026-09-26', ['turning', '已發售']], ['2026-09-04', ['turning', '已發售']], ['2026-09-03', ['fallen', '已發售']]]) {
     const { elements: e } = await display(`?igdb=366896&date=${date}`, sample({ releases: [row(date)] }), null, [], { now });
     assert.deepEqual(rowTag(e, 'NS2'), tag, date);
   }
-  // A version with its own time counts to it: PS5 10/06 02:00 is 34 hours away, not 32; under an hour says so.
+  // A version with its own time counts to it: PS5 10/06 02:00 is 34 hours away; under an hour says so.
   const source = 'https://store.playstation.com/zh-hant-tw/concept/10016571';
   const timed = ps5Sample({ playstation_url: source, releases: [officialRelease({ platform: 'PS5', date: '2026-10-06',
     source_date: '2026-10-05', source_timestamp: Date.parse('2026-10-05T00:00:00Z') / 1000, timestamp_taipei_date: '2026-10-05',
@@ -626,7 +623,7 @@ test('audited IGDB dates say Taiwan is unconfirmed without inventing an unlock t
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・全球時間（IGDB）');
   assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15');
   assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球時間 還有 103 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球時間 還有約 103 天');
   assert.doesNotMatch(pageText(e), /08:00|已確認台灣上市日/);
 });
 
@@ -651,7 +648,7 @@ test('all console versions display unified IGDB Taipei days without synthetic un
     assert.equal(e.get('gameHeroWeekday').textContent, '（六）');
     assert.equal(e.get('gameHeroNote').textContent, '台灣上市日待確認');
     assert.deepEqual(versionDates(e), [[platform, '2027-01-16']]);
-    assert.equal(versionCell(versionRow(e, platform), 'dates').textContent, '2027/01/16（六）全球時間 還有 104 天');
+    assert.equal(versionCell(versionRow(e, platform), 'dates').textContent, '2027/01/16（六）全球時間 還有約 104 天');
     assert.doesNotMatch(e.get('gameHeroDate').textContent + e.get('gameHeroNote').textContent +
       e.get('gameVersionRows').textContent, /02:00|08:00|00:00/);
     assert.doesNotMatch(e.get('gameHeroLabel').textContent, /官方|待確認|台灣時間/);
@@ -660,20 +657,20 @@ test('all console versions display unified IGDB Taipei days without synthetic un
 
 // 2026-12-09 09:19, the owner on a card: 「美東 0 點（台灣 13:00）」 for a version with only
 // IGDB's worldwide or North American day; another region's day keeps its date only.
-test('date-only IGDB rows count down to New York 00:00 for a US day and keep other regions date only', async () => {
+test('date-only IGDB rows are Taiwan\'s day for a US day and keep other regions, all without a time', async () => {
   const row = (fields = {}) => unifiedRelease({ date: '2027-01-15', date_basis: 'igdb_calendar_day',
     timezone_status: 'date_only', source_timestamp: null, timestamp_taipei_date: null, ...fields });
   const { elements: e } = await display('?igdb=366896', sample({ releases: [row()] }));
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
-  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15T05:00:00.000Z');
+  assert.equal(e.get('gameHeroDate').dateTime, '2027-01-15');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣時間');
   assert.equal(e.get('gameHeroNote').hidden, true);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五） 13:00台灣時間 還有 103 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）台灣時間 還有約 103 天');
   const { elements: europe } = await display('?igdb=366896', sample({ releases: [row({ region: 'europe', source_region: 'europe' })] }));
   assert.equal(europe.get('gameHeroDate').dateTime, '2027-01-15');
   assert.equal(europe.get('gameHeroLabel').textContent, '預定發售・歐洲時間（IGDB）');
   assert.equal(europe.get('gameHeroNote').textContent, '台灣上市日待確認');
-  assert.equal(versionCell(versionRow(europe, 'NS2'), 'dates').textContent, '2027/01/15（五）歐洲時間 還有 103 天');
+  assert.equal(versionCell(versionRow(europe, 'NS2'), 'dates').textContent, '2027/01/15（五）歐洲時間 還有約 103 天');
 });
 
 test('unified console days remain separate from Steam dates and route to one merged profile', async () => {
@@ -688,7 +685,7 @@ test('unified console days remain separate from Steam dates and route to one mer
     assert.equal(e.get('gameHeroLabel').textContent, selectedConsole ? 'Nintendo Switch 2 版發售・全球時間（IGDB）' : 'Steam 版發售・台灣時間');
     assert.equal(e.get('gameHeroNote').textContent, selectedConsole ? '台灣上市日待確認' : '');
     assert.deepEqual(e.get('gameHeroOthers').children.map(item => item.textContent), selectedConsole
-      ? ['Steam 版2027.01.15（五）台灣時間 還有 103 天'] : ['NS2 版2027.01.16（六）全球時間 還有 104 天']);
+      ? ['Steam 版2027.01.15（五）台灣時間 還有 103 天'] : ['NS2 版2027.01.16（六）全球時間 還有約 104 天']);
     assert.match(versionCell(versionRow(e, 'Steam'), 'dates').textContent, /^2027\/01\/15（五）/);
     assert.match(versionCell(versionRow(e, 'NS2'), 'dates').textContent, /^2027\/01\/16（六）全球時間 還有/);
     assert.equal(shopLink(e, 'Steam').href, 'https://store.steampowered.com/app/632950/');
@@ -701,7 +698,7 @@ test('official release evidence with an unsafe link does not claim Taiwan confir
   }));
   assert.doesNotMatch(pageText(e), /已確認台灣上市日/);
   assert.doesNotMatch(e.get('gameVersionRows').textContent, /台灣官方/);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・台灣日期待確認');
   assert.equal(e.get('gameHeroNote').hidden, true);
 });
@@ -711,7 +708,7 @@ test('Konami official Nintendo release evidence keeps its confirmed Taiwan date'
   const { elements: e } = await display('?igdb=366896', sample({ releases: [officialRelease({
     official_source_url: sourceURL, official_source_name: 'KONAMI 亞洲',
   })] }));
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
 });
 
 test('merged profiles keep official Nintendo dates separately from the Steam date', async () => {
@@ -720,7 +717,7 @@ test('merged profiles keep official Nintendo dates separately from the Steam dat
   const { elements: e } = await display('?appid=632950', nintendo, steamCatalog());
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
   assert.deepEqual(versionDates(e), [['Steam', '2027-01-15'], ['NS2', '2027-01-16']]);
-  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有 104 天');
+  assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/16（六）台灣時間 還有約 104 天');
   nintendo.games[0].releases = [
     { date: '2027-01-15', platform: 'NS2', precision: 'day', region: 'japan', source: 'IGDB' },
     officialRelease({ date: '2027-01-15' }),
@@ -728,7 +725,7 @@ test('merged profiles keep official Nintendo dates separately from the Steam dat
   const { elements: same } = await display('?appid=632950', nintendo, steamCatalog());
   assert.deepEqual(versionDates(same), [['Steam', '2027-01-15'], ['NS2', '2027-01-15']]);
   // The verified Taiwan date replaces the unconfirmed IGDB date of the same version.
-  assert.equal(versionCell(versionRow(same, 'NS2'), 'dates').textContent, '2027/01/15（五）台灣時間 還有 103 天');
+  assert.equal(versionCell(versionRow(same, 'NS2'), 'dates').textContent, '2027/01/15（五）台灣時間 還有約 103 天');
   assert.equal(same.get('gameHeroNote').textContent, '兩個平台同一天');
   const { elements: native } = await display('?igdb=366896', nintendo);
   assert.deepEqual(versionDates(native), [['NS2', '2027-01-15']]);
@@ -846,7 +843,7 @@ test('separate NS and NS2 versions keep their own dates and regions', async () =
   // IGDB rows that name no region say so instead of inventing one.
   assert.equal(e.get('gameHeroLabel').textContent, '預定發售・地區未確認的日期（IGDB）');
   assert.equal(e.get('gameHeroNote').textContent, '兩個平台同一天・台灣上市日待確認');
-  assert.equal(versionCell(versionRow(e, 'NS'), 'dates').textContent, '2027/01/15（五）地區未確認 還有 103 天');
+  assert.equal(versionCell(versionRow(e, 'NS'), 'dates').textContent, '2027/01/15（五）地區未確認 還有約 103 天');
 });
 
 test('pure Steam detail keeps only the Steam version', async () => {
@@ -904,7 +901,7 @@ test('Nintendo-only expansion and Deluxe releases keep their own confirmed editi
     assert.doesNotMatch(e.get('gamePlatforms').textContent, /本體|Dark Arisen|Deluxe/);
     assert.equal(versionCell(versionRow(e, 'NS2'), 'platform').textContent,
       `NS2 獨佔Nintendo Switch 2 版${version.label}商店名稱：${version.title}`);
-    assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球時間 還有 103 天');
+    assert.equal(versionCell(versionRow(e, 'NS2'), 'dates').textContent, '2027/01/15（五）全球時間 還有約 103 天');
     assert.doesNotMatch(e.get('gameVersionRows').textContent, /Steam|重製|高畫質|原版/);
   }
 });
@@ -1409,7 +1406,7 @@ test('a PS5 version its Taiwan store lists without a day says 日期未定, and 
   assert.deepEqual(versionDates(e), [['NS2', '2027-04-22'], ['PS5', undefined]]);
   assert.equal(versionCell(versionRow(e, 'PS5'), 'dates').textContent, '日期未定');
   // Without a day the tag is gray (the owner, 2026-12-06 17:21: 「日期未定 不是該用灰色表示嗎」).
-  assert.deepEqual([rowTag(e, 'NS2'), rowTag(e, 'PS5')], [['sprout', '全球時間 還有 200 天'], ['unknown', '日期未定']]);
+  assert.deepEqual([rowTag(e, 'NS2'), rowTag(e, 'PS5')], [['sprout', '全球時間 還有約 200 天'], ['unknown', '日期未定']]);
   // In the price window, a version without a price says so: under its shop button, or alone.
   const ps5 = versionCell(versionRow(e, 'PS5'), 'store');
   assert.deepEqual(ps5.children.map(child => [child.className, child.textContent]),
