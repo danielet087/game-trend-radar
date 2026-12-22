@@ -137,21 +137,25 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#streamTrendResults a[href^="https://store.steampowered.com/"]')).toHaveCount(0);
   const date = page.getByLabel('觀測日期（台灣）');
   await expect(date).toHaveValue('2026-11-11');
-  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/10');
+  await expect(page.locator('#streamPlanStatus')).toHaveText('11/11 11:15 更新');
   // Eight channels in 11:00～15:00: a trial worldwide. The Chinese viewers come after 19:00, on one or two channels.
   await expect(card).toHaveAttribute('data-group', 'trial');
   const globalRow = card.locator('.tw-plan-region[data-region="global"]'), chineseRow = card.locator('.tw-plan-region[data-region="zh"]');
   await expect(globalRow.locator('.tw-verdict-chip')).toHaveText('值得試播');
   await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('先觀察');
   await expect(chineseRow.locator('.tw-plan-why')).toHaveText('看的人不多');
-  const globalTile = card.locator('.tw-plan-tile[data-region="global"]'), chineseTile = card.locator('.tw-plan-tile[data-region="zh"]');
+  const globalTile = card.locator('.tw-plan-region[data-region="global"]'), chineseTile = card.locator('.tw-plan-region[data-region="zh"]');
   await expect(globalTile.locator('strong')).toHaveText('1,400');
   await expect(globalTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 63%');
   // Nobody Chinese in the slot on 11/08 to 11/10, 500 viewers on the three days before.
   await expect(chineseTile.locator('strong')).toHaveText('0');
-  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 500 人');
+  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 500 人');
   // Games without hourly records are listed last, with only the current hour.
   const unrecorded = page.locator('.tw-plan-group[data-group="none"]');
+  await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄23 款展開');
+  await expect(unrecorded.locator('.tw-plan-card')).toHaveCount(0);
+  await unrecorded.getByRole('button', { name:/展開/ }).click();
+  await expect(page).toHaveURL(/open=none/);
   await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄');
   const storeOnly = page.locator('.tw-plan-card[data-game="2"]');
   await expect(storeOnly.locator('.tw-plan-meta')).toHaveText('尚無逐時紀錄');
@@ -165,8 +169,9 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height:844 });
     const [left, right] = await Promise.all([globalTile.boundingBox(), chineseTile.boundingBox()]);
-    expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
-    expect(left!.y).toEqual(right!.y);
+    // Side by side with room for both, one under the other on a phone.
+    if (width >= 700) { expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x); expect(left!.y).toEqual(right!.y); }
+    else { expect(left!.y + left!.height).toBeLessThanOrEqual(right!.y); expect(left!.x).toEqual(right!.x); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await page.setViewportSize({ width:390, height:844 });
@@ -176,13 +181,9 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await date.fill('2026-11-10');
   await expect(page).toHaveURL(/stream_date=2026-11-10/);
   await expect(page.locator('#streamPlanStatus')).toContainText('23:18');
-  // That day's list: 24 of today's games and one of its own. Six of the
-  // games without hourly records show until 再看.
+  // That day's list: 24 of today's games and one of its own; the opened group stays open.
   await expect(page.locator('#planCurrentCount')).toHaveText('25');
   await expect(page.locator('.tw-plan-card[data-game="99"]')).toHaveCount(1);
-  const rest = page.locator('.tw-plan-group[data-group="none"] .tw-plan-show');
-  await expect(rest).toHaveText('再看 17 款沒有每小時紀錄 ↓');
-  await rest.click();
   await expect(page.locator('.tw-plan-card')).toHaveCount(25);
   await expect(page.locator('.tw-plan-card[data-game="25"]')).toHaveCount(0);
   await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('先觀察');

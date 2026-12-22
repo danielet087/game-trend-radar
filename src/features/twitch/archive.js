@@ -27,8 +27,9 @@ export function createTwitchArchive({ $, signal, onIndex = null }) {
     $('archiveRegion').value = region;
     $('archiveSearch').value = state.query; $('archiveState').value = state.filter; $('archiveSort').value = state.sort;
   }
-  // A card: the cover, the names with the tracking state and 查看歷史, then
-  // three tiles (the saved period, the records and the busiest hour).
+  // A card: the cover, the names with the tracking state and 查看歷史, and
+  // the most viewers. Sorted by the last record or their count, the one that
+  // orders the list stands under the name.
   function card(game) {
     const link = node('a', 'tw-archive-card'); link.href = detailHref(game.id, location.search);
     const cover = node('span', 'tw-cover tw-archive-cover', game.displayName.charAt(0).toUpperCase());
@@ -45,20 +46,19 @@ export function createTwitchArchive({ $, signal, onIndex = null }) {
     badge.dataset.tone = game.status === 'active' ? 'yes' : 'official';
     const actions = node('div', 'tw-archive-actions');
     actions.append(badge, node('span', 'tw-archive-open', '查看歷史 →'));
-    info.append(title, node('p', '', game.name === game.displayName ? `TWITCH CATEGORY ${game.id}` : game.name), actions);
+    info.append(title);
+    if (game.name !== game.displayName) info.append(node('p', '', game.name));
+    const order = { recent: `最後觀測 ${time(game.last)}`,
+      records: `紀錄 ${fmt(game.samples)} 筆${region === 'compare' ? `・中文區 ${fmt(game.chineseSamples)} 筆` : ''}` }[state.sort];
+    if (order) info.append(node('p', 'tw-archive-order', order));
+    info.append(actions);
     if (!game.regionAvailable) info.append(node('p', 'tw-archive-missing', '未收集中文區'));
-    const period = node('div', 'tw-archive-period');
-    period.append(node('span', '', '已保存觀測期間'), node('time', '', time(game.first)), node('time', '', `至 ${time(game.last)}`));
-    const stats = node('dl', 'tw-archive-stats');
-    for (const [label, value, unit, chinese] of [['紀錄筆數', game.samples, '筆', game.chineseSamples], ['最高觀眾', game.peak, '人', game.chinesePeak]]) {
-      const stat = node('div'); stat.append(node('dt', '', label), node('dd', '', fmt(value)), node('small', '', unit)); stats.append(stat);
-      if (region === 'compare') {
-        stat.classList.add('tw-archive-comparison');
-        stat.replaceChildren(node('dt', '', label), node('small', '', '全球'), node('dd', '', fmt(value)),
-          node('small', '', '中文區'), node('dd', '', fmt(chinese)));
-      }
+    const peak = node('dl', 'tw-archive-peak');
+    for (const [label, value] of region === 'compare' ? [['全球最高觀眾', game.peak], ['中文區最高觀眾', game.chinesePeak]] : [['最高觀眾', game.peak]]) {
+      const stat = node('div'), number = node('dd', '', fmt(value));
+      number.append(node('small', '', ' 人')); stat.append(node('dt', '', label), number); peak.append(stat);
     }
-    link.append(cover, info, period, stats);
+    link.append(cover, info, peak);
     return link;
   }
   function render() {

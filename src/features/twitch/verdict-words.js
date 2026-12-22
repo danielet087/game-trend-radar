@@ -47,21 +47,25 @@ function openedEarly(record, date, anchor) {
   return Number.isFinite(dateStart(official?.date)) ? `${dateText(official.date, date)} ${launches ? '開始搶先體驗' : '上市'}` : null;
 }
 
-/** "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 上市". */
-export function launchMeta(record, date, anchor = null) {
+/**
+ * "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 上市".
+ * Without `dated`, a launch that is past keeps only its first half.
+ */
+export function launchMeta(record, date, anchor = null, { dated = true } = {}) {
+  const past = (text, on) => dated ? `${text}・${on}` : text;
   const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
   if (early) return `提前玩中・${early}`;
   if (launches) {
     const { earlyAccess, fullRelease } = launches;
     if (fullRelease && at >= dateStart(fullRelease.date))
-      return `正式上市第 ${launchDay(date, fullRelease.date)} 天・${dateText(fullRelease.date, date)} 上市`;
-    if (at >= dateStart(earlyAccess.date)) return `搶先體驗中・${dateText(earlyAccess.date, date)} 開始`;
+      return past(`正式上市第 ${launchDay(date, fullRelease.date)} 天`, `${dateText(fullRelease.date, date)} 上市`);
+    if (at >= dateStart(earlyAccess.date)) return past('搶先體驗中', `${dateText(earlyAccess.date, date)} 開始`);
     return `還沒上市・${dateText(earlyAccess.date, date)} 開始搶先體驗`;
   }
   const reference = record?.release_reference;
   if (reference?.precision !== 'day' || !Number.isFinite(dateStart(reference.date)) || !Number.isFinite(at)) return '';
   if (at < dateStart(reference.date)) return `還沒上市・${dateText(reference.date, date)} 上市`;
-  return `上市第 ${launchDay(date, reference.date)} 天・${dateText(reference.date, date)} 上市`;
+  return past(`上市第 ${launchDay(date, reference.date)} 天`, `${dateText(reference.date, date)} 上市`);
 }
 
 /** The game page's line under the title: "Steam 11/16 上市・今天第 10 天", in early play "Steam 12/04 上市・提前玩中". */

@@ -129,14 +129,15 @@ test('each card is judged for 我的台, the list can put the best places first,
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
-  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+  await expect(page.locator('#streamPlanStatus')).toHaveText('11/30 13:15 更新');
   const main = page.locator('.tw-plan-card[data-game="1"]'), small = page.locator('.tw-plan-card[data-game="2"]');
   const big = page.locator('.tw-plan-card[data-game="3"]');
   await expect(page.locator('#planChannelViewers')).toHaveValue('60');
   const why = (card: typeof main, region = 'global') => card.locator(`.tw-plan-region[data-region="${region}"] .tw-plan-why`);
   await expect(main).toHaveAttribute('data-group', 'hot');
   await expect(main.locator('.tw-plan-why')).toHaveText(['有人看，你大約排第 8', '有人看，你大約排第 5']);
-  await expect(main.locator('.tw-plan-watched')).toHaveText(['20 台有人看', '昨晚 9 台有人看']);
+  // Only the viewers and the pictures; the hour's numbers are for the sorts that go by them.
+  await expect(main.locator('.tw-plan-now')).toHaveCount(0);
   await expect(small).toHaveAttribute('data-group', 'trial');
   await expect(small.locator('.tw-plan-why')).toHaveText(['有人看，但只靠幾台在撐', '剛上市，中文區還沒人播']);
   // Busy, but 25 channels are ahead; its Chinese night leads the card.
@@ -178,7 +179,7 @@ test('cards mark what changed since the list at the end of yesterday, and those 
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
-  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
+  await expect(page.locator('#streamPlanStatus')).toHaveText('11/30 13:15 更新');
   // No 比昨天 box: the list is the page.
   await expect(page.locator('#planChanges')).toHaveCount(0);
   // The small game was not worth a trial at the end of yesterday and is today.
@@ -249,13 +250,13 @@ test('the page only shows what the deploy worked out: no hourly files, and 我�
   page.on('request', request => { if (/twitch_series\/\d+\/2026-11/.test(request.url())) hourly.push(request.url()); });
   await page.goto('stream-planning.html');
   const status = page.locator('#streamPlanStatus'), main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
-  await expect(status).toHaveText('11/30 13:15 更新・5 款・趨勢算到 11/29');
+  await expect(status).toHaveText('11/30 13:15 更新');
   await expect(main).toHaveText('有人看，你大約排第 8');
   await page.locator('#planChannelViewers').selectOption('100');
   await expect(main).toHaveText('有人看，你大約排第 5');
   // A past date, with the 我的台 now set and then the list's own.
   await page.locator('#streamDate').fill('2026-11-29');
-  await expect(status).toHaveText('11/29 23:18 的觀測・4 款・趨勢算到 11/29');
+  await expect(status).toHaveText('11/29 23:18 的觀測');
   await expect(main).toHaveText('有人看，你大約排第 5');
   await page.locator('#planChannelViewers').selectOption('60');
   await expect(main).toHaveText('有人看，你大約排第 8');
@@ -270,24 +271,28 @@ test('a list the deploy kept from before says when it was worked out, and a miss
   Object.assign(plan, { snapshot_generated_at: '2026-11-30T03:15:00Z', computed_at: '2026-11-30T03:31:00Z' });
   delete plan.games['2'];
   await mockPlanning(page, { plan });
-  await page.goto('stream-planning.html');
+  await page.goto('stream-planning.html?open=none');
+  await expect(page.locator('#streamRefresh')).toBeHidden();
   const status = page.locator('#streamPlanStatus'), main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
-  await expect(status).toHaveText('11/30 13:15 更新・5 款・趨勢算到 11/29・判斷是 11/30 11:31 算的');
+  await expect(status).toHaveText('11/30 13:15 更新・判斷是 11/30 11:31 算的');
   await expect(page.locator('.tw-plan-group[data-group="none"] [data-game="2"] .tw-plan-meta')).toHaveText('下次更新時判斷');
   await expect(main).toHaveText('有人看，你大約排第 8');
   // Set to another 我的台 whose file cannot be read: the cards stay as they are, and the page says so.
   await page.locator('#planChannelViewers').selectOption('100');
   await expect(status).toContainText('暫時讀不到你設定的判斷，先照平常 60 人、11:00～15:00 顯示');
+  await expect(page.locator('#streamRefresh')).toBeVisible();
   await expect(main).toHaveText('有人看，你大約排第 8');
   await page.reload();
   await expect(status).toContainText('暫時讀不到你設定的判斷，先照平常 60 人、11:00～15:00 顯示');
   await page.locator('#planChannelViewers').selectOption('60');
   await expect(status).not.toContainText('暫時讀不到');
+  await expect(page.locator('#streamRefresh')).toBeHidden();
   // No list at all: the page says so instead of judging.
   await page.route(/twitch_plan\.json/, route => route.fulfill({ status: 404, body: '{}' }));
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await expect(status).toHaveText('觀測資料暫時無法讀取。請按重新讀取。');
+  await expect(page.locator('#streamRefresh')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -297,7 +302,7 @@ test('a card that left the groups worth streaming says so, first in its group', 
   const { plan } = publishedPlan();
   plan.games['1'].fit = { global: ['cooled', 'quiet'], zh: ['cooled', 'cooled'] };
   await mockPlanning(page, { plan });
-  await page.goto('stream-planning.html');
+  await page.goto('stream-planning.html?open=cooled');
   const card = page.locator('.tw-plan-group[data-group="cooled"] .tw-plan-card').first();
   await expect(card).toHaveAttribute('data-game', '1');
   await expect(card).toHaveAttribute('data-mark', 'left');
@@ -318,29 +323,31 @@ test('快上市 lists the games streamed before their release with one conclusio
   await expect(group.locator('.tw-plan-group-head h2')).toHaveText('快上市');
   await expect(group.locator('.tw-plan-group-rule')).toHaveText('還沒上市，已經有人在播');
   await expect(page.locator('#verdictFilters [data-group]')).toHaveText([/^全部/, /^值得開/, /^值得試播/, /^黑馬候選/, /^先觀察/, /^快上市/, /^換時段/, /^太擠/, /^已退燒/, /^先不用排/]);
+  // Labels no game has now are left out, and a family without any with them.
+  await expect(page.locator('#verdictFilters [data-group]:visible')).toHaveText(['全部5', '值得開1', '值得試播1', '先觀察1', '快上市1']);
+  await expect(page.locator('#verdictFilters .tw-plan-family:visible')).toHaveCount(2);
   const card = group.locator('.tw-plan-card');
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute('data-game', '10');
   await expect(card).toHaveAttribute('data-call', 'plan');
   await expect(card.locator('h3')).toHaveText('上市前大作');
   // 10,589 viewers on 259 channels: plan the launch day; no heat verdict beside it.
-  await expect(card.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['值得試播']);
-  await expect(card.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
-  await card.locator('.tw-plan-advice .tw-verdict-chip').hover();
-  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toBeVisible();
-  await expect(card.locator('.tw-plan-advice .tw-chip-tip')).toHaveText(/^上市前就很多台在播：/);
+  await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveText(['值得試播']);
+  await expect(card.locator('.tw-plan-title-row .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
+  await card.locator('.tw-plan-title-row .tw-verdict-chip').hover();
+  await expect(card.locator('.tw-plan-title-row .tw-chip-tip')).toBeVisible();
+  await expect(card.locator('.tw-plan-title-row .tw-chip-tip')).toHaveText(/^上市前就很多台在播：/);
   await expect(card.locator('.tw-plan-meta')).toHaveText('12/03 上市・還有 3 天・11/30 起有人播');
   await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版，12/01 00:00 起可以播');
-  await expect(card.locator('.tw-plan-now')).toHaveText('現在 1,081 人看・59 台在播・每台中位數 —（待新條件收集）');
+  await expect(card.locator('.tw-plan-now')).toHaveCount(0);
   await expect(card.locator('.tw-plan-tag')).toHaveText(['很多台在播']);
-  await expect(card.locator('.tw-plan-tile[data-region="global"]')).toContainText('全球・最近 3 天最高1.1 萬那小時 259 台在播');
-  await expect(card.locator('.tw-plan-tile[data-region="zh"]')).toContainText('中文區・最近 3 天最高26最多 5 台');
-  // Above the list, in a ticker of its own, soonest first: both editions that
+  await expect(card.locator('.tw-plan-region[data-region="global"]')).toContainText('全球很多台在播最近 3 天最高1.1 萬人那小時 259 台在播');
+  await expect(card.locator('.tw-plan-region[data-region="zh"]')).toContainText('中文區最近 3 天最高26人最多 5 台');
+  // At the top of its group, in a ticker of its own, soonest first: both editions that
   // play early, the one nobody streams yet marked so.
   await expect(page.locator('.tw-plan-card[data-game="11"]')).toHaveCount(0);
-  await expect(group.locator('.flip-ticker')).toHaveCount(0);
   const early = page.locator('#planEarlyPlay');
-  await expect(page.locator('#planEarlyPlay + #streamTrendResults')).toHaveCount(1);
+  await expect(group.locator('.tw-plan-group-head + #planEarlyPlay + .tw-plan-card')).toHaveCount(1);
   await expect(early.locator('.flip-ticker-label-long')).toHaveText('想搶先開播');
   await expect(early.locator('.flip-ticker-label-short')).toBeHidden();
   // One date a line: the opening time and how early (whichever runs now; it flips on real time here).
@@ -406,15 +413,18 @@ test('once its early play opens, a game leaves 快上市 and is judged from the 
     const card = page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card[data-game="10"]');
     await expect(card).toHaveCount(1);
     await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('.tw-plan-group')).toHaveCount(4);
-    expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'watch', 'none']);
+    await expect(page.locator('.tw-plan-group')).toHaveCount(5);
+    expect(await page.locator('.tw-plan-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-group')))).toEqual(['hot', 'trial', 'watch', 'pre', 'none']);
+    // Nothing is left in 快上市 but the ticker.
+    await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-card')).toHaveCount(0);
+    await expect(page.locator('.tw-plan-group[data-group="pre"] #planEarlyPlay')).toBeVisible();
     await expect(card.locator('.tw-plan-meta')).toHaveText('提前玩中・12/03 上市');
     await expect(card.locator('.tw-plan-early')).toHaveText('想搶先：買豪華版 已經可以播（11/30 02:00 起）');
     // Twelve hours of a median 1,000 viewers on 50 channels: the launch-day call, by 提前玩 hours; it came from 快上市.
     await expect(card.locator('.tw-plan-mark')).toHaveText('今天新進');
     await expect(card.locator('.tw-plan-region .tw-verdict-chip')).toHaveText(['值得試播', '先觀察']);
     await expect(card.locator('.tw-plan-region[data-region="global"] .tw-plan-why')).toHaveText('剛開放提前玩，先試一場');
-    await expect(card.locator('.tw-plan-tile .tw-plan-tile-label')).toHaveText(['全球・提前玩 12 小時', '中文區・提前玩 12 小時']);
+    await expect(card.locator('.tw-plan-region .tw-plan-per')).toHaveText(['提前玩 12 小時', '提前玩 12 小時']);
     // The ticker keeps it, open now and listed.
     const early = page.locator('#planEarlyPlay');
     await early.locator('.flip-ticker-more').click();
@@ -430,42 +440,46 @@ test('once its early play opens, a game leaves 快上市 and is judged from the 
   expect(errors).toEqual([]);
 });
 
-test('中文區 without a Chinese channel, and the share of the biggest channel', async ({ page }) => {
+test('中文區 without a Chinese channel, and how much of the viewers the biggest channel has', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockPlanning(page);
   await page.goto('stream-planning.html');
-  // Nobody in Chinese for three nights: the tile says so instead of a 0.
-  const silent = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tile[data-region="zh"]');
+  // Nobody in Chinese for three nights: the block says so instead of a 0.
+  const silent = page.locator('.tw-plan-card[data-game="2"] .tw-plan-region[data-region="zh"]');
   await expect(silent.locator('strong')).toHaveText('沒有中文台');
-  await expect(silent.locator('.tw-plan-trend')).toHaveText('最近 3 晚都沒有人開');
-  await expect(page.locator('.tw-plan-card[data-game="3"] .tw-plan-now')).toHaveText(/・最大一台占 80%$/);
-  await expect(page.locator('.tw-plan-card[data-game="1"] .tw-plan-now')).not.toContainText('最大一台');
+  await expect(silent.locator('.tw-plan-number')).toHaveText('沒有中文台');
+  await expect(silent.locator('.tw-plan-graphs')).toHaveCount(0);
   // A fall over the last three days says how much.
   const main = page.locator('.tw-plan-card[data-game="1"]');
-  await expect(main.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 42%');
+  await expect(main.locator('.tw-plan-region[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 42%');
   await page.locator('#planInfoButton').click();
   await expect(page.locator('#planInfoJudging')).toContainText('照「我的台」的平常觀眾和開台時段');
   expect(errors).toEqual([]);
 });
 
 // 2026-12-06 (交接單「再看不跳頂」; the owner: 「開台選題 下面那個展開按鈕 點下去都會直接轉移到網頁上方」):
-// 再看 puts the rest of its group where the button was and the page stays; a
-// re-render while the list has the focus leaves the page and the focus where they are.
-test('再看 opens the rest of its group in place, by mouse or keyboard, and a re-render keeps the page where it is', async ({ page }) => {
+// 再看 puts the rest of its group where the button was, 展開 opens a group where its line was, and the page
+// stays; a re-render while the list has the focus leaves the page and the focus where they are.
+test('再看 and 展開 open in place, by mouse or keyboard, and a re-render keeps the page where it is', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  const files = planningFiles();
-  // Eight more games without hourly records: 沒有每小時紀錄 shows six, then 再看 3 款.
-  (files['twitch_live.json'] as { candidate_games: object[] }).candidate_games.push(...Array.from({ length: 8 }, (_, i) => ({
-    game_id: String(20 + i), game_name: `新進遊戲 ${i + 1}`, viewer_count: 7100 - i, streamer_count: 30,
-    verification: { status: 'new', observed_at: generated } })));
-  await mockPlanning(page, { files });
+  // Eight more games: judged like the small one (值得試播 shows six, then 再看 3 款) or without hourly records.
+  const more8 = () => {
+    const files = planningFiles();
+    (files['twitch_live.json'] as { candidate_games: object[] }).candidate_games.push(...Array.from({ length: 8 }, (_, i) => ({
+      game_id: String(20 + i), game_name: `新進遊戲 ${i + 1}`, viewer_count: 7100 - i, streamer_count: 30,
+      verification: { status: 'new', observed_at: generated } })));
+    return files;
+  };
+  const files = more8(), { plan } = publishedPlan(files);
+  for (let id = 20; id < 28; id++) plan.games[id] = plan.games['2'];
+  await mockPlanning(page, { files, plan });
   for (const [width, height] of [[1440, 700], [390, 844]]) {
     for (const input of ['mouse', 'keyboard']) {
       await page.setViewportSize({ width, height });
       await page.goto('stream-planning.html');
-      await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
-      const group = page.locator('.tw-plan-group[data-group="none"]'), more = group.locator('.tw-plan-show');
-      await expect(more).toHaveText('再看 3 款沒有每小時紀錄 ↓');
+      await expect(page.locator('#streamPlanStatus')).toHaveText('11/30 13:15 更新');
+      const group = page.locator('.tw-plan-group[data-group="trial"]'), more = group.locator('.tw-plan-show');
+      await expect(more).toHaveText('再看 3 款值得試播 ↓');
       await expect(group.locator('.tw-plan-card')).toHaveCount(6);
       const before = await group.locator('.tw-plan-card').evaluateAll(cards => cards.map(card => (card as HTMLElement).dataset.game));
       await more.scrollIntoViewIfNeeded();
@@ -483,9 +497,38 @@ test('再看 opens the rest of its group in place, by mouse or keyboard, and a r
       await expect(first).toBeFocused();
     }
   }
-  // 我的台 changed in another tab re-renders the list while a card's link has the focus.
+  // 展開: every game of the group at once, its heading where the line was; 收合 folds it again.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockPlanning(page, { files: more8() });
+  await page.evaluate(() => sessionStorage.clear());
   await page.setViewportSize({ width: 1440, height: 700 });
   await page.goto('stream-planning.html');
+  const none = page.locator('.tw-plan-group[data-group="none"]');
+  await expect(none).toHaveText('沒有每小時紀錄9 款展開');
+  await none.scrollIntoViewIfNeeded();
+  const line = (await none.boundingBox())!.y, down = await page.evaluate(() => scrollY);
+  await none.getByRole('button').click();
+  await expect(none.locator('.tw-plan-card')).toHaveCount(9);
+  await expect(none.locator('.tw-plan-show')).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(down);
+  expect(Math.abs((await none.boundingBox())!.y - line)).toBeLessThan(2);
+  const close = none.getByRole('button', { name: '收合沒有每小時紀錄' });
+  await expect(close).toBeFocused();
+  // Back from a card of another group, it is still open.
+  await page.locator('.tw-plan-card[data-game="1"]').getByRole('link', { name: /詳細分析/ }).click();
+  await page.locator('#historyBack').click();
+  await expect(page).toHaveURL(/open=none/);
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 });
+  await expect(none.locator('.tw-plan-card')).toHaveCount(9);
+  await close.click();
+  await expect(none).toHaveText('沒有每小時紀錄9 款展開');
+  await expect(page).not.toHaveURL(/open=/);
+  // A search lists what it finds without a click.
+  await page.locator('#gameSearch').fill('新進遊戲 3');
+  await expect(none.locator('.tw-plan-card')).toHaveCount(1);
+  // 我的台 changed in another tab re-renders the list while a card's link has the focus.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('stream-planning.html?open=none');
   const main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
   await expect(main).toHaveText('有人看，你大約排第 8');
   // The lowest card with a link: the page is well down.

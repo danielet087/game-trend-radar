@@ -9,9 +9,6 @@
 .tw-inline-region-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .tw-inline-region-panel { min-width:0; }
 .tw-inline-region-panel h4 { color:var(--violet-32); font-size:var(--text-sm); margin:14px 0 8px; }
-.tw-archive-stats .tw-archive-comparison { display:grid; grid-template-columns:auto auto; gap:4px 10px; align-items:baseline; }
-.tw-archive-comparison dt { grid-column:1 / -1; }
-.tw-archive-comparison dd { text-align:right; }
 @media(max-width:760px) {
   .tw-list-scope-toolbar { top:124px; }
   .tw-inline-region-compare { grid-template-columns:1fr; }

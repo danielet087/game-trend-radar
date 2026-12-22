@@ -99,6 +99,9 @@ export function overviewQuery(search) {
     const query = input.get('stream_q')?.slice(0, 160), date = input.get('stream_date'), group = input.get('group');
     if (Number.isFinite(dateStart(date))) output.set('stream_date', date);
     if (['hot', 'trial', 'horse', 'watch', 'pre', 'shift', 'crowded', 'cooled', 'skip'].includes(group)) output.set('group', group);
+    // The groups opened on the list.
+    const open = (input.get('open') ?? '').split(',').filter(key => ['crowded', 'cooled', 'skip', 'unknown', 'none'].includes(key));
+    if (open.length) output.set('open', open.join());
     if (!output.has('region') && ['global', 'zh'].includes(input.get('stream_region'))) output.set('region', input.get('stream_region'));
     if (query && !output.has('q')) output.set('q', query);
   }

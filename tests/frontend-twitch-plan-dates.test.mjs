@@ -10,9 +10,9 @@ import { createRadarStorage } from '../src/data/storage.ts';
 import { cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
 import { ruleModules } from '../scripts/rule-modules.mjs';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
-import { fitGame, planDate, planThrough, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
+import { fitGame, planDate, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { streamHeatDate, streamHeatThrough } from '../src/features/twitch/stream-heat-model.js';
+import { streamHeatDate } from '../src/features/twitch/stream-heat-model.js';
 import { CHART_SPAN } from '../src/features/twitch/verdict-words.js';
 
 // 開台選題's past dates, worked out in the deploy (scripts/build_twitch_plans.mjs)
@@ -106,7 +106,6 @@ test('the page reads a packed file, unpacked by the server or not, and does not 
 test('the page shows the same day and the same small charts as the rules go by', () => {
   for (const date of [null, 'x', '2026-11-20', '2026-11-29', '2026-11-30', '2026-12-05']) {
     assert.equal(planDate(date, NOW), streamHeatDate(date, NOW));
-    assert.equal(planThrough(date, NOW), streamHeatThrough(date, NOW));
   }
   assert.equal(CHART_SPAN.zh, cooldownThreshold('zh'));
 });

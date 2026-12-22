@@ -1,6 +1,5 @@
 import { select } from './selection.js';
 import { REGIONS, listedGroup } from './fit-words.js';
-import { HOUR } from './metrics.js';
 import { dateStart, dayOf } from './series.js';
 import { slotView } from './stream-slot-model.js';
 import { unpackHours } from './plan-file.js';
@@ -41,5 +40,3 @@ export function changeMark(now, before, view) {
 
 /** The day the page shows for a chosen one: today for none, or for one that has not begun. */
 export const planDate = (date, now = Date.now()) => dateStart(date) <= now ? date : dayOf(now);
-/** The last whole day behind that day's trends. */
-export const planThrough = (date, now = Date.now()) => dayOf(Math.min(dateStart(planDate(date, now)), dateStart(dayOf(now)) - 24 * HOUR));

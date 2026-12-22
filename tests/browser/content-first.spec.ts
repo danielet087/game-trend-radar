@@ -146,7 +146,7 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   await page.setViewportSize(phone);
   await publishPlans(page);
-  await page.goto('stream-planning.html');
+  await page.goto('stream-planning.html?open=none');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('.tw-plan-card').first()).toBeVisible();
   // 我的台 (the channel's viewers and slot) takes one row above the chips.
@@ -171,7 +171,7 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   await expect(page.locator('#planFilterToggle')).toBeHidden();
   // A link to a source button (until 2026-12-01) opens the list and drops it from the address.
   await publishPlans(page);
-  await page.goto('stream-planning.html?state=all');
+  await page.goto('stream-planning.html?state=all&open=none');
   await expect(page.locator('.tw-plan-card').first()).toBeVisible();
   await expect(page).not.toHaveURL(/state=/);
   await expect(page.locator('#gameSort')).toBeVisible();
