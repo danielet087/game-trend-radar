@@ -165,13 +165,13 @@ test('a card goes by the better region, and by 全球 when neither is worth it',
 test('the words say why and never the thresholds', () => {
   assert.equal(fitText(['hot', 'clear'], { ahead:8 }), '有人看，你大約排第 9');
   assert.equal(fitText(['crowded', 'crowded'], { ahead:100 }), '很多人看，但你大約排第 101');
-  assert.equal(fitText(['shift', 'quiet', 21]), '你的時段沒什麼人看，晚上 9 點後比較多人');
-  assert.equal(fitText(['shift', 'one_stream', 0]), '你的時段多半在同一台，凌晨 12 點後比較多人');
+  assert.equal(fitText(['shift', 'quiet', 21]), '晚上 9 點後比較多人');
+  assert.equal(fitText(['shift', 'one_stream', 0]), '凌晨 12 點後比較好');
   assert.deepEqual([6, 11, 12, 13, 18].map(afterText), ['早上 6 點後', '中午 11 點後', '中午 12 點後', '下午 1 點後', '晚上 6 點後']);
   assert.equal(fitText(['trial', 'fresh']), '剛上市，先試一場');
   assert.equal(fitText(['trial', 'fresh'], { early:true }), '剛開放提前玩，先試一場');
   assert.equal(fitText(['watch', 'launch_day', 'nobody']), '剛上市，還沒人播');
-  assert.equal(fitText(['cooled', 'one_stream']), '以前紅過，現在看的人多半在同一台');
+  assert.deepEqual([fitText(['cooled', 'quiet']), fitText(['cooled', 'one_stream']), fitText(['cooled', 'cooled'])], ['這段沒什麼人看', '看的人多半在同一台', '最近幾晚沒什麼人看']);
   assert.equal(fitText(['skip', 'zh_none']), '最近沒有中文台開，看不出來');
   assert.equal(fitHeadline('hot', 'zh'), '中文區你的時段適合開');
   assert.deepEqual([.39, .4, .6, null].map(spreadText), ['觀眾分散', '近半在同一台', '多半在同一台', '']);

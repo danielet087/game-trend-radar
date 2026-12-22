@@ -193,6 +193,7 @@ function tile(region, value) {
   const box = node('div', 'tw-plan-tile');
   box.dataset.region = region;
   if (value?.hourly || value?.per === '每小時') box.dataset.per = 'hour';
+  if (value?.none) box.dataset.none = '';
   // Each tile names its region and period itself; there are no column heads.
   box.append(node('span', 'tw-plan-tile-label', `${REGION_NAMES[region]}・${value?.per ?? '每天'}`), node('strong', '', value?.value ?? '—'));
   const trend = node('span', 'tw-plan-trend', value?.trend ?? '');
@@ -216,7 +217,7 @@ function tile(region, value) {
 
 // A region's 你的時段 tile, or the hours since the launch until a slot has closed.
 function slotTile(region, slot, plan) {
-  if (region === 'zh' && plan.silent) return { per: '你的時段', value: '沒有中文台', trend: '最近 3 晚都沒有人開' };
+  if (region === 'zh' && plan.silent) return { per: '你的時段', value: '沒有中文台', trend: '最近 3 晚都沒有人開', none: true };
   if (!Number.isFinite(slot?.viewers)) return plan.tiles[region];
   const trend = slotTrend(slot);
   return { per: '你的時段', value: compactCount(slot.viewers), trend: trend.text, direction: trend.direction,
