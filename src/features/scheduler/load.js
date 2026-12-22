@@ -26,7 +26,7 @@ async function readReceipt(file) {
 const PAGE = 100, OLDER_REFRESH = 30 * 60000;
 const iso = time => new Date(time).toISOString().replace(".000Z", "Z");
 async function listRuns(repo, created, now) {
-  const response = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/actions/runs?per_page=${PAGE}&created=${encodeURIComponent(created)}`, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000), headers: { Accept: "application/vnd.github+json" } });
+  const response = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/actions/runs?per_page=${PAGE}&actor=${OWNER}&created=${encodeURIComponent(created)}`, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000), headers: { Accept: "application/vnd.github+json" } });
   if ([403, 429].includes(response.status)) {
     const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000, retry = Number(response.headers.get("retry-after")) * 1000;
     ratePauseUntil = Math.max(now + ACTION_REFRESH, Number.isFinite(reset) ? reset : 0, now + (Number.isFinite(retry) ? retry : 0));

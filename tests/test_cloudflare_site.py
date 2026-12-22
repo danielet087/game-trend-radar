@@ -49,6 +49,19 @@ class CloudflareSiteTests(unittest.TestCase):
             self.assertFalse((tmp / "out").exists())
             self.assertIn("::error::Cloudflare limit", out.getvalue())
 
+    def test_the_deploy_uses_the_locked_wrangler_and_pages_run_only_their_own_scripts(self):
+        deploy = (ROOT / ".github" / "workflows" / "pages-deploy.yml").read_text(encoding="utf-8")
+        self.assertNotIn("npx", deploy)
+        self.assertIn("npm ci --ignore-scripts", deploy)
+        lock = json.loads((ROOT / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+        for name, package in lock.items():
+            if name:
+                self.assertTrue(package["resolved"].startswith("https://registry.npmjs.org/") and package["integrity"], name)
+        headers = (ROOT / "cloudflare" / "_headers").read_text(encoding="utf-8")
+        self.assertIn("Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; object-src 'none';", headers)
+        for page in ROOT.glob("*.html"):
+            self.assertNotRegex(page.read_text(encoding="utf-8"), r"<script(?![^>]*\bsrc=)|\son\w+=", page.name)
+
     def test_the_worker_keeps_html_urls_and_has_no_script(self):
         text = (ROOT / "cloudflare" / "wrangler.jsonc").read_text(encoding="utf-8")
         body = json.loads("\n".join(line.split("//")[0] if line.strip().startswith("//") else line

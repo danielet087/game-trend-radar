@@ -5,7 +5,7 @@ const check = (id: string, title: string, status: string) => ({ id, title, statu
 const review = (generated_at: string, statuses: string[]) => ({ schema_version: 1, generated_at, data_through: '2026-11-30T15:00:00Z',
   launches: 120, attention: statuses.filter(status => status === 'watch').length,
   checks: [check('trial', '小遊戲試播標準', statuses[0]), check('forecast', '上市後預估（首 48 小時版）', statuses[1])] });
-const runAt = (id: number, slot: string, conclusion: string) => ({ id, path: '.github/workflows/steam-official-daily-catchup-250.yml',
+const runAt = (id: number, slot: string, conclusion: string) => ({ id, head_repository: { full_name: 'danielet087/game-trend-radar-backend' }, path: '.github/workflows/steam-official-daily-catchup-250.yml',
   display_title: `Observed | slot=${slot} | source=cloudflare`, event: 'workflow_dispatch', status: 'completed', conclusion,
   created_at: slot.replace(':00:00Z', ':00:20Z'), run_started_at: slot.replace(':00:00Z', ':01:00Z'), updated_at: slot.replace(':00:00Z', ':08:00Z') });
 

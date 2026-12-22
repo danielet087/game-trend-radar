@@ -6,6 +6,8 @@ function jobForRun(run, repo) {
   return JOBS.find(j => j.repo === repo && path === ".github/workflows/" + j.workflow);
 }
 function normalizeRun(run, repo) {
+  // A pull request from a fork runs under the same workflow, with a title of its author's choice.
+  if (String(run?.head_repository?.full_name).toLowerCase() !== `danielet087/${repo}`) return null;
   const job = jobForRun(run, repo);
   if (!job || !/^[1-9]\d{0,19}$/.test(String(run.id)) || !instant(run.created_at)) return null;
   const slot = String(run.display_title || "").match(/(?:^|[|·]\s*)slot=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ|manual)(?:\s*[|·]|$)/)?.[1];

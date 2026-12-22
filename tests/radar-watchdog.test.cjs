@@ -26,8 +26,8 @@ function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues =
       async createOrUpdateFileContents(args) { calls.push(['write', args]); },
     },
     actions: {
-      async listWorkflowRunsForRepo() { return { data: { workflow_runs: runs } }; },
-      async listWorkflowRuns({ repo, workflow_id }) { return { data: { workflow_runs: scheduled[`${repo}/${workflow_id}`] || [] } }; },
+      async listWorkflowRunsForRepo({ actor }) { assert.equal(actor, 'danielet087'); return { data: { workflow_runs: runs } }; },
+      async listWorkflowRuns({ repo, workflow_id, actor }) { assert.equal(actor, 'danielet087'); return { data: { workflow_runs: scheduled[`${repo}/${workflow_id}`] || [] } }; },
     },
     issues: {
       async listForRepo() { return { data: issues }; },

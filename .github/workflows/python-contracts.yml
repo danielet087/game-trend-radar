@@ -2,10 +2,10 @@ name: Verify Python publication contracts
 
 on:
   pull_request:
-    paths: ['scripts/*.py', 'tests/test_*.py', 'requirements-core.txt', '.github/workflows/python-contracts.yml', '.github/workflows/radar-insights.yml']
+    paths: ['scripts/*.py', 'tests/test_*.py', 'requirements-core.txt', '.github/workflows/**']
   push:
     branches: [main]
-    paths: ['scripts/*.py', 'tests/test_*.py', 'requirements-core.txt', '.github/workflows/python-contracts.yml', '.github/workflows/radar-insights.yml']
+    paths: ['scripts/*.py', 'tests/test_*.py', 'requirements-core.txt', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:

@@ -227,9 +227,10 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
       }
     } catch (error) { if (error.status !== 404) errors.push(`${repo} counters: ${error.message}`); }
   }
+  // The owner's runs only: anyone can open a pull request whose run is listed here too.
   let pages = [];
   try {
-    pages = (await github.rest.actions.listWorkflowRunsForRepo({ owner: OWNER, repo: FRONTEND, per_page: 50 })).data.workflow_runs;
+    pages = (await github.rest.actions.listWorkflowRunsForRepo({ owner: OWNER, repo: FRONTEND, actor: OWNER, per_page: 50 })).data.workflow_runs;
   } catch (error) { errors.push(`Pages runs: ${error.message}`); }
   // Left undefined when the check itself fails, so it is reported as unavailable.
   let deployment;
@@ -239,7 +240,7 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
     try {
       // Cloudflare dispatches these; GitHub's own schedule is only a fallback.
       const { data } = await github.rest.actions.listWorkflowRuns({ owner: OWNER, repo: spec.repo,
-        workflow_id: spec.workflow, status: "completed", per_page: 1 });
+        workflow_id: spec.workflow, actor: OWNER, status: "completed", per_page: 1 });
       latest.push({ spec, run: data.workflow_runs[0] || null });
     } catch (error) { if (error.status !== 404) errors.push(`${spec.workflow}: ${error.message}`); }
   }

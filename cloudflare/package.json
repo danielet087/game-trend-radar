@@ -1,0 +1,8 @@
+{
+  "name": "radar-site-deploy",
+  "private": true,
+  "description": "The deploy's wrangler, locked with every package it needs (pages-deploy.yml).",
+  "devDependencies": {
+    "wrangler": "4.175.0"
+  }
+}
