@@ -2,11 +2,9 @@
 
 A launch is a release, an Early Access start, or an Early Access game's full
 release (the last two are separate launches). Its days are counted every 24
-hours from where it starts: the launch instant (Steam's release time to the
-hour, otherwise 00:00 Taiwan time of the launch day), or earlier when the game
-was already streamed at launch level right before it. The site applies the
-same start rule (src/features/twitch/launch-model.js); both are checked
-against tests/fixtures/launch-start-cases.json.
+hours from where it starts, which the site's own code says
+(src/features/twitch/launch-model.js, run by scripts/launch_starts.mjs), so the
+pages, the monthly review and these samples cannot disagree.
 
 The forecast keeps, for every launch whose days 7-9 (hours 144-216 after the
 start) ended before today (00:00 Taiwan time), the ratio of those days' median
@@ -31,11 +29,12 @@ import json
 import math
 from pathlib import Path
 from statistics import median
+import subprocess
 
 try:
-    from scripts.build_radar_insights import day, stamp, write
+    from scripts.build_radar_insights import stamp, write
 except ModuleNotFoundError:
-    from build_radar_insights import day, stamp, write
+    from build_radar_insights import stamp, write
 
 
 TAIPEI = timezone(timedelta(hours=8))
@@ -51,10 +50,7 @@ GENRES = {
     "Simulation": "模擬", "Casual": "休閒", "Racing": "競速", "Sports": "運動",
     "Massively Multiplayer": "大型多人連線",
 }
-# Launch level before the launch: a quarter of the first 24 hours' median and
-# at least 300 viewers; 12 hours in a row below it end the run; at least half
-# of the hours from the start to the launch reach it; two weeks at most.
-START_SHARE, START_FLOOR, START_GAP, START_DENSITY, START_DAYS = 0.25, 300, 12, 0.5, 14
+START_DAYS = 14                # a launch's days start at most this long before it
 FORECAST_FLOOR = 50            # first 24 hours below this are not forecast
 FORECAST_CHECKPOINTS = (24, 48)
 FORECAST_TARGET = (144, 216)   # days 7-9 (1-based) after the start
@@ -70,99 +66,19 @@ def iso(instant):
     return datetime.fromtimestamp(instant, timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def taipei_midnight(value):
-    released = day(value)
-    if released is None:
-        return None
-    return int(datetime(released.year, released.month, released.day, tzinfo=TAIPEI).timestamp())
-
-
-def launch_instant(date, exact=None):
-    """Steam's release time to the hour within 36 hours of the Taiwan date, else 00:00 Taiwan time."""
-    midnight = taipei_midnight(date)
-    if midnight is None:
-        return None
-    moment = stamp(exact) if isinstance(exact, str) else None
-    if moment is not None:
-        at = int(moment.timestamp())
-        if abs(at - midnight) <= 36 * HOUR:
-            return at - at % HOUR
-    return midnight
-
-
 def taipei_date(instant):
     return datetime.fromtimestamp(instant, TAIPEI).date().isoformat()
 
 
-def game_launches(game, steam, facts):
-    """[(kind, launch instant, Taiwan date)] for a game: Early Access start and
-    full release as two launches, otherwise its release."""
-    exact = steam.get("release_time_utc") if steam else None
-    launches = game.get("launches") if isinstance(game.get("launches"), dict) else {}
-    early = launches.get("early_access") if isinstance(launches.get("early_access"), dict) else None
-    if early and taipei_midnight(early.get("date")) is not None:
-        started = stamp(((facts or {}).get("early_access") or {}).get("started_at") or "")
-        at = launch_instant(early["date"])
-        if started is not None and abs(int(started.timestamp()) - at) <= 36 * HOUR:
-            at = int(started.timestamp()) - int(started.timestamp()) % HOUR
-        elif steam and taipei_midnight(steam.get("release_start")) == at:
-            at = launch_instant(early["date"], exact)
-        found = [("early_access", at, taipei_date(at))]
-        full = launches.get("full_release") if isinstance(launches.get("full_release"), dict) else None
-        full_at = launch_instant(full.get("date"), exact) if full else None
-        if full_at is not None and full_at > at:
-            found.append(("full_release", full_at, taipei_date(full_at)))
-        return found
-    reference = game.get("release_reference") or {}
-    if reference.get("precision") != "day":
-        return []
-    at = launch_instant(reference.get("date"), exact)
-    if at is None:
-        return []
-    genres = steam.get("genres") if steam else None
-    kind = "early_access" if isinstance(genres, list) and "Early Access" in genres else "release"
-    # The Taiwan day of the instant: Steam's time can fall on the day after a stale reference date.
-    return [(kind, at, taipei_date(at))]
+def launch_starts(data_dir):
+    """{game ID: [{kind, launch_at, start_at, start_basis}]} by the site's own rules (scripts/launch_starts.mjs)."""
+    script = Path(__file__).resolve().with_name("launch_starts.mjs")
+    return json.loads(subprocess.run(["node", str(script), str(data_dir)], check=True, timeout=100,
+                                     stdout=subprocess.PIPE, encoding="utf-8").stdout)
 
 
-def launch_start(hours, launch_at, now, walk_back=True):
-    """(start, basis): the hour the launch's days start and why.
-
-    ``hours`` maps each hour of the game's tracked span to (status, viewers,
-    receipt): status is "observed", "absent" (collected without this game) or
-    "missing" (no collection)."""
-    if not walk_back or now < launch_at + DAY:
-        return launch_at, "launch"
-
-    def seen(row):
-        return row is not None and row[0] == "observed" and row[1] is not None and row[2] <= now
-
-    first = [hours[at][1] for at in range(launch_at, launch_at + DAY, HOUR) if seen(hours.get(at))]
-    if len(first) < MIN_HOURS:
-        return launch_at, "launch"
-    level = max(START_FLOOR, START_SHARE * median(first))
-    start, total, reached, below = None, 0, 0, 0
-    for at in range(launch_at - HOUR, launch_at - START_DAYS * DAY - 1, -HOUR):
-        row = hours.get(at)
-        if row is None:
-            break  # before the first tracked hour
-        status, viewers, receipt = row
-        if status == "missing" or receipt > now:
-            continue
-        value = 0 if status == "absent" else viewers
-        if value is None:
-            continue
-        total += 1
-        if value >= level:
-            reached += 1
-            below = 0
-            if reached / total >= START_DENSITY:
-                start = at
-        else:
-            below += 1
-            if below >= START_GAP:
-                break
-    return (start, "pre_launch") if start is not None else (launch_at, "launch")
+def seconds(value):
+    return int(stamp(value).timestamp())
 
 
 def window_median(hours, start, length, now, need):
@@ -320,8 +236,6 @@ def build(data_dir):
         raise ValueError("A valid Twitch series index is required")
     catalog = json.loads((data_dir / "catalog.json").read_text(encoding="utf-8"))
     by_app = {str(game["appid"]): game for game in catalog["games"]}
-    facts_path = data_dir / "store_facts.json"
-    facts = json.loads(facts_path.read_text(encoding="utf-8")).get("games", {}) if facts_path.is_file() else {}
     slots = {}
     for month, hours in index["months"].items():
         for hour, received in hours.items():
@@ -336,6 +250,7 @@ def build(data_dir):
     cutoff += HOUR
     now = int(generated.timestamp())
     data_start = min(slots)
+    starts = launch_starts(data_dir)
     output, observations, later = {}, [], []
     for game_id, game in sorted(index["games"].items()):
         if (game.get("archive_eligible") is not True or not game_id.isascii()
@@ -347,19 +262,22 @@ def build(data_dir):
                           if isinstance(source, str) and source.startswith("steam:")), "")
         steam = by_app.get(appid)
         # Upcoming launches stay listed so the page can show same-genre curves before them.
-        launches = [launch for launch in game_launches(game, steam, facts.get(appid))
-                    if launch[1] >= data_start - START_DAYS * DAY]
+        launches = [launch for launch in starts.get(game_id, [])
+                    if seconds(launch["launch_at"]) >= data_start - START_DAYS * DAY]
         if not launches:
             continue
         hours, chinese = game_hours(root, game_id, game, slots)
         raw_genres = steam.get("genres") if steam else None
         genres = [genre for genre in GENRES if isinstance(raw_genres, list) and genre in raw_genres]
         entries = []
-        for kind, launch_at, date in launches:
-            start, basis = launch_start(hours, launch_at, now, walk_back=kind != "full_release")
+        for launch in launches:
+            start = seconds(launch["start_at"])
             if genres:
-                entries.append({"kind": kind, "date": date, "launch_at": iso(launch_at), "start_at": iso(start),
-                                "start_basis": basis, **launch_days(hours, chinese, start, cutoff)})
+                # A single launch of a game Steam sells as Early Access is its Early Access start.
+                kind = "early_access" if launch["kind"] == "release" and "Early Access" in raw_genres else launch["kind"]
+                # The Taiwan day of the instant: Steam's time can fall on the day after a stale reference date.
+                entries.append({**launch, "kind": kind, "date": taipei_date(seconds(launch["launch_at"])),
+                                **launch_days(hours, chinese, start, cutoff)})
             first = window_median(hours, start, 24, now, MIN_HOURS)
             target_end = start + FORECAST_TARGET[1] * HOUR
             last = stamp(game.get("last_hour") or "")

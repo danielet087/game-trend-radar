@@ -33,6 +33,11 @@ test('the release instant uses Steam time to the hour near the Taiwan date, othe
   assert.equal(iso(launchInstant(titan, ['2026-12-10T01:00:00Z', '2026-12-01T16:00:00Z'])), '2026-12-10T01:00:00Z');
   assert.equal(iso(launchInstant(titan, ['2026-12-10T01:00:00Z'])), '2026-12-10T01:00:00Z');
   assert.equal(launchInstant(titan, []), dateStart('2026-12-10'));
+  // An Early Access start counts from when it really started, not Steam's planned time; other launches don't (2026-12-22).
+  const times = { steam: '2026-12-10T09:00:00Z', console: null, started: '2026-12-10T04:12:00Z' };
+  assert.equal(iso(launchInstant({ ...titan, kind: 'early_access' }, times)), '2026-12-10T04:00:00Z');
+  assert.equal(iso(launchInstant({ ...titan, kind: 'full_release' }, times)), '2026-12-10T09:00:00Z');
+  assert.equal(iso(launchInstant({ ...titan, kind: 'early_access' }, { ...times, started: '2025-12-10T04:12:00Z' })), '2026-12-10T09:00:00Z');
   assert.equal(steamAppOf({ release_reference: reference }), '4262460');
   assert.equal(steamAppOf({ admission_sources: ['twitch_new', 'steam:88001'] }), '88001');
   assert.equal(steamAppOf({}), null);

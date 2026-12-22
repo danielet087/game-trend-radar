@@ -1,7 +1,7 @@
 import { count, HOUR } from './metrics.js';
 import { dateStart } from './series.js';
 import { quantile } from './statistics-model.js';
-import { currentLaunch } from './launches.js';
+import { currentLaunch, gameLaunches } from './launches.js';
 
 export { steamAppOf } from './launches.js';
 
@@ -89,26 +89,33 @@ export function peerComparison(days, first = days?.[0]?.median) {
   return { verdict, day: latest.index, ratio, typical: curve[1] };
 }
 
+/** The times stores give a game's launch (plan-list.js launchTimes): Steam's release time, the
+ * PS5 Taiwan store's, and when Steam says its Early Access really started. */
+export const storeTimes = (steam, opening, started) => ({ steam: steam ?? null, console: opening?.release_at ?? null, started: started ?? null });
+
 /**
- * Release instant: Steam's release time (to the hour) when it falls within 36
- * hours of the release reference's Taiwan date, otherwise 00:00 Taiwan time.
- * Several times (Steam's and a console version's, plan-list.js launchTimes):
- * the earliest of those within the 36 hours, where the game can first be
- * played (2026-12-06, the owner: 開台選題用最早能玩的平台 「改」).
+ * A launch's instant, to the hour: the earlier of Steam's time and the PS5
+ * Taiwan store's, where the game can first be played (2026-12-06, the owner:
+ * 開台選題用最早能玩的平台 「改」), of those within 36 hours of the launch's
+ * Taiwan date; otherwise 00:00 Taiwan time. An Early Access start (`kind`)
+ * counts from when it really started instead of the planned time (2026-12-22).
+ * `times` is storeTimes', or Steam's time alone.
  */
-export function launchInstant(reference, releaseTimeUtc) {
-  if (reference?.precision !== 'day') return null;
-  const midnight = dateStart(reference.date);
+export function launchInstant(launch, times) {
+  if (launch?.precision !== 'day') return null;
+  const midnight = dateStart(launch.date);
   if (!Number.isFinite(midnight)) return null;
-  const near = [releaseTimeUtc].flat().map(value => Date.parse(value))
-    .filter(exact => Number.isFinite(exact) && Math.abs(exact - midnight) <= 36 * HOUR);
-  if (!near.length) return midnight;
-  const exact = Math.min(...near);
-  return exact - exact % HOUR;
+  const { steam, console: ps5, started } = times?.constructor === Object ? times : { steam: times };
+  const near = value => [value].flat().map(Date.parse).filter(at => Math.abs(at - midnight) <= 36 * HOUR);
+  const opened = launch.kind === 'early_access' ? near(started) : [];
+  const exact = Math.min(...(opened.length ? opened : near(steam)), ...near(ps5));
+  return Number.isFinite(exact) ? exact - exact % HOUR : midnight;
 }
 
-// Where a launch's days start (scripts/build_twitch_launch_curves.py keeps the
-// same rule; both are checked against tests/fixtures/launch-start-cases.json).
+// Where a launch's days start. The one place the site, the monthly review, the
+// backtests and the forecast's samples get it from: the scripts read it through
+// recordLaunches (scripts/launch_sample.mjs, launch_starts.mjs), and
+// tests/fixtures/launch-sources/ checks that all three agree (2026-12-22).
 // Usually the launch instant itself. When the game was already streamed at
 // launch level right before it (deluxe early access, a beta that runs into
 // the launch, a staggered unlock), the days start when that run began, so
@@ -176,14 +183,28 @@ export function launchStart(rows, launchAt, now, { walkBack = true } = {}) {
  * play's anchor is kind 'early_play' with the launch's own instant as
  * `releaseAt`.
  */
-export function launchAnchor(record, rows, now, releaseTimeUtc, earlyAt = null) {
+export function launchAnchor(record, rows, now, times, earlyAt = null) {
   const launch = currentLaunch(record, now);
-  const launchAt = launch ? launchInstant(launch, releaseTimeUtc) : null;
+  const launchAt = launch ? launchInstant(launch, times) : null;
   if (!Number.isFinite(launchAt)) return null;
   const opening = Number.isFinite(earlyAt) ? earlyAt - earlyAt % HOUR : NaN;
   if (launch.kind !== 'full_release' && opening < launchAt && launchAt - opening <= START_RULES.days * DAY && now >= opening && now < launchAt)
     return { kind: 'early_play', launchAt: opening, releaseAt: launchAt, ...launchStart(rows, opening, now) };
-  return { kind: launch.kind, launchAt, ...launchStart(rows, launchAt, now, { walkBack: launch.kind !== 'full_release' }) };
+  return { kind: launch.kind, launchAt, ...startOf(launch.kind, rows, launchAt, now) };
+}
+
+const startOf = (kind, rows, launchAt, now) => launchStart(rows, launchAt, now, { walkBack: kind !== 'full_release' });
+
+/** Every launch of a game with its instant and where its days start, by launchAnchor's rules: an
+ * Early Access start and its full release are two. */
+export function recordLaunches(record, rows, now, times) {
+  const both = gameLaunches(record);
+  const launches = both ? [{ ...both.earlyAccess, kind: 'early_access' }, both.fullRelease && { ...both.fullRelease, kind: 'full_release' }]
+    : [{ ...record?.release_reference, kind: 'release' }];
+  return launches.filter(Boolean).flatMap(launch => {
+    const launchAt = launchInstant(both ? { ...launch, precision: 'day' } : launch, times);
+    return Number.isFinite(launchAt) ? [{ kind: launch.kind, launchAt, ...startOf(launch.kind, rows, launchAt, now) }] : [];
+  });
 }
 
 /**

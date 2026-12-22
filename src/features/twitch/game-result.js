@@ -112,9 +112,8 @@ export function cooldownResult(rows, region, now = Date.now()) {
 /**
  * One game's file. `now` is when the verdicts are asked (the hour of today's
  * list, or just after the last record of a game no longer followed), `at` the
- * real time, for the cooldown's record. `releaseTimes` are its release times to
- * the hour (Steam's, a console version's), `earlyAt` early play's opening,
- * `facts` data/store_facts.json and `model` the forecast's ratios.
+ * real time, for the cooldown's record. `releaseTimes` are the stores' times
+ * (launch-model.js storeTimes), `earlyAt` early play's opening, `facts` data/store_facts.json and `model` the forecast's ratios.
  */
 export function gameResult({ id, record, index, chunks, now, at = now, releaseTimes = null, earlyAt = null, facts = null, model = null, appid = null }) {
   const full = fullSeriesRows(index, chunks, id), date = dayOf(now), rows = Object.fromEntries(REGIONS.map(region => [region, projectRows(full, region)]));

@@ -1,6 +1,7 @@
 import { normalize } from './snapshot.js';
 import { fitChecks, fitFacts, fitGame, fitTable } from './channel-fit.js';
 import { REGIONS } from './fit-words.js';
+import { storeTimes } from './launch-model.js';
 import { packHours } from './plan-file.js';
 import { prereleaseCall, prereleaseTags } from './plan-prerelease.js';
 import { prereleaseVerdict } from './trend-verdict.js';
@@ -57,16 +58,19 @@ export function consoleOpenings(document) {
   return result;
 }
 
-/** Release times (lists: Steam's, then a console version's) and early-play openings by AppID, together. */
-export function launchTimes(times, early, openings) {
-  const release = new Map(times || []), opening = early ? new Map(early) : null;
-  for (const [appid, value] of Object.entries(openings && typeof openings === 'object' ? openings : {})) {
-    const at = Date.parse(value?.release_at);
-    if (Number.isFinite(at)) release.set(appid, [release.get(appid), value.release_at].filter(Boolean));
+/**
+ * Each game's launch times (launch-model.js storeTimes) and early-play openings by AppID, from
+ * Steam's release times by AppID, data/store_facts.json and consoleOpenings.
+ */
+export function launchTimes(steam, facts, openings) {
+  const early = earlyStarts(facts), started = earlyAccessStarts(facts), consoles = openings && typeof openings === 'object' ? openings : {};
+  const release = new Map([...new Set([...steam.keys(), ...started.keys(), ...Object.keys(consoles)])]
+    .map(appid => [appid, storeTimes(steam.get(appid), consoles[appid], started.get(appid))]));
+  for (const [appid, value] of Object.entries(consoles)) {
     const starts = Date.parse(value?.early_at);
-    if (opening && Number.isFinite(starts)) opening.set(appid, Math.min(opening.get(appid) ?? Infinity, starts));
+    if (Number.isFinite(starts)) early.set(appid, Math.min(early.get(appid) ?? Infinity, starts));
   }
-  return { times: release, early: opening };
+  return { times: release, early };
 }
 
 /** Early play's openings (Steam Advance Access) by AppID, from data/store_facts.json. */
@@ -76,6 +80,12 @@ export function earlyStarts(document) {
     const at = storeFacts(document, appid)?.advanceAccess?.startsAt;
     return Number.isFinite(at) ? [[appid, at]] : [];
   }));
+}
+
+/** When Steam says each game's Early Access really started, by AppID, from data/store_facts.json. */
+export function earlyAccessStarts(document) {
+  return new Map(Object.entries(document?.games && typeof document.games === 'object' ? document.games : {})
+    .flatMap(([appid, entry]) => Number.isFinite(Date.parse(entry?.early_access?.started_at)) ? [[appid, entry.early_access.started_at]] : []));
 }
 
 /**

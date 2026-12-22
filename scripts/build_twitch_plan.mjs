@@ -25,7 +25,7 @@ import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { HOUR } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { PLAN_SCHEMA, consoleOpenings, earlyStarts, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
+import { PLAN_SCHEMA, consoleOpenings, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
   releaseTimes, slotViews, storedPlan } from '../src/features/twitch/plan-list.js';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 import { forRegion } from '../src/features/twitch/audience-region.js';
@@ -135,7 +135,7 @@ export function buildPlans(read, { now = Date.now(), previous = null, previousSl
   // Early play's openings stand in for the launch until it (store_facts.json; without it, none).
   // A console version playable before Steam counts from its own opening (nintendo_upcoming.json, 2026-12-06).
   const openings = consoleOpenings(read('nintendo_upcoming.json', true));
-  const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), openings);
+  const { times, early } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), openings);
   const { channel, games, groups, facts, befores } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: () => early, compare: true });
   let listed;
   const before = () => listedBefore(befores, listed ??= closingList(read, yesterday));
@@ -162,7 +162,7 @@ export function buildPastPlans(read, date) {
   if (!validIndex(index)) throw new Error('twitch_series/index.json: invalid');
   // The current catalog has the games' release times.
   const snapshot = { ...normalize({ ...latest, schema_version: 2, candidate_games: latest.games }), public_catalog: publicCatalog(read('catalog.json', true)) };
-  const { times, early } = launchTimes(releaseTimes(snapshot), earlyStarts(read('store_facts.json', true)), consoleOpenings(read('nintendo_upcoming.json', true)));
+  const { times, early } = launchTimes(releaseTimes(snapshot), read('store_facts.json', true), consoleOpenings(read('nintendo_upcoming.json', true)));
   const { channel, games, groups, facts } = judgeGames(read, index, snapshot, { date, now, times, earlyFor: upcoming => upcoming ? early : null });
   const heads = { schema_version: PLAN_SCHEMA, date, now, snapshot_generated_at: snapshot.generated_at };
   return { plan: { ...heads, channel, previous: null, groups, games }, slots: { ...heads, today: fitTable(facts), previous: null, hours: hoursOf(facts) } };
