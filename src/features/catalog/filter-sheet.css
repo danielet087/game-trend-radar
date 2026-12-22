@@ -9,7 +9,9 @@
 }
 @media (max-width: 800px) {
   /* Hidden before the script moves them, so the list does not jump up once it runs. */
-  .explorer-panel [data-sheet] {
+  .explorer-panel [data-sheet],
+  .tag-browser [data-sheet],
+  .filter-bar .reset-button {
     display: none;
   }
   .filter-bar {
@@ -167,6 +169,8 @@
     display: inline;
   }
   .filter-sheet-body .select-wrap,
+  .filter-sheet-body .tag-search,
+  .filter-sheet-body .tag-condition,
   .filter-sheet-body .catalog-filters,
   .filter-sheet-body .catalog-filters label,
   .filter-sheet-body .month-jump,

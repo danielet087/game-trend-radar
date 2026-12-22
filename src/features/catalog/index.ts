@@ -206,7 +206,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     if (!state.viewModel) {
       title = '遊戲資料暫時無法讀取'; text = '請稍後再試，你的收藏仍保留在這個瀏覽器。'; action = { label: '重新讀取', run: load };
     } else if (mode === 'date' && !filters.state.date) {
-      title = '找不到指定日期'; text = '請使用上方「跳轉日期」選擇有效日期，或返回發售月曆。';
+      title = '找不到指定日期'; text = '請使用上方的日期欄選擇有效日期，或返回發售月曆。';
     } else if (filtered) {
       title = '雷達暫時沒有收到訊號'; text = '試試其他關鍵字，或清除篩選看看所有遊戲。'; action = { label: '清除篩選', run: resetFilters };
     } else if (mode === 'saved') {
@@ -236,10 +236,17 @@ export function initCatalogPage(context: CatalogContext = {}) {
     const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
     if (state.loading) { if (mode === 'home' && !prepared()) calendar.render([]); return; }
-    const unit = mode === 'home' ? '筆發售' : '款';
     // Demos going up are counted apart from the releases.
     const demos = items.filter(isDemoEvent).length, releases = items.length - demos;
-    $('resultCount').textContent = state.viewModel ? `${mode === 'home' ? '本月' : '共'} ${releases} ${unit}${filters.active ? ` / ${source.filter((game: CatalogGame) => !isDemoEvent(game)).length} ${unit}` : ''}${demos ? `・${demos} 個 Demo 上架` : ''}${mode === 'home' && !items.length ? ' · 尚無符合條件的遊戲' : ''}` : '資料暫時無法讀取';
+    const every = filters.active ? source.filter((game: CatalogGame) => !isDemoEvent(game)).length : 0;
+    // Beside the title: the range the page covers, then how many games.
+    const range = mode === 'upcoming' ? '未來 45 天・' : mode === 'released' ? '最近 30 天・' : '';
+    $('resultCount').textContent = !state.viewModel ? '資料暫時無法讀取'
+      : mode === 'home' ? `本月 ${releases} 筆發售${filters.active ? ` / ${every} 筆發售` : ''}${demos ? `・${demos} 個 Demo 上架` : ''}${!items.length ? ' · 尚無符合條件的遊戲' : ''}`
+      : `${range}${releases}${filters.active ? ` / ${every}` : ''} 款${demos ? `・${demos} 個 Demo` : ''}`;
+    // Said once, on a day that has a console version with another region's day only.
+    if (mode === 'date') $('dateLegend').hidden = !items.some((game: CatalogGame) => D.dayEvidence?.((game.releases || [])
+      .filter((row: any) => row?.date === game.date && game.releasePlatforms?.includes(row.platform))));
     if (mode === 'home') calendar.render(events);
     const grid = $('gamesGrid'); grid.setAttribute('aria-busy', 'false');
     if (mode === 'home' && view === 'calendar') {
@@ -369,7 +376,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const unsubscribeReminder = mode === 'saved' ? collection.subscribeSaved(renderReminder) : () => {};
   bindFilters(); bindPage(); render();
   const panel = document.querySelector<HTMLElement>('.explorer-panel');
-  const sheet = panel ? createFilterSheet(panel, { signal: signal.signal }) : null;
+  const sheet = panel ? createFilterSheet(panel, { signal: signal.signal, also: document.querySelector<HTMLElement>('.tag-browser') }) : null;
   const slots = mountPhoneSlots(document, { signal: signal.signal });
   const ready = load();
   return { filters, state, ready, reload: load, render, sheet,

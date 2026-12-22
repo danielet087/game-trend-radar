@@ -288,7 +288,7 @@ test('an NS2 game listed by IGDB PopScore shows its rank on the strip, the card 
   await expect(strip.locator('.release-card-title')).toHaveText('熱度範例');
   await expect(strip.locator('.release-card-interest')).toHaveText('IGDB 熱度前 8%');
   const card = page.locator('#gamesGrid .game-card').filter({ hasText: '熱度範例' });
-  await expect(card.locator('.card-followers')).toHaveText('前 8%IGDB 熱度');
+  await expect(card.locator('.card-followers')).toHaveText('熱度前 8%');
   await expect(card).not.toContainText('hypes');
   await page.locator('#calendarView').click();
   const entry = page.locator('.calendar-day .day-game').filter({ hasText: '熱度範例' });

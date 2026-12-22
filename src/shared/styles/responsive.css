@@ -260,11 +260,6 @@
     line-height: 1.6;
     max-width: none;
   }
-  /* These scope notes repeat the period in the line above; 關於資料 keeps
-     the platform details. (The saved page's note about local storage stays.) */
-  body:is([data-page="upcoming"], [data-page="released"], [data-page="explore"]) .page-heading > .scope-note {
-    display: none;
-  }
 }
 @keyframes explore-sheet-enter {
   from { opacity: 0; transform: translateY(16px); }
@@ -476,21 +471,10 @@
   .card-followers {
     font-size: var(--text-md);
   }
-  .card-languages {
-    margin: 0;
-  }
-  .card-language {
-    padding: 4px 6px;
-    font-size: var(--text-xs);
-  }
   .game-card::after {
     bottom: 17px;
     left: 13px;
     font-size: var(--text-xs);
-  }
-  .game-card .steam-store-link {
-    font-size: var(--text-xs);
-    min-height: 26px;
   }
   .save-button {
     width: 40px;
@@ -591,17 +575,8 @@
   .card-meta time {
     font-size: var(--text-xs);
   }
-  .card-languages {
-    margin: 0;
-  }
-  .card-language {
-    font-size: var(--text-xs);
-  }
   .game-card::after {
     left: 17px;
-    font-size: var(--text-xs);
-  }
-  .game-card .steam-store-link {
     font-size: var(--text-xs);
   }
   .countdown {

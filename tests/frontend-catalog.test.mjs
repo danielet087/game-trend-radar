@@ -107,7 +107,7 @@ test('the latest official count replaces an older catalog count on cards, sortin
   assert.deepEqual(rows,original,'published rows stay unchanged');
   const f=filters(); f.state.sort='followers';
   assert.deepEqual(selectCatalog(data,f,D,R,new Set()).items.map(g=>g.appid),[42,44,43]);
-  assert.match(await renderCard(D.cardGames(data.games).find(game=>game.appid===42)),/13,000<small>人關注<\/small>/);
+  assert.match(await renderCard(D.cardGames(data.games).find(game=>game.appid===42)),/13,000<small>人<i>關注<\/i><\/small>/);
   const {model}=normalizeCatalog({official:{games:rows},preview:null,native:null,references:null,followers},'all',R);
   const metric=model.entities.get('steam:42').metrics.find(item=>item.kind==='followers');
   assert.equal(metric.value,13000); assert.equal(metric.provenance.checkedAt,latest);
@@ -125,11 +125,13 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   const html=await renderCard(D.cardGames(data.games)[0]);
   assert.match(html,/class="game-card"[^>]*data-appid="42"/);
   // The card's day is Steam's: Steam filled, PS5 kept but faded with its day (2026-11-30).
-  assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.match(html,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
   assert.match(html,/class="card-platforms" title="本次發售：Steam。已確認平台：PC（Steam）／PS5。[^"]*之後可能增加[^"]*其他平台：PS5 10\/18 12:00 發售。" aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 12:00 發售"/);
   assert.match(html,/class="card-title" title="遊戲範例"/);
   assert.match(html,/class="card-english" title="Example"/);
-  assert.match(html,/6,000<small>人關注<\/small>/); assert.match(html,/40<small>IGDB hypes<\/small>/);
+  assert.match(html,/6,000<small>人<i>關注<\/i><\/small>/);
+  // One number a card (2026-12-22): the hypes are on the game page.
+  assert.equal((html.match(/class="card-followers"/g)||[]).length,1);
   assert.equal((html.match(/<time /g)||[]).length,1);
   assert.match(html,/datetime="2026-10-10"/);
   // The summary date is the Steam day; the later PS5 day is named apart, as a worldwide IGDB day.
@@ -151,20 +153,19 @@ test('Vue event card honors the selected platform date and multiplayer language 
   assert.match(ps5,/class="card-multiplayer"/); assert.match(ps5,/多人遊戲；PS5/);
   // A worldwide IGDB day counts down to New York's 00:00, in Taiwan time (2026-12-09: 12:00 in
   // October's daylight saving time), and the Steam day stays separate.
-  assert.match(ps5,/<time datetime="2026-10-18T04:00:00.000Z" title="PS5 版發售日（台灣時間 12:00）">2026\/10\/18 12:00<\/time>/);
+  assert.match(ps5,/<time datetime="2026-10-18T04:00:00.000Z" title="PS5 版發售日（台灣時間 12:00）">12:00<\/time>/);
   assert.match(ps5,/>PS5 版 10 天後登場<\/span>/); assert.doesNotMatch(ps5,/class="card-release-basis"/);
   // Another region's IGDB day still says whose day it is, without a time.
   const europe=D.datasets({games:[raw()]},null,native({releases:[{...native().games[0].releases[0],region:'europe',source_region:'europe'}]}))
     .games.find(game=>game.date==='2026-10-18');
   const european=await renderCard(europe,{event:true},'date');
-  assert.match(european,/datetime="2026-10-18"/); assert.match(european,/class="card-release-basis"[^>]*>歐洲時間<\/span>/);
+  assert.doesNotMatch(european,/<time /); assert.match(european,/class="card-release-basis"[^>]*>歐洲時間<\/span>/);
   assert.match(ps5,/aria-label="平台：Steam、PS5；本次發售：PS5；其他平台：Steam 10\/10 發售"/);
   assert.match(steam,/>Steam 版 2 天後登場<\/span>/); assert.doesNotMatch(steam,/class="card-release-basis"/);
   assert.match(steam,/aria-label="平台：Steam、PS5；本次發售：Steam；其他平台：PS5 10\/18 12:00 發售"/);
-  assert.match(ps5,/<span class="platform-chip is-steam is-elsewhere" title="還沒上市：Steam 10\/10 發售">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
-  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
-  assert.match(ps5,/aria-label="PS5 版本遊戲支援語言"/);
-  assert.doesNotMatch(ps5,/支援繁中/);
+  assert.match(ps5,/<span class="platform-chip is-playstation is-released">PS5<\/span><span class="platform-rest"><span class="platform-chip is-steam is-elsewhere" title="還沒上市：Steam 10\/10 發售">Steam<\/span>/);
+  assert.match(steam,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.doesNotMatch(ps5,/繁中/);
 });
 
 // 2026-11-30 evening, the owner's ask: the Steam version of a game whose
@@ -201,11 +202,11 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   // opens, how early under it, and PS5 kept but faded. No launch day.
   const card=await renderCard(shifted[0],{event:true},'date');
   const detail='買 Steam 豪華版，這天 09:00 起就能玩，比正式上市早 1 天';
-  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-09T01:00:00.000Z" title="Steam 提前玩開始（台灣時間 09:00）">2026/10/09 09:00</time>`));
+  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-09T01:00:00.000Z" title="Steam 提前玩開始（台灣時間 09:00）">09:00</time>`));
   assert.match(card,/<span class="countdown">Steam 版 1 天後提前玩<\/span>/);
   assert.match(card,new RegExp(`<span class="card-early-lead" title="${detail}">比正式上市早 1 天</span>`));
   assert.doesNotMatch(card,/class="card-early"|10\/10/);
-  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
+  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest"><span class="platform-chip is-playstation is-elsewhere" title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
 });
 
 // 2026-12-05, the owner: 進擊的巨人３ was two cards on 12/07, Steam's edition at 09:00
@@ -227,8 +228,8 @@ test('stores whose editions open the same day are one event there, at the earlie
     games=>earlyEvents(games,EARLY_FACTS,D,TODAY)).items.length,1);
   const card=await renderCard(moved,{event:true},'date');
   const detail='買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 1 天；買 Steam 豪華版，這天 09:00 起就能玩，比正式上市早 1 天';
-  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-08T16:00:00.000Z" title="提前玩開始（台灣時間 PS5 00:00、Steam 09:00）">2026/10/09 00:00</time>`));
-  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-chip is-playstation is-released">PS5<\/span>/);
+  assert.match(card,new RegExp(`<span class="card-early-tag" title="${detail}">提前玩</span><time datetime="2026-10-08T16:00:00.000Z" title="提前玩開始（台灣時間 PS5 00:00、Steam 09:00）">00:00</time>`));
+  assert.match(card,/<span class="platform-chip is-steam is-released">Steam<\/span><span class="platform-rest may-shrink"><span class="platform-chip is-playstation is-released">PS5<\/span>/);
   // On different days each store keeps its own day.
   const apart=earlyEvents(both('2026-10-07T16:00:00Z').games,EARLY_FACTS,D,TODAY);
   assert.deepEqual(apart.map(g=>[g.date,g.releasePlatforms,g.early?.stores??null]),[['2026-10-09',['Steam'],null],['2026-10-08',['PS5'],null]]);
@@ -263,7 +264,7 @@ test('the calendar adds the day a Steam demo went up, tagged Demo, and the launc
   // The card holds its one date: Demo before the hour it went up, no launch day.
   const card=await renderCard(added[0],{event:true},'date');
   const detail='Steam 免費 Demo 這天 09:00 上架，現在就能試玩';
-  assert.match(card,new RegExp(`<span class="card-early-tag card-demo-tag" title="${detail}">Demo</span><time datetime="2026-10-02T01:00:00.000Z" title="Steam 免費 Demo 上架（台灣時間 09:00）">2026/10/02 09:00</time>`));
+  assert.match(card,new RegExp(`<span class="card-early-tag card-demo-tag" title="${detail}">Demo</span><time datetime="2026-10-02T01:00:00.000Z" title="Steam 免費 Demo 上架（台灣時間 09:00）">09:00</time>`));
   assert.match(card,/<span class="countdown released">Steam 版可以試玩<\/span>/);
   assert.match(card,new RegExp(`<span class="card-early-lead card-demo-lead" title="${detail}">Steam 免費試玩版</span>`));
   assert.doesNotMatch(card,/class="card-early"|10\/10|提前玩/);
@@ -290,7 +291,7 @@ test('Vue card shows the IGDB PopScore rank instead of a low hypes count for NS/
   const data=D.datasets(null,null,native({websites:[],hypes:7,popularity_basis:'igdb_popscore',
     popscore:{visits:0.001,want_to_play:0.002,top_percent:8},platforms:ns2,known_platforms:ns2,releases:[release]}));
   const html=await renderCard(data.games[0]);
-  assert.match(html,/<span class="card-followers" title="IGDB 頁面瀏覽或「想玩」在 NS／NS2 遊戲中排名前 8%">前 8%<small>IGDB 熱度<\/small><\/span>/);
+  assert.match(html,/<span class="card-followers" title="IGDB 頁面瀏覽或「想玩」在 NS／NS2 遊戲中排名前 8%"><small>熱度<\/small>前 8%<\/span>/);
   assert.doesNotMatch(html,/IGDB hypes/);
 });
 
@@ -298,7 +299,7 @@ test('Vue card reserves the blank English row and omits missing metrics while re
   const game=D.normalize(raw()); game.nameEn=game.name; game.followers=0; game.hypes=null;
   const html=await renderCard(game);
   assert.match(html,/class="card-english" aria-hidden="true"><\/p>/);
-  assert.match(html,/0<small>人關注<\/small>/); assert.doesNotMatch(html,/IGDB hypes/);
+  assert.match(html,/0<small>人<i>關注<\/i><\/small>/); assert.doesNotMatch(html,/IGDB hypes/);
 });
 
 test('current public JSON uses canonical indexes while catalog view models and Vue card output stay identical', async () => {

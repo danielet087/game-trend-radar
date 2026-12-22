@@ -13,13 +13,11 @@ const profile = folder("src/features/detail");
 const styles = from("src/features/catalog/cards.css");
 const profileStyles = from("src/features/detail/styles.css");
 
-test("card surface opens detail; separate visible Steam link opens externally; save remains independent", () => {
+test("card surface opens detail, without a store link of its own; save remains independent", () => {
   assert.match(card, /detailAttributes = \{ href: D\.detailURL\(game\)/);
   assert.match(card, /h\('a', \{ class: 'card-detail-link', tabindex: -1, \.\.\.detailAttributes \}\)/);
-  assert.match(card, /class: 'steam-store-link', href: storeGame\.link, target: '_blank', rel: 'noopener noreferrer'/);
-  assert.match(card, /'Steam 商店'/);
+  assert.doesNotMatch(card, /steam-store-link|target: '_blank'/);
   assert.match(styles, /\.game-card \.card-detail-link \{[\s\S]*?z-index: 1;/);
-  assert.match(styles, /\.game-card \.steam-store-link \{[\s\S]*?z-index: 5;/);
   assert.match(styles, /\.game-card \.save-button \{[\s\S]*?z-index: 4;/);
 });
 

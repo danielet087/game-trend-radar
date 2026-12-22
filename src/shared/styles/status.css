@@ -51,6 +51,14 @@
 .data-detail-content p + p {
   margin-top: 10px;
 }
+/* Under a list: when the data was read, one line, and what it is, opening upward. */
+.data-status.is-foot {
+  margin: 12px 0 0;
+}
+.data-status.is-foot .data-detail-content {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
 .notice {
   display: flex;
   justify-content: space-between;

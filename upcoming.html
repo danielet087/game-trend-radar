@@ -28,7 +28,7 @@
     <link rel="preconnect" href="https://shared.fastly.steamstatic.com" />
     <link rel="preconnect" href="https://images.igdb.com" />
     <link rel="dns-prefetch" href="https://cdn.akamai.steamstatic.com" />
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/upcoming-Dmsuvzc2.js"></script>
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/upcoming-CYnZAYaj.js"></script>
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/carry-settings-942oVRaO.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/rolldown-runtime-DK3Fl9T5.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/first-screen-C9GKcdo3.js">
@@ -37,50 +37,27 @@
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-CXfvy2kB.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/arrive-DHApUSA-.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/remembered-DDyL2m76.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-gv_JH40l.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-CYZTv6ur.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-EtuaCM6l.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-CgOXVJDq.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-DvMG-SJs.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-1SWWGnQl.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-DIffjiTf.css">
 </head>
   <body data-page="upcoming">
     <a class="skip-link" href="#mainContent">跳到主要內容</a>
     <div id="siteHeader"></div>
     <main class="page-shell" id="mainContent">
 
-      <section class="page-heading">
-<p class="eyebrow">YOUR GAME DISCOVERY</p>
+      <section class="page-heading list-heading">
         <h1 id="pageTitle">即將上市</h1>
-        <p>未來 45 天的新作，找到值得等待的下一款。</p>
-        <p class="scope-note">未來 45 天 · Steam／NS／NS2／PS5 平台別確切發售日</p>
+        <p class="page-count" id="resultCount" role="status">正在讀取遊戲資料…</p>
       </section>
-      <div class="data-status" id="dataStatus" role="status">
-        <span class="signal-dot"></span
-        ><span id="updateText">正在與新作相遇…</span>
-        <details id="dataDetails">
-          <summary>關於資料</summary>
-          <div class="data-detail-content">
-            <p id="coverageText">
-              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
-            </p>
-            <p>
-              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
-            </p>
-          </div>
-        </details>
-      </div>
       <div class="notice" id="notice" hidden role="alert"></div>
       <section
         class="explorer"
         id="releaseCalendar"
         aria-labelledby="explorerTitle"
       >
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">FIND YOUR NEXT FAVORITE</p>
-            <h2 id="explorerTitle">探索遊戲</h2>
-          </div>
-          <a class="text-link" href="./explore.html">用 TAG 找遊戲 <span aria-hidden="true">↗</span></a>
-        </div>
+        <h2 class="sr-only" id="explorerTitle">即將上市的遊戲</h2>
         <div class="explorer-panel">
           <div class="filter-bar">
             <label class="search-box"
@@ -107,14 +84,9 @@
               </select></label
             ><button class="filter-chip" id="savedFilter" aria-pressed="false" data-sheet="filter">
               ♡ 只看收藏
-            </button>
-          </div>
-          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
-          <div class="results-bar">
-            <p id="resultCount" role="status">正在讀取遊戲資料…</p>
-            <button class="reset-button" id="resetFilters" hidden>
+            </button><button class="reset-button" id="resetFilters" type="button" hidden>
               清除篩選</button
-            ><label class="sort-wrap" id="sortWrap"
+            ><label class="sort-wrap" id="sortWrap" data-sheet="setting"
               ><span>排序</span
               ><select id="sortSelect" aria-label="排序方式">
                 <option value="date">上市日期最近</option>
@@ -123,6 +95,7 @@
               </select></label
             >
           </div>
+          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
           <div id="calendarArea" hidden>
             <div class="weekdays" aria-hidden="true">
               <span>日</span><span>一</span><span>二</span><span>三</span
@@ -143,6 +116,21 @@
         </div>
       </section>
 
+      <div class="data-status is-foot" id="dataStatus" role="status">
+        <span class="signal-dot"></span
+        ><span id="updateText">正在讀取遊戲資料…</span>
+        <details id="dataDetails">
+          <summary>關於資料</summary>
+          <div class="data-detail-content">
+            <p id="coverageText">
+              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
+            </p>
+            <p>
+              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
+            </p>
+          </div>
+        </details>
+      </div>
       <section class="bottom-note">
         <span class="mini-radar" aria-hidden="true">◎</span>
         <div>

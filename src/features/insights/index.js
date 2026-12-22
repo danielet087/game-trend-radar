@@ -55,7 +55,7 @@ export function initInsightsPage(options = {}) {
     state.games = D.selectGames(data, "all", today);
     state.observations = new Map((state.growthData?.games || []).map(row => [Number(row.appid), row]));
     $("labRetry").hidden = !!state.growthData;
-    $("labStatus").textContent = `共 ${state.games.length} 款公開收錄 · 日期以台灣時間為準`;
+    $("labStatus").textContent = mode === "growth" ? "" : `共 ${state.games.length} 款公開收錄 · 日期以台灣時間為準`;
     registerSavedGames([...data.games, ...data.recent]);
     document.querySelectorAll("[data-saved-count]").forEach(el => { el.textContent = String(savedCount()); });
     if (mode === "growth") renderGrowth();

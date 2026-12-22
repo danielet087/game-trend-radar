@@ -166,14 +166,15 @@ test('a listed card shows Steam\'s estimate and no countdown', async () => {
   assert.match(html, /<time title="Steam 公布的預計時間；公布確定日期後才放上月曆">預計 2027 年第一季<\/time>/);
   assert.match(html, /<span class="card-countdown undated">日期未定<\/span>/);
   assert.match(html, /<span class="card-early-lead card-demo-lead" title="Steam 已經推出免費 Demo，現在就能試玩">有免費 Demo 可以玩<\/span>/);
-  assert.match(html, /<span class="card-followers" title="Steam Followers 尚未取得；已通過 Twitch 收錄資格">未取得<small>收錄依據 Twitch<\/small><\/span>/);
+  // No number yet: nothing stands in for it.
+  assert.doesNotMatch(html, /card-followers|未取得/);
   assert.doesNotMatch(html, /datetime=|已上市|NaN|null/);
   assert.match(await renderCard(skroll), />預計 2027 年<\/time>/);
   assert.match(await renderCard(soon), />即將推出<\/time>/);
   // Its demo day's card is the calendar's, with that day.
   const [demo] = demoEvents([baby], FACTS, D, TODAY);
   const day = await renderCard(demo, 'date');
-  assert.match(day, /<span class="card-early-tag card-demo-tag"[^>]*>Demo<\/span><time datetime="2026-08-11T10:17:00.000Z"[^>]*>2026\/08\/11 18:17<\/time>/);
+  assert.match(day, /<span class="card-early-tag card-demo-tag"[^>]*>Demo<\/span><time datetime="2026-08-11T10:17:00.000Z"[^>]*>18:17<\/time>/);
   assert.doesNotMatch(day, /預計|日期未定/);
 });
 

@@ -48,5 +48,5 @@ html[data-other-day] .game-hero-release {
   visibility: hidden;
 }
 html[data-first-screen="off"] #gamesGrid {
-  min-height: calc(var(--saved-rows, 2) * 420px);
+  min-height: calc(var(--saved-rows, 2) * 380px);
 }

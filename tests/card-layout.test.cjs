@@ -118,7 +118,8 @@ test('merged PC and console card names each known platform, with the evidence on
   assert.equal(card.querySelector('.card-platforms').attributes['aria-label'], '平台：Steam、NS2；本次發售：Steam、NS2');
   assert.match(card.querySelector('.card-platforms').title, /已確認平台：PC（Steam）／NS2。/);
   assert.match(card.querySelector('.card-platforms').title, /之後可能增加/);
-  assert.deepEqual(card.querySelectorAll('.card-followers').map(metric => metric.textContent), ['39,021人關注', '46IGDB hypes']);
+  // One number a card: Steam's followers where there are any.
+  assert.deepEqual(card.querySelectorAll('.card-followers').map(metric => metric.textContent), ['39,021人關注']);
   assert.equal(card.querySelectorAll('time').length, 1);
   assert.equal(card.querySelector('time').textContent, '2026/12/01');
   // Phones show a short countdown beside the date instead of over the art.
@@ -128,7 +129,8 @@ test('merged PC and console card names each known platform, with the evidence on
   assert.equal(card.querySelector('.card-english').title, 'Hela: Of Mice & Magic');
   assert.deepEqual(card.querySelector('.card-names').children.map(node => node.className), ['card-title', 'card-english']);
   assert.equal(card.querySelector('.card-names').href, './game-3167930.html?date=2026-12-01');
-  assert.equal(card.querySelector('.steam-store-link').href, 'https://store.steampowered.com/app/3167930/');
+  // The store is on the game's page, one tap away (2026-12-22).
+  assert.equal(card.querySelector('.steam-store-link'), null);
   assert.equal(card.querySelectorAll('.card-compare').length, 0);
 });
 
@@ -164,14 +166,14 @@ test('a later native-port event shows only the earliest verified date and uses i
   assert.equal(card.querySelector('.card-detail-link').href, './game-3167930.html?date=2026-12-01');
 });
 
-test('Steam card keeps support languages directly above the dates-and-interest separator, outside its footer', () => {
+test('Steam card names its best language once, directly above the dates and the number, outside its footer', () => {
   const card = renderer().card(D.normalize(steam()));
   assert.deepEqual(chips(card), ['Steam']);
   assert.equal(card.querySelectorAll('.card-followers').length, 1);
   const body = card.querySelector('.card-body'), languages = card.querySelector('.card-languages');
   assert.equal(languages.parentElement, body);
   assert.equal(body.children[body.children.indexOf(languages) + 1].className, 'card-meta');
-  assert.deepEqual(languages.querySelectorAll('.card-language').map(chip => chip.textContent), ['支援繁中', '支援簡中']);
+  assert.deepEqual(languages.querySelectorAll('.card-language').map(chip => chip.textContent), ['繁中']);
   assert.equal(card.querySelector('.card-footer').querySelector('.card-languages'), null);
 });
 
@@ -179,18 +181,18 @@ test('multiplayer badge shares the language row on its left and single-player ca
   const multiplayer = D.normalize(steam({ categories: [{ id: 2 }, { id: 9 }],
     categories_source: 'Steam Store appdetails cc=TW categories', categories_checked_at: '2026-10-05T07:00:00Z' }));
   const card = renderer().card(multiplayer), row = card.querySelector('.card-languages');
-  assert.deepEqual(row.children.map(child => child.className), ['card-multiplayer', 'card-language-badges']);
+  assert.deepEqual(row.children.map(child => child.className), ['card-multiplayer', 'card-language language-traditional']);
   assert.equal(row.children[0].textContent, '多人');
   assert.match(row.children[0].title, /Steam.*合作/);
   assert.match(row.children[0].attributes['aria-label'], /多人遊戲/);
-  assert.deepEqual(row.querySelectorAll('.card-language').map(chip => chip.textContent), ['支援繁中', '支援簡中']);
+  assert.equal(row.children[1].textContent, '繁中');
   const body = card.querySelector('.card-body');
   assert.equal(body.children[body.children.indexOf(row) + 1].className, 'card-meta');
   for (const categories of [undefined, [{ id: 2 }]]) {
     const single = renderer().card(D.normalize(steam({ categories,
       categories_source: 'Steam Store appdetails cc=TW categories', categories_checked_at: '2026-10-05T07:00:00Z' })));
     assert.equal(single.querySelector('.card-multiplayer'), null);
-    assert.equal(single.querySelector('.card-language-badges').parentElement, single.querySelector('.card-languages'));
+    assert.deepEqual(single.querySelector('.card-languages').children.map(child => child.textContent), ['繁中']);
   }
 });
 
@@ -234,10 +236,11 @@ test('a game on NS and NS2 names both consoles, and a console game also listed f
   });
   const later = D.nintendoGames(both).find(game => game.date === '2026-12-05');
   const card = renderer().card(later);
-  assert.deepEqual(chips(card), ['NS2', 'NS']);
+  // The day shown is NS's, so NS is first.
+  assert.deepEqual(chips(card), ['NS', 'NS2']);
   assert.equal(card.querySelector('time').dateTime, '2026-12-01');
   const otherPlatform = nintendo({ websites: [] });
-  assert.deepEqual(chips(renderer().card(D.nintendoGames(otherPlatform)[0])), ['PC', 'NS2']);
+  assert.deepEqual(chips(renderer().card(D.nintendoGames(otherPlatform)[0])), ['NS2', 'PC']);
 });
 
 test('an unclassified extra platform gets no chip of its own but is noted on hover', () => {
@@ -317,14 +320,14 @@ test('October calendar list names the game and notes the Nintendo edition under 
   assert.equal(cards[0].querySelector('.card-names').attributes['aria-label'], '查看 Hela：鼠鼠奇旅 的遊戲資訊');
   assert.equal(cards[0].querySelector('.card-detail-link').attributes['aria-label'], '查看 Hela：鼠鼠奇旅 的遊戲資訊');
   assert.equal(cards[0].querySelector('button[data-save]').attributes['aria-label'], '收藏 Hela：鼠鼠奇旅');
-  assert.equal(cards[0].querySelector('.steam-store-link').attributes['aria-label'], '在 Steam 開啟 Hela：鼠鼠奇旅（另開分頁）');
   assert.equal(cards[1].querySelector('.card-title').textContent, 'Hela：鼠鼠奇旅');
   assert.equal(cards[1].querySelector('.card-edition'), null);
   for (const card of cards) assert.equal(card.querySelector('.card-editions'), null);
-  assert.equal(cards[0].querySelector('.card-languages').attributes['aria-label'], 'Nintendo 版本遊戲支援語言');
-  assert.deepEqual(cards[0].querySelectorAll('.card-language').map(chip => chip.textContent), ['語言支援待確認']);
-  assert.deepEqual(cards[1].querySelectorAll('.card-language').map(chip => chip.textContent), ['支援繁中', '支援簡中']);
-  assert.deepEqual(cards.map(chips), [['Steam', 'NS2'], ['Steam', 'NS2']]);
+  // Nothing is known of the console version's languages: nothing is said.
+  assert.equal(cards[0].querySelector('.card-languages'), null);
+  assert.deepEqual(cards[1].querySelectorAll('.card-language').map(chip => chip.textContent), ['繁中']);
+  // The day's own platform is first.
+  assert.deepEqual(cards.map(chips), [['NS2', 'Steam'], ['Steam', 'NS2']]);
   const calendarLinks = app.calendar.querySelectorAll('.day-game');
   assert.deepEqual(calendarLinks.map(link => link.querySelector('.day-platform').textContent), ['NS2', 'Steam']);
   assert.deepEqual(calendarLinks.map(link => link.className.match(/day-game-(steam|nintendo|playstation|xbox|other)\b/)[1]), ['nintendo', 'steam']);
@@ -397,7 +400,8 @@ test('daily release card notes its edition under the game name while the general
   const data = D.datasets(official, null, native);
   const day = renderer([], 'date', '?date=2027-05-20'); await day.load(official, null, native);
   const dailyCard = day.render()[0];
-  assert.equal(dailyCard.querySelector('time').dateTime, '2027-05-20');
+  // The page's title is the day; the card adds only an hour, and this version has none.
+  assert.equal(dailyCard.querySelector('time'), null);
   assert.deepEqual(filled(dailyCard), ['NS2']);
   assert.equal(dailyCard.querySelector('.card-title').textContent, 'Hela：鼠鼠奇旅');
   assert.equal(dailyCard.querySelector('.card-english').textContent, 'Hela: Of Mice & Magic');
@@ -469,7 +473,7 @@ test('month calendar names the platform releasing that day and adds 獨佔 only 
 });
 
 
-test('PS5 calendar event retains its release date, own shop and unknown language beside the merged Steam game', () => {
+test('PS5 calendar event retains its release date, and unknown language beside the merged Steam game', () => {
   const ps5Store = 'https://store.playstation.com/zh-hant-tw/concept/10009999';
   const native = nintendo({ platforms: [{ id: 167, code: 'PS5' }],
     known_platforms: [{ id: 6, name: 'PC' }, { id: 167, code: 'PS5', name: 'PlayStation 5' }],
@@ -487,21 +491,18 @@ test('PS5 calendar event retains its release date, own shop and unknown language
   assert.equal(summary.querySelector('.countdown').textContent, 'Steam 版 58 天後登場');
   // A verified Taiwan PS5 day carries its official clock time and no caveat.
   assert.equal(summary.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：PS5 2027/01/15 00:00 發售');
-  assert.match(summary.querySelector('.card-languages').textContent, /支援繁中/);
-  assert.equal(summary.querySelector('.steam-store-link').href, 'https://store.steampowered.com/app/3167930/');
+  assert.equal(summary.querySelector('.card-languages').textContent, '繁中');
   const event = data.games.find(game => game.date === '2027-01-15');
   const card = renderer([], 'date').card(event);
-  assert.equal(card.querySelector('time').textContent, '2027/01/15 00:00');
+  assert.equal(card.querySelector('time').textContent, '00:00');
   assert.equal(card.querySelector('time').dateTime, '2027-01-14T16:00:00.000Z');
   assert.equal(card.querySelector('.card-release-basis'), null);
   assert.equal(card.querySelector('.countdown').textContent, 'PS5 版 103 天後登場');
   assert.equal(card.querySelector('.platform-chip.is-elsewhere').title, '還沒上市：Steam 2026/12/01 發售');
   assert.deepEqual(filled(card), ['PS5']);
-  assert.match(card.querySelector('.card-languages').textContent, /語言支援待確認/);
-  assert.doesNotMatch(card.querySelector('.card-languages').textContent, /支援繁中|支援簡中/);
-  assert.equal(card.querySelector('.steam-store-link').href, ps5Store);
-  assert.match(card.querySelector('.steam-store-link').textContent, /PlayStation 商店/);
+  // Its languages are not known, and Steam's are not passed off as them.
+  assert.equal(card.querySelector('.card-languages'), null);
   assert.equal(card.querySelector('.card-names').href, './game-3167930.html?date=2027-01-15');
-  assert.deepEqual(chips(card), ['Steam', 'PS5']);
+  assert.deepEqual(chips(card), ['PS5', 'Steam']);
   assert.match(card.querySelector('.card-platforms').title, /本次發售：PS5。已確認平台：PC（Steam）／PS5。/);
 });

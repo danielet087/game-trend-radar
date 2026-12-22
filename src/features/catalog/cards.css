@@ -132,19 +132,10 @@
   justify-content: flex-end;
   margin: 0;
 }
-.card-language-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 5px;
-  min-width: 0;
-}
 .card-multiplayer {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  align-self: flex-start;
-  margin-right: auto;
   padding: 4px 7px;
   border: 1px solid var(--slate-88);
   border-radius: var(--radius-sm);
@@ -154,12 +145,29 @@
   font-weight: 650;
   line-height: 1.45;
 }
-.card-body > .card-languages {
-  align-self: stretch;
-  margin-top: 12px;
+/* The lists' cards: the name, the date with the one number, then the platforms
+   with the badges at their right, at the foot of the card. */
+.games-grid:not(.schedule-list) .card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto 1fr;
+  column-gap: 8px;
 }
-.card-body > .card-languages + .card-meta {
-  margin-top: 10px;
+.games-grid:not(.schedule-list) .card-body > * {
+  grid-column: 1 / -1;
+}
+.games-grid:not(.schedule-list) .card-names { grid-row: 1; }
+.games-grid:not(.schedule-list) .explorer-card-tags { grid-row: 2; }
+.games-grid:not(.schedule-list) .dark-horse { grid-row: 3; }
+.games-grid:not(.schedule-list) .card-meta { grid-row: 4; }
+.games-grid:not(.schedule-list) .card-body > .card-footer {
+  grid-row: 5;
+  grid-column: 1;
+}
+.games-grid:not(.schedule-list) .card-body > .card-languages {
+  grid-row: 5;
+  grid-column: 2;
+  align-self: end;
 }
 .card-language,
 .game-language-chip,
@@ -199,7 +207,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 5px 9px;
-  margin-top: 16px;
+  margin-top: 12px;
   padding-top: 8px;
   border-top: 1px solid var(--gray-95b);
   font-variant-numeric: tabular-nums;
@@ -284,6 +292,12 @@
     sans-serif;
   margin-left: 4px;
 }
+.card-followers small i {
+  font-style: normal;
+}
+.card-followers small:not(:has(i)) {
+  margin: 0 4px 0 0;
+}
 .game-card::after {
   content: none;
 }
@@ -338,25 +352,9 @@
 .save-button[aria-pressed="true"] svg {
   fill: currentColor;
 }
-.game-card .steam-store-link {
-  position: relative;
-  z-index: 5;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 26px;
-  padding: 2px 0;
-  color: var(--blue);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.game-card .steam-store-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .dark-horse {
   width: fit-content;
-  margin: -5px 0 9px;
+  margin: 6px 0 0;
   padding: 4px 7px;
   background: var(--coral);
   font-size: var(--text-xs);
@@ -382,20 +380,25 @@
   display: none;
 }
 
-/* Phones: list pages show one compact row per game, like the home list. The art
-   has the platforms under it; beside it are the name, the date with a short
-   countdown and the interest, then the badges. Store links are on the game page. */
+/* Phones: every list is one row of three lines per game: the art, and beside it
+   the name, the date with a short countdown, then the platforms, the badges and
+   the one number. What does not fit on the last line goes in this order: 多人
+   (it wraps out of sight), the day's second platform (into 「＋N」), 「關注」. */
 @media (max-width: 620px) {
   .games-grid:not(.schedule-list) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+    padding: 0 12px 18px;
   }
   .games-grid:not(.schedule-list) .game-card {
+    --art: 100px;
+    container-type: inline-size;
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    grid-auto-rows: auto;
-    align-items: start;
-    gap: 0 12px;
+    grid-template-columns: var(--art) auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    align-items: center;
+    gap: 0;
     padding: 12px 0;
     border: 0;
     border-bottom: 1px solid var(--sand-92);
@@ -413,7 +416,9 @@
   }
   .games-grid:not(.schedule-list) .cover-link {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
+    align-self: start;
+    margin-top: 5px;
     border-radius: var(--radius-sm);
   }
   .games-grid:not(.schedule-list) .cover-placeholder {
@@ -424,45 +429,36 @@
   }
   .games-grid:not(.schedule-list) .countdown,
   .games-grid:not(.schedule-list) .card-english,
-  .games-grid:not(.schedule-list) .explorer-card-tags,
-  .games-grid:not(.schedule-list) .card-footer-right {
+  .games-grid:not(.schedule-list) .card-edition,
+  .games-grid:not(.schedule-list) .explorer-card-tags {
     display: none;
   }
-  .games-grid:not(.schedule-list) .card-body {
+  .games-grid:not(.schedule-list) .card-body,
+  .games-grid:not(.schedule-list) .card-body > .card-meta {
     display: contents;
   }
-  .games-grid:not(.schedule-list) .card-body > * {
-    grid-column: 2;
-  }
   .games-grid:not(.schedule-list) .card-names {
+    grid-column: 2 / -1;
     grid-row: 1;
-    min-height: 24px;
-    padding-right: 40px;
+    margin-left: 12px;
+    padding-right: 38px;
   }
   .games-grid:not(.schedule-list) .card-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
     font-size: var(--text-sm);
-    line-height: 1.45;
-  }
-  .games-grid:not(.schedule-list) .card-body > .card-meta {
-    grid-row: 2;
-    align-self: end;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 2px 8px;
-    margin-top: 4px;
-    padding-top: 0;
-    border-top: 0;
+    line-height: 24px;
   }
   .games-grid:not(.schedule-list) .card-release-dates {
-    max-width: calc(100% - 40px);
+    grid-column: 2 / -1;
+    grid-row: 2;
+    min-height: 20px;
+    margin: 2px 0 0 12px;
   }
   .games-grid:not(.schedule-list) .card-release-date {
-    gap: 6px;
+    gap: 0 6px;
     white-space: nowrap;
+  }
+  .games-grid:not(.schedule-list) :is(.card-early, .card-early-lead) {
+    margin-top: 2px;
   }
   .games-grid:not(.schedule-list) .card-countdown {
     display: inline;
@@ -470,6 +466,7 @@
     color: var(--green-40);
     font-size: var(--text-xs);
     font-weight: 700;
+    line-height: 20px;
   }
   .games-grid:not(.schedule-list) .card-countdown.released {
     color: var(--teal-41);
@@ -477,80 +474,104 @@
   .games-grid:not(.schedule-list) .card-countdown.undated {
     color: var(--purple-39);
   }
-  /* The moved card: 提前玩 and its countdown, then its day on a line of its own. */
-  .games-grid:not(.schedule-list) .card-early-tag {
-    order: -2;
+  .games-grid:not(.schedule-list) .card-body > .card-footer {
+    grid-column: 2;
+    grid-row: 3;
+    display: block;
+    margin: 4px 0 0 12px;
+    padding: 0;
   }
-  .games-grid:not(.schedule-list) .card-early-tag ~ .card-countdown {
-    order: -1;
-  }
-  .games-grid:not(.schedule-list) .card-early-tag ~ time {
-    flex-basis: 100%;
+  .games-grid:not(.schedule-list) .card-body > .card-languages {
+    grid-column: 3;
+    grid-row: 3;
+    align-self: center;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 4px;
+    height: 24px;
+    margin: 4px 0 0 6px;
+    overflow: hidden;
   }
   .games-grid:not(.schedule-list) .card-interest {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 2px 8px;
+    grid-column: 4;
+    grid-row: 3;
+    margin: 4px 0 0 6px;
   }
   .games-grid:not(.schedule-list) .card-followers {
     font-size: var(--text-sm);
+    line-height: 24px;
     white-space: nowrap;
   }
-  /* One number on a phone. It is at the end of the date's last line, or on the
-     line under it when there is no room, so it is never under the heart. */
-  .games-grid:not(.schedule-list) .card-followers + .card-followers {
-    display: none;
+  .games-grid:not(.schedule-list) .card-followers small {
+    display: inline-flex;
+    margin-left: 3px;
   }
-  .games-grid:not(.schedule-list) .card-body > .card-languages,
-  .games-grid:not(.schedule-list) .card-body > .card-languages + .card-meta {
-    margin-top: 0;
+  .games-grid:not(.schedule-list) .card-followers small:not(:has(i)) {
+    margin: 0 3px 0 0;
   }
-  .games-grid:not(.schedule-list) .card-body > .card-languages {
-    grid-row: 3;
-    justify-content: flex-start;
-    margin-top: 8px;
+  .games-grid:not(.schedule-list) .card-followers small i {
+    max-width: clamp(0px, (100cqi - var(--art) - 12px - var(--line-few)) * 999, 40px);
+    overflow: hidden;
   }
   .games-grid:not(.schedule-list) .card-body > .dark-horse {
+    grid-column: 2 / -1;
     grid-row: 4;
-    margin: 6px 0 0;
-  }
-  /* Badges (here and in the home list) flow in wrapping lines instead of a
-     column per platform. */
-  .games-grid .card-body > .card-languages {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .games-grid .card-language-badges {
-    display: contents;
+    margin: 6px 0 0 12px;
   }
   .games-grid .card-language,
   .games-grid .card-multiplayer {
-    padding: 2px 6px;
+    padding: 2px 5px;
     white-space: nowrap;
   }
-  /* 多人 goes last so per-platform language badges pair up first. */
   .games-grid .card-multiplayer {
     order: 1;
-    margin-right: 0;
   }
-  .games-grid:not(.schedule-list) .card-body > .card-footer {
-    grid-column: 1;
-    grid-row: 3 / span 2;
-    margin-top: 8px;
-    padding-top: 0;
+  /* The other platforms are a count; the day's stay named. */
+  .games-grid .card-platforms {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
   }
-  .games-grid:not(.schedule-list) .card-platforms {
-    gap: 3px;
-  }
-  .games-grid:not(.schedule-list) .platform-chip {
+  .games-grid .platform-chip,
+  .games-grid .platform-more {
     padding: 1px 5px;
     letter-spacing: 0;
   }
+  .games-grid .platform-more {
+    display: inline-flex;
+    border: 1px dashed var(--slate-88);
+    border-radius: var(--radius-sm);
+    color: var(--slate-60);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .games-grid .platform-rest {
+    display: flex;
+    min-width: 0;
+  }
+  .games-grid .platform-rest > *,
+  .games-grid .platform-few > * {
+    flex: none;
+    margin-left: 3px;
+  }
+  .games-grid .platform-rest > .platform-chip:not(.is-released) {
+    display: none;
+  }
+  .games-grid:not(.schedule-list) .platform-rest.may-shrink,
+  .games-grid:not(.schedule-list) .platform-few {
+    --room: calc(100cqi - var(--art) - 12px - var(--line-all));
+    max-width: clamp(0px, var(--room) * 999, 400px);
+    overflow: hidden;
+  }
+  .games-grid:not(.schedule-list) .platform-few {
+    display: flex;
+    max-width: clamp(0px, var(--room) * -999, 60px);
+  }
   .games-grid:not(.schedule-list) .game-card .save-button {
-    top: 6px;
+    top: 2px;
     right: -4px;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 }

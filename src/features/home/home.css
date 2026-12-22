@@ -708,12 +708,6 @@ body[data-page="home"] .schedule-list .card-body > .card-languages {
   justify-content: flex-start;
   margin-top: 6px;
 }
-body[data-page="home"] .schedule-list .card-language-badges {
-  justify-content: flex-start;
-}
-body[data-page="home"] .schedule-list .card-multiplayer {
-  margin-right: 0;
-}
 body[data-page="home"] .schedule-list .card-meta,
 body[data-page="home"] .schedule-list .card-body > .card-languages + .card-meta {
   margin-top: 6px;
@@ -736,9 +730,6 @@ body[data-page="home"] .schedule-list .card-body > .card-footer {
 }
 body[data-page="home"] .schedule-list .card-body > .card-meta {
   align-self: end;
-}
-body[data-page="home"] .schedule-list .card-footer-right {
-  display: none;
 }
 body[data-page="home"] .schedule-list .save-button {
   top: 12px;
@@ -1053,13 +1044,6 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   body[data-page="home"] .schedule-list .card-followers {
     font-size: var(--text-sm);
-  }
-  body[data-page="home"] .schedule-list .card-platforms {
-    gap: 3px;
-  }
-  body[data-page="home"] .schedule-list .platform-chip {
-    padding: 1px 5px;
-    letter-spacing: 0;
   }
   body[data-page="home"] .schedule-list .card-title {
     white-space: normal;

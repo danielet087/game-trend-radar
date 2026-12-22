@@ -26,16 +26,17 @@ export function createDateNavigation(D: CatalogAPI, filters: FilterState, state:
   function renderHeading() {
     const date = filters.state.date;
     if (date) {
-      $('dateTitle').textContent = `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8))} 日`;
-      $('dateWeekday').textContent = new Intl.DateTimeFormat('zh-TW', { weekday: 'long', timeZone: 'Asia/Taipei' }).format(new Date(date + 'T12:00:00Z'));
+      const weekday = '日一二三四五六'[new Date(date + 'T12:00:00Z').getUTCDay()];
+      $('dateTitle').textContent = `${Number(date.slice(5, 7))} 月 ${Number(date.slice(8))} 日（${weekday}）`;
+      $('dateTitle').title = date.replaceAll('-', '/');
       $<HTMLAnchorElement>('backCalendar').href = `./index.html?month=${date.slice(0, 7)}`;
       document.title = `${date} 發售遊戲｜Game Trend Radar`;
       setCanonical(`./date.html?date=${date}`);
     } else {
-      $('dateTitle').textContent = '選擇發售日期'; $('dateWeekday').textContent = '';
+      $('dateTitle').textContent = '選擇發售日期'; $('dateTitle').title = '';
       $<HTMLAnchorElement>('backCalendar').href = './index.html'; document.title = '找不到指定日期｜Game Trend Radar';
     }
-    $('dateWeekday').hidden = !date; $<HTMLInputElement>('datePicker').value = date || '';
+    $<HTMLInputElement>('datePicker').value = date || '';
     $('dateCurrent').classList.toggle('date-invalid', !date); refreshLinks();
   }
   function change(nextDate: string) {

@@ -137,7 +137,7 @@ test('月曆 and 每日發售 hold one 提前玩 entry when Steam and PS5 open e
   await tab.goto('date.html?date=2026-12-12');
   const card = tab.locator('#gamesGrid .game-card').filter({ hasText: '白銀之城' });
   await expect(card).toHaveCount(1);
-  await expect(card.locator('time')).toHaveText('2026/12/12 00:00');
+  await expect(card.locator('time')).toHaveText('00:00');
   await expect(card.locator('time')).toHaveAttribute('title', '提前玩開始（台灣時間 PS5 00:00、Steam 09:00）');
   await expect(card.locator('.countdown')).toHaveText('Steam、PS5 版 7 天後提前玩');
   await expect(card.locator('.platform-chip.is-released')).toHaveText(['Steam', 'PS5']);

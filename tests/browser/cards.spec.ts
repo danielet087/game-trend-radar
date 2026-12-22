@@ -25,27 +25,60 @@ async function open(page: Page, path: string, viewport: { width: number; height:
   await page.goto(path);
 }
 
-test('phones list one compact row per game, its platforms under the art', async ({ page }) => {
+test('phones list one compact row per game: name, date, then platform, language and one number', async ({ page }) => {
   await open(page, 'games.html', phone);
   const rows = page.locator('#gamesGrid .game-card');
   const row = rows.first();
   await expect(row).toBeVisible();
   const card = (await row.boundingBox())!, art = (await row.locator('.cover-link').boundingBox())!;
   const chips = (await row.locator('.card-platforms').boundingBox())!, title = (await row.locator('.card-title').boundingBox())!;
-  expect(card.height).toBeLessThan(140);
+  const number = (await row.locator('.card-followers').boundingBox())!, date = (await row.locator('.card-release-date').boundingBox())!;
+  expect(card.height).toBeLessThan(110);
   expect(art.width).toBeLessThan(120);
-  expect(title.x).toBeGreaterThan(art.x + art.width);
-  expect(chips.y).toBeGreaterThan(art.y + art.height);
-  expect(Math.abs(chips.x - art.x)).toBeLessThanOrEqual(1);
+  for (const box of [title, date, chips]) expect(box.x).toBeGreaterThan(art.x + art.width);
+  expect(date.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+  expect(chips.y).toBeGreaterThanOrEqual(date.y + date.height - 1);
+  // The number ends the platforms' line.
+  expect(Math.abs((number.y + number.height / 2) - (chips.y + chips.height / 2))).toBeLessThanOrEqual(3);
   // The countdown moves beside the date; English names, tags and store links stay off the row.
   await expect(row.locator('.card-countdown')).toBeVisible();
   await expect(row.locator('.card-countdown')).toHaveText(/^(今天|\d+ 天後|已上市)$/);
   await expect(row.locator('.countdown')).toBeHidden();
   await expect(row.locator('.card-english')).toBeHidden();
-  await expect(row.locator('.explorer-card-tags')).toBeHidden();
-  await expect(row.locator('.steam-store-link')).toBeHidden();
+  await expect(row.locator('.explorer-card-tags')).toHaveCount(0);
+  await expect(row.locator('.steam-store-link')).toHaveCount(0);
   const heights = await rows.evaluateAll(cards => cards.slice(0, 8).map(card => card.getBoundingClientRect().height));
-  expect(heights.reduce((sum, height) => sum + height, 0) / heights.length).toBeLessThan(130);
+  expect(heights.reduce((sum, height) => sum + height, 0) / heights.length).toBeLessThan(110);
+});
+
+test('phones name the day\'s platform and count the others; desktop names them all', async ({ page }) => {
+  await open(page, 'upcoming.html', phone);
+  const card = page.locator('#gamesGrid .game-card').filter({ hasText: 'Grand Theft Auto VI' });
+  await expect(card.locator('.platform-chip').filter({ visible: true })).toHaveText(['PS5']);
+  await expect(card.locator('.platform-more').filter({ visible: true })).toHaveText('＋1');
+  await page.setViewportSize(desktop);
+  await expect(card.locator('.platform-chip').filter({ visible: true })).toHaveText(['PS5', 'Xbox']);
+  await expect(card.locator('.platform-more').filter({ visible: true })).toHaveCount(0);
+});
+
+test('lists open on their games: four whole cards on a desktop, five on a phone', async ({ page }) => {
+  await page.clock.install({ time: frozenAt });
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  for (const [viewport, least] of [[{ width: 1440, height: 900 }, 4], [phone, 5]] as const) {
+    await page.setViewportSize(viewport);
+    for (const path of ['games.html', 'upcoming.html', 'released.html', 'explore.html']) {
+      await page.goto(path);
+      const cards = page.locator('#gamesGrid .game-card');
+      await expect(cards.first()).toBeVisible();
+      // The phone's menu covers the foot of the screen.
+      expect(await cards.evaluateAll(items => {
+        const nav = [...document.querySelectorAll('nav')].filter(item => getComputedStyle(item).position === 'fixed')
+          .map(item => item.getBoundingClientRect()).filter(box => box.height > 0 && box.top > innerHeight / 2);
+        const floor = Math.min(innerHeight, ...nav.map(box => box.top));
+        return items.filter(item => item.getBoundingClientRect().bottom <= floor).length;
+      }), `${path} ${viewport.width}px`).toBeGreaterThanOrEqual(least);
+    }
+  }
 });
 
 test('every phone width has one column, and the number is never under the heart', async ({ page }) => {
@@ -76,7 +109,7 @@ test('desktop keeps the card grid with art in the capsule shape', async ({ page 
   expect(art.width / art.height).toBeCloseTo(616 / 353, 1);
   await expect(card.locator('.countdown')).toBeVisible();
   await expect(card.locator('.card-countdown')).toBeHidden();
-  await expect(card.locator('.steam-store-link')).toBeVisible();
+  await expect(card.locator('.steam-store-link')).toHaveCount(0);
   // Steam capsule art fills its box.
   await expect(card.locator('.cover-link img.art-loaded')).toHaveCount(1);
   await expect(card.locator('.cover-link')).not.toHaveClass(/art-whole/);
@@ -95,13 +128,11 @@ test('portrait console covers are shown whole over a blurred copy, on cards and 
   await expect(strip.locator('img')).toHaveCSS('object-fit', 'contain');
 });
 
-test('phone badges flow in lines and stay clear of the heart in the home list', async ({ page }) => {
+test('phone cards name one language, clear of the heart in the home list', async ({ page }) => {
   await open(page, 'index.html?view=list&month=2026-12', phone);
   const row = page.locator('.schedule-list .game-card').filter({ hasText: '雷頓教授與蒸氣新世界' });
   await expect(row).toBeVisible();
-  const badges = await row.locator('.card-language').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
-  expect(badges.length).toBeGreaterThan(3);
-  expect(new Set(badges.map(Math.round)).size).toBeLessThan(badges.length);
+  await expect(row.locator('.card-language')).toHaveText(['繁中']);
   const heart = (await row.locator('.save-button').boundingBox())!;
   const first = (await row.locator('.card-languages').boundingBox())!;
   expect(first.y).toBeGreaterThanOrEqual(heart.y + heart.height - 1);

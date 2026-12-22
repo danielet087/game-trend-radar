@@ -24,44 +24,21 @@
     <a class="skip-link" href="#mainContent">跳到主要內容</a>
     <div id="siteHeader"></div>
     <main class="page-shell" id="mainContent">
-      <section class="page-heading">
+      <section class="page-heading list-heading">
         <a class="back-link" id="backCalendar" href="./index.html"
           >← 返回發售月曆</a
         >
-        <p class="eyebrow">YOUR GAME DISCOVERY</p>
         <h1 id="pageTitle">我的收藏</h1>
-        <p>把心動的新作收在一起，期待的日子一目了然。</p>
-        <p class="scope-note">收藏儲存在此瀏覽器；此處顯示仍在目前公開資料內的遊戲。</p>
+        <p class="page-count" id="resultCount" role="status">正在讀取遊戲資料…</p>
       </section>
       <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" hidden></section>
-      <div class="data-status" id="dataStatus" role="status">
-        <span class="signal-dot"></span
-        ><span id="updateText">正在與新作相遇…</span>
-        <details id="dataDetails">
-          <summary>關於資料</summary>
-          <div class="data-detail-content">
-            <p id="coverageText">
-              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
-            </p>
-            <p>
-              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
-            </p>
-          </div>
-        </details>
-      </div>
       <div class="notice" id="notice" hidden role="alert"></div>
       <section
         class="explorer"
         id="releaseCalendar"
         aria-labelledby="explorerTitle"
       >
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">FIND YOUR NEXT FAVORITE</p>
-            <h2 id="explorerTitle">探索遊戲</h2>
-          </div>
-          <span class="timezone">台灣時間 UTC+8</span>
-        </div>
+        <h2 class="sr-only" id="explorerTitle">我的收藏的遊戲</h2>
         <div class="explorer-panel">
           <div class="filter-bar">
             <label class="search-box"
@@ -88,14 +65,9 @@
               </select></label
             ><button class="filter-chip" id="savedFilter" aria-pressed="false" data-sheet="filter">
               ♡ 只看收藏
-            </button>
-          </div>
-          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
-          <div class="results-bar">
-            <p id="resultCount" role="status">正在讀取遊戲資料…</p>
-            <button class="reset-button" id="resetFilters" hidden>
+            </button><button class="reset-button" id="resetFilters" type="button" hidden>
               清除篩選</button
-            ><label class="sort-wrap" id="sortWrap"
+            ><label class="sort-wrap" id="sortWrap" data-sheet="setting"
               ><span>排序</span
               ><select id="sortSelect" aria-label="排序方式">
                 <option value="date">上市日期最近</option>
@@ -104,6 +76,7 @@
               </select></label
             >
           </div>
+          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
           <div id="calendarArea" hidden>
             <div class="weekdays" aria-hidden="true">
               <span>日</span><span>一</span><span>二</span><span>三</span
@@ -124,14 +97,22 @@
         </div>
       </section>
 
-      <section class="bottom-note">
-        <span class="mini-radar" aria-hidden="true">◎</span>
-        <div>
-          <strong>讓每一份期待，都有個位置。</strong>
-          <p>點擊遊戲旁的愛心，即可收藏在這個瀏覽器。無須登入。</p>
-        </div>
-        <a href="./saved.html" class="text-link">我的收藏 ↗</a>
-      </section>
+      <p class="list-foot-note">收藏存在這個瀏覽器，這裡列出仍在公開資料內的遊戲。</p>
+      <div class="data-status is-foot" id="dataStatus" role="status">
+        <span class="signal-dot"></span
+        ><span id="updateText">正在讀取遊戲資料…</span>
+        <details id="dataDetails">
+          <summary>關於資料</summary>
+          <div class="data-detail-content">
+            <p id="coverageText">
+              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
+            </p>
+            <p>
+              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
+            </p>
+          </div>
+        </details>
+      </div>
       <noscript
         ><p class="notice">
           請啟用 JavaScript 以查看遊戲資料、使用搜尋與收藏功能。
