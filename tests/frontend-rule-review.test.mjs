@@ -36,6 +36,12 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.match(checks.dark_horse.summary, /首日不到 300 人、後來衝起來的（2026-12-06 起）另列：黑馬 3 款標出 2 款，共標出 2 款。$/);
   assert.equal(checks.same_age_curve.summary, '用 88 款重算：第 3 天一般剩 34%（網站用 34%）、第 7 天一般剩 16%（網站用 16%）、第 14 天一般剩 8%（網站用 8%）。');
   assert.equal(checks.forecast.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。');
+  // The third-day version of the forecast is reported beside the 48-hour one once it has a backtest.
+  const settled = byId(reviewChecks({ ...healthy, forecast: { backtest: { ...healthy.forecast.backtest,
+    72: { launches: 48, median_miss: 1.47, within_range: 0.73, thresholds: {} } } } })).forecast;
+  assert.equal(settled.status, 'ok');
+  assert.equal(settled.summary, '回測 47 款：差距中位數 2.7 倍，64% 落在八成範圍內；說「還有 1,000 人」機率過半的 7 款，6 款真的有。'
+    + '第 3 天版回測 48 款：差距中位數 1.5 倍，73% 落在八成範圍內。');
   assert.equal(checks.early_call.summary, '重播 102 次上市：說首日會過 300 人 46 次、對 43 次；說熱門 15 次、對 15 次；說不到 300 人 34 次、對 34 次；7 次到 24 小時還看不出來。');
   assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「值得試播」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
   assert.equal(checks.chinese_night.summary, '重播 2026-11-17～2026-12-01 的 15 晚：中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次、當晚有熱度 77 次（84%）；有熱度的 105 晚裡，中午沒標值得開或值得試播的 37 晚。');

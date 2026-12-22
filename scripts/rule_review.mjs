@@ -89,12 +89,14 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     summary: `用 ${curve.sample} 款重算：` + days.map(k => `第 ${k + 1} 天一般剩 ${pct(curve.curve[k][1], 1)}（網站用 ${pct(PEER_CURVE[k][1], 1)}）`).join('、') + '。',
     baseline: BASELINES.curve,
     advice: '任一天跟網站用的差超過三成時，把 backtest_heat_signals.mjs 印出的新曲線換進 PEER_CURVE。' });
-  const test = forecast?.backtest?.['48'], likely = test?.thresholds?.['1000'];
+  const test = forecast?.backtest?.['48'], likely = test?.thresholds?.['1000'], third = forecast?.backtest?.['72'];
   checks.push({ id: 'forecast', title: '上市後預估（首 48 小時版）', rule: '第 7～9 天預估的八成範圍與「還有 1,000 人」的機率',
     status: status(test?.launches >= R.forecast.min, test?.within_range < R.forecast.within
       || (likely?.likely >= R.forecast.likely && likely.likely_reached / likely.likely < R.forecast.hit)),
     summary: test ? `回測 ${test.launches} 款：差距中位數 ${test.median_miss.toFixed(1)} 倍，${pct(test.within_range, 1)} 落在八成範圍內；`
-      + `說「還有 1,000 人」機率過半的 ${likely?.likely ?? 0} 款，${likely?.likely_reached ?? 0} 款真的有。` : '還沒有預估的回測。',
+      + `說「還有 1,000 人」機率過半的 ${likely?.likely ?? 0} 款，${likely?.likely_reached ?? 0} 款真的有。`
+      + (third?.launches ? `第 3 天版回測 ${third.launches} 款：差距中位數 ${third.median_miss.toFixed(1)} 倍，${pct(third.within_range, 1)} 落在八成範圍內。` : '')
+      : '還沒有預估的回測。',
     baseline: BASELINES.forecast,
     advice: '落在八成範圍內的不到 55%，或「還有 1,000 人」說中的不到七成時，預估方法要重看。' });
   const E = EARLY_RULES, rate = side => side.said ? side.right / side.said : 1;

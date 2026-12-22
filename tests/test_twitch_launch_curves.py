@@ -172,6 +172,14 @@ class LaunchCurvesTests(unittest.TestCase):
             self.assertEqual(sorted(ratio for _, ratio in forecast["samples"]["24"]), forecast["checkpoints"]["24"])
             self.assertEqual(forecast["samples"]["24"].count([1000, 0.2]), 40)
             self.assertEqual(forecast["samples"]["48"].count([1000, 0.2]), 40)
+            # The third day alone (hours 48-72), for first days of 300 and more. Half of the forty start their
+            # days at 00:00 Taiwan time, twelve hours before their first viewers, so their third day is half
+            # at 1,000 and half at 200; the deluxe launch had 800 on its third day, the Early Access start 300.
+            self.assertEqual(forecast["samples"]["72"],
+                             sorted([[200, 1.0]] * 20 + [[600, 0.3333]] * 20 + [[300, 0.3], [800, 0.625]]))
+            self.assertEqual(forecast["checkpoints"]["72"], sorted(ratio for _, ratio in forecast["samples"]["72"]))
+            # Its backtest sees a day more of finished launches than the 48-hour one.
+            self.assertGreaterEqual(forecast["backtest"]["72"]["launches"], forecast["backtest"]["48"]["launches"])
             backtest = forecast["backtest"]["48"]
             self.assertGreater(backtest["launches"], 0)
             self.assertEqual(set(backtest["thresholds"]), {"100", "1000", "3000"})
@@ -182,6 +190,28 @@ class LaunchCurvesTests(unittest.TestCase):
             index["generated_at"] = "2026-11-20T05:10:00Z"
             index_path.write_text(json.dumps(index))
             self.assertEqual(build(data), projected)
+
+    def test_a_first_day_under_300_has_no_third_day_ratio(self):
+        with TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            series = Series(data, "2026-11-20T04:30:00Z")
+            series.hours("2026-10-20T00:00:00Z", "2026-11-20T04:00:00Z")
+            # Twenty-five small launches (299 on their first day) and one of 300 whose third day had too few hours.
+            for n in range(25):
+                start = at("2026-10-22T04:00:00Z") + n * 12 * HOUR
+                day = datetime.fromtimestamp(start, TAIPEI).date().isoformat()
+                series.game(str(100 + n), {"release_reference": {"date": day, "precision": "day",
+                                                                  "source_type": "igdb_first_release_date"}},
+                            {start + offset * HOUR: 299 if offset < 48 else 60 for offset in range(216)})
+            start = at("2026-10-22T16:00:00Z")
+            series.game("200", {"release_reference": {"date": "2026-10-23", "precision": "day",
+                                                       "source_type": "igdb_first_release_date"}},
+                        {start + offset * HOUR: 300 if offset < 48 else 60 for offset in range(216) if not 59 <= offset < 72})
+            series.write([])
+            forecast = build(data)["forecast"]
+            self.assertEqual(len(forecast["samples"]["48"]), 26)
+            self.assertEqual((forecast["samples"]["72"], forecast["checkpoints"]["72"]), ([], []))
+            self.assertNotIn("72", forecast["backtest"])
 
     def test_days_13_to_15_are_fitted_from_the_launches_that_reached_them(self):
         with TemporaryDirectory() as temporary:
@@ -207,6 +237,7 @@ class LaunchCurvesTests(unittest.TestCase):
             self.assertEqual((later["from"], later["to"], later["launches"]), (288, 360, 30))
             self.assertEqual(sorted(set(later["checkpoints"]["48"])), [0.05])
             self.assertEqual(later["samples"]["24"].count([1000, 0.05]), 30)
+            self.assertEqual(later["samples"]["72"], [[200, 0.25]] * 15 + [[600, 0.0833]] * 15)
             self.assertEqual(list(forecast)[:5], ["trained_through", "launches", "checkpoints", "samples", "backtest"])
             # A backtest needs 20 launches whose days 13-15 had ended before each one's 48th hour.
             self.assertEqual(later["backtest"], {})
