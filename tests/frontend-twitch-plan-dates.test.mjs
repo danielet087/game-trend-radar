@@ -8,6 +8,7 @@ import { buildPastPlans } from '../scripts/build_twitch_plan.mjs';
 import { buildAll, codeDigest, daysToBuild } from '../scripts/build_twitch_plans.mjs';
 import { createRadarStorage } from '../src/data/storage.ts';
 import { cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
+import { ruleModules } from '../scripts/rule-modules.mjs';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 import { fitGame, planDate, planThrough, slotViews, storedPlan, tableFit, unpackFacts, validPlan, validPlanSlots } from '../src/features/twitch/plan-list.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
@@ -119,7 +120,6 @@ test('開台選題 loads no module that judges', () => {
   };
   follow(join(root, 'stream-planning.js'));
   assert.ok(seen.has(join(root, 'plan-view.js')));
-  const judging = ['launch-model', 'launch-advice', 'launch-curves', 'cooldown-model', 'stream-heat-model', 'trend-verdict', 'game-verdict', 'channel-fit',
-    'plan-list', 'plan-game', 'plan-analysis', 'plan-prerelease', 'plan-tags', 'game-result'];
-  assert.deepEqual(judging.filter(name => seen.has(join(root, `${name}.js`))), []);
+  assert.deepEqual(ruleModules(seen), []);
+  for (const name of ['launch-curves', 'game-verdict']) assert.equal(seen.has(join(root, `${name}.js`)), false, name);
 });

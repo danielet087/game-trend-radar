@@ -236,11 +236,11 @@ jobs:
             mode=verify
           fi
           if [ "$mode" = overlay ]; then
-            python scripts/site_data.py _site --mode overlay
+            python scripts/site_data.py _site --mode overlay --deploy-dir "$RUNNER_TEMP/deploy-only"
           else
             # The newest commit that changed data/ is the one projected from a database version.
             data_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$COMMIT&path=data&per_page=1" --jq '.[0].sha' || true)
-            python scripts/site_data.py _site --mode "$mode" --data-commit "$data_commit"
+            python scripts/site_data.py _site --mode "$mode" --data-commit "$data_commit" --deploy-dir "$RUNNER_TEMP/deploy-only"
           fi
       - name: Add the Twitch views from the database
         env:
@@ -301,8 +301,15 @@ jobs:
           # keeps the live site's copy, and its page says from when it is.
           python scripts/live_site_data.py restore _site data/twitch_verdicts/ \
             || echo "::warning::The live site's game results could not be read; only new ones can go out."
-          timeout 240 node scripts/build_twitch_verdicts.mjs _site/data \
+          # The forecast's samples and the curves' source are not on the site.
+          curves="$RUNNER_TEMP/deploy-only/twitch-launch-curves.json"
+          timeout 240 node scripts/build_twitch_verdicts.mjs _site/data --curves "$curves" \
             || echo "::warning::The game pages' results were not worked out; the live site's stay."
+          if ! node scripts/build_twitch_curves.mjs _site/data --curves "$curves"; then
+            echo "::warning::The launch curves were not written; the live site's stay."
+            curl -fsS --max-time 30 "$LIVE_SITE_URL/data/twitch_curves.json?run=$GITHUB_RUN_ID" \
+              -o _site/data/twitch_curves.json || rm -f _site/data/twitch_curves.json
+          fi
       - name: Write each game's own page and the sitemap
         if: ${{ !inputs.verify_live }}
         run: |

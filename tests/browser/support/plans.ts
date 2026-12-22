@@ -31,15 +31,16 @@ export function published<T>(files: Files, now: string, read: (dir: string) => T
  * blocked one is missing for the deploy too.
  */
 export async function publishPlans(page: Page) {
-  await page.route(/\/data\/twitch_(?:plans?|verdicts)[_/.]/, async route => {
+  await page.route(/\/data\/twitch_(?:plans?|verdicts|curves)[_/.]/, async route => {
     const name = decodeURIComponent(new URL(route.request().url()).pathname).split('/data/')[1];
     const day = /^twitch_plans\/(\d{4}-\d{2}-\d{2})/.exec(name)?.[1];
-    const verdict = name.startsWith('twitch_verdicts/'), only = verdict ? /^twitch_verdicts\/(\d+)/.exec(name)?.[1] ?? null : null;
-    const served = await page.evaluate(async ({ day, only }) => {
+    const verdict = name.startsWith('twitch_verdicts/'), curves = name === 'twitch_curves.json', only = verdict ? /^twitch_verdicts\/(\d+)/.exec(name)?.[1] ?? null : null;
+    const served = await page.evaluate(async ({ day, only, curves }) => {
       const files: Record<string, any> = {};
       const get = async (path: string) => {
         try { const response = await fetch(`./data/${path}`); if (response.ok) files[path] = await response.json(); } catch { /* Missing. */ }
       };
+      if (curves) { await get('twitch-launch-curves.json'); return { files, now: new Date(Date.now()).toISOString() }; }
       const now = Date.now(), before = (at: number) => new Date(at + 8 * 3600000 - 24 * 3600000).toISOString().slice(0, 10);
       const days = [before(now), ...(day ? [day] : [])];
       await Promise.all(['twitch_live', 'twitch_tracking', 'twitch_steam_mapping', 'catalog', 'store_facts', 'nintendo_upcoming', 'twitch_series/index'].map(path => get(`${path}.json`)));
@@ -53,12 +54,12 @@ export async function publishPlans(page: Page) {
         await Promise.all([get('twitch-launch-curves.json'), ...(appid ? [get(`games/${appid}.json`)] : [])]);
       }
       return { files, now: new Date(now).toISOString() };
-    }, { day, only }).catch(() => null);
+    }, { day, only, curves }).catch(() => null);
     // The page moved on, or the test ended, while its list was being worked out: nobody waits for the answer.
     if (!served) return route.abort().catch(() => {});
     const { files, now } = served;
     let body: Buffer;
-    const scripts = verdict ? ['build_twitch_plan.mjs', 'build_twitch_verdicts.mjs'] : PLANS;
+    const scripts = curves ? ['build_twitch_curves.mjs'] : verdict ? ['build_twitch_plan.mjs', 'build_twitch_verdicts.mjs'] : PLANS;
     try { body = published(files, now, dir => readFileSync(join(dir, name)), scripts, verdict ? ['build_twitch_plan.mjs'] : []); } catch { return route.fulfill({ status: 404, body: '{}' }); }
     await route.fulfill({ body, contentType: name.endsWith('.gz') ? 'application/gzip' : 'application/json' });
   });

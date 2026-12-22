@@ -6,7 +6,8 @@ import { CHINESE_MEASUREMENT_CHANGE_AT } from '../src/features/twitch/audience-r
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 import { slotStats } from '../src/features/twitch/stream-slot-model.js';
-import { launchComparison, launchEntry, launchStatus, validCurves } from '../src/features/twitch/launch-curves.js';
+import { cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
+import { CURVES_SCHEMA, launchComparison, launchEntry, launchStatus, validCurves } from '../src/features/twitch/launch-curves.js';
 import { analyzeStreamHeat, streamHeatDate } from '../src/features/twitch/stream-heat-model.js';
 import { remainingAudienceTrend } from '../src/features/twitch/remaining-model.js';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
@@ -269,9 +270,9 @@ test('a Chinese slot uses the collection active at the end of the period', () =>
   assert.equal(slotStats(index, chunks, '1', period, hourSlot(22), 'zh', 50).days, 0);
 });
 
-// A launch entry of twitch-launch-curves.json (schema 2): days every 24 hours from its start.
+// A launch entry of twitch_curves.json as the deploy writes it (scripts/build_twitch_curves.mjs): days every 24 hours from its start.
 const curveLaunch = (date, daily, extra = {}) => ({ kind:'release', date, launch_at:iso(dateStart(date)),
-  start_at:iso(dateStart(date)), start_basis:'launch', daily, ...extra });
+  start_at:iso(dateStart(date)), start_basis:'launch', daily, heat:daily.map(value => value === null ? null : value >= cooldownThreshold('global')), ...extra });
 const curveGame = (launches, genres = ['Action']) => ({ genres, launches });
 
 test('launch curves use complete older peers in the same group and hide days that end after the selected time', () => {
@@ -316,11 +317,11 @@ test('a full release is its own launch, compared with releases, and its start ca
   assert.equal(launchStatus({ ...moved, start_at:'2026-10-06T15:00:00Z' }, 'global'), '2026-10-07 · Steam 商店上市 · 全球 Twitch');
 });
 
-test('the launch curves file must be schema 2 with valid launches', () => {
-  const data = { schema_version:2, generated_at:'2026-11-10T00:00:00Z', genres:{ Action:'動作' },
-    games:{ '1':curveGame([curveLaunch('2026-11-01', Array(7).fill(null))]) }, forecast:null };
+test('the launch curves file must be the published schema with valid launches', () => {
+  const data = { schema_version:CURVES_SCHEMA, generated_at:'2026-11-10T00:00:00Z', genres:{ Action:'動作' },
+    games:{ '1':curveGame([curveLaunch('2026-11-01', Array(7).fill(null))]) } };
   assert.equal(validCurves(data), true);
-  assert.equal(validCurves({ ...data, schema_version:1 }), false);
+  assert.equal(validCurves({ ...data, schema_version:2 }), false);
   assert.equal(validCurves({ ...data, games:{ '1':curveGame([]) } }), false);
   const late = { ...curveLaunch('2026-11-01', Array(7).fill(null)), start_at:'2026-11-02T00:00:00Z' };
   assert.equal(validCurves({ ...data, games:{ '1':curveGame([late]) } }), false);

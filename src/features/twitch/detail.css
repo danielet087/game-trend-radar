@@ -3,7 +3,6 @@ body[data-page="twitch-game"] { --page-wash:var(--violet-88); --page-wash-soft:v
 .tw-heat-note { margin:4px 0 9px; color:var(--violet-46); font-size:var(--text-xs); line-height:1.8; }
 .tw-remaining-trend h3 { margin:0; color:var(--violet-26); font-size:var(--text-md); }
 .tw-remaining-trend .tw-heat-note { margin-top:4px; }
-.tw-chart-threshold { stroke:var(--orange-56); stroke-width:1.5; stroke-dasharray:6 5; }
 .tw-back { display:inline-flex; align-items:center; min-height:44px; color:var(--violet-39); margin:0 0 12px; font-size:var(--text-sm); font-weight:650; text-underline-offset:4px; }
 .tw-back:hover { text-decoration:underline; }
 .tw-detail-shell button,.tw-history-dates input,.tw-hourly select { border:1px solid var(--violet-81); border-radius:var(--radius-md); background:var(--white); color:var(--violet-32); padding:9px 13px; font-family:inherit; font-size:var(--text-xs); font-weight:600; line-height:1.5; }

@@ -245,6 +245,7 @@ export function initTwitchDetail() {
       $('historyContent').hidden = false;
       renderHistory(); renderStatistics(); renderCooldown();
       await verdictLoad;
+      if (token !== request || disposed) return;
       syncURL();
       $('historyExport').disabled = false;
     } catch (error) {
