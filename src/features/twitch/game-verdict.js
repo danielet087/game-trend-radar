@@ -381,10 +381,11 @@ export function bandChart(ranges, daily, { threshold, region, launchOn = null, c
  * (all four pass exactly for 值得開), or why in one line while there is nothing
  * to check. A game streamed before its launch keeps its 快上市 card's verdict.
  */
+const preGroup = verdict => verdict.pulse ? 'watch' : verdict.group;
 function regionBox(region, verdict, judged) {
   const box = node('div', 'tw-verdict-region'), head = node('div', 'tw-verdict-region-head');
   box.dataset.region = region;
-  const [label, , more] = judged.fit[region], pre = label === 'pre', group = pre ? verdict.group : label;
+  const [label, , more] = judged.fit[region], pre = label === 'pre', group = pre ? preGroup(verdict) : label;
   const chip = node('span', 'tw-verdict-chip', pre ? adviceOf(verdict) : LABELS[label]);
   box.dataset.group = chip.dataset.group = group;
   head.append(node('span', 'tw-verdict-region-name', REGION_NAMES[region]), chip);
@@ -555,7 +556,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const regions = node('div', 'tw-verdict-regions');
     regions.append(regionBox('global', verdicts.global, judged), regionBox('zh', verdicts.zh, judged));
     const setting = node('p', 'tw-fit-setting', `照「我的台」算：平常 ${fmt(channel.viewers)} 人・${slotLabel(channel)}・最近 3 天`);
-    verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? verdicts[region].group : judged.fit[region][0];
+    verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? preGroup(verdicts[region]) : judged.fit[region][0];
     verdictPanel.replaceChildren(wrap, regions, ...(Number.isFinite(judged.slot[region]?.viewers) ? [] : [hourTiles(days)]), setting);
     verdictPanel.hidden = false;
   }

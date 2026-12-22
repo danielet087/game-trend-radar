@@ -173,7 +173,7 @@ export function fitChecks(facts, channel, region) {
   if (slot.rest < least) return checks;
   checks.push({ key: 'place', ok: ahead <= RULE.top, code: 'place', ahead });
   const many = zh || slot.channels >= RULE.channels;
-  checks.push({ key: 'spread', ok: many && !alone && (!zh || facts.broad), code: many ? 'watched' : 'few_channels', channels: slot.channels,
+  checks.push({ key: 'spread', ok: many && !alone && (!zh || facts.broad), code: many || alone ? 'watched' : 'few_channels', channels: slot.channels,
     watched: zh ? facts.watched : { night: null, count: slot.watched }, share: zh && !facts.broad ? Math.max(slot.share ?? 0, RULE.largest) : slot.share });
   if (facts.young) checks.push({ key: 'lasting', ok: false, code: 'young', age: facts.age });
   else if (zh) checks.push({ key: 'lasting', ok: base.group === 'hot', code: base.group === 'hot' ? 'nights' : facts.why.zh[0] });

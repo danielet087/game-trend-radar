@@ -144,6 +144,10 @@ test('the four things all pass exactly for 值得開', () => {
   const lines = game => fitChecks(game, evening, 'global').map(check => checkText(check, slotTrend({ viewers:200, previous:300 })));
   assert.deepEqual(lines(facts()), ['約 2,000 人在看', '你大約排第 7', '30 台有人看，觀眾分散', '最近 3 天都有人看，比前 3 天少 33%']);
   assert.equal(lines(facts({ young:true, age:2 }))[3], '剛上市 2 天，還看不出來');
+  // One channel has most of the viewers and few stream: the label's reason (one_stream) comes first here too.
+  const alone = hoursOf(() => [2000, 22, 1300, [5, 3, 2, 1]]);
+  assert.deepEqual(fitGame(facts({ hours:{ global:alone, zh:alone } }), evening).global, ['trial', 'one_stream']);
+  assert.equal(lines(facts({ hours:{ global:alone, zh:alone } }))[2], '5 台有人看，多半在同一台');
   assert.deepEqual(fitChecks(facts(), evening, 'zh').map(check => checkText(check, {})).slice(2), ['昨晚 5 台有人看，觀眾分散', '最近幾晚都有人看']);
 });
 

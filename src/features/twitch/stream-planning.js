@@ -122,7 +122,7 @@ function cover(game) {
 
 function chip(verdict, label = verdict.label, className = '') {
   const element = node('span', `tw-verdict-chip ${className}`.trim(), label);
-  element.dataset.group = verdict.group;
+  element.dataset.group = verdict.pulse ? 'watch' : verdict.group;
   return element;
 }
 

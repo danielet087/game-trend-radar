@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FAMILIES } from '../src/features/twitch/fit-words.js';
 import { validIndex, validChunk, validHeatChunk, heatPath, HEAT_PROJECTION, windowFor, monthsFor, seriesRows, detailHref, overviewQuery, csvRows } from '../src/features/twitch/series.js';
 import { valueOf } from '../src/features/twitch/hour-values.js';
 
@@ -76,4 +77,11 @@ test('detail links preserve only supported overview filters without an external 
   // The source buttons' state (until 2026-12-01) is dropped: the list holds the tracked games only.
   assert.equal(overviewQuery(link.searchParams.get('back')), 'q=Test&sort=viewers');
   assert.equal(overviewQuery('https://evil.test/'), '');
+});
+
+test('every filter of 開台選題 is still on after a game page', () => {
+  for (const group of FAMILIES.flatMap(([, labels]) => labels)) {
+    const back = new URL(detailHref('42', `?view=streamer&group=${group}`), 'https://example.test/').searchParams.get('back');
+    assert.equal(new URLSearchParams(overviewQuery(back)).get('group'), group);
+  }
 });

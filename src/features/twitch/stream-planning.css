@@ -76,6 +76,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-chips button { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px;
   border:1px solid var(--chip-edge,var(--sand-85)); border-radius:var(--radius-pill);
   background:var(--chip-bg,var(--white)); color:var(--chip-ink,var(--ink)); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.tw-plan-chips button:is([data-group="watch"],[data-group="pre"],[data-group="shift"]) { --chip-bg:var(--yellow-95); }
 .tw-plan-chips button[aria-pressed="true"] { border-color:var(--violet-21); background:var(--violet-21); color:var(--white); font-weight:700; }
 .tw-plan-chip-count { font-weight:700; font-variant-numeric:tabular-nums; }
 .tw-plan-chip-count:empty { display:none; }
