@@ -79,11 +79,11 @@ export function watchedText({ night, count }) {
 /** 比前 3 天: { text, direction } of a slot's viewers (stream-slot-model.js slotView). */
 export function slotTrend({ viewers, previous }) {
   if (!Number.isFinite(viewers) || !Number.isFinite(previous)) return { text: '還不能比較', direction: null };
-  const delta = viewers - previous, counted = Math.max(viewers, previous) < 100 || previous === 0;
+  const delta = viewers - previous, counted = Math.min(viewers, previous) < 100;
   const flat = counted ? Math.round(Math.abs(delta)) < 3 : Math.abs(delta / previous) * 100 < 5;
   if (flat) return { text: '持平', direction: 'flat' };
   const word = delta > 0 ? '多' : '少', amount = Math.abs(delta);
-  return { text: `${delta > 0 ? '↑' : '↓'} ${counted ? `${word} ${compactCount(amount)} 人` : `比前 3 天${word} ${fmt(Math.round(amount / previous * 100))}%`}`,
+  return { text: `${delta > 0 ? '↑' : '↓'} ${counted ? `${word} ${people(amount)}` : `比前 3 天${word} ${fmt(Math.round(amount / previous * 100))}%`}`,
     direction: delta > 0 ? 'up' : 'down' };
 }
 

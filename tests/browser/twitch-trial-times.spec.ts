@@ -146,7 +146,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(globalTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 63%');
   // Nobody Chinese in the slot on 11/08 to 11/10, 500 viewers on the three days before.
   await expect(chineseTile.locator('strong')).toHaveText('0');
-  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 100%');
+  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 500 人');
   // Games without hourly records are listed last, with only the current hour.
   const unrecorded = page.locator('.tw-plan-group[data-group="none"]');
   await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄');

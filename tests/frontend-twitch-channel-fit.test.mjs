@@ -179,6 +179,8 @@ test('the words say why and never the thresholds', () => {
   assert.deepEqual(slotTrend({ viewers:22, previous:10 }), { text:'↑ 多 12 人', direction:'up' });
   assert.deepEqual(slotTrend({ viewers:12, previous:10 }), { text:'持平', direction:'flat' });
   assert.deepEqual(slotTrend({ viewers:139, previous:100 }), { text:'↑ 比前 3 天多 39%', direction:'up' });
+  // A percentage of a handful of people says nothing: people when either side is small.
+  assert.deepEqual([[140, 0], [8, 80], [80, 500], [12040, 40]].map(([viewers, previous]) => slotTrend({ viewers, previous }).text), ['↑ 多 140 人', '↓ 少 72 人', '↓ 少 420 人', '↑ 多 1.2 萬人']);
   assert.equal(slotTrend({ viewers:139, previous:null }).text, '還不能比較');
   for (const label of Object.keys(LABELS)) assert.ok(GROUP_SUMMARY.both[label] && groupInfo(label)[0], label);
   const words = readFileSync(new URL('../src/features/twitch/fit-words.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/pages/stream-planning.html', import.meta.url), 'utf8');

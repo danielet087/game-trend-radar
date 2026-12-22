@@ -587,7 +587,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
     const hourly = rank && !rank.rank && rank.latest?.[region] ? rank.latest : null;
     const place = !rank ? '還在算' : rank.rank?.ahead !== undefined ? `常見第 ${fmt(rank.rank.ahead + 1)} 名`
       : rank.rank ? `常見第 ${fmt(rank.rank.low + 1)}～${fmt(rank.rank.high + 1)} 名`
-        : hourly ? placeText(hourly[region]) : '還不能算';
+        : hourly ? hourly.viewers[region] === 0 ? '沒人在看' : placeText(hourly[region]) : '還不能算';
     const sub = !rank ? '' : hourly ? `${hourText(hourly.at)} 那小時・平常 ${fmt(rank.viewers)} 人` : `平常 ${fmt(rank.viewers)} 人・${rank.label} 開`;
     tiles.append(tileItem(hourly ? '現在開的話' : '你的位置', place, sub, '#slotPanel'));
     return tiles;
