@@ -76,6 +76,7 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-chips button { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px;
   border:1px solid var(--chip-edge,var(--sand-85)); border-radius:var(--radius-pill);
   background:var(--chip-bg,var(--white)); color:var(--chip-ink,var(--ink)); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.tw-plan-chips button:is([data-group="watch"],[data-group="pre"],[data-group="shift"]) { --chip-bg:var(--yellow-95); }
 .tw-plan-chips button[aria-pressed="true"] { border-color:var(--violet-21); background:var(--violet-21); color:var(--white); font-weight:700; }
 .tw-plan-chip-count { font-weight:700; font-variant-numeric:tabular-nums; }
 .tw-plan-chip-count:empty { display:none; }
@@ -144,6 +145,8 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-tile[data-region="zh"] { grid-area:zh; }
 .tw-plan-tile-label { grid-area:label; color:var(--muted); font-size:var(--text-xs); }
 .tw-plan-tile strong { grid-area:value; font-size:var(--text-lg); line-height:1.3; font-variant-numeric:tabular-nums; white-space:nowrap; }
+/* 沒有中文台 is words, not a number: smaller, on a line as high as the number beside it. */
+.tw-plan-tile[data-none] strong { color:var(--blue-34); font-size:var(--text-md); line-height:1.625; }
 .tw-plan-trend { grid-area:trend; color:var(--blue-34); font-size:var(--text-xs); }
 .tw-plan-trend[data-direction="up"] { color:var(--blue-27b); }
 .tw-plan-trend[data-direction="down"] { color:var(--orange-39); }
@@ -247,7 +250,10 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
   .tw-plan-card[data-advice="chip"] .tw-plan-advice { display:flex; }
   .tw-plan-tile { grid-template-columns:minmax(max-content,1fr) minmax(40px,88px); grid-template-areas:"label spark" "value spark" "trend spark" "bar bar" "note note";
     column-gap:12px; padding:10px 14px; }
+  /* Only one region with its watched channels: both tiles as high as the card, or the shorter one floats in the middle. */
+  .tw-plan-card:has(.tw-plan-watched) .tw-plan-tile { align-self:stretch; }
   .tw-plan-tile strong { font-size:var(--text-xl); line-height:1.2; }
+  .tw-plan-tile[data-none] strong { line-height:1.8; }
   .tw-spark { width:100%; height:40px; }
   .tw-plan-verdict { flex-direction:column; gap:2px; }
   .tw-plan-watched b { display:inline; }

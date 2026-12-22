@@ -98,7 +98,7 @@ export function overviewQuery(search) {
   if (view === 'streamer') {
     const query = input.get('stream_q')?.slice(0, 160), date = input.get('stream_date'), group = input.get('group');
     if (Number.isFinite(dateStart(date))) output.set('stream_date', date);
-    if (['pre', 'hot', 'trial', 'horse', 'cooled', 'skip'].includes(group)) output.set('group', group);
+    if (['hot', 'trial', 'horse', 'watch', 'pre', 'shift', 'crowded', 'cooled', 'skip'].includes(group)) output.set('group', group);
     if (!output.has('region') && ['global', 'zh'].includes(input.get('stream_region'))) output.set('region', input.get('stream_region'));
     if (query && !output.has('q')) output.set('q', query);
   }

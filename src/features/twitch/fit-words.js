@@ -35,7 +35,7 @@ const WORDS = {
   new: '剛開始記錄，滿一天後再看', gap: '最近幾天缺資料',
   zh_one_night: '有人看，但多半在同一台', zh_one_late: '晚上才有人看，而且多半在同一台', one: '今晚剛熱起來，但多半在同一台', few: '今晚剛熱起來，有幾台在播',
   once: '只熱了一晚，再看今晚', cooling: '之前有人看，昨晚變少了', week_nobody: '剛上市，中文區還沒人播', week_lately: '剛上市，中文區最近沒人播',
-  week_few: '剛上市，中文區有人播，但人不多', cooled: '以前紅過，最近幾晚沒什麼人看了', zh_none: '最近沒有中文台開，看不出來',
+  week_few: '剛上市，中文區有人播，但人不多', cooled: '最近幾晚沒什麼人看', zh_none: '最近沒有中文台開，看不出來',
   faded: '只熱過一晚，之後沒什麼人看', sporadic: '有中文台開，但看的人不多', low: '有中文台開，但看的人不多',
 };
 
@@ -46,15 +46,16 @@ const WORDS = {
  */
 export function fitText([label, reason, more], { ahead = null, early = false } = {}) {
   const at = place(ahead);
-  if (label === 'shift') return `${reason === 'one_stream' ? '你的時段多半在同一台' : '你的時段沒什麼人看'}，${afterText(more)}比較多人`;
+  // Short: the label says 換時段, and the tile how the slot is now (the owner, 2026-12-22: 這兩個字有點多了 可以精簡一下).
+  if (label === 'shift') return `${afterText(more)}${reason === 'one_stream' ? '比較好' : '比較多人'}`;
   switch (reason) {
     case 'clear': return at ? `有人看，${at}` : WORDS.clear;
     case 'behind': return at ? `有人看，但${at}` : WORDS.behind;
     case 'crowded': return at ? `很多人看，但${at}` : WORDS.crowded;
     case 'fresh': return early ? '剛開放提前玩，先試一場' : '剛上市，先試一場';
     case 'launch_day': return `${early ? '剛開放提前玩' : '剛上市'}，${PULSE[more] ?? PULSE.new}`;
-    case 'one_stream': return { trial: '有人看，但多半在同一台', cooled: '以前紅過，現在看的人多半在同一台' }[label] ?? '看的人多半在同一台';
-    case 'quiet': return { cooled: '以前紅過，這段沒什麼人看了', watch: '看的人不多' }[label] ?? '這段沒什麼人看';
+    case 'one_stream': return label === 'trial' ? '有人看，但多半在同一台' : '看的人多半在同一台';
+    case 'quiet': return label === 'watch' ? '看的人不多' : '這段沒什麼人看';
     default: return WORDS[reason] ?? '';
   }
 }
@@ -79,11 +80,11 @@ export function watchedText({ night, count }) {
 /** 比前 3 天: { text, direction } of a slot's viewers (stream-slot-model.js slotView). */
 export function slotTrend({ viewers, previous }) {
   if (!Number.isFinite(viewers) || !Number.isFinite(previous)) return { text: '還不能比較', direction: null };
-  const delta = viewers - previous, counted = Math.max(viewers, previous) < 100 || previous === 0;
+  const delta = viewers - previous, counted = Math.min(viewers, previous) < 100;
   const flat = counted ? Math.round(Math.abs(delta)) < 3 : Math.abs(delta / previous) * 100 < 5;
   if (flat) return { text: '持平', direction: 'flat' };
   const word = delta > 0 ? '多' : '少', amount = Math.abs(delta);
-  return { text: `${delta > 0 ? '↑' : '↓'} ${counted ? `${word} ${compactCount(amount)} 人` : `比前 3 天${word} ${fmt(Math.round(amount / previous * 100))}%`}`,
+  return { text: `${delta > 0 ? '↑' : '↓'} ${counted ? `${word} ${people(amount)}` : `比前 3 天${word} ${fmt(Math.round(amount / previous * 100))}%`}`,
     direction: delta > 0 ? 'up' : 'down' };
 }
 

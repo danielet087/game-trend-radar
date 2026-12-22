@@ -144,6 +144,10 @@ test('the four things all pass exactly for 值得開', () => {
   const lines = game => fitChecks(game, evening, 'global').map(check => checkText(check, slotTrend({ viewers:200, previous:300 })));
   assert.deepEqual(lines(facts()), ['約 2,000 人在看', '你大約排第 7', '30 台有人看，觀眾分散', '最近 3 天都有人看，比前 3 天少 33%']);
   assert.equal(lines(facts({ young:true, age:2 }))[3], '剛上市 2 天，還看不出來');
+  // One channel has most of the viewers and few stream: the label's reason (one_stream) comes first here too.
+  const alone = hoursOf(() => [2000, 22, 1300, [5, 3, 2, 1]]);
+  assert.deepEqual(fitGame(facts({ hours:{ global:alone, zh:alone } }), evening).global, ['trial', 'one_stream']);
+  assert.equal(lines(facts({ hours:{ global:alone, zh:alone } }))[2], '5 台有人看，多半在同一台');
   assert.deepEqual(fitChecks(facts(), evening, 'zh').map(check => checkText(check, {})).slice(2), ['昨晚 5 台有人看，觀眾分散', '最近幾晚都有人看']);
 });
 
@@ -161,13 +165,13 @@ test('a card goes by the better region, and by 全球 when neither is worth it',
 test('the words say why and never the thresholds', () => {
   assert.equal(fitText(['hot', 'clear'], { ahead:8 }), '有人看，你大約排第 9');
   assert.equal(fitText(['crowded', 'crowded'], { ahead:100 }), '很多人看，但你大約排第 101');
-  assert.equal(fitText(['shift', 'quiet', 21]), '你的時段沒什麼人看，晚上 9 點後比較多人');
-  assert.equal(fitText(['shift', 'one_stream', 0]), '你的時段多半在同一台，凌晨 12 點後比較多人');
+  assert.equal(fitText(['shift', 'quiet', 21]), '晚上 9 點後比較多人');
+  assert.equal(fitText(['shift', 'one_stream', 0]), '凌晨 12 點後比較好');
   assert.deepEqual([6, 11, 12, 13, 18].map(afterText), ['早上 6 點後', '中午 11 點後', '中午 12 點後', '下午 1 點後', '晚上 6 點後']);
   assert.equal(fitText(['trial', 'fresh']), '剛上市，先試一場');
   assert.equal(fitText(['trial', 'fresh'], { early:true }), '剛開放提前玩，先試一場');
   assert.equal(fitText(['watch', 'launch_day', 'nobody']), '剛上市，還沒人播');
-  assert.equal(fitText(['cooled', 'one_stream']), '以前紅過，現在看的人多半在同一台');
+  assert.deepEqual([fitText(['cooled', 'quiet']), fitText(['cooled', 'one_stream']), fitText(['cooled', 'cooled'])], ['這段沒什麼人看', '看的人多半在同一台', '最近幾晚沒什麼人看']);
   assert.equal(fitText(['skip', 'zh_none']), '最近沒有中文台開，看不出來');
   assert.equal(fitHeadline('hot', 'zh'), '中文區你的時段適合開');
   assert.deepEqual([.39, .4, .6, null].map(spreadText), ['觀眾分散', '近半在同一台', '多半在同一台', '']);
@@ -175,6 +179,8 @@ test('the words say why and never the thresholds', () => {
   assert.deepEqual(slotTrend({ viewers:22, previous:10 }), { text:'↑ 多 12 人', direction:'up' });
   assert.deepEqual(slotTrend({ viewers:12, previous:10 }), { text:'持平', direction:'flat' });
   assert.deepEqual(slotTrend({ viewers:139, previous:100 }), { text:'↑ 比前 3 天多 39%', direction:'up' });
+  // A percentage of a handful of people says nothing: people when either side is small.
+  assert.deepEqual([[140, 0], [8, 80], [80, 500], [12040, 40]].map(([viewers, previous]) => slotTrend({ viewers, previous }).text), ['↑ 多 140 人', '↓ 少 72 人', '↓ 少 420 人', '↑ 多 1.2 萬人']);
   assert.equal(slotTrend({ viewers:139, previous:null }).text, '還不能比較');
   for (const label of Object.keys(LABELS)) assert.ok(GROUP_SUMMARY.both[label] && groupInfo(label)[0], label);
   const words = readFileSync(new URL('../src/features/twitch/fit-words.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/pages/stream-planning.html', import.meta.url), 'utf8');

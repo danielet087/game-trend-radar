@@ -76,7 +76,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(cooled).toHaveAttribute('data-group', 'cooled');
   const global = cooled.locator('.tw-plan-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('已退燒');
-  await expect(global.locator('.tw-plan-why')).toHaveText('以前紅過，這段沒什麼人看了');
+  await expect(global.locator('.tw-plan-why')).toHaveText('這段沒什麼人看');
   // A card gives the conclusion only: no paragraphs.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
   // Well watched, but on twenty channels only: a trial.
