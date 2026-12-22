@@ -1364,11 +1364,33 @@ test('a pre-order price is the price alone, and a price that does not hold up is
   const price = versionCell(versionRow(e, 'NS2'), 'store').children.find(child => child.className === 'game-version-price');
   // No 預購 (2026-12-06 20:27, the owner: 「"預購" 這個字眼拿掉」).
   assert.doesNotMatch(price.textContent, /預購/);
-  for (const bad of [consolePrice({ currency: 'TWD' }), consolePrice({ status: 'free' }), consolePrice({ checked_at: 'yesterday' }),
+  for (const bad of [consolePrice({ currency: 'USD' }), consolePrice({ status: 'free' }), consolePrice({ checked_at: 'yesterday' }),
     consolePrice({ source_url: 'https://example.com/shop' }), consolePrice({ final_cents: -1 })]) {
     const { elements: shown } = await display('?igdb=366896', sample({ platform_prices: { NS2: bad } }));
     assert.ok(!versionCell(versionRow(shown, 'NS2'), 'store').children.some(child => child.className === 'game-version-price'));
   }
+});
+
+test('a Switch version the Taiwan eShop sells shows its NT$ price under the Hong Kong shop link', async () => {
+  // 2026-12-22, the owner: 「1. 對 2. 看不到」 (Taiwan's product page does not open).
+  const taiwan = (overrides = {}) => consolePrice({ currency: 'TWD', source: '任天堂 eShop 台灣', final_cents: 199100, ...overrides });
+  for (const code of ['NS', 'NS2']) {
+    const { elements: e } = await display('?igdb=366896', { ...sample({
+      platforms: [{ id: code === 'NS' ? 130 : 508, name: 'x', code }], known_platforms: [{ id: code === 'NS' ? 130 : 508, name: 'x', code }],
+      exclusivity: { status: 'listed_only', platform: code },
+      releases: [{ date: '2026-10-15', platform: code, precision: 'day', region: 'worldwide', source: 'IGDB' }],
+      platform_urls: { [code]: eshopURL }, platform_prices: { [code]: taiwan() } }), exchange_rates: rates() });
+    assert.equal(shopLink(e, code).textContent, '任天堂 eShop（香港） ↗');
+    const [, price, ...rest] = versionCell(versionRow(e, code), 'store').children;
+    assert.equal(price.textContent, 'NT$ 1,991');  // No 約 NT$: it is the price.
+    assert.equal(price.title, '任天堂 eShop 台灣的價格');
+    assert.deepEqual([price.children.length, rest.length], [0, 0]);
+  }
+  const { elements: sale } = await display('?igdb=366896', sample({ platform_urls: { NS2: eshopURL }, platform_prices: { NS2: taiwan({
+    final_cents: 89200, original_cents: 119000, discount_pct: 25, discount_ends_at: '2026-10-10T15:59:59Z' }) } }));
+  const [, price, regular] = versionCell(versionRow(sale, 'NS2'), 'store').children;
+  assert.equal(price.textContent, 'NT$ 892-25%');
+  assert.equal(regular.textContent, '原價 NT$ 1,190・特價到 10/10 23:59');
 });
 
 test('a PS5 version shows its Taiwan PlayStation Store price in NT$', async () => {

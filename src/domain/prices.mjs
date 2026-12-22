@@ -1,6 +1,7 @@
 // Console prices from the IGDB backend (platform_prices): the Taiwan
-// PlayStation Store for PS5 (NT$), the Hong Kong Nintendo eShop for NS/NS2
-// (HK$; Taiwan has no eShop of its own). Each carries its last check; the
+// PlayStation Store for PS5 (NT$); for NS/NS2 the Taiwan Nintendo eShop (NT$),
+// else the Hong Kong one (HK$) for a version Taiwan does not sell (2026-12-22, the
+// owner; the shop link stays Hong Kong's). Each carries its last check; the
 // backend publishes a price only while that check is at most a week old. A
 // Switch product not on sale yet whose price is listed (unreleased) shows that
 // price alone (2026-12-06, the owner: 「未發售但已標價 "HK$148" 就好」). A Switch
@@ -9,7 +10,7 @@
 import { awareTime } from './dates.mjs';
 import { platformURL } from './storefronts.mjs';
 
-const CURRENCIES = { PS5: ['TWD'], NS: ['HKD', 'JPY'], NS2: ['HKD', 'JPY'] };
+const CURRENCIES = { PS5: ['TWD'], NS: ['TWD', 'HKD', 'JPY'], NS2: ['TWD', 'HKD', 'JPY'] };
 const cents = value => Number.isSafeInteger(value) && value >= 0;
 
 export function consolePrice(value, platform) {
