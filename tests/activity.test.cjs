@@ -10,10 +10,10 @@ const nintendo = (overrides = {}) => ({ source: 'nintendo', igdb_id: 42, game_id
 test('activity keeps equal numeric Steam and Nintendo identities separate with source-specific links', () => {
   const events = I.activityEvents([steam(), nintendo()]);
   assert.equal(events.length, 2);
-  assert.deepEqual(events.map(I.activityURL), ['./game.html?igdb=42&date=2026-11-05', './game.html?appid=42']);
+  assert.deepEqual(events.map(I.activityURL), ['./game-igdb-42.html?date=2026-11-05', './game-42.html']);
   assert.equal(events[0].appid, undefined);
   assert.equal(events[1].igdb_id, undefined);
-  assert.equal(I.activityURL(steam({ source: 'steam' })), './game.html?appid=42');
+  assert.equal(I.activityURL(steam({ source: 'steam' })), './game-42.html');
 });
 
 test('Nintendo native platform labels use only the platforms involved in an event', () => {
@@ -43,7 +43,7 @@ test('activity reasons describe the triggering collector independently of platfo
     assert.equal(I.activityEvent(event).source, event.source || 'steam');
   }
   assert.equal(I.activityPlatform(examples[1][0]), 'Steam');
-  assert.equal(I.activityURL(examples[1][0]), './game.html?appid=42');
+  assert.equal(I.activityURL(examples[1][0]), './game-42.html');
   assert.equal(I.activityReason(steam({ source: 'twitch' })), null);
 });
 
@@ -66,7 +66,7 @@ test('PS5 activity shares stable IGDB identity while distinguishing native platf
   const events = I.activityEvents([original, port, { ...port, id: 'duplicate-receipt' }]);
   assert.equal(events.length, 2);
   assert.deepEqual(events.map(I.activityPlatform), ['PS5', 'NS2']);
-  assert.equal(I.activityURL(events[0]), './game.html?igdb=42&date=2026-12-01');
+  assert.equal(I.activityURL(events[0]), './game-igdb-42.html?date=2026-12-01');
   assert.equal(I.activityPlatform(nintendo({ platforms: ['PS5', 'NS2', 'NS', 'PS5'] })), 'NS／NS2／PS5');
   assert.equal(I.activityEvent(nintendo({ platforms: ['PS4'] })), null);
 });
@@ -128,7 +128,7 @@ test('a free Steam demo going up is news on the day it went up', () => {
   // The owner, 2026-12-04: 雷達動態 lists 「Demo 上架」 as news.
   const demo = steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z', demo_appid: 4517540, update_reason: 'steam_store' });
   assert.deepEqual([I.activityEvent(demo).type, I.activityEvent(demo).date, I.activityReason(demo), I.activityPlatform(demo), I.activityURL(demo)],
-    ['demo', '2026-12-01', 'Steam 商店', 'Steam', './game.html?appid=42']);
+    ['demo', '2026-12-01', 'Steam 商店', 'Steam', './game-42.html']);
   assert.equal(I.activityChange(demo), '免費試玩');
   // Steam's only.
   assert.equal(I.activityEvent(nintendo({ type: 'demo' })), null);
@@ -205,11 +205,11 @@ test('actual ticker and history render safe mixed-source names with Taipei date 
   assert.equal(rows[0].children[0].tagName, 'time');
   assert.equal(rows[0].children[0].textContent, '2026/10/04');
   assert.equal(rows[0].children[0].dateTime, '2026-10-04');
-  assert.equal(rows[0].href, './game.html?igdb=42&date=2026-11-05');
+  assert.equal(rows[0].href, './game-igdb-42.html?date=2026-11-05');
   assert.match(rows[0].textContent, /日期更新IGDB 更新NS2Nintendo game2026\/10\/30 → 2026\/11\/05/);
   assert.equal(rows[1].children[4].textContent, name);
   assert.equal(rows[1].attributes['aria-label'], rows[1].title);
-  assert.equal(rows[2].href, './game.html?appid=42');
+  assert.equal(rows[2].href, './game-42.html');
   assert.equal(rows[2].children[0].textContent, '2026/10/04');
   assert.equal(rows[2].children[2].textContent, 'Twitch 排行榜');
   assert.equal(rows[2].children[2].className, 'activity-kind activity-origin');
@@ -223,7 +223,7 @@ test('the ticker names a delay and links to the game page', async () => {
   const { elements: e } = await display([steam({ type: 'delayed', previous_date: '2026-12-08', date: '2027-03-31', precision: 'quarter',
     update_reason: 'steam_metadata_refresh' })]);
   const row = e.get('activityList').children[0].children[0];
-  assert.equal(row.href, './game.html?appid=42');
+  assert.equal(row.href, './game-42.html');
   assert.equal(row.children[1].textContent, '延期');
   assert.equal(row.children[1].className, 'activity-kind is-delay');
   assert.equal(row.children.at(-1).textContent, '2026/12/08 → 2027 年第一季');
@@ -232,7 +232,7 @@ test('the ticker names a delay and links to the game page', async () => {
 test('the ticker names a demo going up, in the calendar\'s plum', async () => {
   const { elements: e } = await display([steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z', update_reason: 'steam_store' })]);
   const row = e.get('activityList').children[0].children[0];
-  assert.equal(row.href, './game.html?appid=42');
+  assert.equal(row.href, './game-42.html');
   assert.equal(row.children[0].textContent, '2026/12/01');
   assert.equal(row.children[1].textContent, 'Demo 上架');
   assert.equal(row.children[1].className, 'activity-kind is-demo');

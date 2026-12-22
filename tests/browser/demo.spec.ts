@@ -27,7 +27,7 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   await expect(entry.locator('.day-platform')).toHaveText('Demo');
   await expect(entry.locator('.day-platform')).toHaveClass(/is-demo/);
   await expect(entry.locator('.day-platform')).toHaveAttribute('title', 'Steam 免費 Demo 這天 09:00 上架，現在就能試玩。正式上市日在遊戲頁。');
-  await expect(entry).toHaveAttribute('href', './game.html?appid=2223980');
+  await expect(entry).toHaveAttribute('href', './game-2223980.html');
   await expect(cell('2026-10-20').locator('.day-game').filter({ hasText: 'Nomad Drive' }).locator('.day-platform')).toHaveText('Steam');
   // A day's releases take its two places first; the rest are counted apart.
   await expect(cell('2026-10-14').locator('.day-platform.is-demo')).toHaveCount(0);
@@ -95,7 +95,7 @@ test('the 提前玩 ticker runs every free demo out before its launch, after the
   await expect(shown.locator('.flip-ticker-when')).toHaveText('Demo 可以玩');
   await expect(shown.locator('.flip-ticker-when')).toHaveClass(/is-demo/);
   await expect(shown.locator('.flip-ticker-meta')).toHaveText('免費・10/20（二）正式上市');
-  await expect(shown).toHaveAttribute('href', './game.html?appid=2315050');
+  await expect(shown).toHaveAttribute('href', './game-2315050.html');
   await expect(ticker.locator('.flip-ticker-more')).toHaveText('全部 3 款 ↗');
   await ticker.locator('.flip-ticker-more').click();
   const dialog = ticker.locator('dialog');

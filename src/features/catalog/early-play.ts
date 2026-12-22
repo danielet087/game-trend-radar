@@ -122,7 +122,7 @@ export interface DemoEntry { id: string; name: string; href: string; demo: { rel
 export function rememberedEntries(items: unknown[], now: number): { entries: EarlyEntry[]; demos: DemoEntry[] } {
   const entries: EarlyEntry[] = [], demos: DemoEntry[] = [];
   for (const item of items as any[]) {
-    if (typeof item?.id !== 'string' || typeof item.name !== 'string' || !/^\.\/game\.html\?/.test(item.href)) continue;
+    if (typeof item?.id !== 'string' || typeof item.name !== 'string' || !/^\.\/game(?:\.html\?|-(?:igdb-)?\d+\.html(?:\?|$))/.test(item.href)) continue;
     const { id, name, href, play, demo } = item;
     if (Number.isFinite(play?.startsAt) && now < play.releaseAt && typeof play.lead === 'string' && typeof play.edition === 'string')
       entries.push({ id, name, href, play: { ...play, open: now >= play.startsAt } });

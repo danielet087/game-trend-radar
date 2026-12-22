@@ -63,7 +63,7 @@ export function createComparisonHistory(options = {}) {
       const game = games.find(game => game.appid === series.appid);
       const card = node('article', 'history-summary');
       card.style.setProperty('--series-color', colors[index]);
-      const name = node('a', 'history-game-name', game.name); name.href = `./game.html?appid=${game.appid}`;
+      const name = node('a', 'history-game-name', game.name); name.href = `./game-${game.appid}.html`;
       const change = node('strong', 'history-net', series.delta === null ? '—' : signed(series.delta));
       const percent = node('span', 'history-percent', series.percent === null ? '成長率 —' : ratio(series.percent));
       card.append(name, node('span', 'history-label', '期間淨增加人數'), change, percent);

@@ -52,7 +52,7 @@ test('same-day merged editions retain one event and the canonical Steam game ide
   assert.equal(game.identityKey, 'steam:2552450');
   assert.deepEqual(game.releasePlatforms, ['Steam', 'NS2']);
   assert.deepEqual(game.platformEditions, { NS2: edition() });
-  assert.equal(D.detailURL(game), './game.html?appid=2552450&date=2026-10-09');
+  assert.equal(D.detailURL(game), './game-2552450.html?date=2026-10-09');
 });
 
 test('different platform dates retain two event keys with one canonical game and complete edition details', () => {
@@ -66,7 +66,7 @@ test('different platform dates retain two event keys with one canonical game and
     assert.equal(game.releases.length, 2);
     assert.deepEqual(game.platformEditions, { NS2: edition() });
     const url = new URL(D.detailURL(game), 'https://example.test/');
-    assert.equal(url.searchParams.get('appid'), '2552450');
+    assert.equal(url.pathname, '/game-2552450.html');
     assert.equal(url.searchParams.get('date'), game.date);
   }
 });
@@ -88,7 +88,7 @@ test('a Nintendo edition and bare Steam link cannot redirect to an unadmitted St
   const [game] = result.games;
   assert.equal(game.source, 'nintendo');
   assert.equal(game.identityKey, 'steam:2552450');
-  assert.equal(D.detailURL(game), './game.html?igdb=2933&date=2026-10-09');
+  assert.equal(D.detailURL(game), './game-igdb-2933.html?date=2026-10-09');
   assert.deepEqual(game.platformEditions, { NS2: edition() });
   assert.deepEqual(game.releases.map(row => row.platform), ['NS2']);
 });

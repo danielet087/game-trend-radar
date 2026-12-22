@@ -4,9 +4,10 @@ import { rememberedEntries } from '../src/features/catalog/early-play.ts';
 import { readRemembered, remember } from '../src/shared/remembered.js';
 
 const HOUR = 3_600_000, now = Date.parse('2026-12-22T04:00:00Z');
-const entry = (id, startsAt, releaseAt, extra = {}) => ({ id, name: `Game ${id}`, href: `./game.html?appid=${id}`,
+const entry = (id, startsAt, releaseAt, extra = {}) => ({ id, name: `Game ${id}`, href: `./game-${id}.html`,
   play: { startsAt, releaseAt, lead: '3 天', edition: '豪華版', open: false }, ...extra });
 
+// A copy from before 2026-12-22 still holds the game page's older addresses.
 test('remembered early play is read against the present time: launched ones go, opened ones are playable', () => {
   const { entries, demos } = rememberedEntries([
     entry('1', now - 9 * HOUR, now - HOUR), entry('2', now - HOUR, now + HOUR), entry('3', now + HOUR, now + 9 * HOUR),

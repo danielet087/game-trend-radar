@@ -192,7 +192,7 @@ test('a Twitch game with a Steam version moves its old address to that page', as
     const ctx = { ...f.ctx, twitchRoute:true, twitchId:'415998825', appid:null,
       location:{ ...f.ctx.location, replace:url => replaced.push(url) },
       D:{ ...f.ctx.D, twitchReferencePages:value => value === references ? pages : new Map(),
-        twitchCatalogPages:value => value === listed ? new Map([['415998825','./game.html?appid=77']]) : new Map() } };
+        twitchCatalogPages:value => value === listed ? new Map([['415998825','./game-77.html']]) : new Map() } };
     twitch.loads = [];
     const loader = createDetailLoader(ctx, () => {}, {updateSaveControls(){}}, {showMessage(){}}, twitch);
     return { loader, replaced };
@@ -205,7 +205,7 @@ test('a Twitch game with a Steam version moves its old address to that page', as
   const listedPage = fixture({ loadSteamReferences:async()=>references, loadCatalog:async()=>listed },
     new Map([['415998825','./game.html?appid=3669200']]));
   await listedPage.loader.load();
-  assert.deepEqual(listedPage.replaced, ['./game.html?appid=77']);
+  assert.deepEqual(listedPage.replaced, ['./game-77.html']);
   assert.deepEqual(twitch.loads, []);
   // Another game, or no references: the simple page as before.
   for (const storage of [{ loadSteamReferences:async()=>references }, { loadSteamReferences:async()=>{ throw new Error('offline'); } }, {},

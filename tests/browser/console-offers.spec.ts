@@ -85,7 +85,7 @@ test('月曆 puts the PS5 version on the day its edition opens and on the day it
   const early = cell('2026-12-12').locator('.day-game').filter({ hasText: '白銀之城' });
   await expect(early.locator('.day-platform')).toHaveText('提前玩');
   await expect(early.locator('.day-platform')).toHaveAttribute('title', /^本日開放提前玩：PS5（買 PS5 數位豪華版，這天 00:00 起就能玩，比正式上市早 2 天）/);
-  await expect(early).toHaveAttribute('href', './game.html?igdb=343335&date=2026-12-14');
+  await expect(early).toHaveAttribute('href', './game-igdb-343335.html?date=2026-12-14');
   const demo = cell('2026-12-02').locator('.day-game').filter({ hasText: '白銀之城' });
   await expect(demo.locator('.day-platform')).toHaveText('Demo');
   await expect(demo.locator('.day-platform')).toHaveAttribute('title', 'PS5 免費 Demo 這天 00:00 上架，現在就能試玩。正式上市日在遊戲頁。');

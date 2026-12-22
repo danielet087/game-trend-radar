@@ -25,12 +25,15 @@ export function createJourney(motion) {
     }
   });
   document.addEventListener("click", event => {
-    const link = event.target.closest('a[href*="game.html?"]');
+    const link = event.target.closest('a[href*="/game"]');
     if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === "_blank") return;
     let url;
     try { url = new URL(link.href); } catch { return; }
-    if (url.origin !== location.origin) return;
-    const steam = url.searchParams.get('appid'), native = url.searchParams.get('igdb');
+    // A game's own page (game-<appid>.html, game-igdb-<id>.html), or the game page by its parameters.
+    const route = /\/game(?:-(igdb-)?([1-9][0-9]*))?\.html$/.exec(url.pathname);
+    if (url.origin !== location.origin || !route) return;
+    const [, igdb, own] = route;
+    const steam = own ? !igdb && own : url.searchParams.get('appid'), native = own ? igdb && own : url.searchParams.get('igdb');
     const appid = steam && /^[1-9][0-9]*$/.test(steam) ? Number(steam)
       : native && /^[1-9][0-9]*$/.test(native) ? `igdb:${native}` : null;
     if (appid === null) return;

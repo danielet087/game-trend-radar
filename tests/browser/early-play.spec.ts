@@ -38,7 +38,7 @@ test('the home page runs every edition a visitor can still use, one date a line,
   await expect(shown).toHaveAttribute('aria-label', '我們曾到此：明日：買豪華版，現在就能玩，10/20（二）正式上市');
   await expect(shown.locator('.flip-ticker-when')).toHaveText('現在可以玩');
   await expect(shown.locator('.flip-ticker-meta')).toHaveText('買豪華版・10/20（二）正式上市');
-  await expect(shown).toHaveAttribute('href', './game.html?appid=2315050');
+  await expect(shown).toHaveAttribute('href', './game-2315050.html');
   await expect(ticker.locator('.flip-ticker-pause')).toHaveAttribute('aria-label', '暫停提前玩');
   // It flips to the next one by itself: the opening time, and how early.
   await page.clock.runFor(5_000);
@@ -65,10 +65,10 @@ test('the home page runs every edition a visitor can still use, one date a line,
   expect(await rows.evaluateAll(list => list.map(row => [row.querySelector('.early-row-name')?.textContent, row.querySelector('.early-row-name')?.getAttribute('href'),
     row.querySelector('.early-row-buy')?.textContent, [...row.querySelectorAll('.early-pill')].map(pill => pill.textContent).join('|'),
     row.querySelector('.early-line')?.textContent]))).toEqual([
-    ['我們曾到此：明日', './game.html?appid=2315050', '要買 豪華版', '現在就能玩', '提前玩 10/15（四）20:55早 5 天正式上市 10/20（二）'],
-    ['Nomad Drive', './game.html?appid=2223980', '要買 Deluxe Edition', '明天開放', '提前玩 10/17（六）23:00早 3 天正式上市 10/20（二）'],
-    ['戰錘倖存者', './game.html?appid=3669620', '要買 Deluxe Edition', '', '提前玩 11/07（六）17:51早 3 天正式上市 11/10（二）'],
-    ['阿瑪塔斯', './game.html?igdb=378225&date=2027-01-07', '要買 數位豪華版', '', '提前玩 01/06（三）00:00早 2 天正式上市 01/08（五）']]);
+    ['我們曾到此：明日', './game-2315050.html', '要買 豪華版', '現在就能玩', '提前玩 10/15（四）20:55早 5 天正式上市 10/20（二）'],
+    ['Nomad Drive', './game-2223980.html', '要買 Deluxe Edition', '明天開放', '提前玩 10/17（六）23:00早 3 天正式上市 10/20（二）'],
+    ['戰錘倖存者', './game-3669620.html', '要買 Deluxe Edition', '', '提前玩 11/07（六）17:51早 3 天正式上市 11/10（二）'],
+    ['阿瑪塔斯', './game-igdb-378225.html?date=2027-01-07', '要買 數位豪華版', '', '提前玩 01/06（三）00:00早 2 天正式上市 01/08（五）']]);
   await expect(rows.first()).toHaveClass(/is-open/);
   await expect(dialog.locator('.flip-ticker-note')).toHaveText('時間都是台灣時間。點名稱開遊戲頁。');
   await dialog.getByRole('button', { name: '關閉提前玩清單' }).click();
@@ -147,7 +147,7 @@ test('月曆, 每日發售 and 近期新作 put the Steam version on the day its
   await expect(card.locator('.card-early-lead')).toHaveAttribute('title', '買 Steam Deluxe Edition，這天 23:00 起就能玩，比正式上市早 3 天');
   await expect(card.locator('.card-early')).toHaveCount(0);
   await expect(card.locator('.card-meta')).not.toContainText('10/20');
-  await expect(card.locator('.card-names')).toHaveAttribute('href', './game.html?appid=2223980');
+  await expect(card.locator('.card-names')).toHaveAttribute('href', './game-2223980.html');
   // Both Steam games of 10/20 open early, so their launch day is empty now.
   await page.goto('date.html?date=2026-10-20');
   await expect(page.locator('#gamesGrid')).toHaveAttribute('aria-busy', 'false');

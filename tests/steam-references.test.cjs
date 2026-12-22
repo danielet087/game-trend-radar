@@ -67,7 +67,7 @@ test('a console game with a Steam reference becomes one Steam-based game on the 
   assert.equal(game.descriptionSource, 'steam_tchinese');
   assert.equal(game.languages.tchinese, true);
   assert.equal(game.steamLink, 'https://store.steampowered.com/app/2552450/');
-  assert.equal(D.detailURL(game), './game.html?appid=2552450&date=2026-10-08');
+  assert.equal(D.detailURL(game), './game-2552450.html?date=2026-10-08');
 });
 
 test('a reference never shows up on its own, and a same-day Steam release joins the event', () => {
@@ -160,7 +160,7 @@ test('a Twitch game\'s Steam version is a page of its own, never a list row', ()
   assert.equal(page.followers, null);
   assert.deepEqual(page.referenceTwitchIds, ['415998825']);
   assert.deepEqual(page.releases.map(row => [row.platform, row.date, row.reference]), [['Steam', '2026-11-20', true]]);
-  assert.equal(D.detailURL(page), './game.html?appid=3669200');
+  assert.equal(D.detailURL(page), './game-3669200.html');
   // The Twitch pages' links (開台選題, the old game.html?twitch= address) go there.
   const pages = D.twitchReferencePages(payload([twitchReference(), reference()]));
   assert.deepEqual([...pages], [['415998825', './game.html?appid=3669200']]);

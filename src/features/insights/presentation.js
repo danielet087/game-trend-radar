@@ -20,7 +20,7 @@ export function createInsightsPresentation(ctx) {
   }
   function gameLink(game) {
     const a = node("a", "lab-game-name", game.name);
-    a.href = `./game.html?appid=${game.appid}`;
+    a.href = `./game-${game.appid}.html`;
     return a;
   }
   function badges(game) {

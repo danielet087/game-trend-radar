@@ -139,7 +139,7 @@ test('Vue card names every known platform, and keeps accessibility, title metada
   assert.match(html,/title="還沒上市：PS5 10\/18 12:00 發售">PS5<\/span>/);
   assert.doesNotMatch(html,/class="card-release-basis"/);
   assert.match(html,/aria-label="收藏 遊戲範例" aria-pressed="false"/);
-  assert.match(html,/class="card-detail-link" tabindex="-1" href="\.\/game.html\?appid=42&amp;date=/);
+  assert.match(html,/class="card-detail-link" tabindex="-1" href="\.\/game-42\.html\?date=/);
 });
 
 test('Vue event card honors the selected platform date and multiplayer language evidence', async () => {
@@ -177,7 +177,7 @@ test('the calendar puts a Steam version on the day its edition opens, and the co
   const shift=games=>earlyEvents(games,EARLY_FACTS,D,TODAY), shifted=shift(data.games);
   // The link still opens the game page on the listed day.
   assert.deepEqual(shifted.map(g=>[g.date,g.releasePlatforms,g.early?.from??null,D.detailURL(g)]),
-    [['2026-10-09',['Steam'],'2026-10-10','./game.html?appid=42&date=2026-10-10'],['2026-10-18',['PS5'],null,'./game.html?appid=42&date=2026-10-18']]);
+    [['2026-10-09',['Steam'],'2026-10-10','./game-42.html?date=2026-10-10'],['2026-10-18',['PS5'],null,'./game-42.html?date=2026-10-18']]);
   // A day the Steam version shared with PS5 splits; PS5 stays.
   const together=D.datasets({games:[raw({release_time_utc:'2026-10-10T01:00:00Z'})]},null,
     native({releases:[{...native().games[0].releases[0],date:'2026-10-10',source_date:'2026-10-10'}]}));
@@ -243,7 +243,7 @@ test('the calendar adds the day a Steam demo went up, tagged Demo, and the launc
   const added=demoEvents(data.games,DEMO_FACTS,D,TODAY);
   // The link opens the game page on the listed day.
   assert.deepEqual(added.map(g=>[g.date,g.releasePlatforms,g.demo,isDemoEvent(g),D.detailURL(g)]),
-    [['2026-10-02',['Steam'],{appid:4242,releasedAt:Date.parse('2026-10-02T01:00:00Z')},true,'./game.html?appid=42&date=2026-10-10']]);
+    [['2026-10-02',['Steam'],{appid:4242,releasedAt:Date.parse('2026-10-02T01:00:00Z')},true,'./game-42.html?date=2026-10-10']]);
   assert.equal(data.games.some(isDemoEvent),false);
   // Only until the Steam version's launch day (2026-12-06 20:30, the owner: 「讓月曆乾淨一點」).
   assert.equal(demoEvents(data.games,DEMO_FACTS,D,'2026-10-09').length,1);

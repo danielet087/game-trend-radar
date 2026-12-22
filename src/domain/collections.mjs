@@ -3,14 +3,19 @@ import { gameKey } from './identity.mjs';
 import { offsetDate } from './dates.mjs';
 import { consoleInterestCompare } from './interest.mjs';
 
+// A listed game's own page (scripts/seo_pages.py), which opens with its first screen.
 // A release event moved to another day (a Steam edition that plays early)
 // still opens the game page on its listed day (linkDate).
 export function detailURL(game) {
   const date = game.linkDate || game.date;
   return game.source === "nintendo"
-    ? `./game.html?igdb=${game.igdbId}&date=${date}`
-    : `./game.html?appid=${game.appid}${game.hasNintendo ? `&date=${date}` : ""}`;
+    ? `./game-igdb-${game.igdbId}.html?date=${date}`
+    : `./game-${game.appid}.html${game.hasNintendo ? `?date=${date}` : ""}`;
 }
+
+/** The game page by its parameters, for a Steam game that may have no page of its own. */
+export const steamRoute = game =>
+  `./game.html?appid=${game.appid}${game.hasNintendo ? `&date=${game.linkDate || game.date}` : ""}`;
 
 // A console game shown on its Steam version (a Steam reference) has no Steam
 // Followers; it keeps its console interest for ranking.

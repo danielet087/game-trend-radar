@@ -68,7 +68,7 @@ test('same-day NS and NS2 releases merge; later native platform ports retain the
   assert.equal(data.games[0].appid, data.games[1].appid);
   assert.notEqual(data.games[0].key, data.games[1].key);
   assert.equal(D.selectGames(data, 'date', '2026-10-04', '2027-04-01').length, 1);
-  assert.match(D.detailURL(data.games[1]), /igdb=366896&date=2027-04-01$/);
+  assert.match(D.detailURL(data.games[1]), /\/game-igdb-366896\.html\?date=2027-04-01$/);
 });
 
 test('only complete sole-platform records with official Nintendo evidence receive exclusive labels', () => {

@@ -38,7 +38,7 @@ test('desktop: 「/」 opens the header search where the page has none, and ↑�
   await expect(field).toHaveAttribute('aria-activedescendant', 'site-search-option-0');
   await expect(first).toHaveAttribute('aria-selected', 'true');
   await field.press('Enter');
-  await expect(page).toHaveURL(/game\.html\?appid=4259190/);
+  await expect(page).toHaveURL(/\/game-4259190\.html$/);
 
   await page.goto('growth.html');
   await page.locator('#siteSearchInput').focus();
@@ -56,7 +56,7 @@ test('desktop: an exact AppID is chosen first, and Enter opens it', async ({ pag
   await expect(page.locator('.site-search-appid')).toContainText('2638890');
   await expect(page.locator('.site-search-all')).toContainText('在全部遊戲搜尋「2638890」');
   await field.press('Enter');
-  await expect(page).toHaveURL(/game\.html\?appid=2638890/);
+  await expect(page).toHaveURL(/\/game-2638890\.html$/);
 });
 
 test('desktop: TAGs open TAG 探索, the count is what 全部遊戲 shows, and Esc or the dimmed page close it', async ({ page }) => {

@@ -63,7 +63,7 @@ test("detail URL uses only verified positive integer AppID", () => {
     });
     assert.equal(game.appid, id);
     assert.equal(game.link, "https://store.steampowered.com/app/" + id + "/");
-    assert.equal(D.detailURL(game), "./game.html?appid=" + id);
+    assert.equal(D.detailURL(game), `./game-${id}.html`);
   }
   assert.match(card, /href: D\.detailURL\(game\)/);
   assert.match(profile, /\/\^\[1-9\]\[0-9\]\{0,9\}\$\/\.test\(value \|\| ''\)/);
