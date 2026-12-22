@@ -30,13 +30,14 @@ export function createGrowthView(ctx, presentation) {
     row.dataset.appid = game.appid;
     row.append(node("span", "growth-rank", String(index + 1).padStart(2, "0")), cover(game));
     const copy = node("div", "growth-game-copy");
-    copy.append(gameLink(game), node("p", "", `${dateText(game.date)} 上市${game.date <= today ? " · 今天上市，最終量測" : " · 未上市"}`));
+    copy.append(gameLink(game), node("p", "", `${dateText(game.date)} 上市${game.date <= today ? " · 今天上市，最終量測" : ""}`));
     row.append(copy);
     const change = node("div", "growth-change" + (metric.delta < 0 ? " is-down" : ""));
-    change.append(node("strong", "", percent(metric.percent)), node("small", "", `${state.span} 日成長率`));
+    change.append(node("strong", "", percent(metric.percent)));
     row.append(change, sparkline(metric.series));
     const total = node("div", "growth-total");
-    total.append(node("strong", "", number.format(metric.latest.followers)), node("small", "", `關注人數 · ${dateText(metric.latest.day)} 量測`));
+    total.append(node("strong", "", number.format(metric.latest.followers)));
+    total.title = `${dateText(metric.latest.day)} 量測`;
     row.append(total);
     return row;
   }
@@ -54,10 +55,8 @@ export function createGrowthView(ctx, presentation) {
     const ready = entries.filter(canRank);
     ready.sort((a, b) => b.metric.percent - a.metric.percent || a.game.appid - b.game.appid);
     const pending = entries.filter(entry => !canRank(entry));
-    $("growthRanked").textContent = number.format(ready.length);
-    $("growthTracked").textContent = number.format(entries.length);
-    $("growthPending").textContent = number.format(pending.length);
     $("growthResultCount").textContent = `${state.span} 日成長率榜 · ${ready.length} 款可比較`;
+    $("growthColumn").textContent = `${state.span} 日成長`;
     $("growthRows").replaceChildren(...ready.slice(0, state.limit).map(growthRow));
     if (!ready.length) $("growthRows").append(empty("rocket", entries.length ? "下一波上升曲線，正在累積" : "這次沒有符合上榜條件的遊戲", entries.length
       ? `需有最新有效量測及 ${state.span} 日前的同日紀錄，且基準日關注數大於 0，才會進入排行榜。缺少紀錄不會視為零成長。`
@@ -81,7 +80,6 @@ export function createGrowthView(ctx, presentation) {
       $("growthNotice").textContent = growthCollectionNotice(run);
       $("growthNotice").hidden = false;
     }
-    $("growthUpdated").textContent = "關注的人夠多才上榜 · 依成長率由高到低";
     document.querySelectorAll("[data-growth-days]").forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.growthDays) === state.span)));
     $("growthScope").value = state.scope;
   }

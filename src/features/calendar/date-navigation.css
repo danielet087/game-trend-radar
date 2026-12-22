@@ -1,25 +1,16 @@
 /* Daily releases share the calendar's compact, lavender toolbar. */
 .date-heading .back-link {
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
-.date-heading-main {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px 28px;
-  flex-wrap: wrap;
-}
-.date-heading-main .scope-note {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.8;
+.page-heading.date-heading {
+  margin-bottom: 8px;
 }
 .date-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 22px;
-  padding: 24px 26px;
+  padding: 12px 26px;
   border-bottom: 1px solid var(--line);
   background:
     radial-gradient(circle at 74% -60%, var(--blue-91-a50) 0 125px, transparent 126px),
@@ -34,9 +25,10 @@
 }
 .date-current {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
   text-align: center;
 }
 .date-current.date-invalid {
@@ -49,17 +41,6 @@
   line-height: 1.4;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.date-weekday {
-  padding: 4px 9px;
-  border: 1px solid var(--violet-88);
-  border-radius: var(--radius-sm);
-  background: var(--white-a50);
-  color: var(--blue-45);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.5;
   white-space: nowrap;
 }
 .date-step {
@@ -134,51 +115,66 @@
   border-color: var(--blue);
   box-shadow: 0 0 0 var(--ring) var(--blue-a05);
 }
-@media (max-width: 1000px) {
-  .date-current {
-    flex-direction: column;
-    gap: 6px;
+@media (max-width: 800px) {
+  .page-heading.date-heading {
+    margin-bottom: 0;
   }
-}
-@media (max-width: 700px) {
+  /* One row: back, the day, forward, and the picker as a calendar button. */
   .date-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 18px;
-    padding: 18px 15px;
+    gap: 8px;
+    padding: 8px 12px;
   }
   .date-switcher {
+    flex: 1;
     grid-template-columns: 40px minmax(0, 1fr) 40px;
     gap: 6px;
   }
-  .date-current h2 {
-    font-size: clamp(16px, calc(5vw - 1px), 24px);
+  .date-current {
+    flex-direction: column;
+    align-items: center;
   }
-  .date-weekday {
-    padding: 2px 8px;
+  .date-current h2 {
+    font-size: var(--text-lg);
+    line-height: 1.35;
+  }
+  .date-current .page-count {
     font-size: var(--text-xs);
+    line-height: 1.4;
   }
   .date-step {
     width: 40px;
     height: 44px;
     border-radius: var(--radius-lg);
   }
-  .date-jump {
-    justify-content: flex-end;
-    padding-top: 13px;
-    border-top: 1px solid var(--slate-88-a50);
+  .date-jump input {
+    position: relative;
+    width: 44px;
+    padding: 0;
+    color: transparent;
   }
-  .date-heading-main {
-    gap: 9px;
+  .date-jump input::-webkit-datetime-edit {
+    display: none;
+  }
+  .date-jump input::-webkit-calendar-picker-indicator {
+    width: 20px;
+    height: 20px;
+    margin: 0 auto;
+    padding: 11px;
+    cursor: pointer;
   }
 }
 
-/* What the dates mean: Taiwan time, and which days are not yet Taiwan days. */
+/* Said on a day with a console version that has only another region's day. */
 .date-legend {
-  margin: 0;
-  padding: 10px 26px;
-  border-bottom: 1px solid var(--line);
+  margin: -6px 0 0;
+  padding: 0 26px 14px;
   color: var(--muted);
   font-size: var(--text-xs);
   line-height: 1.7;
+}
+@media (max-width: 620px) {
+  .date-legend {
+    margin: 0;
+    padding: 0 15px 8px;
+  }
 }

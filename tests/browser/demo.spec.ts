@@ -49,15 +49,15 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   await page.goto('date.html?date=2026-10-11');
   const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
   await expect(card).toHaveCount(1);
-  // One date, the card's: the hour it went up, Demo before it; the launch day nowhere.
+  // The page's title is the day: the card keeps the hour it went up, Demo before it; the launch day nowhere.
   await expect(card.locator('.card-release-date .card-demo-tag')).toHaveText('Demo');
-  await expect(card.locator('time')).toHaveText('2026/10/11 09:00');
+  await expect(card.locator('time')).toHaveText('09:00');
   await expect(card.locator('time')).toHaveAttribute('title', 'Steam 免費 Demo 上架（台灣時間 09:00）');
   await expect(card.locator('.countdown')).toHaveText('可以試玩');
   await expect(card.locator('.card-demo-lead')).toHaveText('Steam 免費試玩版');
   await expect(card.locator('.card-early')).toHaveCount(0);
   await expect(card.locator('.card-meta')).not.toContainText('10/20');
-  await expect(page.locator('#resultCount')).toHaveText('共 0 款・1 個 Demo 上架');
+  await expect(page.locator('#resultCount')).toHaveText('0 款・1 個 Demo');
 });
 
 // 2026-12-06, the owner: one line under the title, 「Demo 試玩」 and its platforms

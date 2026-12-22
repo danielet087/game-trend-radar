@@ -6,6 +6,7 @@
  * Markup opts in:
  *   data-sheet="filter"   moved into the sheet, counted, chipped and cleared
  *   data-sheet="setting"  moved into the sheet only (month jump, sort)
+ *   data-sheet="first"    moved into the sheet only, above the filters (TAG search)
  *
  * Controls keep their ids and listeners; the catalog never reads positions,
  * and the sheet learns about every change from the catalog's
@@ -59,17 +60,18 @@ export function appliedFilters(groups: HTMLElement[]): AppliedFilter[] {
   return applied;
 }
 
-export function createFilterSheet(panel: HTMLElement, options: { media?: MediaQueryList; signal?: AbortSignal } = {}) {
+export function createFilterSheet(panel: HTMLElement, options: { media?: MediaQueryList; signal?: AbortSignal; also?: HTMLElement | null } = {}) {
   const parts = [panel.querySelector<HTMLButtonElement>('.filter-toggle'), panel.querySelector<HTMLElement>('.applied-filters')] as const;
   if (!parts[0] || !parts[1]) return null;
   // Hoisted helpers below read these, so they are typed as present once checked.
   const toggle: HTMLButtonElement = parts[0], chips: HTMLElement = parts[1];
   const media = options.media || matchMedia(PHONE_QUERY), signal = options.signal;
   const count = toggle.querySelector<HTMLElement>('.filter-toggle-count');
-  const groups = [...panel.querySelectorAll<HTMLElement>('[data-sheet]')];
-  const filterGroups = groups.filter(group => group.dataset.sheet === 'filter');
-  // Filters first, then settings such as the month jump and sort.
-  const moved: Moved[] = [...filterGroups, ...groups.filter(group => group.dataset.sheet !== 'filter')]
+  const groups = [options.also, panel].flatMap(area => area ? [...area.querySelectorAll<HTMLElement>('[data-sheet]')] : []);
+  const role = (name: string) => groups.filter(group => group.dataset.sheet === name);
+  const filterGroups = role('filter');
+  // The TAG search, the filters, then settings such as the month jump and sort.
+  const moved: Moved[] = [...role('first'), ...filterGroups, ...role('setting')]
     .map(node => ({ node, marker: document.createComment('filter-sheet') }));
   for (const item of moved) item.node.before(item.marker);
 

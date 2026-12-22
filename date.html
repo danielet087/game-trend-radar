@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://shared.fastly.steamstatic.com" />
     <link rel="preconnect" href="https://images.igdb.com" />
     <link rel="dns-prefetch" href="https://cdn.akamai.steamstatic.com" />
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/date-Dc52de42.js"></script>
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/date-BO-asT1W.js"></script>
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/carry-settings-942oVRaO.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/rolldown-runtime-DK3Fl9T5.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/first-screen-C9GKcdo3.js">
@@ -35,10 +35,10 @@
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-CXfvy2kB.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/arrive-DHApUSA-.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/remembered-DDyL2m76.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-gv_JH40l.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-CYZTv6ur.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-EtuaCM6l.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-CgOXVJDq.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-DvMG-SJs.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-1SWWGnQl.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-DIffjiTf.css">
 </head>
   <body data-page="date">
     <a class="skip-link" href="#mainContent">跳到主要內容</a>
@@ -46,26 +46,8 @@
     <main class="page-shell" id="mainContent">
       <section class="page-heading date-heading" aria-labelledby="pageTitle">
         <a class="back-link" id="backCalendar" href="./index.html">← 返回發售月曆</a>
-        <div class="date-heading-main">
-          <h1 id="pageTitle">每日發售遊戲</h1>
-          <p class="scope-note">Steam／NS／NS2／PS5 平台別確切發售日 · 平台類別 TAG 可移上查看完整平台</p>
-        </div>
+        <h1 class="sr-only" id="pageTitle">每日發售遊戲</h1>
       </section>
-      <div class="data-status" id="dataStatus" role="status">
-        <span class="signal-dot"></span
-        ><span id="updateText">正在與新作相遇…</span>
-        <details id="dataDetails">
-          <summary>關於資料</summary>
-          <div class="data-detail-content">
-            <p id="coverageText">
-              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
-            </p>
-            <p>
-              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
-            </p>
-          </div>
-        </details>
-      </div>
       <div class="notice" id="notice" hidden role="alert"></div>
       <section
         class="explorer"
@@ -81,7 +63,7 @@
               </a>
               <div class="date-current" id="dateCurrent" role="status" aria-live="polite" aria-atomic="true">
                 <h2 id="dateTitle">選擇發售日期</h2>
-                <span class="date-weekday" id="dateWeekday" hidden></span>
+                <p class="page-count" id="resultCount">正在讀取遊戲資料…</p>
               </div>
               <a class="date-step date-step-next" id="nextDate" aria-disabled="true">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 6 6 6-6 6M6 12h11" /></svg>
@@ -89,11 +71,10 @@
               </a>
             </nav>
             <label class="date-jump" for="datePicker">
-              <span>跳轉日期</span>
+              <span class="sr-only">跳轉日期</span>
               <input type="date" id="datePicker" aria-label="跳轉至指定發售日期" min="1900-01-01" max="2199-12-31" />
             </label>
           </div>
-          <p class="date-legend">日期為台灣時間（UTC+8）。標「歐洲時間」「日本時間」等的主機版只有他區日期，台灣上市日待確認；只有部分平台在這天發售時，卡片會寫出是哪個版本，並列出其他平台的日期。</p>
           <div class="filter-bar">
             <label class="search-box"
               ><svg aria-hidden="true" viewBox="0 0 24 24">
@@ -119,14 +100,9 @@
               </select></label
             ><button class="filter-chip" id="savedFilter" aria-pressed="false" data-sheet="filter">
               ♡ 只看收藏
-            </button>
-          </div>
-          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
-          <div class="results-bar">
-            <p id="resultCount" role="status">正在讀取遊戲資料…</p>
-            <button class="reset-button" id="resetFilters" hidden>
+            </button><button class="reset-button" id="resetFilters" type="button" hidden>
               清除篩選</button
-            ><label class="sort-wrap" id="sortWrap"
+            ><label class="sort-wrap" id="sortWrap" data-sheet="setting"
               ><span>排序</span
               ><select id="sortSelect" aria-label="排序方式">
                 <option value="followers">各來源關注度</option>
@@ -134,6 +110,8 @@
               </select></label
             >
           </div>
+          <div class="applied-filters" role="group" aria-label="已套用的篩選" hidden></div>
+          <p class="date-legend" id="dateLegend" hidden>標「日本時間」等的主機版只有他區日期，台灣上市日待確認。</p>
           <div id="calendarArea" hidden>
             <div class="weekdays" aria-hidden="true">
               <span>日</span><span>一</span><span>二</span><span>三</span
@@ -154,6 +132,21 @@
         </div>
       </section>
 
+      <div class="data-status is-foot" id="dataStatus" role="status">
+        <span class="signal-dot"></span
+        ><span id="updateText">正在讀取遊戲資料…</span>
+        <details id="dataDetails">
+          <summary>關於資料</summary>
+          <div class="data-detail-content">
+            <p id="coverageText">
+              清單包含 Steam、已驗證 Twitch 新作與 NS／NS2／PS5 遊戲；各平台分別依確切發售日收錄。
+            </p>
+            <p>
+              Steam 關注人數、IGDB hypes 與 IGDB 熱度排名是不同來源的指標。NS／NS2／PS5 代表原生版本；各主機平台日期會標明資料來源地區，實際上市請以官方公告為準。
+            </p>
+          </div>
+        </details>
+      </div>
       <section class="bottom-note">
         <span class="mini-radar" aria-hidden="true">◎</span>
         <div>

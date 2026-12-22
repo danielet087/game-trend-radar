@@ -19,6 +19,19 @@ export interface CardEnvironment {
   earlyPlay?: (game: CatalogGame) => EarlyPlayInfo | null;
 }
 
+/** The one language a card names, the best it has; nothing when none is known. */
+const LANGUAGES: Array<[string, string]> = [['traditional', '繁中'], ['simplified', '簡中'], ['chinese', '中文'], ['english', '英文'], ['japanese', '日文']];
+function bestLanguage(badges: any[] = []) {
+  for (const [status, label] of LANGUAGES) {
+    const badge = badges.find(item => item.status === status);
+    if (badge) return { status, label, title: badge.title || badge.label };
+  }
+  return null;
+}
+/** About how wide a text is, a little over: a Chinese character is as wide as its size. */
+const textWidth = (text: string, size: number) => Math.ceil([...text].reduce((sum, letter) => sum + (letter > '\u2e7f' ? 1 : letter === ' ' || letter === ',' ? .35 : .64), 0) * size);
+const chipWidth = (label: string) => textWidth(label, 12) + 12;
+
 /** Shared Vue card for every catalog view, including platform-specific release events. */
 export const GameCard = defineComponent({
   name: 'GameCard',
@@ -53,6 +66,8 @@ export const GameCard = defineComponent({
       // approach A): the estimate in place of a day, and no countdown.
       const estimate = !game.date && game.demoListing ? game.demoListing : null;
       const displayedDate = estimate ? '' : catalogCardDate(game, D, event, model);
+      // 每日發售 names the day once, at the top: its cards keep the hour.
+      const dayKnown = env.mode === 'date' && event && !estimate && displayedDate === game.date;
       const days = Math.round((Date.parse(displayedDate + 'T12:00:00Z') - Date.parse(env.today + 'T12:00:00Z')) / 86400000);
       // Which tracked platforms this date is for, and where the others stand, so a
       // later or earlier version is never read as releasing on this day.
@@ -92,28 +107,24 @@ export const GameCard = defineComponent({
       const multiplayer = D.cardMultiplayerBadge?.(game, event);
       const originalName = display.nameEn && display.nameEn !== display.name ? display.nameEn : '';
       const detailAttributes = { href: D.detailURL(game), 'aria-label': `查看 ${display.name} 的遊戲資訊` };
+      const language = bestLanguage(support.languageBadges);
       const languages = [
         multiplayer ? h('span', { class: 'card-multiplayer', title: multiplayer.title, 'aria-label': `多人遊戲；${multiplayer.title}` }, multiplayer.label) : null,
-        support.languageBadges?.length ? h('div', { class: 'card-language-badges' }, support.languageBadges.map((badge: any) =>
-          h('span', { class: `card-language language-${badge.status}`, title: nativeLanguages ? badge.title || '此主機版本語言支援待確認' :
-            'Steam 版本公布的遊戲語言支援；介面、字幕及配音的詳細項目請以商店為準' }, badge.label))) : null,
+        language ? h('span', { class: `card-language language-${language.status}`, title: nativeLanguages ? language.title :
+          `${language.title}。Steam 版本公布的遊戲語言支援；介面、字幕及配音的詳細項目請以商店為準` }, language.label) : null,
       ].filter(Boolean);
       const selected = env.tags().include;
-      const tags = ['explore', 'all'].includes(env.mode) && game.tags?.length ? h('div', { class: 'explorer-card-tags' }, [...game.tags].sort((a, b) =>
+      const tags = env.mode === 'explore' && game.tags?.length ? h('div', { class: 'explorer-card-tags' }, [...game.tags].sort((a, b) =>
         Number(selected.some(tag => R.key(tag) === R.key(b))) - Number(selected.some(tag => R.key(tag) === R.key(a))))
         .slice(0, 2).map(tag => h('span', { title: tag }, R.label(tag)))) : null;
-      const interest = D.consoleInterest(game);
-      const metrics: Array<{ value: string; unit: string; title?: string }> = [
-        ...(Number.isFinite(game.followers) ? [{ value: new Intl.NumberFormat('zh-TW').format(game.followers), unit: '人關注' }] : []),
-        ...(interest ? [interest] : []),
-      ];
-      const merchant = nativeEvent && nativePlatforms.length === 1 ? game.platformLinks?.[nativePlatforms[0]] : null;
-      const merchantURL = merchant && D.platformURL?.(merchant.url, nativePlatforms[0]);
-      const storeGame = merchantURL ? { ...game, source: 'nintendo', link: merchantURL, linkLabel: merchant.label } : game;
-      const storeName = game.source === 'nintendo' && display.edition ? `${display.name}（${display.edition}）` : game.name;
+      // One number a card: the followers, else the console interest.
+      const ranked = Number.isFinite(game.followers) ? null : D.consoleInterest(game);
+      const metric = Number.isFinite(game.followers) ? new Intl.NumberFormat('zh-TW').format(game.followers) : ranked?.value;
       // The platforms of the card's day are filled; the others stay, faded, and
       // say when they launch (2026-11-30, the owner's ask).
       const platforms = D.cardPlatformChips(game, shownPlatforms.length ? shownPlatforms : null), active = env.isSaved(game, entity);
+      // The day's platforms come first. Phones keep those and count the rest as 「＋3」.
+      const chips = [...platforms.chips].sort((a: any, b: any) => Number(b.released) - Number(a.released));
       const releasedChips = platforms.chips.filter((chip: any) => chip.released).map((chip: any) => chip.label);
       const elsewhere = (chip: any) => {
         if (!releasedChips.length || chip.released || chip.exclusive) return null;
@@ -122,6 +133,13 @@ export const GameCard = defineComponent({
         if (!phrase) return `${chip.label}：這個平台的上市日沒有收錄`;
         return ['upcoming', 'undated'].includes(entry.state) ? `還沒上市：${phrase}` : phrase;
       };
+      const chip = (item: any) => {
+        const note = elsewhere(item);
+        return h('span', { class: ['platform-chip', 'is-' + item.family, item.released && 'is-released', item.exclusive && 'is-exclusive',
+          note && 'is-elsewhere'], title: note || undefined }, item.label);
+      };
+      const leading = Math.max(1, releasedChips.length), rest = chips.slice(leading);
+      const more = (count: number) => count ? h('span', { class: 'platform-more', 'aria-hidden': 'true' }, `＋${count}`) : null;
       const live = !!moved && days < 0 && Date.now() < moved.releaseAt;
       const word = estimate ? '日期未定' : demo ? days === 0 ? '今天上架' : days > 0 ? `${days} 天後上架` : '可以試玩'
         : moved ? days === 0 ? '今天提前玩' : days > 0 ? `${days} 天後提前玩` : live ? '提前玩中' : '已上市'
@@ -132,7 +150,15 @@ export const GameCard = defineComponent({
         : days === 0 ? '今天' : days > 0 ? `${days} 天後` : '已上市';
       const countdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${word}` : word;
       const shortCountdown = versionPrefix ? `${versionPrefix}${days > 0 ? ' ' : ''}${shortWord}` : shortWord;
-      return h('article', { class: 'game-card', 'data-appid': game.appid, 'data-game-key': D.gameKey(game), 'data-source': game.source || 'steam' }, [
+      // How wide a phone row's last line gets, for cards.css to choose what fits:
+      // every platform of the day, or the first and a count; 「人關注」 or 「人」.
+      const number = metric ? 6 + textWidth(metric, 14) + 27 : 0, badge = language ? 6 + chipWidth(language.label) : 0;
+      const line = (labels: string[]) => labels.reduce((sum, label) => sum + chipWidth(label) + 3, -3) + badge + number;
+      const count = (left: number) => left ? [`＋${left}`] : [];
+      const all = line([...chips.slice(0, leading).map((item: any) => item.label), ...count(rest.length)]);
+      const few = leading > 1 ? line([chips[0].label, ...count(chips.length - 1)]) : all;
+      return h('article', { class: 'game-card', style: { '--line-all': `${all}px`, '--line-few': `${few}px` },
+        'data-appid': game.appid, 'data-game-key': D.gameKey(game), 'data-source': game.source || 'steam' }, [
         h('div', { class: ['cover-link', shape.value.whole && 'art-whole'],
           style: shape.value.backdrop ? { '--art-backdrop': shape.value.backdrop } : undefined }, [
           h('span', { class: 'cover-placeholder', 'aria-hidden': 'true', hidden: loaded.value }),
@@ -157,8 +183,8 @@ export const GameCard = defineComponent({
                 demo ? h('span', { class: 'card-early-tag card-demo-tag', title: demoDayDetail(demo) }, 'Demo')
                   : moved ? h('span', { class: 'card-early-tag', title: earlyDayDetail(moved) }, '提前玩') : null,
                 estimate ? h('time', { title: dateTitle }, estimate.end ? `預計 ${D.estimateText(estimate)}` : D.estimateText(estimate))
-                  : h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
-                    displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
+                  : dayKnown && !clock ? null : h('time', { datetime: clock?.utc || displayedDate, title: dateTitle },
+                    dayKnown ? clock!.time : displayedDate.replaceAll('-', '/') + (clock ? ` ${clock.time}` : '')),
                 unconfirmed ? h('span', { class: 'card-release-basis', title: unconfirmed.detail }, unconfirmed.chip) : null,
                 // Phones show the countdown here instead of over the small art.
                 h('span', { class: ['card-countdown', days < 0 && 'released', estimate && 'undated'] }, shortCountdown)]),
@@ -168,13 +194,8 @@ export const GameCard = defineComponent({
               demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, `${demo.platform || 'Steam'} 免費試玩版`) : null,
               estimate ? h('span', { class: 'card-early-lead card-demo-lead', title: 'Steam 已經推出免費 Demo，現在就能試玩' }, '有免費 Demo 可以玩') : null,
             ]),
-            h('div', { class: 'card-interest' }, metrics.map(metric => h('span', { class: 'card-followers', title: metric.title }, [
-              metric.value, h('small', null, metric.unit),
-            ])).concat(game.twitchAdmission && !Number.isFinite(game.followers) ? [
-              h('span', { class: 'card-followers', title: 'Steam Followers 尚未取得；已通過 Twitch 收錄資格' }, [
-                '未取得', h('small', null, '收錄依據 Twitch'),
-              ]),
-            ] : [])),
+            metric ? h('div', { class: 'card-interest' }, [h('span', { class: 'card-followers', title: ranked?.title }, ranked
+              ? [h('small', null, '熱度'), metric] : [metric, h('small', null, ['人', h('i', '關注')])])]) : null,
           ]),
           h('div', { class: 'card-footer' }, [
             // The other platforms' days are only in the titles (2026-12-01, the owner:
@@ -182,15 +203,9 @@ export const GameCard = defineComponent({
             h('div', { class: 'card-platforms', title: platforms.title + (otherPhrases.length ? `其他平台：${otherPhrases.join('；')}。` : ''),
               'aria-label': `平台：${platforms.chips.map((chip: any) => chip.label).join('、')}${
               releasedChips.length ? `；本次發售：${releasedChips.join('、')}` : ''}${otherPhrases.length ? `；其他平台：${otherPhrases.join('；')}` : ''}` },
-              platforms.chips.map((chip: any) => {
-              const note = elsewhere(chip);
-              return h('span', { class: ['platform-chip', 'is-' + chip.family, chip.released && 'is-released', chip.exclusive && 'is-exclusive',
-                note && 'is-elsewhere'], title: note || undefined }, chip.label);
-            })),
-            h('div', { class: 'card-footer-right' }, [h('a', { class: 'steam-store-link', href: storeGame.link, target: '_blank', rel: 'noopener noreferrer',
-              'aria-label': `在 ${storeGame.source === 'nintendo' ? storeGame.linkLabel : 'Steam'} 開啟 ${storeName}（另開分頁）` }, [
-              storeGame.source === 'nintendo' ? storeGame.linkLabel : 'Steam 商店', h('span', { 'aria-hidden': 'true' }, '↗'),
-            ])]),
+              [chip(chips[0]),
+                h('span', { class: ['platform-rest', leading > 1 && 'may-shrink'] }, [...chips.slice(1, leading).map(chip), ...rest.map(chip), more(rest.length)]),
+                leading > 1 ? h('span', { class: 'platform-few' }, [more(chips.length - 1)]) : null]),
           ]),
         ]),
         h('a', { class: 'card-detail-link', tabindex: -1, ...detailAttributes }),

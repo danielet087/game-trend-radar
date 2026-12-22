@@ -141,7 +141,7 @@ test('月曆, 每日發售 and 近期新作 put the Steam version on the day its
   const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
   // One date, the card's: 提前玩 before it, how early under it, the launch day nowhere.
   await expect(card.locator('.card-release-date .card-early-tag')).toHaveText('提前玩');
-  await expect(card.locator('time')).toHaveText('2026/10/17 23:00');
+  await expect(card.locator('time')).toHaveText('23:00');
   await expect(card.locator('.countdown')).toHaveText('1 天後提前玩');
   await expect(card.locator('.card-early-lead')).toHaveText('比正式上市早 3 天');
   await expect(card.locator('.card-early-lead')).toHaveAttribute('title', '買 Steam Deluxe Edition，這天 23:00 起就能玩，比正式上市早 3 天');
@@ -160,21 +160,21 @@ test('a card on a console day says only that the Steam version plays early', asy
   // after today, so the title carries the year.
   await open(page, 'date.html?date=2027-01-07');
   const card = page.locator('#gamesGrid .game-card').filter({ hasText: '阿瑪塔斯' });
-  await expect(card.locator('time')).toHaveText('2027/01/07');
+  // The page's title is the day, and this version has no hour to add.
+  await expect(card.locator('time')).toHaveCount(0);
   await expect(card.locator('.card-early')).toHaveText('Steam 可提前玩');
   await expect(card.locator('.card-early')).toHaveAttribute('title', 'Steam 版買數位豪華版，2027/01/06（三）00:00 起就能玩');
   await expect(card.locator('.card-early')).not.toHaveClass(/is-open/);
 });
 
-test('on a phone the moved card reads 提前玩 1 天後, then its day, then how early', async ({ page }) => {
+test('on a phone the moved card reads 提前玩 1 天後, its hour on the same line, then how early', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'date.html?date=2026-10-17');
   const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
   const parts = card.locator('.card-release-date > .card-early-tag, .card-release-date > .card-countdown, .card-release-date > time, .card-early-lead');
-  await expect(parts).toHaveText(['提前玩', '2026/10/17 23:00', '1 天後', '比正式上市早 3 天']);
+  await expect(parts).toHaveText(['提前玩', '23:00', '1 天後', '比正式上市早 3 天']);
   const [tag, time, countdown, lead] = await parts.evaluateAll(list => list.map(item => Math.round(item.getBoundingClientRect().top)));
-  expect(Math.abs(tag - countdown)).toBeLessThanOrEqual(4);
-  expect(time).toBeGreaterThan(tag + 4);
+  for (const top of [time, countdown]) expect(Math.abs(tag - top)).toBeLessThanOrEqual(4);
   expect(lead).toBeGreaterThan(time + 4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });

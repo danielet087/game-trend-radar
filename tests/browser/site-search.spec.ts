@@ -80,7 +80,7 @@ test('desktop: TAGs open TAG 探索, the count is what 全部遊戲 shows, and E
   await all.click();
   await expect(page).toHaveURL(/games\.html\?q=%E7%8E%8B%E5%9C%8B/);
   await expect(page.locator('#searchInput')).toHaveValue('王國');
-  await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^共 ${count} 款`));
+  await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${count} / [\\d,]+ 款$`));
 });
 
 test('desktop: nothing found offers TAG 探索, and Enter searches 全部遊戲', async ({ page }) => {

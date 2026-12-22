@@ -23,9 +23,8 @@
     <a class="skip-link" href="#mainContent">跳到主要內容</a>
     <div id="siteHeader"></div>
     <main class="page-shell lab-shell" id="mainContent">
-      <section class="page-heading lab-heading">
-        <div><p class="eyebrow">ON THE RISE</p><h1 id="pageTitle">關注成長榜</h1><p>關注正在增加，下一款值得等待的遊戲會是誰？</p></div>
-        <span class="lab-scope-pill">追蹤到上市當天</span>
+      <section class="page-heading list-heading">
+        <h1 id="pageTitle">關注成長榜</h1>
       </section>
       <div class="lab-status-line"><p id="labStatus" role="status">正在整理遊戲與量測紀錄…</p><button id="labRetry" type="button" class="text-link" hidden>重新讀取</button></div>
       <div id="growthNotice" class="notice" role="status" hidden></div>
@@ -35,8 +34,8 @@
           <label class="lab-search"><span class="sr-only">搜尋成長榜遊戲</span><input id="growthSearch" type="search" placeholder="搜尋名稱或 AppID…" autocomplete="off"></label>
           <label class="lab-select"><span class="sr-only">發售範圍</span><select id="growthScope"><option value="all">全部追蹤中</option><option value="future">尚未上市</option><option value="released">今天上市</option></select></label>
         </div>
-        <div class="growth-summary" aria-label="目前量測狀況"><span><b id="growthRanked">—</b> 款可比較</span><span><b id="growthPending">—</b> 款累積中</span><span>關注夠多 <b id="growthTracked">—</b> 款</span></div>
-        <div class="lab-section-heading"><h2 id="growthResultCount" aria-live="polite">7 日成長率榜</h2><span id="growthUpdated"></span></div>
+        <h2 class="sr-only" id="growthResultCount" aria-live="polite">7 日成長率榜</h2>
+        <div class="growth-columns" aria-hidden="true"><span>遊戲</span><span id="growthColumn">7 日成長</span><span>關注人數</span></div>
         <div id="growthRows" class="growth-rows"></div>
         <button id="growthMore" type="button" class="button secondary" hidden>載入更多 ↓</button>
       </section>

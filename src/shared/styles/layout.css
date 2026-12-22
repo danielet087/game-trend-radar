@@ -323,6 +323,41 @@ h1 {
   line-height: 1.9;
   margin-top: 9px;
 }
+/* The lists' title, with the range and the number of games beside it. */
+.list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  margin-bottom: 18px;
+}
+.list-heading > .back-link {
+  flex-basis: 100%;
+  margin-bottom: 0;
+}
+.list-heading h1::after {
+  content: none;
+}
+.page-heading > .page-count.page-count,
+.page-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 800px) {
+  .list-heading > .back-link {
+    order: 1;
+    flex-basis: auto;
+    margin: 0 0 0 auto;
+  }
+}
+.list-foot-note {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -337,10 +372,4 @@ h1 {
 .back-link:hover {
   color: var(--blue);
   transform: translateX(-3px);
-}
-.page-heading .scope-note {
-  display: inline-block;
-  border-left: 3px solid var(--blue-79);
-  padding-left: 10px;
-  font-size: var(--text-xs) !important;
 }

@@ -51,7 +51,7 @@ test('篩選 opens a sheet with the other filters, and chips show what is applie
   await expect(sheet.getByText('Steam 最低關注人數')).toBeVisible();
 
   await sheet.locator('#languageFilter').selectOption('tchinese');
-  await expect(sheet.locator('.filter-sheet-count')).toHaveText(/款 \/ /);
+  await expect(sheet.locator('.filter-sheet-count')).toHaveText(/^\d+ \/ \d+ 款$/);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(toggle).toBeFocused();

@@ -206,6 +206,22 @@
   color: var(--red-36);
   border-color: var(--red-70);
 }
+/* Without a results bar (every list but the calendar's) the row keeps the sort too. */
+.explorer-panel > .filter-bar {
+  padding-bottom: 20px;
+}
+body[data-page="home"] .explorer-panel > .filter-bar,
+.filter-bar:has(~ .catalog-filters) {
+  padding-bottom: 0;
+}
+@media (max-width: 620px) {
+  .explorer-panel > .filter-bar {
+    padding-bottom: 6px;
+  }
+}
+.filter-bar .reset-button {
+  align-self: center;
+}
 .results-bar {
   display: flex;
   align-items: center;

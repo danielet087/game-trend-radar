@@ -71,18 +71,19 @@ for (const span of [7, 30]) {
     assert.deepEqual(rows.map(row => row.dataset.appid), [2, 1, 10, 3, 4]);
     const changes = rows.map(row => row.children.find(child => child.className.startsWith('growth-change')));
     assert.deepEqual(changes.map(change => change.children[0].textContent), ['+20.0%', '+10.0%', '+10.0%', '0.0%', '-10.0%']);
-    assert.ok(changes.every(change => change.children[1].textContent === `${span} 日成長率`));
+    // The columns are named once, above the rows.
+    assert.ok(changes.every(change => change.children.length === 1));
+    assert.equal(get('growthColumn').textContent, `${span} 日成長`);
     assert.match(changes.at(-1).className, /is-down/);
     assert.match(get('growthResultCount').textContent, new RegExp(`^${span} 日成長率榜`));
-    assert.equal(get('growthRanked').textContent, '5');
-    assert.equal(get('growthTracked').textContent, '8');
+    assert.match(get('growthResultCount').textContent, / · 5 款可比較$/);
   });
 }
 
 test('zero baselines, absent history and stale observations remain outside the percentage ranking', () => {
   const { view, get } = fixture();
   view.render();
-  assert.equal(get('growthPending').textContent, '3');
+  assert.equal(get('pendingTitle').textContent, '資料累積中 · 3 款');
   const pending = get('pendingList').children;
   assert.deepEqual(pending.map(row => row.children[0].textContent), ['Game 5', 'Game 6', 'Game 7']);
   assert.deepEqual(pending.map(row => row.children[1].textContent), ['基準日關注數為 0', '歷史累積中', '等待更新']);
@@ -119,7 +120,6 @@ for (const span of [7, 30]) {
     const pending = get('pendingList').children.map(row => row.children[0].textContent);
     assert.ok(pending.includes('Game 14'));
     assert.ok(!pending.includes('Game 13'), 'games below the threshold do not appear as accumulating');
-    assert.equal(get('growthTracked').textContent, '10');
   });
 }
 
