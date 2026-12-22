@@ -15,8 +15,8 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
   const { renderHeroChips } = metadata;
   const { showArtwork } = artwork;
   const { updateSaveControls } = favorites;
-  const { setupTags } = related;
-  const { media, radar, overview, versions, translation, navigation } = sections;
+  const { renderRelated } = related;
+  const { media, radar, verdict, overview, versions, translation, navigation } = sections;
   on?.($("gameDescriptionMore"), "click", () => {
     const open = $("gameDescriptionMore").getAttribute("aria-expanded") !== "true";
     $("gameDescription").classList.toggle("is-clamped", !open);
@@ -122,8 +122,6 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     const name = String(game.name || ""), nameEn = String(game.nameEn || "");
     document.body.dataset.gameSource = game.source || "steam";
     document.body.dataset.gameHero = "on";
-    state.recommendationsReady = !pending;
-    if (state.selectedTag && !R.hasTag(game, state.selectedTag)) state.selectedTag = "";
     state.knownGames = D.cardGames([...data.games, ...data.recent]);
     state.candidates = D.cardGames([
       ...data.games.filter((row) => row.date >= today),
@@ -224,14 +222,12 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
     media?.render(game, shown, capsule);
     overview?.renderFacts(game, shown, extras.store);
     radar?.render(game, extras);
+    verdict?.render(game);
     updateSaveControls();
-    setupTags(game);
+    $("gameIntro").hidden = false;
     $("gameRelatedGrid").setAttribute("aria-busy", String(pending));
-    if (pending) {
-      $("recommendationSummary").textContent = "正在尋找相似遊戲…";
-      related.showMessage("相似遊戲載入中，已可查看封面與發售資訊。");
-      $("recommendationBasis").textContent = "";
-    }
+    if (pending) related.showMessage("相似遊戲載入中，已可查看封面與發售資訊。");
+    else renderRelated();
     $("detailStatus").hidden = true;
     $("detailPage").hidden = false;
     navigation?.update();

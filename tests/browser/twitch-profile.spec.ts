@@ -61,7 +61,7 @@ test('a Twitch-only game shows IGDB facts, its release, official links and its T
   await page.goto(`game.html?twitch=${ID}`);
   await expect(page.locator('#gameTitle')).toHaveText('Azur Promilia');
   await expect(page.locator('#gameEnglish')).toHaveText('暫無官方中文名稱');
-  await expect(page.locator('#gamePlatforms .game-title-chip')).toHaveText(['已發售', 'PC（Windows）', 'Android', 'iOS', 'PS5']);
+  await expect(page.locator('#gamePlatforms .game-title-chip')).toHaveText(['PC（Windows）', 'Android', 'iOS', 'PS5']);
   await expect(page.locator('#gameHeroLabel')).toHaveText('PC（Windows）、Android、iOS 版發售・IGDB');
   await expect(page.locator('#gameHeroDate')).toHaveText('2026.11.26');
   await expect(page.locator('#gameHeroCountdown')).toHaveText('已發售 3 天');
@@ -73,20 +73,20 @@ test('a Twitch-only game shows IGDB facts, its release, official links and its T
   await expect(page.locator('#gameSteam')).toHaveAttribute('href', 'https://azurpromilia.com/en/');
   await expect(page.locator('#gameSteam')).toContainText('前往 官方網站');
   await expect(page.locator('#gameCover img')).toHaveAttribute('src', /images\.igdb\.com\/igdb\/image\/upload\/t_cover_big(?:_2x)?\/co9pfv\.jpg$/);
-  await expect(page.locator('#gameTwitchText')).toContainText('9,200 人');
-  await expect(page.locator('#gameTwitchStatus')).toHaveText('目前：每小時記錄中');
-  await expect(page.locator('#gameTwitchLink')).toHaveAttribute('href', `./twitch-game.html?game=${ID}`);
+  await expect(page.locator('#gameVerdictBody')).toHaveText('結論暫時讀不到');
+  await expect(page.locator('#gameVerdictLink')).toHaveAttribute('href', `./twitch-game.html?game=${ID}`);
   const facts = page.locator('#gameFacts');
-  await expect(facts).toContainText('原名Azur Promilia');
+  // The names and genres are in the title card.
+  await expect(facts.locator('dt', { hasText:/^(原名|中文名稱|類型)$/ })).toHaveCount(0);
   await expect(facts).toContainText('平台PC（Windows）、Android、iOS、PS5');
   await expect(facts).toContainText('開發商Shanghai Manjuu');
   await expect(facts).toContainText('發行商Yostar Games');
   await expect(facts.getByRole('link', { name:'Google Play ↗' })).toHaveAttribute('href', /play\.google\.com/);
   await expect(page.locator('#gameAppId')).toHaveText(`IGDB ID：292809・Twitch 分類 ID：${ID}`);
   // Sections the two sources cannot fill stay out, and so do their links and saving.
-  for (const id of ['gameNews', 'gameVersions', 'gameMedia', 'gameDiscovery']) await expect(page.locator(`#${id}`)).toBeHidden();
+  for (const id of ['gameNews', 'gameVersions', 'gameMedia', 'gameHeat', 'gameDiscovery']) await expect(page.locator(`#${id}`)).toBeHidden();
   await expect(page.locator('.followers-intel')).toBeHidden();
-  await expect(page.locator('#gameSectionNav a:not([hidden])')).toHaveText(['遊戲簡介', '熱度', '遊戲資訊']);
+  await expect(page.locator('#gameSectionNav a:not([hidden])')).toHaveText(['遊戲簡介', '遊戲資訊']);
   await expect(page.locator('[data-game-save]')).toHaveCount(2);
   for (const button of await page.locator('[data-game-save]').all()) await expect(button).toBeHidden();
   await expect(page).toHaveTitle('Azur Promilia｜遊戲資訊・Game Trend Radar');

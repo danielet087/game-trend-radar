@@ -42,13 +42,13 @@ export function createDetailContext(options = {}) {
     enhancements: options.enhancements || window.RadarEnhancements,
     motion: options.motion || window.RadarMotion,
     ...parseDetailRoute((options.location || window.location).search, (options.location || window.location).pathname),
+    // Empty without a number: a card does not say what was not measured.
     interestText: game => isNativeConsole(game)
       ? game.popularityBasis === 'igdb_popscore' ? D.consoleInterest(game).text
-        : Number.isSafeInteger(game.hypes) ? `IGDB hypes ${number.format(game.hypes)}` : 'IGDB hypes 未知'
-      : Number.isFinite(game.followers) ? `${number.format(game.followers)} 人關注` : 'Followers 未取得 · 收錄依據 Twitch',
+        : Number.isSafeInteger(game.hypes) ? `IGDB hypes ${number.format(game.hypes)}` : ''
+      : Number.isFinite(game.followers) ? `${number.format(game.followers)} 人關注` : '',
     detailURL: game => D.detailURL(game),
-    state: { currentGame: null, candidates: [], knownGames: [], tagsExpanded: false,
-      selectedTag: '', recommendationsReady: false },
+    state: { currentGame: null, candidates: [], knownGames: [], tagsExpanded: false },
     dispose() { cleanup.splice(0).forEach(dispose => dispose()); },
   };
 }

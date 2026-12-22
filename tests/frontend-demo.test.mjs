@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { demoDayDetail, demoStreamText, demoURL, storeFacts } from '../src/features/detail/store.js';
-import { prelaunchDemoText } from '../src/features/detail/radar.js';
 
 // Steam demos (2026-12-04, the owner: 「在月曆上標註是TAG上架日期 遊戲頁也會標註有DEMO
 // 可以試玩 然後如果圖奇那邊可以提前玩 有可能是玩DEMO」). 進擊的巨人３ DEMO went up
@@ -34,8 +33,4 @@ test('a stream before the launch may be of a demo out by then', () => {
   assert.equal(demoStreamText({ ...demo, releasedAt: launchAt }, today + 9 * 86400000, launchAt), '');
   assert.equal(demoStreamText(null, today, launchAt), '');
   assert.equal(demoStreamText(demo, Date.parse('2027-01-05T00:00:00Z'), Infinity), '可能是在玩 Demo（2026/12/01 上架）');
-  // The game page's Twitch section, after 「上市前 3 天就有人實況（…起）。」.
-  assert.equal(prelaunchDemoText(demo, launchAt, today), '上市前的實況可能是在玩 Demo（12/01 上架）。');
-  assert.equal(prelaunchDemoText(null, launchAt, today), '');
-  assert.equal(prelaunchDemoText(demo, releasedAt, today), '');
 });

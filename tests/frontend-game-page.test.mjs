@@ -3,13 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { steamMedia } from '../src/features/detail/media.js';
-import { newsItems, chartModel, followerChanges, prelaunchText, weekday } from '../src/features/detail/radar.js';
+import { newsItems, chartModel, followerChanges, weekday } from '../src/features/detail/radar.js';
 import { highlightTags, playModes } from '../src/features/detail/overview.js';
 import { advanceAccessParts, deckText, money, priceText, ratingText, saleParts, steamReleaseAt, storeFacts, taipeiTime } from '../src/features/detail/store.js';
 import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/site-data/${name}`, import.meta.url), 'utf8'));
-const number = new Intl.NumberFormat('zh-TW');
 const point = (at, followers) => ({ at, followers, source: 'steam_community' });
 
 test('Steam media keeps only Steam CDN addresses for the requested game', () => {
@@ -36,51 +35,25 @@ test('Steam media keeps only Steam CDN addresses for the requested game', () => 
   assert.equal(full.trailers.length, 1);
 });
 
-test('radar news lists dated records newest first and never invents a measurement', () => {
-  const history = [point('2026-09-20T01:56:48Z', 140298), point('2026-10-09T23:17:20Z', 141243),
-    point('2026-10-17T17:18:54Z', 141908), point('2026-11-09T17:26:16Z', 143938), point('2026-11-16T17:24:26Z', 144799)];
+test('news is what changed for the player, newest first, never the radar\'s own bookkeeping', () => {
   const game = { appid: 2769570, source: 'steam', date: '2027-02-24', name: '神鬼寓言' };
-  const record = { release_start: '2027-02-24', release_date_verified_at: '2026-09-27T14:18:56Z' };
-  const media = { hero: 'x', screenshots: Array(12).fill({}), trailers: [{}], updatedAt: '2026-11-19T02:26:51Z' };
-  const items = newsItems({ game, record, history, activity: null, media, today: '2026-11-19', number });
-  assert.deepEqual(items.map(item => [item.date, item.kind]), [
-    ['2026-11-19', 'media'], ['2026-11-17', 'followers'], ['2026-09-27', 'release'], ['2026-09-20', 'added']]);
-  assert.equal(items[0].text, 'Steam 影音更新：主視覺、12 張截圖、1 支預告');
-  assert.equal(items[1].text, '關注數來到 144,799 人，7 天 +861、30 天 +2,891');
-  assert.equal(items[2].text, 'Steam 確認完整發售日：2027 年 2 月 24 日');
-  assert.equal(items[3].text, '第一次量測關注數：140,298 人');
-  // A re-check after launch is not news, and a recorded admission replaces the first measurement.
-  const released = newsItems({ game: { ...game, date: '2026-09-25' }, record: { ...record, release_start: '2026-09-25' },
-    history, media: null, today: '2026-11-19', number,
-    activity: { events: [{ type: 'added', appid: 2769570, name: 'Fable', date: '2026-09-25', at: '2026-11-18T04:00:00Z', update_reason: 'steam_daily_search' }] } });
-  assert.deepEqual(released.map(item => item.kind), ['added', 'followers']);
-  assert.equal(released[0].text, '收錄進雷達（每日 Steam 搜尋）');
-  assert.deepEqual(newsItems({ game, record: null, history: [], activity: null, media: null, today: '2026-11-19', number }), []);
+  const event = (type, at, extra = {}) => ({ type, appid: 2769570, name: 'Fable', date: '2027-02-24', at, update_reason: 'steam_store', ...extra });
+  const news = (events, today = '2026-11-19') => newsItems({ game, activity: { events }, today });
+  assert.deepEqual(news([event('demo', '2026-11-18T01:00:00Z', { date: '2026-11-18' }),
+    event('added', '2026-11-18T04:00:00Z', { update_reason: 'steam_daily_search' })]),
+  [{ date: '2026-11-18', label: 'Demo', text: 'Steam 推出免費 Demo，現在就能試玩', target: null }]);
+  assert.deepEqual(news([event('demo', '2026-11-20T01:00:00Z', { date: '2026-11-20' })]), []);
+  assert.deepEqual(newsItems({ game, activity: null, today: '2026-11-19' }), []);
   assert.equal(weekday('2027-02-24'), '三');
-  // A free Steam demo going up is news too (the owner, 2026-12-04), on the day it went up.
-  const demo = newsItems({ game, record: null, history: [], media: null, today: '2026-11-19', number,
-    activity: { events: [{ type: 'demo', appid: 2769570, name: 'Fable', date: '2026-11-18', at: '2026-11-18T01:00:00Z', update_reason: 'steam_store' }] } });
-  assert.deepEqual(demo.map(item => [item.date, item.kind, item.label, item.text, item.target]),
-    [['2026-11-18', 'release', 'Demo', 'Steam 推出免費 Demo，現在就能試玩', null]]);
 });
 
 test('console news uses only that game’s IGDB events', () => {
   const game = { source: 'nintendo', igdbId: 42, date: '2026-12-01' };
   const event = (id, type, extra = {}) => ({ source: 'nintendo', type, igdb_id: id, game_id: `igdb:${id}`, name: 'Game',
     date: '2026-12-01', at: '2026-11-18T03:00:00Z', platforms: ['NS2'], ...extra });
-  const items = newsItems({ game, history: [], media: null, today: '2026-11-19', number,
-    activity: { events: [event(42, 'release_date', { previous_date: '2026-11-20' }), event(7, 'added')] } });
-  assert.deepEqual(items.map(item => item.text), ['發售日從 2026/11/20 改成 2026/12/01']);
-  // Without a recorded admission, the game's first sighting is its arrival, on that Taiwan day.
-  const first = newsItems({ game: { ...game, firstObservedAt: '2026-09-30T18:00:00Z' }, history: [], media: null,
-    today: '2026-11-19', number, activity: { events: [event(42, 'release_date', { previous_date: '2026-11-20' })] } });
-  assert.deepEqual(first.map(item => [item.date, item.kind, item.text]), [['2026-11-18', 'release', '發售日從 2026/11/20 改成 2026/12/01'],
-    ['2026-10-01', 'added', '收錄進雷達（IGDB 主機新作）']]);
-  const recorded = newsItems({ game: { ...game, firstObservedAt: '2026-09-30T18:00:00Z' }, history: [], media: null,
-    today: '2026-11-19', number, activity: { events: [event(42, 'added')] } });
-  assert.equal(recorded.filter(item => item.kind === 'added').length, 1);
-  assert.equal(newsItems({ game: { ...game, firstObservedAt: 'not a time' }, history: [], media: null, today: '2026-11-19',
-    number, activity: null }).length, 0);
+  const news = events => newsItems({ game, today: '2026-11-19', activity: { events } });
+  assert.deepEqual(news([event(42, 'release_date', { previous_date: '2026-11-20' }), event(7, 'platform_added'), event(42, 'added')]),
+    [{ date: '2026-11-18', label: '發售日', text: '發售日從 2026/11/20 改成 2026/12/01', target: 'gameVersions' }]);
 });
 
 test('the Followers chart breaks only where measurements stop for more than a week', () => {
@@ -190,15 +163,4 @@ test('Steam Advance Access says how many days early, from when, and in the past 
   assert.equal(advanceAccessText({ startsAt: release, editions: [] }, release), '');
   assert.equal(advanceAccessText(store.advanceAccess, null), '');
   assert.equal(storeFacts({ ...doc, games: { 7: { ...doc.games[7], advance_access: { starts_at: 'soon', editions: [] } } } }, 7), null);
-});
-
-test('the Twitch record says when the first stream came before the Steam release', () => {
-  const release = Date.parse('2026-12-04T17:00:00Z');
-  const entry = { first_hour: '2026-11-20T17:00:00Z', first_live_hour: '2026-11-30T02:00:00Z' };
-  assert.equal(prelaunchText(entry, release), '上市前 4 天就有人實況（11/30 10:00 起）。');
-  assert.equal(prelaunchText({ ...entry, first_live_hour: entry.first_hour }, release), '開始記錄時（上市前 14 天）就已經有人實況。');
-  assert.equal(prelaunchText({ ...entry, first_live_hour: '2026-12-04T13:00:00Z' }, release), '上市前 4 小時就有人實況（12/4 21:00 起）。');
-  assert.equal(prelaunchText({ ...entry, first_live_hour: '2026-12-04T17:00:00Z' }, release), '');
-  assert.equal(prelaunchText({ first_hour: entry.first_hour }, release), '');
-  assert.equal(prelaunchText(entry, null), '');
 });

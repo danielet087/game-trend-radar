@@ -18,7 +18,7 @@ const awaitsDescription = (catalog, appid) => {
   return !!row && !['short_description', 'short_description_en'].some(field => Object.hasOwn(row, field));
 };
 /** Progressive hero loading: optional console/catalog failures do not block a known Steam game. */
-export function createDetailLoader(ctx, render, favorites, related, twitch = null) {
+export function createDetailLoader(ctx, render, favorites, related, twitch = null, verdict = null) {
   const { $, D, R, storage, location, document, window, today,
     appid, igdbId, requestedDate, nintendoRoute, twitchId, twitchRoute } = ctx;
   const { updateSaveControls } = favorites;
@@ -121,7 +121,9 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
   async function load(force = false) {
     const requested = ++generation;
     const active = () => !ctx.disposed && generation === requested;
+    verdict?.load(force);
     await loadRoute(force, active);
+    await verdict?.settled();
     if (active()) settle();
   }
   async function loadRoute(force, active) {
@@ -234,9 +236,7 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
       setCanonical(rawGame || same.length || data.demoListed?.some(entry => entry.appid === appid) ? `./game-${appid}.html` : `./game.html?appid=${appid}`, document, location?.href);
       shown = true;
       if (catalogDone && !catalog && !preview) {
-        $("recommendationSummary").textContent = "相似遊戲暫時無法讀取";
         related.showMessage("這款遊戲仍可正常查看，稍後重新整理再試。");
-        $("recommendationBasis").textContent = "";
       }
     }
     try {

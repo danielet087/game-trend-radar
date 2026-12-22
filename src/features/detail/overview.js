@@ -28,7 +28,7 @@ export function highlightTags(game, R, limit = 6) {
 export const hasChineseName = name => /[\u3400-\u9fff\uf900-\ufaff]/.test(String(name || ''));
 
 export function createDetailOverview(ctx) {
-  const { $, node, R } = ctx;
+  const { $, node, R, state } = ctx;
 
   function fact(label, value, options = {}) {
     const row = node('div', `game-fact${options.wide ? ' is-wide' : ''}`);
@@ -51,17 +51,25 @@ export function createDetailOverview(ctx) {
   }
 
   function tagList(game) {
-    const tags = highlightTags(game, R, 8);
-    if (!tags.length) return null;
-    const list = node('div', 'game-fact-tags');
+    const main = highlightTags(game, R, 8);
+    if (!main.length) return null;
+    const list = node('div', 'game-fact-tags'), open = state.tagsExpanded, tags = open ? game.tags : main;
     list.append(...tags.map(tag => {
       const link = node('a', 'game-fact-tag', R.label(tag));
       link.href = R.url(tag);
       return link;
     }));
-    if (game.tags.length > tags.length) {
-      const all = node('a', 'game-fact-more', `看全部 ${game.tags.length} 個 ↓`);
-      all.href = '#gameDiscovery';
+    if (game.tags.length > main.length) {
+      // Opens here, in the card (2026-12-22, the owner's pick).
+      const all = node('button', 'game-fact-more', open ? '收合 ↑' : `看全部 ${game.tags.length} 個 ↓`);
+      all.type = 'button';
+      all.setAttribute('aria-expanded', String(open));
+      all.addEventListener('click', () => {
+        state.tagsExpanded = !open;
+        const next = tagList(game);
+        list.replaceWith(next);
+        next.querySelector('.game-fact-more').focus();
+      });
       list.append(all);
     }
     return list;
@@ -69,13 +77,7 @@ export function createDetailOverview(ctx) {
 
   function renderFacts(game, media, store = null) {
     const latin = value => /^[\x20-\x7e]+$/.test(value) ? 'en' : undefined;
-    const name = String(game.name || ''), original = String(game.nameEn || '');
-    const rows = [];
-    if (hasChineseName(name)) rows.push(fact('中文名稱', name));
-    const originalName = original && original !== name ? original : !hasChineseName(name) ? name : '';
-    if (originalName) rows.push(fact('原名', originalName, { lang: latin(originalName) }));
-    const genres = (game.genres || []).slice(0, 4).map(genre => R.genreLabel(genre));
-    if (genres.length) rows.push(fact('類型', genres.join('、')));
+    const rows = []; // The names and genres are on the title card.
     if (media?.developers.length) rows.push(fact('開發商', media.developers.join('、'), { lang: latin(media.developers.join('')) }));
     if (media?.publishers.length) rows.push(fact('發行商', media.publishers.join('、'), { lang: latin(media.publishers.join('')) }));
     if (media?.franchises.length) rows.push(fact('系列', media.franchises.join('、'), { lang: latin(media.franchises.join('')) }));

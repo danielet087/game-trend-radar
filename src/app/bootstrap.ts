@@ -38,8 +38,9 @@ export async function bootstrap(page: RadarPage) {
     return initCatalogPage({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage });
   }
   if (page === 'game') {
-    const { initGameDetail } = await import('../features/detail/index.js');
+    const { initGameDetail, bindInfoNotes } = await import('../features/detail/index.js');
     installBoundary({ initGameDetail }); // The deploy draws every game's first screen with it (scripts/first_screens.mjs).
+    bindInfoNotes(document.getElementById('mainContent'), new AbortController().signal);
     return initGameDetail({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage, enhancements: interactions?.RadarEnhancements, compare: interactions?.RadarCompare });
   }
   if (page === 'growth' || page === 'analysis') {

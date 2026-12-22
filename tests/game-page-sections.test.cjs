@@ -21,14 +21,12 @@ async function display(search, files, options = {}) {
   for (const id of ['gameSave', 'gameSaveMobile']) {
     const label = new Element('span'); label.setAttribute('data-save-label', ''); elements.get(id).append(label);
   }
-  elements.get('allRelatedTags').dataset.tag = '';
   const requests = [];
   const document = createDocument({
     getElementById: id => elements.get(id) || null,
     querySelectorAll: selector => selector === '[data-game-save]' ? [elements.get('gameSave'), elements.get('gameSaveMobile')]
       : selector === '[data-game-steam]' ? [elements.get('gameSteam'), elements.get('gameSteamMobile')]
-      : selector === '.game-tag-panel .tag-option' ? [elements.get('allRelatedTags')]
-      : selector === '#gameTags button' ? elements.get('gameTags').querySelectorAll('button') : [],
+      : [],
     dispatchEvent() { return true; },
   });
   const memory = new Map();
@@ -116,11 +114,9 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   e.get('artPrev').click();
   e.get('artPrev').click();
   assert.equal(e.get('artDialogCount').textContent, `截圖 2／${files.media.screenshots.length}`);
-  // News, newest first; the media date comes from the media file itself.
-  assert.equal(e.get('gameNews').hidden, false);
-  const news = e.get('gameNewsList').children.map(item => item.children[1].textContent);
-  assert.deepEqual(news.slice(0, 2), [`Steam 影音更新：主視覺、${files.media.screenshots.length} 張截圖、1 支預告`, '關注數來到 6,000 人，7 天 +100']);
-  assert.ok(news.includes('Steam 確認完整發售日：2026 年 12 月 10 日'));
+  // Media files, measurements and re-checks are the radar's bookkeeping, not news (2026-12-22): no section.
+  assert.equal(e.get('gameNews').hidden, true);
+  assert.equal(e.get('gameNewsList').children.length, 0);
   // Heat: the latest measurement, its change and a chart of the measured days.
   assert.equal(e.get('gameFollowers').textContent, '6,000');
   assert.equal(e.get('gameHeatChanges').hidden, false);
@@ -128,10 +124,10 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(e.get('gameHeatChart').hidden, false);
   assert.match(e.get('gameHeatPlot').attributes['aria-label'], /2026\/11\/01 5,800 人，到 2026\/11\/15 6,000 人；共 3 次量測/);
   // Twitch: the archive matched by Steam AppID.
-  assert.equal(e.get('gameTwitchLink').hidden, false);
-  assert.equal(e.get('gameTwitchLink').href, './twitch-game.html?game=123456');
-  assert.match(e.get('gameTwitchText').textContent, /最高觀看是 12,345 人/);
-  assert.equal(e.get('gameTwitchStatus').dataset.state, 'active');
+  assert.equal(e.get('gameVerdict').hidden, false);
+  assert.equal(e.get('gameVerdictLink').href, './twitch-game.html?game=123456');
+  assert.ok(requests.includes('twitch_verdicts/123456.json.gz'));
+  assert.equal(e.get('gameVerdictBody').textContent, '結論暫時讀不到');
   // The fixed info card names the developer and publisher from the media file.
   const facts = Object.fromEntries(e.get('gameFacts').children.map(row => [row.children[0].textContent, row.children[1].textContent]));
   assert.equal(facts['開發商'], 'EmilJoes Games');
@@ -205,7 +201,7 @@ test('the info card drops invisible format characters Steam sends as whole name 
 
 // 2026-12-09, Beetleball: an owner's backfill joined the Steam list after Twitch stopped
 // tracking it, so the archive never learned its Steam AppID; its admission names the category.
-test('a listed game Twitch admitted keeps its Twitch heat through its admission', async () => {
+test('a listed game Twitch admitted finds its record through its admission, and a stopped record gives no conclusion', async () => {
   const files = steamFiles();
   files.catalog.games[0] = { ...files.catalog.games[0], followers: null, follower_checked_at: null,
     steam_type: 'game', sexual_content_screened: true, release_end: '2026-12-10', release_precision: 'day',
@@ -216,12 +212,12 @@ test('a listed game Twitch admitted keeps its Twitch heat through its admission'
       source_enrollment: { min_viewers: 7000, observed_at: '2026-09-29T00:00:00Z', source: 'igdb_first_release_date', viewer_count: 40682 } } };
   files.twitch = { schema_version: 1, games: { 958726331: { name: 'Poopy', aliases: [], steam_appids: [], peak_viewer_count: 40682,
     sample_count: 120, first_hour: '2026-09-29T00:00:00Z', last_hour: '2026-10-04T00:00:00Z', tracking_status: 'ended' } } };
-  const { e } = await display('?appid=3926930', files, { today: '2026-11-19' });
+  const { e, requests } = await display('?appid=3926930', files, { today: '2026-11-19' });
   assert.equal(e.get('detailPage').hidden, false);
-  assert.equal(e.get('gameTwitchLink').hidden, false);
-  assert.equal(e.get('gameTwitchLink').href, './twitch-game.html?game=958726331');
-  assert.match(e.get('gameTwitchText').textContent, /最高觀看是 40,682 人/);
-  assert.equal(e.get('gameTwitchStatus').textContent, '目前：已停止記錄');
+  assert.equal(e.get('gameVerdict').hidden, false);
+  assert.equal(e.get('gameVerdictLink').href, './twitch-game.html?game=958726331');
+  assert.equal(e.get('gameVerdictBody').textContent, '10/04 停止記錄，看不出現在的狀況');
+  assert.ok(!requests.some(request => request.startsWith('twitch_verdicts/')));
 });
 
 test('without Steam media yet the Store capsule stands in, blurred as the hero and whole in the title card', async () => {
@@ -237,9 +233,7 @@ test('without Steam media yet the Store capsule stands in, blurred as the hero a
   assert.equal(e.get('gameCover').hidden, false);
   assert.equal(e.get('gameCover').dataset.shape, 'wide');
   assert.equal(e.get('gameMedia').hidden, true);
-  assert.equal(e.get('gameTwitchLink').hidden, true);
-  assert.equal(e.get('gameTwitchStatus').textContent, '目前：還沒有紀錄');
-  assert.ok(!e.get('gameNewsList').textContent.includes('影音'));
+  assert.equal(e.get('gameVerdict').hidden, true);
 });
 
 test('a console game never requests Steam media and matches Twitch only by an exact name', async () => {
@@ -258,7 +252,7 @@ test('a console game never requests Steam media and matches Twitch only by an ex
   assert.equal(e.get('gameHeroArt').dataset.state, 'empty');
   assert.equal(e.get('gameHeatChart').hidden, true);
   assert.equal(e.get('gameGrowthLink').hidden, true);
-  assert.equal(e.get('gameTwitchLink').href, './twitch-game.html?game=77');
+  assert.equal(e.get('gameVerdictLink').href, './twitch-game.html?game=77');
   assert.deepEqual(e.get('gamePlatforms').children.map(chip => chip.textContent), ['即將上市', 'NS2 獨佔']);
   assert.equal(e.get('gameHeroDate').textContent, '2027.01.15');
 });
