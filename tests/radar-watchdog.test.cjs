@@ -9,9 +9,11 @@ const spec = W.RECEIPTS[0];
 // The live site's build record (site-data.json); since the host move it, not GitHub Pages, says when the site was built.
 const LIVE = { schema_version: 1, commit: 'live', built_at: '2026-11-16T10:33:00Z' };
 const SITE = 'https://radar.gametrend.workers.dev/game-trend-radar/';
+const STANDBY = { schema_version: 1, checked_at: hoursAgo(1), d1_bytes: 279_000_000, last_full_check_at: hoursAgo(10) };
 
-function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues = [], siteData = LIVE } = {}) {
+function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues = [], siteData = LIVE, standby = STANDBY } = {}) {
   files = { 'game-trend-radar@main:site-data.json': siteData, ...files };
+  if (standby) files[`${W.STANDBY_REPO}@radar-notification-state:${W.STANDBY_PATH}`] = standby;
   const calls = [];
   const notFound = () => Object.assign(new Error('Not Found'), { status: 404 });
   const github = { rest: {
@@ -175,6 +177,37 @@ const daysFromNow = days => new Date(NOW + days * 86400000).toISOString();
 const record = (credentials, checkedHoursAgo = 1) => ({ schema_version: 1, checked_at: hoursAgo(checkedHoursAgo), credentials });
 const healthyCredentials = () => Object.fromEntries(W.CREDENTIAL_REPOS.map(repo =>
   [`${repo}@radar-notification-state:${W.CREDENTIAL_PATH}`, record([{ name: 'TURSO_AUTH_TOKEN', status: 'ok', expires_at: null }])]));
+
+test('the standby alerts before it is full, when its record stops and when no full check passes', async () => {
+  const at = changes => W.standbyProblems({ ...STANDBY, ...changes }, NOW);
+  assert.deepEqual(at({ d1_bytes: 399_000_000, checked_at: hoursAgo(23.9), last_full_check_at: hoursAgo(35.9) }), []);
+  const [size] = at({ d1_bytes: 401_000_000 });
+  assert.equal(size.key, 'standby:size');
+  assert.match(size.text, /已用 401 MB，上限 500 MB/);
+  assert.match(at({ checked_at: hoursAgo(24.1) })[0].text, /最後一次同步紀錄在 2026-11-15 18:44/);
+  assert.match(at({ last_full_check_at: hoursAgo(36.1) })[0].text, /最後通過在 2026-11-15 06:44/);
+  assert.match(at({ last_full_check_at: undefined })[0].text, /還沒有通過的紀錄/);
+  // The backend writes +00:00 instead of Z.
+  assert.deepEqual(at({ checked_at: hoursAgo(1).replace('.000Z', '+00:00') }), []);
+  for (const broken of [null, {}, { ...STANDBY, d1_bytes: '279' }, { ...STANDBY, checked_at: 'today' }]) {
+    assert.match(W.standbyProblems(broken, NOW)[0].text, /沒有有效內容/);
+  }
+  // A missing record is a problem; a failed read is an unavailable check.
+  const files = { ...healthyCredentials(), ...Object.fromEntries(W.RECEIPTS.map(item => [`game-trend-radar@main:${item.path}`, { [item.field]: hoursAgo(1) }])) };
+  const missing = fakeGithub({ files, standby: null });
+  await W.run({ ...missing, context, core, now: NOW });
+  assert.match(missing.calls.find(([name]) => name === 'create')[1].body, /發現 1 項異常[^]*備用資料庫/);
+  const failing = fakeGithub({ files });
+  const read = failing.github.rest.repos.getContent;
+  failing.github.rest.repos.getContent = args => {
+    if (args.path === W.STANDBY_PATH) throw Object.assign(new Error('busy'), { status: 503 });
+    return read(args);
+  };
+  const warnings = [];
+  await W.run({ ...failing, context, core: { info() {}, warning: text => warnings.push(text) }, now: NOW });
+  assert.equal(failing.calls.find(([name]) => name === 'create'), undefined);
+  assert.deepEqual(warnings, ['Watchdog check unavailable: standby record: busy']);
+});
 
 test('credentials alert 14 days ahead, when expired or invalid, and when the check stops', () => {
   const at = (credentials, hours) => W.credentialProblems([{ repo: 'r', value: record(credentials, hours) }], null, NOW);
