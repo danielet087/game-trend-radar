@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 // Three launches watched until 2026-11-11 12:00 (Taiwan), one day per entry:
 // a small game falling far below its own 2,000-viewer peak, a big game holding
@@ -70,6 +71,7 @@ async function mockSignals(page: Page) {
 test('the planning list groups an own-peak cooldown, a game holding up and a rise back to a high level', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   // Every label is for 我的台: the usual 60 viewers, 11:00 to 15:00. Both regions keep their own label and reason.
   const cooled = page.locator('.tw-plan-card[data-game="3"]');
@@ -173,6 +175,7 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
 test('an Early Access game counts from its full release and compares the two peaks', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   const card = page.locator('.tw-plan-card[data-game="7"]');
   await expect(card.locator('.tw-plan-meta')).toHaveText('正式上市第 7 天・11/05 上市');
@@ -188,6 +191,7 @@ test('an Early Access game counts from its full release and compares the two pea
 test('the verdict chips and the search narrow the planning list, and the choice stays in the address', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   await expect(page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card')).toHaveCount(3);
   // Each chip and group says how many; a group adds its rule in one line.

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 // Two launches on 2026-11-26, seen at 14:40 (Taiwan): a big game known only by
 // its IGDB date (hours 10:00～14:00, like Azur Promilia) and a small Steam game
@@ -74,6 +75,7 @@ async function mockLaunchDay(page: Page) {
 test('the planning list calls both launches from their first hours', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunchDay(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   const big = page.locator('.tw-plan-card[data-game="1"]');
   await expect(big).toHaveAttribute('data-group', 'trial');
@@ -140,6 +142,7 @@ test('the game page answers on the launch day: the call, 現在開的話 and the
 test('before the hours call the first day, the launch day says where it stands', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunchDay(page);
+  await publishPlans(page);
   await page.goto('stream-planning.html');
   const card = page.locator('.tw-plan-card[data-game="3"]');
   // Not 等首日數據 (the owner, 2026-12-01 21:29): 先觀察 until the hours call the first day, with which way they go.

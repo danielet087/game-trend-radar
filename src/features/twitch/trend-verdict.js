@@ -1,11 +1,11 @@
 import { compactCount, formatCount } from './number-format.js';
 export { compactCount };
-import { dateStart } from './series.js';
 import { count, HOUR } from './metrics.js';
 import { quantile } from './statistics-model.js';
-import { gameLaunches } from './launches.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS, dayStartOf } from './stream-heat-model.js';
+import { CHART_SPAN, adviceOf, launchWord, shortDate, sparkPoints } from './verdict-words.js';
+export { VERDICT_GROUPS, adviceOf, gameMeta, launchDay, launchMeta, launchWord, shortDate, sparkPoints, verdictState } from './verdict-words.js';
 import { CHINESE_DAILY_HEAT_HITS, CONFIRM_DAYS, cooldownThreshold } from './cooldown-model.js';
 
 // One verdict per region for the planning list and the game page: which
@@ -19,28 +19,6 @@ import { CHINESE_DAILY_HEAT_HITS, CONFIRM_DAYS, cooldownThreshold } from './cool
 // viewers).
 
 const DAY = 24 * HOUR;
-export const VERDICT_GROUPS = Object.freeze({
-  hot: '值得開', trial: '值得試播', horse: '黑馬候選', cooled: '已退燒', skip: '先不用排',
-});
-
-/**
- * The word a verdict's chip shows on both pages (the owner, 2026-12-01 22:05:
- * 「這個標籤很抽象 到底是推薦要播 還是不推薦」; 22:28 「標籤還是要統一」): its
- * group's advice, the list's own group names, or 先觀察 for a launch day the
- * hours have not called yet (launchPulse).
- */
-export function adviceOf(verdict) {
-  if (verdict?.pulse) return '先觀察';
-  return VERDICT_GROUPS[verdict?.group] ?? (verdict?.group === 'unknown' ? '還不能判斷' : '');
-}
-
-/** What stands behind the chip: the verdict's label, or its headline when the label is the chip's word. */
-export function verdictState(verdict) {
-  const word = adviceOf(verdict);
-  return [verdict?.label, verdict?.headline].find(text => text && text !== word) ?? '';
-}
-export const shortDate = date => typeof date === 'string' ? date.slice(5).replace('-', '/') : '';
-
 // The region's daily number: worldwide the median hour, in the Chinese region
 // the night's fourth-busiest hour (the hour behind "four hours at 100 viewers").
 export const dailyValue = (day, region) => region === 'zh' ? day?.fourthHighestViewers ?? null : day?.median ?? null;
@@ -63,59 +41,6 @@ function changeWords(comparison) {
   if (comparison?.change === null || comparison?.change === undefined) return '';
   const value = Math.round(comparison.change);
   return Math.abs(value) < 5 ? '，跟前幾天差不多' : value > 0 ? '，而且比前幾天更多' : '，雖然比前幾天少一些';
-}
-
-/** Days 1-based from the launch's Taiwan date, counted on Taiwan calendar days. */
-export function launchDay(date, launchDate) {
-  const at = dateStart(date), from = dateStart(launchDate);
-  return Number.isFinite(at) && Number.isFinite(from) ? Math.round((at - from) / DAY) + 1 : null;
-}
-
-function dateText(date, today) {
-  return date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : date.replaceAll('-', '/');
-}
-
-// While early play is open before the launch (launch-model.js launchAnchor,
-// kind 'early_play'), the launch it stands in for: 「12/04 上市」.
-function openedEarly(record, date, anchor) {
-  if (anchor?.kind !== 'early_play') return null;
-  const launches = gameLaunches(record), official = launches ? launches.earlyAccess : record?.release_reference;
-  return Number.isFinite(dateStart(official?.date)) ? `${dateText(official.date, date)} ${launches ? '開始搶先體驗' : '上市'}` : null;
-}
-
-/** "上市第 7 天・11/19 上市", "搶先體驗中・11/05 開始", "還沒上市・01/20 上市" or, in early play, "提前玩中・12/04 上市". */
-export function launchMeta(record, date, anchor = null) {
-  const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
-  if (early) return `提前玩中・${early}`;
-  if (launches) {
-    const { earlyAccess, fullRelease } = launches;
-    if (fullRelease && at >= dateStart(fullRelease.date))
-      return `正式上市第 ${launchDay(date, fullRelease.date)} 天・${dateText(fullRelease.date, date)} 上市`;
-    if (at >= dateStart(earlyAccess.date)) return `搶先體驗中・${dateText(earlyAccess.date, date)} 開始`;
-    return `還沒上市・${dateText(earlyAccess.date, date)} 開始搶先體驗`;
-  }
-  const reference = record?.release_reference;
-  if (reference?.precision !== 'day' || !Number.isFinite(dateStart(reference.date)) || !Number.isFinite(at)) return '';
-  if (at < dateStart(reference.date)) return `還沒上市・${dateText(reference.date, date)} 上市`;
-  return `上市第 ${launchDay(date, reference.date)} 天・${dateText(reference.date, date)} 上市`;
-}
-
-/** The game page's line under the title: "Steam 11/16 上市・今天第 10 天", in early play "Steam 12/04 上市・提前玩中". */
-export function gameMeta(record, date, anchor = null) {
-  const store = (record?.release_reference?.source ?? '').split(/\s+/)[0], prefix = store ? `${store} ` : '';
-  const launches = gameLaunches(record), at = dateStart(date), early = openedEarly(record, date, anchor);
-  if (early) return `${prefix}${early}・提前玩中`;
-  if (launches) {
-    const { earlyAccess, fullRelease } = launches;
-    if (fullRelease && at >= dateStart(fullRelease.date))
-      return `${prefix}${dateText(fullRelease.date, date)} 正式上市・今天第 ${launchDay(date, fullRelease.date)} 天`;
-    if (at >= dateStart(earlyAccess.date)) return `${prefix}${dateText(earlyAccess.date, date)} 開始搶先體驗・今天第 ${launchDay(date, earlyAccess.date)} 天`;
-    return `${prefix}${dateText(earlyAccess.date, date)} 開始搶先體驗`;
-  }
-  const reference = record?.release_reference;
-  if (reference?.precision !== 'day' || !Number.isFinite(dateStart(reference.date)) || !Number.isFinite(at)) return '';
-  if (at < dateStart(reference.date)) return `${prefix}${dateText(reference.date, date)} 上市`;
-  return `${prefix}${dateText(reference.date, date)} 上市・今天第 ${launchDay(date, reference.date)} 天`;
 }
 
 const verdict = (group, label, reason, headline = label) => ({ group, label, reason, headline });
@@ -143,9 +68,6 @@ function popularVerdict(day, outlook) {
     default: return UNKNOWN;
   }
 }
-
-/** What the launch rules count from: 上市, or 提前玩 while early play stands in for the launch (launch-model.js launchAnchor). */
-export const launchWord = anchor => anchor?.kind === 'early_play' ? '提前玩' : '上市';
 
 /**
  * A region's hours since the launch while they stand in for its days: the
@@ -409,24 +331,6 @@ export function regionVerdicts(days, launch, zhRows, now) {
   return { global, zh: firstWeekChinese(chineseVerdict(days?.zh, launch), global, launch, zhRows, now) };
 }
 
-/**
- * The sparkline's points in a 120×32 box, oldest first; null with fewer than
- * two values. The box's height stands for at least `minSpan` viewers, so a
- * few viewers more or less stay a flat line at the bottom.
- */
-export function sparkPoints(values, minSpan = 0) {
-  const known = values.map((value, i) => [i, value]).filter(([, value]) => Number.isFinite(value));
-  if (known.length < 2) return null;
-  const low = Math.min(...known.map(([, value]) => value)), high = Math.max(...known.map(([, value]) => value));
-  const span = Math.max(high - low, minSpan);
-  const x = i => 4 + (values.length > 1 ? i / (values.length - 1) : 0) * 112;
-  const y = value => span > 0 ? 28 - (value - low) / span * 24 : 16;
-  return known.map(([i, value]) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
-}
-// The Chinese line's height is at least its heat line (100 viewers in the
-// day's fourth busiest hour): 0 to 3 viewers is not drawn as a surge.
-const SPARK_MIN_SPAN = { global: 0, zh: cooldownThreshold('zh') };
-
 /** The last seven closed days' values up to `through`, oldest first (null for a gap). */
 export function lastDays(day, region, count = 7) {
   const end = dayStartOf(day?.through, region);
@@ -445,7 +349,7 @@ export function regionTile(day, region, hours = null, early = null) {
   if (last) {
     return { per: `${early.word ?? '上市'} ${launchHours(early)} 小時`, hourly: true, value: compactCount(last.viewers), raw: last.viewers,
       trend: `${formatCount(last.channels)} 台在播`, direction: null, change: null,
-      spark: sparkPoints(early.path.map(hour => hour.viewers), SPARK_MIN_SPAN[region] ?? 0) };
+      spark: sparkPoints(early.path.map(hour => hour.viewers), CHART_SPAN[region] ?? 0) };
   }
   const comparison = day?.outlook?.comparison ?? null;
   const latest = day?.outlook?.latest;
@@ -458,7 +362,7 @@ export function regionTile(day, region, hours = null, early = null) {
   const trend = comparison ? trendOf(comparison, region)
     : { text: Number.isFinite(latest?.highestViewers) ? `最高 ${people(latest.highestViewers)}` : '', direction: null };
   return { per: region === 'zh' ? '每晚' : '每天', value: compactCount(value), raw: Number.isFinite(value) ? value : null, trend: trend.text, direction: trend.direction,
-    change: comparison?.change ?? null, spark: sparkPoints(lastDays(day, region), SPARK_MIN_SPAN[region] ?? 0) };
+    change: comparison?.change ?? null, spark: sparkPoints(lastDays(day, region), CHART_SPAN[region] ?? 0) };
 }
 
 // Before the launch, an hour worth streaming: the launch-day pass level

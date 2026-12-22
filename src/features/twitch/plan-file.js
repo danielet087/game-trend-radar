@@ -8,6 +8,10 @@
 export const PLAN_SCHEMA = 2;
 export const PLAN_PATH = './data/twitch_plan.json';
 export const PLAN_SLOTS_PATH = './data/twitch_plan_slots.json';
+// The same two files for each past date (packed: a year of them is large),
+// worked out once a day by scripts/build_twitch_plans.mjs.
+export const pastPlanPath = date => `./data/twitch_plans/${date}.json.gz`;
+export const pastSlotsPath = date => `./data/twitch_plans/${date}-slots.json.gz`;
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const SIZES = [30, 50, 60, 100];
@@ -16,7 +20,8 @@ const table = value => object(value) && Array.isArray(value.codes) && object(val
 /** Whether a file is a published list this page can use. */
 export function validPlan(value) {
   return object(value) && value.schema_version === PLAN_SCHEMA && /^\d{4}-\d{2}-\d{2}$/.test(value.date ?? '')
-    && typeof value.snapshot_generated_at === 'string' && object(value.games) && object(value.groups)
+    && typeof value.snapshot_generated_at === 'string' && Number.isFinite(value.now) && object(value.games) && object(value.groups)
+    && Object.values(value.games).every(game => !game?.plan?.pre || object(game.plan.pre.verdict))
     && object(value.channel) && [value.channel.viewers, value.channel.start, value.channel.end].every(Number.isSafeInteger)
     && (value.previous === null || (object(value.previous) && object(value.previous.groups)))
     && (value.openings === undefined || object(value.openings));

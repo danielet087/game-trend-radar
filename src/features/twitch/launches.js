@@ -95,3 +95,11 @@ export function waitingText(record) {
   }
   return null;
 }
+
+/** The Steam app a tracked Twitch game is matched to, if any. */
+export function steamAppOf(record) {
+  const reference = record?.release_reference?.steam_appid;
+  if (reference) return String(reference);
+  const source = (record?.admission_sources || []).find(value => typeof value === 'string' && value.startsWith('steam:'));
+  return source ? source.slice(6) : null;
+}

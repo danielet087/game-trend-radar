@@ -42,6 +42,7 @@ test.beforeAll(async () => {
     mkdirSync(dirname(join(site, 'data', name)), { recursive: true });
     writeFileSync(join(site, 'data', name), JSON.stringify(json));
   }
+  execFileSync(process.execPath, ['scripts/build_twitch_plan.mjs', join(site, 'data'), '--now', new Date(NOW).toISOString()], { stdio: 'pipe' });
   const clock = `{ const Real = Date; globalThis.Date = class extends Real {
     constructor(...args) { super(...(args.length ? args : [${NOW}])); } static now() { return ${NOW}; } }; }`;
   const { written, failed } = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `

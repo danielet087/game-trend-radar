@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 // A past date replays its closing hour from the small closing view, or from
 // the raw day file when no view exists.
@@ -121,6 +122,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
     },
   } }));
 
+  await publishPlans(page);
+
   await page.goto('twitch.html?view=streamer&sort=viewers&stream_hour=22');
   await expect(page).toHaveURL(/stream-planning\.html/);
   await expect(page.getByRole('heading', { name:'開台選題', exact:true })).toBeVisible();
@@ -153,9 +156,6 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const storeOnly = page.locator('.tw-plan-card[data-game="2"]');
   await expect(storeOnly.locator('.tw-plan-meta')).toHaveText('尚無逐時紀錄');
   await expect(storeOnly.getByRole('link')).toHaveCount(0);
-  // Until the detail page opens, only the planning page has read the series.
-  expect(seriesRequests[0]).toBe('2026-11-heat.json');
-  expect(seriesRequests.includes('2026-11.json')).toBe(!servesHeat);
   const consoleProfile = page.locator('.tw-plan-card[data-game="3"]').getByRole('link', { name:'遊戲頁（遊戲 3）', exact:true });
   await expect(consoleProfile).toHaveAttribute('href', './game-igdb-303.html?date=2026-11-20');
   await expect(page.locator('.tw-plan-card[data-game="4"]').getByRole('link', { name:'遊戲頁（遊戲 4）', exact:true }))

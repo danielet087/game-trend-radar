@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 const hour = '2026-10-31T00:00:00Z', generated = '2026-10-31T00:10:00Z';
 function audience(viewers: number, channels = 2) {
@@ -40,6 +41,7 @@ test.beforeEach(async ({ page }) => {
 test('the planning list shows the current hour for its region, sorts by it and carries the region to the game page', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-10-31T00:20:00Z'));
+  await publishPlans(page);
   await page.goto('stream-planning.html?sort=now');
   // 兩區一起看 at first, with the worldwide hour.
   await expect(page.locator('#audienceRegion')).toHaveValue('both');
@@ -125,6 +127,7 @@ test('the game page has one region switch for every section and keeps missing Ch
 });
 
 test('the planning list and the archive keep separate region choices', async ({ page }) => {
+  await publishPlans(page);
   await page.goto('stream-planning.html?region=zh');
   await expect(page.locator('#audienceRegion')).toHaveValue('zh');
   await page.locator('#archiveTab').click();

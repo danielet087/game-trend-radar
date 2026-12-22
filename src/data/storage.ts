@@ -6,6 +6,13 @@ import {
 const TTL = 60_000;
 const CACHE = "game-trend-radar:data:v4:";
 interface StoredJSON { at: number; data: unknown; source: string }
+/** The body as JSON; a packed file (.json.gz) is unpacked first, unless the server's own encoding already was. */
+async function bodyOf(response: Response, packed: boolean): Promise<unknown> {
+  if (!packed) return response.json();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(bytes));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
 interface StorageEnvironment {
   fetch?: typeof fetch;
   sessionStorage?: Pick<Storage, "getItem" | "setItem">;
@@ -45,7 +52,7 @@ export function createRadarStorage(environment: StorageEnvironment = {}) {
       try {
         const response = await request(source, { cache: "no-cache", signal: controller.signal });
         if (!response.ok) throw new Error("http_" + response.status);
-        return await response.json();
+        return await bodyOf(response, /\.gz(?:\?|$)/.test(source));
       } finally { clearTimeout(timer); }
     })();
     inflight.set(source, promise);
@@ -53,7 +60,7 @@ export function createRadarStorage(environment: StorageEnvironment = {}) {
   }
   async function readJSONResult<T = unknown>(path: string, validate: Validator<T> | ((value: unknown) => boolean) | null = null, options: LoadOptions = {}): Promise<DataResult<T>> {
     const filename = path.replace(/^\.\/data\//, "").replace(/^data\//, "");
-    if (!/^[a-zA-Z0-9_/-]+\.json$/.test(filename) || filename.includes("..")) return result<T>(null, "invalid", null, null, "invalid_path");
+    if (!/^[a-zA-Z0-9_/-]+\.json(?:\.gz)?$/.test(filename) || filename.includes("..")) return result<T>(null, "invalid", null, null, "invalid_path");
     const accepts = (data: unknown): data is T => {
       try { return (!validate || validate(data)) && revisionMatches(data, options.expectedRevision); }
       catch { return false; }
@@ -70,7 +77,8 @@ export function createRadarStorage(environment: StorageEnvironment = {}) {
         const data = await transport(source);
         if (!accepts(data)) { invalid = true; error = revisionMatches(data, options.expectedRevision) ? "invalid_json_contract" : "revision_mismatch"; continue; }
         const fetchedAt = now();
-        try { session()?.setItem(CACHE + filename, JSON.stringify({ at: fetchedAt, data, source })); } catch { /* Browsing still works when storage is full. */ }
+        // A packed file is large once unpacked; it would push the small ones out.
+        if (!filename.endsWith(".gz")) try { session()?.setItem(CACHE + filename, JSON.stringify({ at: fetchedAt, data, source })); } catch { /* Browsing still works when storage is full. */ }
         return result(data, "fresh", source, fetchedAt);
       } catch (cause) { if (!invalid) error = cause instanceof Error ? cause.message : "unavailable"; }
     }

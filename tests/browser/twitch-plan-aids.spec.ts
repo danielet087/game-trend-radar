@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { publishPlans, published } from './support/plans';
 
 // 開台選題's decision aids on 2026-11-30 13:30 (Taiwan): 我的台 and each
 // card's place, the marks since yesterday's list, 快上市 with Steam Advance
@@ -108,28 +107,22 @@ function planningFiles(): Record<string, unknown> {
   return files;
 }
 
-// The list and its labels for every other 我的台, as the hourly deploy publishes them at the page's 13:30 (the deploy's own script on these files).
-function publishedPlan(files = planningFiles()) {
-  const dir = mkdtempSync(join(tmpdir(), 'radar-plan-'));
-  try {
-    for (const [name, json] of Object.entries(files)) {
-      mkdirSync(dirname(join(dir, name)), { recursive: true });
-      writeFileSync(join(dir, name), JSON.stringify(json));
-    }
-    execFileSync(process.execPath, ['scripts/build_twitch_plan.mjs', dir, '--now', '2026-11-30T13:30:00+08:00'], { stdio: 'pipe' });
-    const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
-    return { plan: read('twitch_plan.json'), slots: read('twitch_plan_slots.json') };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}
+// The list and its labels for every other 我的台, as the hourly deploy publishes them at the page's 13:30.
+const publishedPlan = (files = planningFiles()) => published(files, '2026-11-30T13:30:00+08:00', dir => {
+  const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
+  return { plan: read('twitch_plan.json'), slots: read('twitch_plan_slots.json') };
+});
 
-// Without a published list (plan), the page works today's list out itself.
+// Without a list of its own (plan), a test gets what the deploy publishes for its files.
 async function mockPlanning(page: Page, { plan = null, slots = null, files = planningFiles() }: { plan?: unknown, slots?: unknown, files?: Record<string, unknown> } = {}) {
   await page.clock.setFixedTime(new Date('2026-11-30T13:30:00+08:00'));
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route('**/data/twitch_steam_mapping.json', route => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/data/twitch_plan.json', route => plan ? route.fulfill({ json: plan }) : route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/data/twitch_plan_slots.json', route => slots ? route.fulfill({ json: slots }) : route.fulfill({ status: 404, body: '{}' }));
   for (const [name, json] of Object.entries(files)) await page.route(`**/data/${name}`, route => route.fulfill({ json }));
+  await publishPlans(page);
+  if (!plan) return;
+  await page.route('**/data/twitch_plan.json', route => route.fulfill({ json: plan }));
+  await page.route(/twitch_plan_slots\.json/, route => slots ? route.fulfill({ json: slots }) : route.fulfill({ status: 404, body: '{}' }));
 }
 
 test('each card is judged for 我的台, the list can put the best places first, and the game page shares the setting', async ({ page }) => {
@@ -245,42 +238,56 @@ test('on a phone a long name keeps to one line, cut short with the full name on 
   expect(errors).toEqual([]);
 });
 
-test('today\'s list comes from the deploy: no hourly files, the same cards, and another 我的台 from its own file', async ({ page }) => {
+test('the page only shows what the deploy worked out: no hourly files, and 我的台 and past dates from their own files', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  // Worked out on the page first, for the cards to compare.
-  await mockPlanning(page);
-  await page.goto('stream-planning.html');
-  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
-  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
-  const own = await page.locator('#streamTrendResults').innerHTML();
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
   const { plan, slots } = publishedPlan();
-  expect(plan.previous.source).toBe('recomputed');
   await mockPlanning(page, { plan, slots });
+  const past = published(planningFiles(), '2026-11-30T13:30:00+08:00', dir => Object.fromEntries(['2026-11-29.json.gz', '2026-11-29-slots.json.gz']
+    .map(name => [name, readFileSync(join(dir, 'twitch_plans', name))])));
+  await page.route('**/data/twitch_plans/**', route => route.fulfill({ body: past[new URL(route.request().url()).pathname.split('/').pop()!], contentType: 'application/gzip' }));
   const hourly: string[] = [];
   page.on('request', request => { if (/twitch_series\/\d+\/2026-11/.test(request.url())) hourly.push(request.url()); });
-  // Nothing read a minute ago is reused (storage.ts keeps files for 60 seconds).
-  await page.evaluate(() => sessionStorage.clear());
-  await page.reload();
-  await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/29');
-  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
-  expect(await page.locator('#streamTrendResults').innerHTML()).toBe(own);
-  expect(hourly).toEqual([]);
-  // Another 我的台 reads one more file, not the hourly ones.
-  const main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
+  await page.goto('stream-planning.html');
+  const status = page.locator('#streamPlanStatus'), main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
+  await expect(status).toHaveText('11/30 13:15 更新・5 款・趨勢算到 11/29');
+  await expect(main).toHaveText('有人看，你大約排第 8');
   await page.locator('#planChannelViewers').selectOption('100');
   await expect(main).toHaveText('有人看，你大約排第 5');
+  // A past date, with the 我的台 now set and then the list's own.
+  await page.locator('#streamDate').fill('2026-11-29');
+  await expect(status).toHaveText('11/29 23:18 的觀測・4 款・趨勢算到 11/29');
+  await expect(main).toHaveText('有人看，你大約排第 5');
+  await page.locator('#planChannelViewers').selectOption('60');
+  await expect(main).toHaveText('有人看，你大約排第 8');
   expect(hourly).toEqual([]);
-  // Without that file the page works them out from the hours, to the same cards.
-  const judged = await page.locator('#streamTrendResults').innerHTML();
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  expect(errors).toEqual([]);
+});
+
+test('a list the deploy kept from before says when it was worked out, and a missing file of other 我的台 keeps the cards', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const { plan } = publishedPlan();
+  // Kept from 11:31, before game 2 came in.
+  Object.assign(plan, { snapshot_generated_at: '2026-11-30T03:15:00Z', computed_at: '2026-11-30T03:31:00Z' });
+  delete plan.games['2'];
   await mockPlanning(page, { plan });
+  await page.goto('stream-planning.html');
+  const status = page.locator('#streamPlanStatus'), main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
+  await expect(status).toHaveText('11/30 13:15 更新・5 款・趨勢算到 11/29・判斷是 11/30 11:31 算的');
+  await expect(page.locator('.tw-plan-group[data-group="none"] [data-game="2"] .tw-plan-meta')).toHaveText('下次更新時判斷');
+  await expect(main).toHaveText('有人看，你大約排第 8');
+  // Set to another 我的台 whose file cannot be read: the cards stay as they are, and the page says so.
+  await page.locator('#planChannelViewers').selectOption('100');
+  await expect(status).toContainText('暫時讀不到你設定的判斷，先照平常 60 人、11:00～15:00 顯示');
+  await expect(main).toHaveText('有人看，你大約排第 8');
+  await page.reload();
+  await expect(status).toContainText('暫時讀不到你設定的判斷，先照平常 60 人、11:00～15:00 顯示');
+  await page.locator('#planChannelViewers').selectOption('60');
+  await expect(status).not.toContainText('暫時讀不到');
+  // No list at all: the page says so instead of judging.
+  await page.route(/twitch_plan\.json/, route => route.fulfill({ status: 404, body: '{}' }));
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
-  await expect(main).toHaveText('有人看，你大約排第 5');
-  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
-  expect(hourly.length).toBeGreaterThan(0);
-  expect(await page.locator('#streamTrendResults').innerHTML()).toBe(judged);
+  await expect(status).toHaveText('觀測資料暫時無法讀取。請按重新讀取。');
   expect(errors).toEqual([]);
 });
 
