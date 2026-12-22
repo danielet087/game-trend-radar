@@ -1,3 +1,8 @@
+import { arrive } from "../arrive.js";
+import { readRemembered, remember } from "../remembered.js";
+
+const FEATURED = 8;
+
 // `motion` below is the ticker's own update function; the shared preference is motionState.
 export function createActivity({ insights: I, storage, motion: motionState, helpers }) {
 const { make } = helpers;
@@ -87,15 +92,33 @@ const { make } = helpers;
   document.getElementById("activityClose").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => { ticker.classList.remove("ticker-reading"); open.focus({ preventScroll: true }); motion(); });
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  const sameEvent = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Runs `next`, keeping the line on screen where the new events still have it. */
+  function feature(next) {
+    if (next.length === featured.length && next.every((event, index) => sameEvent(event, featured[index]))) return;
+    const first = !featured.length, shown = featured[current];
+    const kept = shown ? next.findIndex(event => sameEvent(event, shown)) : -1;
+    cancelFlip();
+    featured = next;
+    current = Math.max(0, kept);
+    if (kept >= 0) return;
+    const link = eventLink(featured[current]);
+    track.replaceChildren(link);
+    if (first) arrive(link);
+  }
+  // The last visit's lines run at once; the full list waits for today's file.
+  const remembered = I.activityEvents(readRemembered("activity")).slice(0, FEATURED);
+  if (remembered.length) { feature(remembered); motion(); }
   async function loadActivity() {
     const data = await storage.readJSON("./data/activity.json", value => value?.version === 1 && Array.isArray(value.events));
     events = I.activityEvents(data?.events);
     if (!events.length) {
+      cancelFlip(); featured = []; current = 0;
       track.replaceChildren(make("span", "activity-empty", data ? "近期沒有新收錄、發售日期、平台異動或新 Demo。" : "更新動態暫時無法讀取。"));
       open.hidden = true; pause.hidden = true; motion(); return;
     }
-    featured = events.slice(0, 8);
-    track.replaceChildren(eventLink(featured[current]));
+    feature(events.slice(0, FEATURED));
+    remember("activity", featured);
     open.disabled = false;
     list.replaceChildren(...events.map(event => {
       const item = make("li");

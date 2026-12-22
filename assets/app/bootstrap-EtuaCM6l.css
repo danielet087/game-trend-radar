@@ -1,0 +1,1 @@
+#siteHeader,#siteFooter{display:contents}#siteHeader:empty{height:85px;display:block}@media (width<=800px){#siteHeader:empty{height:57px}}

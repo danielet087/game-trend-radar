@@ -45,6 +45,20 @@
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--blue-27);
 }
+.home-hero[aria-busy] .home-hero-stage {
+  background: var(--line);
+}
+/* Placeholders wait as .load-bar does (shared/styles/loading.css). */
+.home-hero[aria-busy] .home-hero-stage,
+.releases-loading {
+  animation: load-bar-in 0.2s ease 0.3s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero[aria-busy] .home-hero-stage,
+  .releases-loading {
+    animation-duration: 0s;
+  }
+}
 .home-hero-slide {
   position: absolute;
   inset: 0;
@@ -257,6 +271,8 @@
 
 /* 近期新作: release days around today, scrolled sideways */
 .home-releases {
+  --release-card: 232px;
+  --release-label: 36px;
   margin: 0 0 64px;
 }
 .releases-scroller {
@@ -282,6 +298,15 @@
 .releases-scroller.has-after {
   --fade-end: 48px;
 }
+/* Its place while the catalog loads: a day label and its 12px gap, then cards of
+   the same height, wide enough to overflow (and scroll) as the days do. */
+.releases-loading {
+  flex: none;
+  width: calc((var(--release-card) + 20px) * 8);
+  height: calc(var(--release-label) + 12px + var(--release-card) * 9 / 16 + 145px);
+  background: repeating-linear-gradient(90deg, var(--line) 0 var(--release-card), transparent 0 calc(var(--release-card) + 20px))
+    0 calc(var(--release-label) + 12px) / 100% calc(var(--release-card) * 9 / 16) no-repeat;
+}
 .release-day {
   display: flex;
   flex: none;
@@ -301,7 +326,7 @@
   margin: 0;
   color: var(--muted);
   font-size: 28px;
-  line-height: 36px;
+  line-height: var(--release-label);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -328,10 +353,13 @@
 }
 .release-card {
   flex: none;
-  width: 232px;
+  width: var(--release-card);
 }
 .release-card-link {
   display: block;
+  /* Art, band, two title lines and the edition's line, so the strip is as tall
+     with an edition as without one, and as its placeholder. */
+  min-height: calc(var(--release-card) * 9 / 16 + 100px);
   color: var(--ink);
 }
 .release-card-art {
@@ -414,6 +442,8 @@
 }
 .release-card-meta {
   display: flex;
+  box-sizing: border-box;
+  min-height: 45px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -535,6 +565,7 @@ body[data-page="home"] .month-controls h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-height: 44px;
 }
 .month-tab {
   min-width: 52px;
@@ -822,6 +853,8 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     font-size: var(--text-lg);
   }
   .home-hero {
+    /* The copy with a two-line title: every slide, and the placeholder, is this tall. */
+    --hero-copy: 197px;
     margin: 0 -16px 40px;
   }
   .home-hero-stage {
@@ -829,6 +862,10 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     height: auto;
     border-radius: 0;
     background: none;
+  }
+  .home-hero[aria-busy] .home-hero-stage {
+    height: calc(100cqi * 9 / 16 + var(--hero-copy));
+    background: linear-gradient(var(--line), var(--line)) 0 0 / 100% calc(100% - var(--hero-copy)) no-repeat;
   }
   .home-hero-slide {
     position: static;
@@ -843,6 +880,10 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   .home-hero-copy {
     position: static;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: var(--hero-copy);
     max-width: none;
     padding: 16px 16px 0;
     color: var(--ink);
@@ -855,9 +896,13 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     box-shadow: inset 0 0 0 1px var(--line);
   }
   .home-hero-title {
+    display: -webkit-box;
     margin-top: 8px;
+    overflow: hidden;
     font-size: var(--text-xl);
     text-shadow: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .home-hero-meta {
     color: var(--muted);
@@ -865,7 +910,8 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   .home-hero-actions {
     gap: 8px;
-    margin-top: 12px;
+    margin-top: auto;
+    padding-top: 12px;
   }
   .home-hero-link {
     flex: 1;
@@ -926,6 +972,8 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     white-space: nowrap;
   }
   .home-releases {
+    --release-card: 220px;
+    --release-label: 30px;
     margin-bottom: 40px;
   }
   .releases-scroller {
@@ -940,13 +988,9 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   .release-day-label {
     font-size: 22px;
-    line-height: 30px;
   }
   .release-cards {
     gap: 16px;
-  }
-  .release-card {
-    width: 220px;
   }
   .releases-nav {
     justify-content: space-between;
@@ -969,6 +1013,10 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   .month-tab {
     flex: none;
+  }
+  /* Hidden before the script does it, so the weekday row does not show and go. */
+  body[data-page="home"] #calendarArea {
+    display: none;
   }
   /* List only on phones: the switch has nothing to switch to. */
   body[data-page="home"] .view-switch {

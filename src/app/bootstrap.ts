@@ -52,7 +52,8 @@ export async function bootstrap(page: RadarPage) {
   }
   const { initSchedulerPage } = await import('../features/scheduler/index.js');
   const { mountHomeTickers } = await import('../features/scheduler/tickers.ts');
-  mountHomeTickers({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage, insights: RadarInsights, motion })
+  const scheduler = initSchedulerPage();
+  mountHomeTickers({ data: RadarData, discovery: RadarDiscovery, storage: RadarStorage, insights: RadarInsights, motion, scheduleDrawn: Promise.resolve(scheduler?.firstDraw) })
     .catch(error => console.warn('Home tickers unavailable:', error));
-  return initSchedulerPage();
+  return scheduler;
 }

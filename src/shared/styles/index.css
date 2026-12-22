@@ -3,3 +3,14 @@
 #siteFooter {
   display: contents;
 }
+/* The header's room before the script mounts it (.header-inner's height and the
+   line under it), so the page does not start 85px too high. */
+#siteHeader:empty {
+  display: block;
+  height: 85px;
+}
+@media (max-width: 800px) {
+  #siteHeader:empty {
+    height: 57px;
+  }
+}

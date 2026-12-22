@@ -1,3 +1,4 @@
+@import "../styles/loading.css";
 /* 雷達動態 ticker: the home page and 排程觀測 (activity.js). */
 /* Only source-backed activity moves; readers can pause or open the full list. */
 .activity-ticker { display:flex; align-items:center; gap:12px; min-width:0; margin:-4px 0 27px; padding:7px 9px 7px 16px; background:var(--paper); border:1px solid var(--sand-81); border-radius:var(--radius-md); box-shadow:0 var(--depth-1) 0 var(--sand-81-a30); }

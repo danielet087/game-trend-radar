@@ -1,0 +1,30 @@
+/* Placeholders that hold a block's final size until its data arrives (2026-12-22,
+   the owner's pick: 佔位淡入). The bars wait 0.3s before they show, so a fast load
+   or a remembered ticker goes straight to the content. */
+.load-bar {
+  display: block;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--line);
+  animation: load-bar-in 0.2s ease 0.3s both;
+}
+.load-bar.is-now,
+.motion-off .load-bar {
+  animation: none;
+}
+@keyframes load-bar-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar {
+    animation-duration: 0s;
+  }
+}
+/* A ticker's line while it loads, in the place of its entry. */
+.activity-track > .load-bar,
+.flip-ticker-track > .load-bar {
+  width: min(420px, 80%);
+  margin: 14px 0;
+}

@@ -13,6 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap" />
     <script type="module" src="./entries/scheduler.ts"></script>
+    <noscript><style>#earlyPlay, #homeHero, #homeReleases { display: none }</style></noscript>
 </head>
   <body data-page="scheduler">
     <a class="skip-link" href="#mainContent">跳到排程觀測</a>
@@ -36,13 +37,18 @@
 
       <section class="activity-ticker" id="activityTicker" aria-label="新收錄與發售日期更新">
         <span class="activity-label"><span aria-hidden="true">✳</span> 雷達動態</span>
-        <div class="activity-viewport" id="activityViewport"><div class="activity-track" id="activityTrack"><span class="activity-empty">正在整理最新動態…</span></div></div>
+        <div class="activity-viewport" id="activityViewport"><div class="activity-track" id="activityTrack"><span class="load-bar"></span></div></div>
         <button class="activity-pause" id="activityPause" type="button" aria-label="暫停雷達動態" aria-pressed="false">Ⅱ</button>
         <button class="activity-more" id="activityMore" type="button" aria-haspopup="dialog"><span class="activity-more-text">全部動態</span> ↗</button>
       </section>
       <dialog class="activity-dialog" id="activityDialog" aria-labelledby="activityDialogTitle"><div class="activity-dialog-head"><div><p class="eyebrow">RADAR UPDATES</p><h2 id="activityDialogTitle">最近的雷達動態</h2></div><button id="activityClose" type="button" aria-label="關閉更新動態">×</button></div><p class="activity-dialog-note">近 14 天的新收錄與公開發售日期更新；日期修正不一定代表遊戲延期。</p><ol id="activityList" class="activity-list"></ol></dialog>
 
-      <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" hidden></section>
+      <section class="flip-ticker" id="earlyPlay" aria-labelledby="earlyPlayTitle" aria-busy="true">
+        <h2 class="flip-ticker-label" id="earlyPlayTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5v11l7.5-5.5zM12.5 6.5v11l7.5-5.5z" /></svg><span>提前玩</span></h2>
+        <div class="flip-ticker-viewport"><div class="flip-ticker-track"><span class="load-bar"></span></div></div>
+        <button class="flip-ticker-pause" type="button" disabled aria-label="暫停提前玩">Ⅱ</button>
+        <button class="flip-ticker-more" type="button" disabled><span class="flip-ticker-more-text">全部 — 款</span><span> ↗</span></button>
+      </section>
 
       <div class="error-message" id="errorMessage" role="alert" hidden></div>
       <noscript><div class="error-message">請啟用 JavaScript，以讀取排程紀錄與待查佇列。</div></noscript>
