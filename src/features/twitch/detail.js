@@ -1,23 +1,19 @@
 import { RadarStorage } from '../../data/storage.ts';
-import { canonicalID, HOUR } from './metrics.js';
+import { canonicalID } from './metrics.js';
 import { valueOf, statusOf } from './hour-values.js';
 import { node, fmt, time } from './presentation.js';
-import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dateStart, dayOf, metrics, csvRows } from './series.js';
+import { validIndex, validChunk, windowFor, monthsFor, seriesRows, fullSeriesRows, overviewQuery, planningRedirectHref, dayOf, metrics, csvRows } from './series.js';
 import { regionNames, regionOf } from './audience-region.js';
 import { projectRows } from './region-views.js';
-import { analyzeStreamHeat, remainingAudienceTrend } from './stream-heat-model.js';
-import { createLaunchCurves, validCurves } from './launch-curves.js';
-import { earlyCall, forecastModel, heatStart, launchAdvice, launchAnchor, launchDays, launchForecast, launchTransition, steamAppOf } from './launch-model.js';
-import { currentLaunch, launchPeaks, waitingText } from './launches.js';
-import { prereleaseActivity } from './plan-prerelease.js';
+import { remainingAudienceTrend } from './remaining-model.js';
+import { createLaunchCurves } from './launch-curves.js';
+import { currentLaunch, waitingText } from './launches.js';
 import { bindInfoNotes } from './info-notes.js';
 import { createGameVerdict } from './game-verdict.js';
 import { createStreamSlots } from './stream-slots.js';
 import { renderRemainingTrend } from './remaining-trend.js';
-import { gameMeta, regionVerdicts } from './trend-verdict.js';
-import { fitChecks, fitFacts, fitGame, slotViews } from './plan-list.js';
-import { demoStreamText, storeFacts } from '../detail/store.js';
-import { PLAN_PATH, validPlan } from './plan-file.js';
+import { gameMeta } from './verdict-words.js';
+import { cooldownRecord, validVerdict, verdictPath } from './verdict-file.js';
 import { setCanonical } from '../../shared/canonical.js';
 
 // Older links named a region per block (summary_region, history_region…) or
@@ -48,12 +44,12 @@ export function initTwitchDetail() {
       curveGenre = shown ? genre : null;
       $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
     } });
-  // The line under the title; in early play it says so (trend-verdict.js gameMeta).
+  // The line under the title; in early play it says so (verdict-words.js gameMeta).
   const metaOf = (anchor = null) => [gameMeta(game, dayOf(Date.now()), anchor),
     game.tracking_status === 'ended' ? (waitingText(game) || '已結束追蹤') : null].filter(Boolean).join('・');
-  let index, game, window, rows = [], fullHistoryLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
+  let index, game, window, rows = [], fullHistoryLoader, resultLoader, page = 0, descending = true, request = 0, summaryRequest = 0;
   let statsRegion = '', cooldownRegion = '', stats = null, cooldown = null, disposed = false;
-  let releaseTime = null, opening = null, heat = null;
+  let full = null;
   bindInfoNotes($('mainContent'), events.signal);
   const backView = new URLSearchParams(back).get('view');
   // Every way back lands on 開台選題: its list, or its history archive tab.
@@ -78,54 +74,6 @@ export function initTwitchDetail() {
     return { gameName: (game.display_name || game.name) + ' · ' + regionNames[region], region, scope: regionNames[region],
       trackingStatus: game.tracking_status, lastHour: game.last_hour, latestHour: new Date(window.latest).toISOString(),
       generatedAt: index.generated_at, releaseReference: currentLaunch(game, Date.now()), launchRecord: game };
-  }
-  // A console version playable before Steam (2026-12-06, the owner: 開台選題用最早能玩的平台
-  // 「改」): its opening, from the console openings the published list carries (plan-list.js
-  // consoleOpenings), for the game's own AppID.
-  const readPlan = () => RadarStorage.readJSONResult(PLAN_PATH, validPlan, { allowStale: false }).then(result => result?.data ?? null).catch(() => null);
-  async function consoleOpening(appid) {
-    if (!appid) return null;
-    if (opening?.appid !== appid) {
-      opening = { appid, value: (await readPlan())?.openings?.[appid] ?? null };
-    }
-    return opening.value;
-  }
-  // Steam's release time to the hour lives in the game's own file; without it
-  // the launch rules count from 00:00 Taiwan time of the release date. A console
-  // version's time comes with it: the launch counts from the earlier (launchInstant).
-  async function steamReleaseTime() {
-    const appid = steamAppOf(game);
-    if (!appid) return null;
-    if (releaseTime?.appid !== appid) {
-      const file = await RadarStorage.loadGame(appid, { allowStale: false }).catch(() => null);
-      releaseTime = { appid, value: file?.release_time_utc ?? null };
-    }
-    const other = await consoleOpening(appid).catch(() => null);
-    return [releaseTime.value, other?.release_at].filter(Boolean);
-  }
-  // Early play's opening (Steam Advance Access, data/store_facts.json) stands in
-  // for the launch until it (launch-model.js launchAnchor): read around a launch
-  // still ahead or just past.
-  async function steamEarlyPlay(now) {
-    const appid = steamAppOf(game), launch = currentLaunch(game, now);
-    if (!appid || !(dateStart(launch?.date) + 2 * 24 * HOUR > now)) return null;
-    const [document, other] = await Promise.all([RadarStorage.loadStoreFacts({ allowStale: false }).catch(() => null),
-      consoleOpening(appid).catch(() => null)]);
-    // The earlier of Steam's and a console edition's early play.
-    const starts = [storeFacts(document, appid)?.advanceAccess?.startsAt, Date.parse(other?.early_at)].filter(Number.isFinite);
-    return starts.length ? Math.min(...starts) : null;
-  }
-  // A Steam demo (data/store_facts.json): streams before the launch may be of it.
-  async function steamDemo() {
-    const appid = steamAppOf(game);
-    if (!appid) return null;
-    const document = await RadarStorage.loadStoreFacts({ allowStale: false });
-    return storeFacts(document, appid)?.demo ?? null;
-  }
-  // The forecast's ratios ride along with the launch curves.
-  async function forecastRatios() {
-    const data = await RadarStorage.readJSON('./data/twitch-launch-curves.json', validCurves, { allowStale: false });
-    return forecastModel(data?.forecast);
   }
   function panel(container, kind) {
     container.replaceChildren();
@@ -175,69 +123,34 @@ export function initTwitchDetail() {
   }
   function renderRemaining() {
     const box = $('remainingTrend');
-    if (region !== 'zh' || !heat?.full) { box.replaceChildren(); return; }
+    if (region !== 'zh' || !full) { box.replaceChildren(); return; }
     const through = dayOf(window.end);
-    box.replaceChildren(renderRemainingTrend({ through, rows: remainingAudienceTrend(projectRows(heat.full, 'zh'), { date: through }) }));
+    box.replaceChildren(renderRemainingTrend({ through, rows: remainingAudienceTrend(projectRows(full, 'zh'), { date: through }) }));
   }
   function renderHistory() {
     renderSummary(); table(); renderRemaining();
     const count = projectRows(rows, region).filter(row => row.status === 'observed' && row.audience_region_status !== 'unavailable').length;
     message(regionNames[region] + ' · ' + rows.length + ' 個小時，' + count + ' 個小時有紀錄。');
   }
+  // What the page says about the game is worked out in the deploy (game-result.js); here it is only shown.
   async function renderVerdict() {
     const token = ++summaryRequest, version = request;
-    try {
-      // Launch advice, dark-horse labels and the forecast always read worldwide
-      // viewers. A game no longer tracked replays its last tracked day.
-      const last = Date.parse(game.last_hour);
-      const ended = game.tracking_status === 'ended' && Number.isFinite(last), plan = ended ? null : await readPlan();
-      if (disposed || token !== summaryRequest || version !== request) return;
-      // The hour today's list was worked out from the same data, so both pages say the same.
-      const listed = plan?.index_generated_at === index.generated_at && plan.date === dayOf(Date.now()) ? plan.now : null;
-      const now = ended ? Math.min(Date.now(), last + HOUR) : listed ?? Date.now();
-      const [full, releaseTimeUtc, model, earlyAt, demo] = await Promise.all([fullHistoryLoader(), steamReleaseTime().catch(() => null),
-        forecastRatios().catch(() => null), steamEarlyPlay(now).catch(() => null), steamDemo().catch(() => null)]);
-      if (disposed || token !== summaryRequest || version !== request) return;
-      const date = dayOf(now), globalRows = projectRows(full, 'global'), zhRows = projectRows(full, 'zh');
-      const anchor = launchAnchor(game, globalRows, now, releaseTimeUtc, earlyAt), startAt = anchor?.startAt ?? null;
-      if (anchor?.kind === 'early_play') {
-        metaLine = metaOf(anchor);
-        $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
-      }
-      // 中文區's night after a launch or early play's opening needs one hot hour (stream-heat-model.js chineseNight).
-      const starts = [anchor?.launchAt, earlyAt].filter(Number.isFinite);
-      const days = { global: analyzeStreamHeat(globalRows, { game, region: 'global', date, now, launchAt: heatStart(anchor) }),
-        zh: analyzeStreamHeat(zhRows, { game, region: 'zh', date, now, launchAt: heatStart(anchor), starts }) };
-      const latest = days.global.outlook.latest;
-      const launch = { ...launchAdvice({ days: launchDays(globalRows, startAt, now), releaseAt: startAt, now, rows: globalRows,
-        fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global.popularAt,
-        peaks: launchPeaks(globalRows, game, now), anchor, forecast: launchForecast(globalRows, startAt, now, model),
-        laterForecast: launchForecast(globalRows, startAt, now, model, { later: true }) };
-      // The launch day's Chinese hours, for its verdict and tile.
-      if (launch.stage === 'first') launch.zhEarly = earlyCall(zhRows, startAt, now, launch.early?.since);
-      launch.transition = launchTransition(launch, { global: globalRows, zh: zhRows }, days, now);
-      // Streamed before the launch (快上市): the list's conclusion here too.
-      if (launch.stage === 'prelaunch') launch.pre = prereleaseActivity(globalRows, zhRows, now);
-      // Before the launch, the line under the title says the streams may be of a
-      // Steam demo out by now (2026-12-04, the owner: 有可能是玩DEMO).
-      const demoNote = launch.stage === 'prelaunch' ? demoStreamText(demo, now, startAt ?? Infinity) : '';
-      if (demoNote) {
-        metaLine = [metaOf(anchor?.kind === 'early_play' ? anchor : null), demoNote].join('・');
-        $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
-      }
-      heat = { full, days, launch };
-      const verdicts = regionVerdicts(days, launch, zhRows, now);
-      const facts = fitFacts({ verdicts, launch, days, asOf: now, pre: launch.pre }, full, zhRows), slotCache = new Map();
-      // Both regions' labels for a 我的台, as on the list (plan-list.js), and the four things behind each.
-      const judge = channel => ({ fit: fitGame(facts, channel, slotCache), slot: slotViews(facts, channel), silent: facts.silent, early: anchor?.kind === 'early_play',
-        checks: { global: fitChecks(facts, channel, 'global'), zh: fitChecks(facts, channel, 'zh') } });
-      verdict.update({ days, launch, record: game, now, rows: full, verdicts, judge, channel: slots.channel() });
-      renderRemaining();
-      pageStatus('');
-    } catch {
-      if (disposed || token !== summaryRequest || version !== request) return;
-      pageStatus('全期資料暫時無法讀取，請按重新載入。', true);
+    const stale = () => disposed || token !== summaryRequest || version !== request;
+    const [history, result] = await Promise.all([fullHistoryLoader().catch(() => null), resultLoader().catch(() => null)]);
+    if (stale()) return;
+    full = history;
+    renderRemaining();
+    if (!history || !result) {
+      verdict.clear();
+      pageStatus(`${history ? '判斷結果' : '全期資料'}暫時無法讀取，請按重新載入。`, true);
+      return;
     }
+    metaLine = [metaOf(result.anchor), result.demo].filter(Boolean).join('・');
+    $('gameMeta').textContent = [metaLine, curveGenre].filter(Boolean).join('・');
+    verdict.update({ result, record: game, rows: history, channel: slots.channel() });
+    // A deploy that could not work it out again leaves the result before.
+    pageStatus(result.index_generated_at === index.generated_at ? ''
+      : `判斷是用 ${time(result.index_generated_at).slice(5)} 的資料算的，之後的人數還沒算進去。`);
   }
   async function renderStatistics() {
     if (!$('moreStatistics').open || !game || $('historyContent').hidden) return;
@@ -269,7 +182,7 @@ export function initTwitchDetail() {
       } });
     }
     const next = context();
-    next.loadHistory = async () => projectRows(await fullHistoryLoader(), region);
+    next.loadRecord = async () => cooldownRecord(await resultLoader(), region, projectRows(await fullHistoryLoader(), region));
     cooldown.update(next);
   }
   function setRegion(value) {
@@ -288,7 +201,7 @@ export function initTwitchDetail() {
     pageStatus('正在讀取…');
     try {
       if (!id) throw new Error('缺少有效的遊戲 ID，請返回 Twitch 新作觀測選擇遊戲。');
-      if (!index || refresh) { fullHistoryLoader = null; cache.clear(); const next = await read('./data/twitch_series/index.json', validIndex); if (token !== request || disposed) return; index = next; }
+      if (!index || refresh) { fullHistoryLoader = null; resultLoader = null; full = null; cache.clear(); const next = await read('./data/twitch_series/index.json', validIndex); if (token !== request || disposed) return; index = next; }
       game = index.games[id];
       if (!game || game.archive_eligible !== true) throw new Error('這款遊戲未列入正式收錄的歷史資料庫，請返回清單選擇遊戲。');
       if (!Array.isArray(game.months)) throw new Error('這款遊戲尚無已發布的歷史紀錄，請返回清單或稍後重新載入。');
@@ -307,6 +220,10 @@ export function initTwitchDetail() {
           const chunks = await chunksFor(sourceGame.months);
           return fullSeriesRows(sourceIndex, chunks, id);
         })().catch(error => { pending = null; throw error; });
+      }
+      if (!resultLoader) {
+        let pending;
+        resultLoader = () => pending ||= read(verdictPath(id), value => validVerdict(value, id)).catch(error => { pending = null; throw error; });
       }
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;

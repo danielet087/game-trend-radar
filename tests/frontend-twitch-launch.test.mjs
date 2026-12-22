@@ -150,7 +150,7 @@ test('a first day under 300 that takes off later is watched with the same dark-h
 
 test('dark-horse lines read in Traditional Chinese with 1-based launch days', () => {
   const flag = advise([600, 700, 900, 800], 4, { channels: day => [44, 50, 60][day] ?? 60 }).darkHorse;
-  assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）是首日的 1.5 倍，一般遊戲這時只剩約 34%。開台數 44→60。');
+  assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）是首日的 1.5 倍，一般新作這時已經少很多。開台數 44→60。');
   assert.match(launchFlagText(flag, 'zh'), /^黑馬候選（全球觀眾）：/);
   assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', text: '第 3 天是首日 1.5 倍 · 開台 44→60' });
   assert.deepEqual(launchFlagShort({ kind: 'burning', ratio: 11.5, day: 7 }), { label: '延燒中', text: '第 8 天是首日 11.5 倍' });

@@ -223,18 +223,19 @@ export function chineseVerdict(day, launch = null) {
 }
 
 // A night in words, with when its hours passed the line (the owner, 2026-12-02:
-// 「昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人」).
-const clock = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16), ZH_LINE = cooldownThreshold('zh');
+// 「昨晚 21:00～03:00 有 7 小時過 100 人，最高 4,233 人」; since 2026-12-22 without
+// the line itself: 「有 7 小時很多人看」).
+const clock = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16);
 // 「4,233 人」, 「2 萬人」.
 const hourPeople = value => { const text = hourCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
-const hotText = (hot, hits) => hits === 1 ? `${clock(hot.from)} 有 1 小時過 ${ZH_LINE} 人（${hourPeople(hot.peak)}）`
-  : `${clock(hot.from)}～${clock(hot.to)} 有 ${hits} 小時過 ${ZH_LINE} 人，最高 ${hourPeople(hot.peak)}`;
+const hotText = (hot, hits) => hits === 1 ? `${clock(hot.from)} 有 1 小時很多人看（${hourPeople(hot.peak)}）`
+  : `${clock(hot.from)}～${clock(hot.to)} 有 ${hits} 小時很多人看，最高 ${hourPeople(hot.peak)}`;
 const nightText = night => `${night.lastNight ? '昨晚' : `${shortDate(night.date)} 晚上`} ${hotText(night.hot, night.hits)}`;
 // The night so far is 今天 while its latest hour is between 08:00 and 18:00, then 今晚.
 const tonightName = tonight => { const at = tonight.last?.at, hour = Number.isFinite(at) ? Number(clock(at).slice(0, 2)) : null;
   return hour >= 8 && hour < 18 ? '今天' : '今晚'; };
 const tonightText = tonight => tonight.hot ? `${tonightName(tonight)}到現在 ${hotText(tonight.hot, tonight.hits)}`
-  : `${tonightName(tonight)}到現在還沒有一小時過 ${ZH_LINE} 人${tonight.last ? `（最近一小時 ${hourPeople(tonight.last.viewers)}）` : ''}`;
+  : `${tonightName(tonight)}到現在還沒熱起來${tonight.last ? `（最近一小時 ${hourPeople(tonight.last.viewers)}）` : ''}`;
 function weekText(week) {
   const known = week && week.unknown !== week.total;
   return known && week.hot === week.total ? '最近每晚都有熱度' : known && week.hot * 2 > week.total ? '最近大部分的晚上有熱度' : '最近有熱度';
@@ -263,7 +264,7 @@ function chineseRule(day, word = '上市') {
     case 'watch':
       if (why === 'one') return watching('一兩台在撐', `${first}${tonightText(tonight)}，但人大多在同一台，隔晚不一定還熱。`);
       if (why === 'once') return watching('只熱了一晚', `${nightText(last)}；${tonightText(tonight)}。`
-        + (last.lastNight ? `今晚到 ${CHINESE_DAILY_HEAT_HITS} 小時過 ${ZH_LINE} 人就值得開。` : ''));
+        + (last.lastNight ? '今晚再熱起來就值得開。' : ''));
       return watching('開始降溫', lowNights ? `中文區${lowNights === 1 ? '昨晚' : `連續 ${lowNights} 晚`}沒有熱度，再 ${CONFIRM_DAYS - lowNights} 晚沒熱度就算退燒。`
         : '中文區最近幾晚缺紀錄，看不出熱度還在不在。', '中文台先暫緩加開');
     case 'cooled':

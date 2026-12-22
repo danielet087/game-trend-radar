@@ -1,9 +1,9 @@
 import { node } from './presentation.js';
-import { formatCount as fmt } from './number-format.js';
+import { compactCount, formatCount as fmt } from './number-format.js';
 import { setInfoLines } from './info-notes.js';
 import { dayOf, monthsFor } from './series.js';
 import { HOUR } from './metrics.js';
-import { compactCount, shortDate } from './trend-verdict.js';
+import { shortDate } from './verdict-words.js';
 import { SLOT_DEFAULTS, VIEWER_CHOICES, busiestSlot, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from './stream-slot-model.js';
 import { TRIAL_MIN_DAYS } from './stream-planning-model.js';
 import { onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';

@@ -4,34 +4,38 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-// 開台選題 and its past dates as the hourly deploy publishes them: the deploy's
-// own scripts, on the files a test serves.
+// 開台選題, its past dates and the game pages' results as the hourly deploy
+// publishes them: the deploy's own scripts, on the files a test serves.
 type Files = Record<string, unknown>;
+const PLANS = ['build_twitch_plan.mjs', 'build_twitch_plans.mjs'];
 
-/** Runs the deploy's scripts on `files` (paths under data/) at `now`; `read` gets what they wrote. */
-export function published<T>(files: Files, now: string, read: (dir: string) => T): T {
+/** Runs the deploy's scripts on `files` (paths under data/) at `now`; `read` gets what they wrote. One of `optional` may fail. */
+export function published<T>(files: Files, now: string, read: (dir: string) => T, scripts = PLANS, optional: string[] = []): T {
   const dir = mkdtempSync(join(tmpdir(), 'radar-plan-'));
   try {
     for (const [name, json] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       writeFileSync(join(dir, name), JSON.stringify(json));
     }
-    for (const script of ['build_twitch_plan.mjs', 'build_twitch_plans.mjs'])
-      execFileSync(process.execPath, [`scripts/${script}`, dir, '--now', now], { stdio: 'pipe' });
+    for (const script of scripts) {
+      try { execFileSync(process.execPath, [`scripts/${script}`, dir, '--now', now], { stdio: 'pipe' }); }
+      catch (error) { if (!optional.includes(script)) throw error; }
+    }
     return read(dir);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 /**
- * Serves the published lists of whatever the page's own routes serve. Call it
- * after those routes. The files are read through the page, so a missing or
+ * Serves the published lists and game pages' results of whatever the page's own
+ * routes serve. Call it after those routes. The files are read through the page, so a missing or
  * blocked one is missing for the deploy too.
  */
 export async function publishPlans(page: Page) {
-  await page.route(/\/data\/twitch_plans?[_/.]/, async route => {
+  await page.route(/\/data\/twitch_(?:plans?|verdicts)[_/.]/, async route => {
     const name = decodeURIComponent(new URL(route.request().url()).pathname).split('/data/')[1];
     const day = /^twitch_plans\/(\d{4}-\d{2}-\d{2})/.exec(name)?.[1];
-    const served = await page.evaluate(async day => {
+    const verdict = name.startsWith('twitch_verdicts/'), only = verdict ? /^twitch_verdicts\/(\d+)/.exec(name)?.[1] ?? null : null;
+    const served = await page.evaluate(async ({ day, only }) => {
       const files: Record<string, any> = {};
       const get = async (path: string) => {
         try { const response = await fetch(`./data/${path}`); if (response.ok) files[path] = await response.json(); } catch { /* Missing. */ }
@@ -40,15 +44,22 @@ export async function publishPlans(page: Page) {
       const days = [before(now), ...(day ? [day] : [])];
       await Promise.all(['twitch_live', 'twitch_tracking', 'twitch_steam_mapping', 'catalog', 'store_facts', 'nintendo_upcoming', 'twitch_series/index'].map(path => get(`${path}.json`)));
       await Promise.all([...new Set(days)].flatMap(date => [get(`twitch_history_close/${date}.json`), get(`twitch_history/${date}.json`)]));
-      await Promise.all(Object.entries(files['twitch_series/index.json']?.games ?? {}).flatMap(([id, record]: [string, any]) => (record.months ?? [])
-        .flatMap((month: string) => [get(`twitch_series/${id}/${month}-heat.json`), get(`twitch_series/${id}/${month}.json`)])));
+      const games: Record<string, any> = files['twitch_series/index.json']?.games ?? {};
+      await Promise.all(Object.entries(games).filter(([id]) => !only || id === only).flatMap(([id, record]) => (record.months ?? [])
+        .flatMap((month: string) => [...(only ? [] : [get(`twitch_series/${id}/${month}-heat.json`)]), get(`twitch_series/${id}/${month}.json`)])));
+      if (only) {
+        const source = (games[only]?.admission_sources ?? []).find((value: string) => value.startsWith('steam:'))?.slice(6);
+        const appid = games[only]?.release_reference?.steam_appid ?? source;
+        await Promise.all([get('twitch-launch-curves.json'), ...(appid ? [get(`games/${appid}.json`)] : [])]);
+      }
       return { files, now: new Date(now).toISOString() };
-    }, day).catch(() => null);
+    }, { day, only }).catch(() => null);
     // The page moved on, or the test ended, while its list was being worked out: nobody waits for the answer.
     if (!served) return route.abort().catch(() => {});
     const { files, now } = served;
     let body: Buffer;
-    try { body = published(files, now, dir => readFileSync(join(dir, name))); } catch { return route.fulfill({ status: 404, body: '{}' }); }
+    const scripts = verdict ? ['build_twitch_plan.mjs', 'build_twitch_verdicts.mjs'] : PLANS;
+    try { body = published(files, now, dir => readFileSync(join(dir, name)), scripts, verdict ? ['build_twitch_plan.mjs'] : []); } catch { return route.fulfill({ status: 404, body: '{}' }); }
     await route.fulfill({ body, contentType: name.endsWith('.gz') ? 'application/gzip' : 'application/json' });
   });
 }

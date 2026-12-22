@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeCooldown, cooldownVerdict } from '../src/features/twitch/cooldown-model.js';
 import { cooldownPresentation, releaseDayIndex } from '../src/features/twitch/cooldown.js';
+import { cooldownResult } from '../src/features/twitch/game-result.js';
+import { cooldownRecord } from '../src/features/twitch/verdict-file.js';
 
 // Taipei 2026-10-01 00:00. Tests freeze the clock instead of depending on today.
 const HOUR = 3600000, start = Date.parse('2026-09-30T16:00:00Z');
@@ -13,6 +15,8 @@ const analyze = (data, now = start + 1000 * HOUR) => analyzeCooldown(data, { now
 const analyzeEstablished = (data, now) => analyze([
   ...Array.from({ length: 24 }, (_, n) => ({ hour: hour(n - 24), status: 'observed', viewer_count: 10000 })), ...data,
 ], now);
+// What the page is given of a record, as published and read back.
+const shown = (data, region, now) => cooldownRecord({ cooldown: { [region]: JSON.parse(JSON.stringify(cooldownResult(data, region, now))) } }, region, data);
 const daily = (...values) => rows(values.flatMap(value => Array(24).fill(value)));
 const omitDayHours = (data, day, missing) => data.filter(row => {
   const n = (Date.parse(row.hour) - start) / HOUR;
@@ -40,7 +44,7 @@ test('中文區 counts nights from 08:00, and its heat counts once confirmed: tw
   assert.equal(zh(nights(99, 100, 100, 99, 99, 99, 100)).status, 'cooled');
   const recovered = zh(nights(99, 100, 100, 99, 99, 99, 100, 100));
   assert.equal(recovered.status, 'recovered');
-  assert.equal(cooldownPresentation(recovered).label, '又確認有熱度');
+  assert.equal(cooldownPresentation(shown(nights(99, 100, 100, 99, 99, 99, 100, 100), 'zh', now)).label, '又確認有熱度');
   // Many channels confirm a first night: two hot hours on 15 channels, no channel with 80% of the viewers.
   const wide = nights(99, 100).map((row, n) => n >= 24 ? { ...row, streamer_count: 20, largest_stream_viewer_count: 30 } : row);
   assert.deepEqual([zh(wide).days[1].breadth, zh(wide).popularAt], ['broad', at(24)]);
@@ -362,10 +366,10 @@ test('worldwide, three days below a quarter of the own peak cool a game that nev
   assert.deepEqual(cooldownVerdict(analyze(daily(1200, 300, 300, 300), now)), { status: 'not_popular', basis: 'threshold' });
   const cooled = analyze(daily(800, 1200, 600, 250, 200, 150), now);
   assert.deepEqual(cooldownVerdict(cooled), { status: 'cooled', basis: 'peak' });
-  const presentation = cooldownPresentation(cooled);
+  const presentation = cooldownPresentation(shown(daily(800, 1200, 600, 250, 200, 150), 'global', now));
   assert.equal(presentation.status, 'cooled');
   assert.equal(presentation.basis, 'peak');
-  assert.equal(presentation.label, '已退燒（低於自己高峰的 25%）');
+  assert.equal(presentation.label, '已退燒（比自己的高峰少很多）');
 });
 
 test('the own-peak rule needs a 300-viewer peak, three judgeable days in a row, and stays out of the Chinese region', () => {

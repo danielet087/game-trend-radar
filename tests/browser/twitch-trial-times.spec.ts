@@ -220,7 +220,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   // The verdicts as of now, as on the list.
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以先試一場');
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
-  await expect(page.locator('#dailyPanel .tw-daily-hot-label')).toHaveText('熱門線 3,000 人');
+  await expect(page.locator('#dailyPanel')).not.toContainText('熱門線');
   // 什麼時候開: 60 viewers and 11:00～15:00 by default.
   await expect(page.locator('#slotViewers')).toHaveValue('60');
   await expect(page.locator('#slotStart')).toHaveValue('11');
@@ -260,14 +260,13 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(curves.getByRole('row', {name:/這款遊戲/})).toContainText('—');
   await page.locator('#moreHistory > summary').click();
   await page.locator('#moreCooldown > summary').click();
-  await expect(page.locator('#cooldownRule')).toContainText('3,000 人');
+  await expect(page.locator('#cooldownRule')).toContainText('一天一天看');
   // One switch moves every section to the Chinese region.
   await page.locator('#pageRegion [data-region="zh"]').click();
   await expect(curves.getByRole('img', {name:'上市後首週每日中文區觀眾中位數'})).toBeVisible();
   await expect(curves.locator('.tw-launch-heat-metrics dd')).toHaveText(['2 天', '2 天']);
   await expect(curves).toContainText('前 6 天有 4 天可判定 · 100 人至少 4 個時段');
-  await expect(page.locator('#dailyPanel .tw-daily-hot-label')).toHaveText('熱門線：4 小時 100 人');
-  await expect(page.locator('#cooldownRule')).toContainText('達 100 人至少 4 次');
+  await expect(page.locator('#cooldownRule')).toContainText('一晚一晚看');
   await expect(page.locator('#cooldownStatus')).toHaveText('今日有熱度');
   const trend = page.locator('#remainingTrend .tw-remaining-trend');
   await expect(trend).toContainText('截至 2026/11/10');

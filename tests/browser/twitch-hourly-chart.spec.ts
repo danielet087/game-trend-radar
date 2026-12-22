@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 // Ten whole Taipei days (09/29–10/08) of a finished game, busier later in each day.
 function fixtures() {
@@ -25,6 +26,7 @@ test('the daily card switches to raw hours: a week by default, a day with dots, 
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: data.index }));
   for (const [month, chunk] of Object.entries(data.chunks))
     await page.route(`**/data/twitch_series/42/${month}.json`, route => route.fulfill({ json: chunk }));
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=42');
   const panel = page.locator('#dailyPanel');
   await expect(panel.locator('.tw-daily-line')).toHaveCount(1);

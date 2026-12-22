@@ -63,8 +63,6 @@
 .tw-daily-axis { stroke:var(--sand-85); stroke-width:1; }
 .tw-daily-grid { stroke:var(--sand-92b); stroke-width:1; }
 .tw-daily-tick { fill:var(--muted); font-size:var(--text-xs); }
-.tw-daily-hot { stroke:var(--orange-54); stroke-width:1.5; stroke-dasharray:6 5; }
-.tw-daily-hot-label { fill:var(--orange-39); font-size:var(--text-xs); }
 .tw-daily-cooled { stroke:var(--red-32); stroke-width:1; stroke-dasharray:2 3; }
 .tw-daily-cooled-label { fill:var(--red-32); font-size:var(--text-xs); }
 .tw-daily-launch { stroke:var(--violet-42); stroke-width:1; stroke-dasharray:4 4; }

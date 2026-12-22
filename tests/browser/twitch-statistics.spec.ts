@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { publishPlans } from './support/plans';
 
 function fixtures() {
   const hours: Record<string, string> = {}, rows: Record<string, any> = {};
@@ -27,6 +28,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: data.index }));
   await page.route('**/data/twitch_series/42/2026-10.json', route => route.fulfill({ json: data.chunk }));
+  await publishPlans(page);
 });
 
 test('all supplementary modes work without changing the URL, data reads or CSV', async ({ page }) => {

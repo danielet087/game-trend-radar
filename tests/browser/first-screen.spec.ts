@@ -134,6 +134,14 @@ test('我的收藏 opens empty for a first visitor, and holds the place of saved
   expect((await page.locator('#gamesGrid').boundingBox())!.height).toBeGreaterThan(300);
 });
 
+test('a date without data keeps none of today\'s numbers from the first screen', async ({ page }) => {
+  await (await open(page, 'stream-planning.html?stream_date=2026-09-01'))();
+  await expect(page.locator('#streamPlanStatus')).toHaveText('09/01 沒有已發布的觀測快照。');
+  await expect(page.locator('#planCurrentCount')).toBeEmpty();
+  for (const count of await page.locator('#verdictFilters .tw-plan-chip-count').all()) await expect(count).toBeEmpty();
+  await expect(page.locator('#streamTrendResults')).toBeEmpty();
+});
+
 test('開台選題 with a 我的台 of their own waits for that list, not showing the default one first', async ({ page }) => {
   await (await open(page, 'stream-planning.html'))();
   const viewers = page.locator('.tw-plan-card[data-game="2"] .tw-plan-tile[data-region="global"] strong');

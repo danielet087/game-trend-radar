@@ -41,7 +41,7 @@ export function launchFlagText(flag, region = 'global') {
   if (flag.kind === 'burning') return `延燒中${scope}：${low}上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。`;
   const [before, after] = flag.channels ?? [];
   const channels = Number.isFinite(before) && Number.isFinite(after) ? `開台數 ${fmt(before)}→${fmt(after)}。` : '';
-  return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般遊戲這時只剩約 ${percent(R.typicalThirdDay)}。${channels}`;
+  return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般新作這時已經少很多。${channels}`;
 }
 
 // The share of the first day as a percentage, or as times when it grew.

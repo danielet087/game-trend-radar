@@ -1,6 +1,6 @@
 import { node } from './presentation.js';
 import { formatCount as fmt } from './number-format.js';
-import { MIN_CONCENTRATION_HOURS, MIN_PAIRED_HEAT_HOURS, STREAM_HEAT_WEEK } from './stream-heat-model.js';
+import { MIN_CONCENTRATION_HOURS, MIN_PAIRED_HEAT_HOURS, STREAM_HEAT_WEEK } from './remaining-model.js';
 
 /** The Chinese region's week without its biggest channel: its share and the day-to-day change of the rest. */
 export function renderRemainingTrend({ through, rows }) {

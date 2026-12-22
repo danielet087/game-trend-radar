@@ -293,6 +293,16 @@ jobs:
             || echo "::warning::The live site's past planning lists could not be read; all are worked out again."
           timeout 420 node scripts/build_twitch_plans.mjs _site/data \
             || echo "::warning::The past planning lists were not worked out; the live site's stay."
+      - name: Work out each Twitch game page's result
+        if: ${{ !inputs.verify_live }}
+        run: |
+          # data/twitch_verdicts/, after the list above so both say the same: the
+          # game page judges nothing itself. A game that fails, or all of them,
+          # keeps the live site's copy, and its page says from when it is.
+          python scripts/live_site_data.py restore _site data/twitch_verdicts/ \
+            || echo "::warning::The live site's game results could not be read; only new ones can go out."
+          timeout 240 node scripts/build_twitch_verdicts.mjs _site/data \
+            || echo "::warning::The game pages' results were not worked out; the live site's stay."
       - name: Write each game's own page and the sitemap
         if: ${{ !inputs.verify_live }}
         run: |

@@ -106,6 +106,7 @@ test('the planning list calls both launches from their first hours', async ({ pa
 test('the game page answers on the launch day: the call, 現在開的話 and the hours so far', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockLaunchDay(page);
+  await publishPlans(page);
   await page.goto('twitch-game.html?game=1');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('值得試播');

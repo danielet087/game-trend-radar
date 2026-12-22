@@ -786,9 +786,11 @@ export function initStreamPlanningPage() {
       loaded = archive;
       if (archive) $('archiveCount').textContent = fmt(archive.games.length);
       if (!snapshotData) {
-        status.textContent = `${shortDate(date)} 沒有已發布的觀測快照。`;
+        // Also clears the counts and the early-play ticker, which the first screen has from today.
+        hold = false;
+        render();
         results.replaceChildren();
-        renderArchive(new Set());
+        status.textContent = `${shortDate(date)} 沒有已發布的觀測快照。`;
         return;
       }
       const upcoming = snapshotData.legacy ? [] : snapshotData.upcoming_games ?? [];
