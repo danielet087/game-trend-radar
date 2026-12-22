@@ -4,8 +4,8 @@ import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { heatStart, launchAdvice, launchDays, launchAnchor, launchTransition, sinceLaunch } from '../src/features/twitch/launch-model.js';
 import { launchPeaks } from '../src/features/twitch/launches.js';
-import { adviceOf, busyHour, chineseVerdict, combineVerdicts, compactCount, extraTags, firstWeekChinese, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
-  launchPath, launchPulse, recentHours, regionTile, regionVerdicts, sortEntries, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
+import { adviceOf, busyHour, chineseVerdict, compactCount, firstWeekChinese, gameMeta, globalVerdict, lastDays, launchHours, launchMeta,
+  launchPath, launchPulse, recentHours, regionTile, regionVerdicts, sparkPoints, trendOf, verdictState } from '../src/features/twitch/trend-verdict.js';
 import { busiestSlot, channelsAboveRange, latestRanks, slotHours, slotLabel, slotOf, slotPeriod, slotStats } from '../src/features/twitch/stream-slot-model.js';
 import { trialWindow } from '../src/features/twitch/stream-planning-model.js';
 
@@ -130,10 +130,6 @@ test('on the launch day the hours so far call the first day', () => {
   assert.deepEqual(launchDay([[0, 0], [0, 0]]), { group: 'trial', label: '還沒人播', headline: '先觀察', pulse: true, reason: '上市 2 小時，還沒有人在播。' });
   // Hours before the first viewers do not count (a date without a time starts at midnight).
   assert.equal(launchDay([[0, 0], [0, 0], [30, 2], [80, 4]]).reason, '上市 2 小時，每小時 0 → 0 → 30 → 80 人，現在 4 台在播。');
-  // The list sorts a launch-day pass after the games that passed the whole first day.
-  const entry = (label, viewers) => ({ verdicts: { global: { label } }, tiles: { global: { raw: viewers } } });
-  assert.deepEqual(sortEntries([entry('人數上升中', 900), entry('首日大概過關', 500), entry('第 3 天後再確認', 400)], 'advice', 'global')
-    .map(item => item.verdicts.global.label), ['第 3 天後再確認', '首日大概過關', '人數上升中']);
 });
 
 test('a chip says the advice; the state behind it is the label, or the headline when the label is the advice', () => {
@@ -312,26 +308,6 @@ test('中文區 calls a night on its own: many channels, a few, or one carrying 
   assert.equal(night([]).label, '熱度偏低');
 });
 
-test('one verdict shows when both regions agree, both when they differ', () => {
-  const zhHot = (day, hour) => hour < 5 ? { viewer_count: 150, streamer_count: 2 } : { viewer_count: 10, streamer_count: 1 };
-  const same = judge([8000, 7000, 6500, 6000, 6000, 5800, 5600, 5500, 5400, 5300, 5200], { zh: zhHot });
-  const both = combineVerdicts({ global: same.global, zh: same.zh });
-  assert.equal(both.split, false);
-  assert.equal(both.main, same.global);
-  const differ = judge([8000, 6000, 4000, 2500, 2400, 2300, 2200, 2100, 2000, 1900, 1800], { zh: zhHot });
-  const split = combineVerdicts({ global: differ.global, zh: differ.zh });
-  assert.equal(split.split, true);
-  assert.equal(combineVerdicts({ global: differ.global, zh: differ.zh }, 'zh').main.group, 'hot');
-  // No Chinese data: the worldwide verdict alone.
-  assert.equal(combineVerdicts({ global: differ.global, zh: chineseVerdict(null) }).split, false);
-  // The advice decides, not the group (2026-12-03): 值得試播 and 先觀察 are both in 值得試播's group.
-  const trial = { group: 'trial', label: '值得試播', reason: '', headline: '值得試播一場' };
-  const watch = { group: 'trial', label: '只熱了一晚', reason: '', headline: '先觀察', pulse: true };
-  assert.equal(combineVerdicts({ global: trial, zh: watch }).split, true);
-  // The launch day's 先觀察 in both regions is one chip, whichever group each sits in.
-  assert.equal(combineVerdicts({ global: watch, zh: { ...watch, group: 'skip', label: '人數上升中' } }).split, false);
-});
-
 test('in a launch\'s first week, 中文區 without heat is 先觀察 while the worldwide verdict is worth streaming', () => {
   const at = text => Date.parse(`${text}+08:00`), startAt = at('2026-12-01T18:00:00'), now = at('2026-12-03T13:30:00');
   const launch = { stage: 'wait', anchor: { kind: 'release', startAt } };
@@ -370,14 +346,6 @@ test('in a launch\'s first week, 中文區 without heat is 先觀察 while the w
   assert.deepEqual([page.global.group, page.zh.group], ['unknown', 'unknown']);
 });
 
-test('a list sorts each group by advice, viewers or the recent change', () => {
-  const entry = (label, raw, change) => ({ verdicts: { global: { label } }, tiles: { global: { raw, change } } });
-  const entries = [entry('開始降溫', 9000, -40), entry('還很熱', 4000, 5), entry('回到高檔', 6000, 60)];
-  assert.deepEqual(sortEntries(entries, 'advice', 'global').map(item => item.tiles.global.raw), [4000, 6000, 9000]);
-  assert.deepEqual(sortEntries(entries, 'viewers', 'global').map(item => item.tiles.global.raw), [9000, 6000, 4000]);
-  assert.deepEqual(sortEntries(entries, 'change', 'global').map(item => item.tiles.global.raw), [6000, 4000, 9000]);
-});
-
 test('the launch line counts Taiwan calendar days from each launch', () => {
   assert.equal(launchMeta({ release_reference: { date: '2026-11-01', precision: 'day' } }, '2026-11-11'), '上市第 11 天・11/01 上市');
   assert.equal(launchMeta({ release_reference: { date: '2027-01-20', precision: 'day' } }, '2026-11-11'), '還沒上市・2027/01/20 上市');
@@ -391,14 +359,7 @@ test('the launch line counts Taiwan calendar days from each launch', () => {
   assert.equal(gameMeta(earlyAccess, '2026-11-01'), '10/20 開始搶先體驗・今天第 13 天');
 });
 
-test('cards add the same-age, peak and dark-horse labels as tags, without their numbers', () => {
-  assert.deepEqual(extraTags({ peer: { verdict: 'outlasting', day: 19, ratio: 5.7, typical: 0.05 } }, { group: 'hot' }), ['比同期撐得久']);
-  assert.deepEqual(extraTags({ peer: { verdict: 'fading', day: 9, ratio: 0.03, typical: 0.125 },
-    peaks: { earlyAccess: 2000, fullRelease: 5000, ratio: 2.5, newPeak: true }, darkHorse: { kind: 'horse', ratio: 1.5 } }, { group: 'trial' }),
-  ['掉得比同期快', '正式上市新高峰', '黑馬候選']);
-  // The dark horse's own verdict already says so.
-  assert.deepEqual(extraTags({ darkHorse: { kind: 'burning', ratio: 11.5, day: 7 } }, { group: 'horse' }), []);
-  assert.deepEqual(extraTags(null, { group: 'hot' }), []);
+test('a sparkline keeps small changes flat under its least height', () => {
   assert.equal(sparkPoints([1, null]), null);
   assert.equal(sparkPoints([2, 2, 2]), '4.0,16.0 60.0,16.0 116.0,16.0');
   // With a least height of 100 viewers, 0 to 20 stays low and flat; a bigger range fills the box.

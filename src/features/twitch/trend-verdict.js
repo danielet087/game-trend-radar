@@ -1,12 +1,12 @@
-import { formatCount } from './number-format.js';
+import { compactCount, formatCount } from './number-format.js';
+export { compactCount };
 import { dateStart } from './series.js';
 import { count, HOUR } from './metrics.js';
 import { quantile } from './statistics-model.js';
-import { gameLaunches, launchPeakText } from './launches.js';
+import { gameLaunches } from './launches.js';
 import { EARLY_RULES } from './launch-model.js';
 import { STREAM_HEAT_DAYS, STREAM_HEAT_FLOORS, dayStartOf } from './stream-heat-model.js';
 import { CHINESE_DAILY_HEAT_HITS, CONFIRM_DAYS, cooldownThreshold } from './cooldown-model.js';
-import { launchFlagShort, launchPeerShort } from './launch-advice.js';
 
 // One verdict per region for the planning list and the game page: which
 // group a game falls in, a short label, one plain sentence why, and the
@@ -22,7 +22,6 @@ const DAY = 24 * HOUR;
 export const VERDICT_GROUPS = Object.freeze({
   hot: '值得開', trial: '值得試播', horse: '黑馬候選', cooled: '已退燒', skip: '先不用排',
 });
-export const GROUP_ORDER = Object.freeze(['hot', 'trial', 'horse', 'cooled', 'skip']);
 
 /**
  * The word a verdict's chip shows on both pages (the owner, 2026-12-01 22:05:
@@ -42,14 +41,6 @@ export function verdictState(verdict) {
 }
 export const shortDate = date => typeof date === 'string' ? date.slice(5).replace('-', '/') : '';
 
-/** Two significant figures, in 萬 from 10,000: 57 萬, 3.6 萬, 2,200, 170, 28. */
-export function compactCount(value) {
-  if (!Number.isFinite(value) || value < 0) return '—';
-  if (value < 100) return formatCount(Math.round(value));
-  const step = 10 ** (Math.floor(Math.log10(value)) - 1);
-  const rounded = Math.round(value / step) * step;
-  return rounded >= 10000 ? `${formatCount(rounded / 10000)} 萬` : formatCount(rounded);
-}
 // The region's daily number: worldwide the median hour, in the Chinese region
 // the night's fourth-busiest hour (the hour behind "four hours at 100 viewers").
 export const dailyValue = (day, region) => region === 'zh' ? day?.fourthHighestViewers ?? null : day?.median ?? null;
@@ -419,17 +410,6 @@ export function regionVerdicts(days, launch, zhRows, now) {
 }
 
 /**
- * How a list shows both regions, grouped by `region`: one verdict when their
- * advice agrees (or the other region has no data), otherwise both (the owner,
- * 2026-12-03 13:41: a card said only 值得試播 while 中文區 said 先觀察).
- */
-export function combineVerdicts(verdicts, region = 'global') {
-  const other = region === 'zh' ? 'global' : 'zh', main = verdicts[region], second = verdicts[other];
-  const split = main.group !== 'unknown' && second.group !== 'unknown' && adviceOf(main) !== adviceOf(second);
-  return { ...verdicts, main, split };
-}
-
-/**
  * The sparkline's points in a 120×32 box, oldest first; null with fewer than
  * two values. The box's height stands for at least `minSpan` viewers, so a
  * few viewers more or less stay a flat line at the bottom.
@@ -517,31 +497,4 @@ export function recentHours(rows, now, from = now - DAY) {
     channels.push(count(row.streamer_count) ?? 0);
   }
   return viewers.length ? { hours: viewers.length, viewers: quantile(viewers, .5), channels: quantile(channels, .5) } : null;
-}
-
-/**
- * The labels a card adds after its verdict: the same-age comparison, the full
- * release's peak and the dark horse. Their numbers are on the game page.
- */
-export function extraTags(launch, global) {
-  if (!launch) return [];
-  return [launchPeerShort(launch.peer)?.label, launchPeakText(launch.peaks)?.label,
-    global?.group !== 'horse' ? launchFlagShort(launch.darkHorse)?.label : null].filter(Boolean);
-}
-
-// Within a group: stronger labels first, then the busier games.
-const STRENGTH = { 還很熱: 0, 有熱度: 0, 首日熱門: 0, 連兩晚有熱度: 0, 很多台一起播: 0, 回到高檔: 1, 又熱起來了: 1, 熱度回升: 2, 延燒中: 0, 黑馬候選: 1,
-  值得試播: 0, '值得試播，趁早': 1, '第 3 天後再確認': 2, 首日大概過關: 3, 剛熱起來: 3, 人數上升中: 4, 人數持平: 4, 人數下滑中: 4, 一兩台在撐: 4,
-  剛上市: 4, 剛開放: 4, 還沒人播: 4, 開始降溫: 4, 只熱了一晚: 4, 最近沒人播: 4, 有人播但人不多: 4 };
-
-/** Sort entries ({ verdict, tile }) inside a group by advice, viewers or the recent change. */
-export function sortEntries(entries, sort, region) {
-  const value = entry => entry.tiles[region]?.raw ?? -1;
-  const change = entry => entry.tiles[region]?.change ?? -Infinity;
-  return [...entries].sort((a, b) => {
-    if (sort === 'change') return change(b) - change(a) || value(b) - value(a);
-    if (sort === 'viewers') return value(b) - value(a);
-    const strength = entry => STRENGTH[entry.verdicts[region].label] ?? 5;
-    return strength(a) - strength(b) || value(b) - value(a);
-  });
 }

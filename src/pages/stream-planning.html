@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4dcf7">
-  <meta name="description" content="依現在還值不值得播，把 Twitch 上的新遊戲分成值得開、值得試播、黑馬候選、已退燒和先不用排，全球和中文區分開看；也能看每款現在的觀眾、在播台數，和曾經觀測過的歷史資料庫。">
+  <meta name="description" content="照你平常的觀眾數和開台時段，把 Twitch 上的新遊戲分成可以開、等等看和先不要，全球和中文區分開看。">
   <title>開台選題｜Game Trend Radar</title>
   <link rel="icon" id="siteFavicon" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,29 +24,13 @@
           <h1 id="pageTitle">開台選題</h1>
           <button type="button" class="tw-info" id="planInfoButton" aria-label="這頁怎麼看" aria-expanded="false" aria-controls="planInfo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.1"></path></svg></button>
           <div class="tw-info-note" id="planInfo" role="note" hidden>
-            <p id="planInfoGrouping">依現在還值不值得播分組；分組照全球的建議，篩選裡可改成照中文區。</p>
-            <p><strong>全球・每天</strong>：一天裡每小時同時觀看人數的中間值；線是最近 7 天。</p>
-            <p><strong>中文區・每天</strong>：只算中文直播，取一天裡第 4 多人的那一小時（至少 4 個小時有這麼多人）；線是最近 7 天，線的高度至少代表 100 人，人少時的小起伏畫得很平。</p>
-            <p id="planInfoBusiest">數字下面是最近 3 天比前 3 天；紀錄還不到 6 天、不能這樣比時，改放那天最多人的一小時。</p>
-            <p id="planInfoHours">上市第一天，格子放最近一小時的人數和在播台數，標「上市 N 小時」，線是上市以來的每小時。其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值和在播台數，標「每小時」。</p>
+            <p id="planInfoJudging"><strong>怎麼判斷</strong>：照「我的台」的平常觀眾和開台時段，看那段時間最近 3 天，取中間那天。有人看、排得到前面、不靠一兩台撐、也不是剛上市，四件都過才標「值得開」。</p>
+            <p id="planInfoRegions"><strong>兩區</strong>：全球看所有台，中文區只看中文台。兩區結論不一樣時，放在比較好的那一組。</p>
+            <p id="planInfoTiles"><strong>格子</strong>：你的時段平常多少人看、比前 3 天多還是少、最近 7 天的走勢。長條是最大一台拿走多少觀眾。</p>
             <p id="planInfoNow"><strong>現在</strong>：最新一次快照（每小時一次）裡的總觀眾、在播台數和每台中位數，照「地區」看全球或中文區。每台中位數只算追隨者超過 1,000、觀眾至少 10 人的台，括號是這種台有幾台。總觀眾 100 人以上、2 台以上，而最大一台占一半以上時，後面加「最大一台占幾 %」：人多半在同一台，換一台開不一定看得到這麼多人。看過去的日期時寫「當時」，是那天最後一次快照。</p>
-            <p id="planInfoChannel"><strong>你開的話</strong>：照「我的台」的平常同時觀眾和開台時段，算平常觀眾跟你差不多的台在這段時間開，常見排第幾（最近 7 個已結束日，至少 3 天）；紀錄不到 3 天時先看最近一個小時。排進前 10 名、這段又有你平常人數 2 倍以上在看時，標成深色。設定存在這個瀏覽器，遊戲頁「什麼時候開」也用同一組。</p>
-            <p id="planInfoSorts"><strong>排序</strong>：「我開的話排得前面」先放你排得進前 10 名、這段又有你平常人數 2 倍以上在看的遊戲，照這段的人數多到少；接著照名次；這段看的人比你平常人數還少的放最後。現在的排序照這一小時的數字排；「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
-            <p id="planInfoTags"><strong>中文區還沒什麼人播</strong>：全球值得開、試播或黑馬，但最近 3 天中文台沒有一個小時到 50 人。<strong>中文區多半是一台在播</strong>：最近一天中文區有熱度，但一半以上的小時裡 8 成以上的人在同一台；回測裡這種隔天通常只剩 1 成的人。</p>
+            <p id="planInfoSorts"><strong>排序</strong>：「我開的話排得前面」先放你排得到前面、這段也夠多人看的遊戲。「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
             <p id="planInfoSources"><strong>列哪些遊戲</strong>：網站正在追蹤的新遊戲，也就是 Twitch 熱門新作加上 Steam 近期上市。</p>
-            <p id="planInfoMarks"><strong>今天新進</strong>：跟昨天結束時的清單比，今天才進值得開、值得試播或黑馬候選的遊戲。<strong>昨天還值得開</strong>（或值得試播、黑馬候選）：昨天還在這幾組，今天退燒或先不用排了。這兩種在「建議優先」時排在那組最前面。</p>
-            <p id="planInfoDetail">卡片只寫結論：標籤是建議（值得開、值得試播、黑馬候選、先觀察、先不用排、已退燒；先觀察是上市第一天還判斷不出首日），滑鼠移到標籤上會出現現在的狀況和原因；為什麼這樣判斷、第 7～9 天預估這些細節在「詳細分析」。今天的清單每小時跟著資料一起算好；看過去的日期，或把「我的台」改成別的設定時，要在這台裝置上重算，會多等幾秒。</p>
-            <p>兩區建議不同時，卡片上分開標出。</p>
-            <details class="tw-info-more">
-              <summary>完整判斷方式</summary>
-              <div>
-                <p id="streamTrendRule"></p>
-                <p id="streamDailyRule"></p>
-                <p id="streamGlobalRule"></p>
-                <p id="streamLaunchRule"></p>
-                <p id="streamPeerRule"></p>
-              </div>
-            </details>
+            <p id="planInfoMarks"><strong>今天新進</strong>：跟昨天結束時的清單比，今天才進值得開、值得試播或黑馬候選的遊戲。<strong>昨天還值得開</strong>（或值得試播、黑馬候選）：昨天還在這幾組，今天不在了。這兩種在「建議優先」時排在那組最前面。</p>
           </div>
         </div>
         <p class="tw-plan-status" id="streamPlanStatus" role="status"></p>
@@ -65,8 +49,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>篩選
           </button>
           <div class="tw-plan-filters" id="planFilters">
-            <label>地區<select id="audienceRegion"><option value="global">全球優先</option><option value="zh">中文區優先</option></select></label>
-            <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="mine">我開的話排得前面</option><option value="viewers">每天人數多到少</option><option value="change">最近變多</option><option value="now">現在觀眾最多</option><option value="streamers">現在開台最多</option><option value="median">每台中位數最高</option></select></label>
+            <label>地區<select id="audienceRegion"><option value="both">兩區一起看</option><option value="global">只看全球</option><option value="zh">只看中文區</option></select></label>
+            <label>排序<select id="gameSort"><option value="advice">建議優先</option><option value="mine">我開的話排得前面</option><option value="viewers">你的時段人數</option><option value="change">最近變多</option><option value="now">現在觀眾最多</option><option value="streamers">現在開台最多</option><option value="median">每台中位數最高</option></select></label>
             <label>日期<input id="streamDate" type="date" aria-label="觀測日期（台灣）"></label>
             <button id="streamRefresh" type="button" class="tw-plan-refresh">重新讀取</button>
             <a class="tw-plan-link" href="./growth.html?period=future">找待上市遊戲 →</a>
@@ -77,18 +61,27 @@
             <div class="tw-plan-channel-fields" id="planChannelFields">
               <label>平常同時觀眾<select id="planChannelViewers"></select></label>
               <label>開台時段<select id="planChannelStart" aria-label="開台時段從"></select>～<select id="planChannelEnd" aria-label="開台時段到"></select></label>
-              <p class="tw-plan-channel-note">每張卡片算「你開的話排第幾」；遊戲頁「什麼時候開」也用這組設定，改一邊另一邊跟著變。</p>
+              <p class="tw-plan-channel-note">下面每一款都照這個設定判斷適不適合你開，改了就跟著變。</p>
             </div>
           </div>
         </div>
         <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
           <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="pre" aria-pressed="false">快上市<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
-          <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
+          <div class="tw-plan-family" role="group" aria-labelledby="planFamily0"><span id="planFamily0">可以開</span><div>
+            <button type="button" data-group="hot" aria-pressed="false">值得開<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="trial" aria-pressed="false">值得試播<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="horse" aria-pressed="false">黑馬候選<span class="tw-plan-chip-count"></span></button>
+          </div></div>
+          <div class="tw-plan-family" role="group" aria-labelledby="planFamily1"><span id="planFamily1">等等看</span><div>
+            <button type="button" data-group="watch" aria-pressed="false">先觀察<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="pre" aria-pressed="false">快上市<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="shift" aria-pressed="false">換時段<span class="tw-plan-chip-count"></span></button>
+          </div></div>
+          <div class="tw-plan-family" role="group" aria-labelledby="planFamily2"><span id="planFamily2">先不要</span><div>
+            <button type="button" data-group="crowded" aria-pressed="false">太擠<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="cooled" aria-pressed="false">已退燒<span class="tw-plan-chip-count"></span></button>
+            <button type="button" data-group="skip" aria-pressed="false">先不用排<span class="tw-plan-chip-count"></span></button>
+          </div></div>
         </nav>
         <section id="planEarlyPlay" class="flip-ticker" hidden></section>
         <div id="streamTrendResults" class="tw-plan-results" aria-busy="false"></div>

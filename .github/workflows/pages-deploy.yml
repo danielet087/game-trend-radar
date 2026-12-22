@@ -271,9 +271,13 @@ jobs:
           # judging every game in each visitor's browser. The list the live
           # site shows now holds yesterday's groups for the cards' marks. When
           # this step fails the page works the list out itself, as before.
-          curl -fsS --max-time 30 "$LIVE_SITE_URL/data/twitch_plan.json?run=$GITHUB_RUN_ID" \
-            -o "$RUNNER_TEMP/live-plan.json" || rm -f "$RUNNER_TEMP/live-plan.json"
-          node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-plan.json" \
+          # twitch_plan_slots.json is the same for every other 我的台.
+          for name in twitch_plan twitch_plan_slots; do
+            curl -fsS --max-time 30 "$LIVE_SITE_URL/data/$name.json?run=$GITHUB_RUN_ID" \
+              -o "$RUNNER_TEMP/live-$name.json" || rm -f "$RUNNER_TEMP/live-$name.json"
+          done
+          node scripts/build_twitch_plan.mjs _site/data --previous "$RUNNER_TEMP/live-twitch_plan.json" \
+            --previous-slots "$RUNNER_TEMP/live-twitch_plan_slots.json" \
             || echo "::warning::The stream planning list was not worked out; the page works it out in the browser."
       - name: Write each game's own page and the sitemap
         if: ${{ !inputs.verify_live }}

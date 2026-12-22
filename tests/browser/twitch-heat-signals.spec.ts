@@ -71,40 +71,35 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
   await page.goto('stream-planning.html');
-  // Twenty Chinese viewers everywhere: no Chinese heat, so every card shows both regions.
+  // Every label is for 我的台: the usual 60 viewers, 11:00 to 15:00. Both regions keep their own label and reason.
   const cooled = page.locator('.tw-plan-card[data-game="3"]');
   await expect(cooled).toHaveAttribute('data-group', 'cooled');
   const global = cooled.locator('.tw-plan-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('已退燒');
-  // A card gives the conclusion only: no sentences.
+  await expect(global.locator('.tw-plan-why')).toHaveText('以前紅過，這段沒什麼人看了');
+  // A card gives the conclusion only: no paragraphs.
   await expect(page.locator('.tw-plan-card p')).toHaveCount(0);
-  await expect(cooled.locator('.tw-plan-tag')).toHaveText(['掉得比同期快']);
+  // Well watched, but on twenty channels only: a trial.
   const lasting = page.locator('.tw-plan-card[data-game="4"]');
-  await expect(lasting).toHaveAttribute('data-group', 'hot');
-  // The chip says the advice; the state and why show on hover (the owner, 2026-12-01 22:28).
-  const lastingChip = lasting.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip');
-  await expect(lastingChip).toHaveText('值得開');
-  const lastingTip = lasting.locator('.tw-plan-region[data-region="global"] .tw-chip-tip');
-  await expect(lastingTip).toBeHidden();
-  await lastingChip.hover();
-  await expect(lastingTip).toBeVisible();
-  await expect(lastingTip).toHaveText(/^還很熱：/);
-  await expect(lastingChip).toHaveAttribute('aria-describedby', await lastingTip.getAttribute('id') ?? '');
-  await expect(lasting.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先不用排');
-  // Twenty Chinese viewers an hour: worth streaming worldwide, the Chinese region still open.
-  await expect(lasting.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '中文區還沒什麼人播']);
-  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
-  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-chip-tip')).toHaveText(/^回到高檔：/);
+  await expect(lasting).toHaveAttribute('data-group', 'trial');
+  await expect(lasting.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  await expect(lasting.locator('.tw-plan-region[data-region="global"] .tw-plan-why')).toHaveText('有人看，但只靠幾台在撐');
+  const quiet = lasting.locator('.tw-plan-region[data-region="zh"]');
+  await expect(quiet.locator('.tw-verdict-chip')).toHaveText('先不用排');
+  await expect(quiet.locator('.tw-plan-why')).toHaveText('有中文台開，但看的人不多');
+  await expect(quiet).toHaveAttribute('data-dim', 'true');
+  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  await expect(page.locator('.tw-plan-card[data-game="5"] .tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↑ 比前 3 天多 85%');
   // Streamed before its release date: listed under 快上市, after the groups
   // worth streaming, with the busiest hour of the last three days and one
   // conclusion (many channels: plan the launch day).
   const beta = page.locator('.tw-plan-card[data-game="6"]');
   await expect(beta).toHaveAttribute('data-group', 'pre');
-  await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'hot');
+  await expect(page.locator('.tw-plan-group').first()).toHaveAttribute('data-group', 'trial');
   await expect(page.locator('.tw-plan-group[data-group="pre"] .tw-plan-group-head h2')).toHaveText('快上市');
   await expect(beta.locator('.tw-plan-meta')).toHaveText('2027/01/20 上市・還有 70 天');
   await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveText(['值得試播']);
-  // The same chip as every card (the owner, 2026-12-02 22:34): the advice's colors, the state and why on hover.
+  // Its advice in the advice's colors, the state and why on hover (the owner, 2026-12-02 22:34).
   await expect(beta).toHaveAttribute('data-call', 'plan');
   await expect(beta.locator('.tw-plan-advice .tw-verdict-chip')).toHaveAttribute('data-group', 'trial');
   await expect(beta.locator('.tw-plan-advice .tw-chip-tip')).toHaveText('上市前就很多台在播：上市前就有很多台一起在播，不是靠一兩台撐的；這樣的遊戲上市第一天都很熱，上市當天值得排。');
@@ -112,30 +107,25 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・最近 3 天最高');
   await expect(beta.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('那小時 20 台在播');
   await expect(beta.locator('.tw-plan-tile[data-region="zh"] .tw-plan-trend')).toHaveText('最多 1 台');
-  // The worldwide tile: its own name, the last three days and their trend, with seven days of line.
+  // The worldwide tile: 我的台's slot over the last three days and its trend, with seven days of line.
   await expect(page.locator('.tw-plan-columns')).toHaveCount(0);
-  await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・每天');
+  await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toHaveText('全球・你的時段');
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-tile-label')).toBeVisible();
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] strong')).toHaveText('3,500');
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 8%');
   await expect(lasting.locator('.tw-plan-tile[data-region="global"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+ ){6}\S+$/);
   // The Chinese tile has its line too; twenty viewers a day stays flat at the bottom.
-  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・每晚');
+  await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-plan-tile-label')).toHaveText('中文區・你的時段');
   await expect(lasting.locator('.tw-plan-tile[data-region="zh"] .tw-spark polyline')).toHaveAttribute('points', /^(\S+,28\.0 ){6}\S+,28\.0$/);
-  // Grouping by the Chinese region puts the released games in 先不用排, but for the full release in its first week:
-  // worth streaming worldwide, its 中文區 is 先觀察 (FIRST_WEEK), last in 值得試播.
+  // Grouped by the Chinese region: the full release is still in its first week, the older ones have too few viewers.
   await page.locator('#audienceRegion').selectOption('zh');
   await expect(page).toHaveURL(/region=zh/);
   await expect(page.locator('.tw-plan-group[data-group="skip"] .tw-plan-card')).toHaveCount(3);
-  const full = page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card[data-game="7"]');
+  const full = page.locator('.tw-plan-group[data-group="watch"] .tw-plan-card[data-game="7"]');
   await expect(full.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
-  await expect(full.locator('.tw-plan-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
+  await expect(full.locator('.tw-plan-region[data-region="zh"] .tw-plan-why')).toHaveText('剛上市，中文區有人播，但人不多');
   await page.locator('#planInfoButton').click();
-  await expect(page.locator('#planInfoGrouping')).toContainText('分組照中文區的建議');
-  await page.locator('#planInfo .tw-info-more summary').click();
-  await expect(page.locator('#streamTrendRule')).toContainText('標示「回到高檔」：熱度回來了，但不代表還會繼續漲');
-  await expect(page.locator('#streamGlobalRule')).toContainText('連續 3 個完整日低於自己高峰的 25%，也算已退燒');
-  await expect(page.locator('#streamPeerRule')).toContainText('標「比同期撐得久」');
+  await expect(page.locator('#planInfoJudging')).toContainText('照「我的台」的平常觀眾和開台時段');
   await page.keyboard.press('Escape');
   await expect(page.locator('#planInfo')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -148,18 +138,19 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await page.goto('twitch-game.html?game=3');
   const global = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
   await expect(global.locator('.tw-verdict-chip')).toHaveText('已退燒');
-  await expect(global.locator('strong')).toHaveText('建議收尾或換題');
-  await expect(global.locator('p')).toHaveText('跟最熱的時候比，現在看的人少很多，已經退燒。');
-  // How far below the peak is in the first tile.
-  await expect(page.locator('#verdictPanel .tw-verdict-tile').first().locator('dd span')).toHaveText(/^高峰的 \d+%$/);
-  await expect(page.locator('#verdictPanel .tw-split-chip')).toHaveText('兩區建議不同');
+  await expect(global.locator('strong')).toHaveText('先別排');
+  // Hardly anyone in the slot: the other three things are not looked at.
+  const checks = global.locator('.tw-fit-checks li');
+  await expect(checks).toHaveCount(1);
+  await expect(checks).toHaveAttribute('data-ok', 'false');
+  await expect(checks).toContainText('這段只有約 90 人');
   // In words only; the shares are in the panel's ⓘ (2026-12-01: one kind of percentage per panel).
   await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('掉得比同期快：上市第 10 天，觀眾留下來的比例比大部分同期遊戲低。');
   await page.locator('#nextPanel .tw-info').click();
   await expect(page.locator('#nextInfo')).toContainText('同期是 2026 年 10～11 月上市、首日至少 50 人的 88 款新遊戲');
   await expect(page.locator('#nextInfo')).toContainText('這款上市第 10 天是首日的 4%，同期一般剩 12%。');
   await page.locator('#nextPanel .tw-info').click();
-  await expect(page.locator('#dailyPanel .tw-daily-cooled-label')).toHaveText('11/07 確認退燒');
+  await expect(page.locator('#dailyPanel .tw-daily-cooled-label')).toHaveText('11/07 熱潮過了');
   // 看每天的紀錄 opens the cooldown section.
   await page.locator('#verdictPanel .tw-info').click();
   await page.locator('#verdictInfo .tw-text-link').click();
@@ -169,8 +160,13 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await expect(page.locator('#cooldownPeakRule')).toContainText('跟自己高峰比');
   await page.goto('twitch-game.html?game=4');
   await expect(page.locator('#nextPanel .tw-next-peer')).toHaveText('比同期撐得久：上市第 10 天，觀眾留下來的比例比大部分同期遊戲高。');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得開');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('還很熱');
+  const lasting = page.locator('#verdictPanel .tw-verdict-region[data-region="global"]');
+  await expect(lasting.locator('.tw-verdict-chip')).toHaveText('值得試播');
+  await expect(lasting.locator('strong')).toHaveText('可以先試一場');
+  await expect(lasting.locator('.tw-fit-checks b')).toHaveText(['有人看', '排得到', '不靠一兩台', '撐得住']);
+  await expect(lasting.locator('.tw-fit-checks span')).toHaveText(['約 3,500 人在看', '你大約排第 1', '只有 20 台在播', '最近 3 天都有人看，比前 3 天少 8%']);
+  expect(await lasting.locator('.tw-fit-checks li').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ok))).toEqual(['true', 'true', 'false', 'true']);
+  await expect(page.locator('#verdictPanel .tw-fit-setting')).toHaveText('照「我的台」算：平常 60 人・11:00～15:00・最近 3 天');
   expect(errors).toEqual([]);
 });
 
@@ -180,8 +176,7 @@ test('an Early Access game counts from its full release and compares the two pea
   await page.goto('stream-planning.html');
   const card = page.locator('.tw-plan-card[data-game="7"]');
   await expect(card.locator('.tw-plan-meta')).toHaveText('正式上市第 7 天・11/05 上市');
-  // Same-age comparison from the full release: its sixth day against its first.
-  await expect(card.locator('.tw-plan-tag')).toHaveText(['比同期撐得久', '正式上市新高峰', '中文區還沒什麼人播']);
+  await expect(card.locator('.tw-plan-region[data-region="zh"] .tw-plan-why')).toHaveText('剛上市，中文區有人播，但人不多');
   await page.goto('twitch-game.html?game=7');
   await expect(page.locator('#gameMeta')).toHaveText('Steam 11/05 正式上市・今天第 7 天');
   await expect(page.locator('#nextPanel .tw-next-line')).toHaveText(['正式上市後最高 9,000 人，是搶先體驗時最高 3,000 人的 3.0 倍。']);
@@ -194,13 +189,13 @@ test('the verdict chips and the search narrow the planning list, and the choice 
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await mockSignals(page);
   await page.goto('stream-planning.html');
-  await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-card')).toHaveCount(3);
+  await expect(page.locator('.tw-plan-group[data-group="trial"] .tw-plan-card')).toHaveCount(3);
   // Each chip and group says how many; a group adds its rule in one line.
-  await expect(page.locator('#verdictFilters [data-group="hot"] .tw-plan-chip-count')).toHaveText('3');
+  await expect(page.locator('#verdictFilters [data-group="trial"] .tw-plan-chip-count')).toHaveText('3');
   await expect(page.locator('#verdictFilters [data-group="pre"] .tw-plan-chip-count')).toHaveText('1');
   await expect(page.locator('#verdictFilters [data-group="horse"] .tw-plan-chip-count')).toHaveText('0');
-  await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-count')).toHaveText('3 款');
-  await expect(page.locator('.tw-plan-group[data-group="hot"] .tw-plan-group-rule')).toHaveText('到過全球每天 3,000 人，還沒退燒');
+  await expect(page.locator('.tw-plan-group[data-group="trial"] .tw-plan-count')).toHaveText('3 款');
+  await expect(page.locator('.tw-plan-group[data-group="trial"] .tw-plan-group-rule')).toHaveText('條件差一點，先試一場看看');
   await page.locator('#verdictFilters [data-group="cooled"]').click();
   await expect(page).toHaveURL(/group=cooled/);
   await expect(page.locator('#verdictFilters [data-group="cooled"]')).toHaveAttribute('aria-pressed', 'true');

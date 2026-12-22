@@ -3,19 +3,20 @@ import { formatCount as fmt } from './number-format.js';
 import { infoHeading } from './info-notes.js';
 import { CHINESE_DAILY_HEAT_HITS, PEAK_COOLDOWN, cooldownThreshold } from './cooldown-model.js';
 import { FORECAST_RULES, LAUNCH_RULES, PEER_CURVE_BASIS, heatStart } from './launch-model.js';
-import { LAUNCH_RULE_TEXT, PEER_RULE_TEXT, forecastRuleText, launchFlagText } from './launch-advice.js';
+import { PEER_RULE_TEXT, forecastRuleText, launchFlagText } from './launch-advice.js';
 import { currentLaunch, launchPeakText } from './launches.js';
 import { dateStart, dayOf } from './series.js';
 import { count, HOUR } from './metrics.js';
 import { projectRows } from './region-views.js';
 import { hourText, placeText } from './stream-slots.js';
 import { slotHours, slotLabel } from './stream-slot-model.js';
-import { BUSY_HOUR, adviceOf, busyHour, combineVerdicts, compactCount, dailyValue, launchHours, launchPath, recentHours, regionVerdicts, shortDate,
+import { BUSY_HOUR, adviceOf, busyHour, compactCount, dailyValue, launchHours, launchPath, recentHours, shortDate,
   verdictState } from './trend-verdict.js';
+import { CHECK_TITLES, LABELS, checkText, fitHeadline, fitText, slotTrend } from './fit-words.js';
 import { STREAM_HEAT_FLOORS, dayStartOf, regionDayOf } from './stream-heat-model.js';
 
-// The Twitch game page's top: 現在還值得播嗎 (both regions' verdicts, the
-// latest day and the viewer's rank), 上市後每天有多少人在看 (a daily chart
+// The Twitch game page's top: 適不適合你開 (both regions' labels for 我的台, as
+// on 開台選題's cards, and the four things behind each), 上市後每天有多少人在看 (a daily chart
 // with the hot line, the cooldown and a big launch elsewhere) and 接下來會怎樣
 // (same-age comparison and the days 7-9 and 13-15 forecasts, all on worldwide
 // viewers).
@@ -24,7 +25,6 @@ const NS = 'http://www.w3.org/2000/svg';
 const DAY = 24 * HOUR;
 const REGION_NAMES = { global: '全球', zh: '中文區' };
 const hours = CHINESE_DAILY_HEAT_HITS, zhLine = fmt(cooldownThreshold('zh')), globalLine = fmt(cooldownThreshold('global'));
-const share = Math.round(PEAK_COOLDOWN.share * 100);
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
 const percent = value => `${Math.round(value * 100)}%`;
 const shareOf = ratio => ratio >= 1 ? `的 ${fmt(Math.round(ratio * 10) / 10)} 倍` : ratio > 0 && ratio < 0.005 ? '的不到 1%' : `的 ${percent(ratio)}`;
@@ -210,7 +210,7 @@ export function dailyChart(points, { threshold, cooledOn, launchOn = null, regio
 function cooledLine(chart, at, cooledOn, { left, right, top, bottom }) {
   chart.append(svg('line', { x1: at, y1: top, x2: at, y2: bottom, class: 'tw-daily-cooled' }),
     svg('text', { x: at > (left + right) / 2 ? at - 6 : at + 6, y: top + 14, 'text-anchor': at > (left + right) / 2 ? 'end' : 'start', class: 'tw-daily-cooled-label' },
-      `${shortDate(cooledOn)} 確認退燒`));
+      `${shortDate(cooledOn)} 熱潮過了`));
 }
 
 /**
@@ -376,16 +376,41 @@ export function bandChart(ranges, daily, { threshold, region, launchOn = null, c
       line[i] === null ? null : `${named} ${fmt(Math.round(line[i]))} 人`].filter(Boolean) });
 }
 
-// The advice in the chip, as on the list's cards; the state behind it in bold, then why.
-function regionBox(region, verdict) {
-  const box = node('div', 'tw-verdict-region');
-  box.dataset.region = region; box.dataset.group = verdict.group;
-  const chip = node('span', 'tw-verdict-chip', adviceOf(verdict)), state = verdictState(verdict);
-  chip.dataset.group = verdict.group;
-  if (verdict.pulse) chip.dataset.pulse = 'true';
-  box.append(node('span', 'tw-verdict-region-name', REGION_NAMES[region]), chip);
-  if (state) box.append(node('strong', '', state));
-  box.append(node('p', '', verdict.reason));
+/**
+ * A region's label for 我的台, one conclusion and the four things behind it
+ * (all four pass exactly for 值得開), or why in one line while there is nothing
+ * to check. A game streamed before its launch keeps its 快上市 card's verdict.
+ */
+function regionBox(region, verdict, judged) {
+  const box = node('div', 'tw-verdict-region'), head = node('div', 'tw-verdict-region-head');
+  box.dataset.region = region;
+  const [label, , more] = judged.fit[region], pre = label === 'pre', group = pre ? verdict.group : label;
+  const chip = node('span', 'tw-verdict-chip', pre ? adviceOf(verdict) : LABELS[label]);
+  box.dataset.group = chip.dataset.group = group;
+  head.append(node('span', 'tw-verdict-region-name', REGION_NAMES[region]), chip);
+  box.append(head);
+  if (pre) {
+    const state = verdictState(verdict);
+    if (state) box.append(node('strong', '', state));
+    box.append(node('p', '', verdict.reason));
+    return box;
+  }
+  box.append(node('strong', '', fitHeadline(label, region)));
+  const checks = judged.checks[region], slot = judged.slot[region];
+  const why = region === 'zh' && judged.silent ? fitText(['skip', 'zh_none']) : fitText(judged.fit[region], { ahead: slot?.ahead, early: judged.early });
+  // The checks leave out which slot is better, a dark horse's launch and, with only the first one, the days around it.
+  if (!checks || ['shift', 'horse'].includes(label) || (checks.length === 1 && !['quiet', 'one_stream'].includes(judged.fit[region][1]))) box.append(node('p', '', why));
+  if (checks) {
+    const list = node('ul', 'tw-fit-checks'), trend = slotTrend(slot);
+    list.append(...checks.map(check => {
+      const item = node('li'), sign = node('i', '', check.ok ? '✓' : '✕');
+      item.dataset.ok = String(check.ok);
+      sign.setAttribute('role', 'img'); sign.setAttribute('aria-label', check.ok ? '符合' : '不符合');
+      item.append(sign, node('b', '', CHECK_TITLES[check.key]), node('span', '', checkText(check, trend)));
+      return item;
+    }));
+    box.append(list);
+  }
   return box;
 }
 
@@ -397,17 +422,6 @@ function tileItem(label, value, sub, href) {
   dd.append(node('span', '', sub));
   item.append(node('dt', '', label), dd);
   return item;
-}
-
-function gameLine(days, verdicts, launch) {
-  const outlook = days.global?.outlook;
-  if (verdicts.global.group === 'cooled' && outlook?.confirmedOn) {
-    return outlook.cooledBy === 'peak' ? `這款 ${shortDate(outlook.confirmedOn)} 確認退燒：連續 3 天不到自己高峰 ${people(outlook.peak)}的 ${share}%。`
-      : `這款 ${shortDate(outlook.confirmedOn)} 確認退燒：連續 3 天每天不到 ${globalLine} 人。`;
-  }
-  if (days.global?.popularAt) return `這款每天到過 ${globalLine} 人，看退燒的規則。`;
-  if (launch?.stage === 'first') return `${launch.anchor?.kind === 'early_play' ? '提前玩開放後' : '上市'}頭 24 小時，全球從第一個小時起用到目前為止每小時的人數和台數提早判斷首日；滿 24 小時後看首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
-  return `這款每天沒到過 ${globalLine} 人，全球看小遊戲的規則：首日 ${fmt(LAUNCH_RULES.firstDay)} 人、最近一天 ${fmt(LAUNCH_RULES.trialDay)} 人。`;
 }
 
 // A forecast window seen from today (Taipei dates): when it starts and the three
@@ -524,29 +538,30 @@ function peerSentence(peer) {
 export function createGameVerdict({ $, onOpenRecord, signal }) {
   const verdictPanel = $('verdictPanel'), dailyPanel = $('dailyPanel'), nextPanel = $('nextPanel');
   const narrow = matchMedia('(max-width:560px)');
-  let state = null, region = 'global', rank = null;
+  let state = null, region = 'global', rank = null, channel = null;
   narrow.addEventListener('change', () => { if (state) renderDaily(); }, { signal });
 
   function renderVerdict() {
-    const { days, verdicts } = state;
-    const split = combineVerdicts(verdicts).split;
+    const { days, verdicts } = state, judged = state.judge(channel);
     const record = node('button', 'tw-text-link', '看每天的紀錄 →');
     record.type = 'button';
     record.addEventListener('click', onOpenRecord);
-    const line = node('p', '', gameLine(days, verdicts, state.launch));
-    line.append(' ', record);
-    const rules = node('details', 'tw-info-more');
-    rules.append(node('summary', '', '小遊戲的完整規則'), node('div', '', LAUNCH_RULE_TEXT));
-    const { wrap } = infoHeading('h2', '現在還值得播嗎', { id: 'verdictInfo', label: '怎麼判斷值不值得播', className: 'tw-game-card-head', lines: [
-      `全球：到過每天 ${globalLine} 人後，連續 3 天低於 ${globalLine} 人就算退燒；高峰到過 ${fmt(PEAK_COOLDOWN.minPeak)} 人的遊戲，連續 3 天低於自己高峰的 ${share}% 也算。`,
-      `中文區：一晚（早上 8 點到隔天早上 8 點）至少 ${hours} 個小時有 ${zhLine} 人以上算有熱度；連兩晚有熱度，或一晚很多台一起播（2 小時 15 台以上、最大一台不到 8 成）才值得開。只熱一晚、或一兩台在撐的先觀察；上市或提前玩開放後 24 小時內，一小時過 ${zhLine} 人就先判斷；上市一週內、全球值得播的，中文區沒熱度也先觀察。`, line,
-      '上市後到第一個完整的一天出來之前（最多 2 天），格子放最近一小時的人數和在播台數。上市第一天還沒判斷出首日時，標籤寫上市後的走勢（這一小時跟上一小時比）；之後走勢接在原因後面。',
-      'Steam 高級版可以提前玩的遊戲，從開放那一小時起就當成上市第一天判斷；正式上市那天再判斷一次首日。',
-      `還沒上市、但最近 24 小時有一小時到 ${fmt(BUSY_HOUR.global)} 人（中文區 ${fmt(BUSY_HOUR.zh)} 人）時，格子也放最近一小時。其他還沒有完整一天的遊戲，格子放最近 24 小時每小時的中間值。`,
-      days.global?.popularAt ? null : rules] });
-    if (split) wrap.append(node('span', 'tw-split-chip', '兩區建議不同'));
+    const line = node('p', '', '整款遊戲每天多少人看、熱潮過了沒：');
+    line.append(record);
+    const { wrap } = infoHeading('h2', '適不適合你開', { id: 'verdictInfo', label: '怎麼判斷適不適合你開', className: 'tw-game-card-head', lines: [
+      '照「我的台」的平常觀眾和開台時段，看那段時間最近 3 天，取中間那天。有人看、排得到前面、不靠一兩台撐、也不是剛上市，四件都過才標「值得開」。',
+      '全球看所有台，中文區只看中文台。開台選題的清單用同一套判斷。',
+      '上市（或 Steam 高級版的提前玩開放）後，你的時段還沒完整過一次之前，先看上市以來的走勢，下面放最近一小時的人數和在播台數。', line] });
     const regions = node('div', 'tw-verdict-regions');
-    regions.append(regionBox('global', verdicts.global), regionBox('zh', verdicts.zh));
+    regions.append(regionBox('global', verdicts.global, judged), regionBox('zh', verdicts.zh, judged));
+    const setting = node('p', 'tw-fit-setting', `照「我的台」算：平常 ${fmt(channel.viewers)} 人・${slotLabel(channel)}・最近 3 天`);
+    verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? verdicts[region].group : judged.fit[region][0];
+    verdictPanel.replaceChildren(wrap, regions, ...(Number.isFinite(judged.slot[region]?.viewers) ? [] : [hourTiles(days)]), setting);
+    verdictPanel.hidden = false;
+  }
+
+  // Until 我的台's slot has closed once since the launch: the hours so far, and the place in the latest one.
+  function hourTiles(days) {
     const tiles = node('dl', 'tw-verdict-tiles');
     const latest = latestDay(days[region], region), peak = peakOf(closedDays(days[region], region));
     // 中文區's days are nights from 08:00: 昨晚 is the one before tonight.
@@ -574,9 +589,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
         : hourly ? placeText(hourly[region]) : '還不能算';
     const sub = !rank ? '' : hourly ? `${hourText(hourly.at)} 那小時・平常 ${fmt(rank.viewers)} 人` : `平常 ${fmt(rank.viewers)} 人・${rank.label} 開`;
     tiles.append(tileItem(hourly ? '現在開的話' : '你的位置', place, sub, '#slotPanel'));
-    verdictPanel.dataset.group = verdicts[region].group;
-    verdictPanel.replaceChildren(wrap, regions, tiles);
-    verdictPanel.hidden = false;
+    return tiles;
   }
 
   // The daily card's own choice: 每天, or 每小時 for a span of whole days ending with view.end.
@@ -753,16 +766,16 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
 
   return {
     update(next) {
-      const verdicts = regionVerdicts(next.days, next.launch, next.zhRows ?? projectRows(next.rows ?? [], 'zh'), next.now);
-      state = { ...next, verdicts };
+      state = next;
+      channel = next.channel;
       render();
-      return verdicts;
     },
     setRegion(value) { region = value; render(); },
     setRank(value) {
       const slotKey = item => item?.slot ? `${item.slot.start}-${item.slot.end}` : '';
       const moved = slotKey(value) !== slotKey(rank);
       rank = value;
+      if (value) channel = { viewers: value.viewers, start: value.slot.start, end: value.slot.end };
       if (!state) return;
       renderVerdict();
       // The hourly chart shades 我的台's stream hours.

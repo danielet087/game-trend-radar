@@ -120,7 +120,7 @@ class CloudflareSiteTests(unittest.TestCase):
         watchdog = (ROOT / "scripts" / "radar-watchdog.cjs").read_text(encoding="utf-8")
         self.assertIn('require("../config/site.json").site_url', watchdog)
         deploy = (ROOT / ".github" / "workflows" / "pages-deploy.yml").read_text(encoding="utf-8")
-        for use in ('"$SITE_URL/site-build.json', '"$LIVE_SITE_URL/data/twitch_plan.json', 'verify_pages_tree.py _site "$SITE_URL"'):
+        for use in ('"$SITE_URL/site-build.json', '"$LIVE_SITE_URL/data/$name.json', 'verify_pages_tree.py _site "$SITE_URL"'):
             self.assertIn(use, deploy)
 
 

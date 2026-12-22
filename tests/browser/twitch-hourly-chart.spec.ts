@@ -34,10 +34,10 @@ test('the daily card switches to raw hours: a week by default, a day with dots, 
 
   await panel.getByRole('button', { name: '每小時', exact: true }).click();
   await expect(panel.locator('h2')).toHaveText('每小時有多少人在看');
-  // The verdict card beside it keeps its tiles right under the verdicts, however tall the chart gets.
+  // The verdict card beside it keeps 我的台's line right under the verdicts, however tall the chart gets.
   const regions = await page.locator('#verdictPanel .tw-verdict-regions').boundingBox();
-  const tiles = await page.locator('#verdictPanel .tw-verdict-tiles').boundingBox();
-  expect(tiles!.y - (regions!.y + regions!.height)).toBeLessThanOrEqual(16);
+  const setting = await page.locator('#verdictPanel .tw-fit-setting').boundingBox();
+  expect(setting!.y - (regions!.y + regions!.height)).toBeLessThanOrEqual(16);
   await expect(panel.locator('.tw-hourly-chart')).toHaveAttribute('data-span', 'week');
   await expect(panel.locator('.tw-daily-range')).toHaveText('10/02（五）～10/08（四）');
   await expect(panel.getByRole('button', { name: '下一週' })).toBeDisabled();

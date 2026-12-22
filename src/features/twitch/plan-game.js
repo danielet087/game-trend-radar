@@ -4,14 +4,15 @@ import { projectRows } from './region-views.js';
 import { analyzeStreamHeat } from './stream-heat-model.js';
 import { earlyCall, heatStart, launchAdvice, launchAnchor, launchDays, launchTransition } from './launch-model.js';
 import { launchPeaks } from './launches.js';
-import { extraTags, launchPath, recentHours, regionTile, regionVerdicts } from './trend-verdict.js';
+import { launchPath, recentHours, regionTile, regionVerdicts } from './trend-verdict.js';
+import { launchFlagShort } from './launch-advice.js';
 import { prereleaseActivity } from './plan-prerelease.js';
-import { chineseConcentration, chineseGap } from './plan-tags.js';
+import { fitFacts } from './channel-fit.js';
 
 // One 開台選題 card's analysis from a game's hourly rows: both regions'
-// verdicts, the tiles, the tags, its 快上市 activity and, for the cards'
-// 今天新進 and 昨天還… (plan-list.js), the same verdicts as the list showed
-// them at the end of yesterday. `earlyAt` is the opening of the game's early
+// verdicts, what its labels for 我的台 depend on (channel-fit.js fitFacts), the
+// tiles of the launch day, its 快上市 activity and, for the cards' 今天新進 and
+// 昨天還… (plan-list.js), the same facts as of the end of yesterday. `earlyAt` is the opening of the game's early
 // play (Steam Advance Access), which stands in for the launch until it
 // (launch-model.js launchAnchor).
 
@@ -45,8 +46,8 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime, ear
 
 /**
  * The card's analysis. With `compare` (today's list), `before` holds the
- * verdicts and 上市前 activity as of the last moment of yesterday, when the
- * list's trends reached the day before yesterday.
+ * facts as of the last moment of yesterday, when the list's trends reached the
+ * day before yesterday.
  */
 export function planGame(record, rows, { date, now, releaseTime, earlyAt = null, compare = false }) {
   const zhRows = projectRows(rows, 'zh');
@@ -56,16 +57,15 @@ export function planGame(record, rows, { date, now, releaseTime, earlyAt = null,
   const startAt = launch.anchor?.startAt ?? null;
   const from = launch.stage === 'first' && Number.isFinite(startAt) ? startAt : asOf - DAY;
   const sofar = { global: recentHours(rows, asOf, from), zh: recentHours(zhRows, asOf, from) };
-  const flags = [];
-  if (chineseGap(verdicts.global, zhRows, asOf)) flags.push('gap');
-  if (chineseConcentration(days.zh, zhRows, asOf)) flags.push('concentrated');
   let before = null;
   if (compare) {
     const end = dateStart(date) - 1;
-    const yesterday = planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime, earlyAt });
-    before = { global: yesterday.verdicts.global, zh: yesterday.verdicts.zh, pre: Boolean(yesterday.pre) };
+    before = fitFacts(planVerdicts(record, rows, zhRows, { date: dayOf(end), now: end, releaseTime, earlyAt }), rows, zhRows);
   }
   const tiles = { global: regionTile(days.global, 'global', sofar.global, launchPath(launch, 'global')),
     zh: regionTile(days.zh, 'zh', sofar.zh, launchPath(launch, 'zh')) };
-  return { days, launch, verdicts, pre: current.pre, asOf, before, flags, tiles, tags: extraTags(launch, verdicts.global) };
+  const facts = fitFacts(current, rows, zhRows);
+  // `silent` and `watched` stand beside the facts, as in the published file (plan-list.js storedPlan).
+  return { days, launch, verdicts, pre: current.pre, asOf, before, tiles, facts, silent: facts.silent, watched: facts.watched,
+    horse: launchFlagShort(launch.darkHorse)?.label ?? null };
 }

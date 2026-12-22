@@ -31,15 +31,20 @@
 .tw-game-pair { align-items:flex-start; }
 .tw-game-pair .tw-game-card { flex:1 1 460px; }
 .tw-game-card-head h2 { margin:0; font-size:var(--text-lg); font-weight:700; }
-.tw-game-card-head .tw-split-chip { margin-left:auto; }
-.tw-verdict { border:2px solid var(--chip-edge,var(--line)); }
+.tw-verdict { align-content:start; border:2px solid var(--chip-edge,var(--line)); }
 .tw-verdict .tw-game-card-head h2 { font-size:var(--text-md); }
-.tw-verdict-regions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.tw-verdict-regions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
 .tw-verdict-region { --region-bg:var(--gray-95b); display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px; border-radius:var(--radius-md); background:var(--region-bg); }
 .tw-verdict-region[data-group="hot"] { --region-bg:var(--blue-light); }
-.tw-verdict-region[data-group="trial"] { --region-bg:var(--violet-95); }
-.tw-verdict-region[data-group="horse"] { --region-bg:var(--yellow-98); }
-.tw-verdict-region[data-group="cooled"] { --region-bg:var(--gray-98); }
+.tw-verdict-region-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+/* The four things behind a label, a tick or a cross each. */
+.tw-fit-checks { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
+.tw-fit-checks li { display:grid; grid-template-columns:20px 84px minmax(0,1fr); align-items:baseline; gap:6px; font-size:var(--text-sm); line-height:1.5; }
+.tw-fit-checks span { color:var(--blue-34); }
+.tw-fit-checks i { font-style:normal; font-weight:700; color:var(--green-40b); }
+.tw-fit-checks li[data-ok="false"] i { color:var(--red-43); }
+.tw-fit-setting { margin:0; color:var(--muted); font-size:var(--text-xs); line-height:1.6; }
+.tw-more-note { margin:0 14px 12px; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; }
 .tw-verdict-region-name { color:var(--muted); font-size:var(--text-xs); }
 .tw-verdict-region strong { font-size:var(--text-lg); line-height:1.3; overflow-wrap:anywhere; }
 .tw-verdict-region p { margin:0; color:var(--blue-34); font-size:var(--text-sm); line-height:1.6; overflow-wrap:anywhere; }

@@ -135,19 +135,18 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   const date = page.getByLabel('觀測日期（台灣）');
   await expect(date).toHaveValue('2026-11-11');
   await expect(page.locator('#streamPlanStatus')).toContainText('趨勢算到 11/10');
-  // Cooled worldwide, still four hours at 100 Chinese viewers on most days.
-  await expect(card).toHaveAttribute('data-group', 'cooled');
-  await expect(card).toHaveAttribute('data-split', 'true');
+  // Eight channels in 11:00～15:00: a trial worldwide. The Chinese viewers come after 19:00, on one or two channels.
+  await expect(card).toHaveAttribute('data-group', 'trial');
   const globalRow = card.locator('.tw-plan-region[data-region="global"]'), chineseRow = card.locator('.tw-plan-region[data-region="zh"]');
-  await expect(globalRow.locator('.tw-verdict-chip')).toHaveText('已退燒');
-  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('值得開');
+  await expect(globalRow.locator('.tw-verdict-chip')).toHaveText('值得試播');
+  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('先觀察');
+  await expect(chineseRow.locator('.tw-plan-why')).toHaveText('看的人不多');
   const globalTile = card.locator('.tw-plan-tile[data-region="global"]'), chineseTile = card.locator('.tw-plan-tile[data-region="zh"]');
   await expect(globalTile.locator('strong')).toHaveText('1,400');
   await expect(globalTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 63%');
-  // 中文區's nights run from 08:00: the last three (11/08 to 11/10) against the three before.
-  await expect(chineseTile.locator('strong')).toHaveText('250');
-  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 少 50%');
-  await expect(page.locator('#streamDailyRule')).toContainText('有 4 個小時達 100 人為有熱度');
+  // Nobody Chinese in the slot on 11/08 to 11/10, 500 viewers on the three days before.
+  await expect(chineseTile.locator('strong')).toHaveText('0');
+  await expect(chineseTile.locator('.tw-plan-trend')).toHaveText('↓ 比前 3 天少 100%');
   // Games without hourly records are listed last, with only the current hour.
   const unrecorded = page.locator('.tw-plan-group[data-group="none"]');
   await expect(unrecorded.locator('h2')).toHaveText('沒有每小時紀錄');
@@ -186,7 +185,7 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await rest.click();
   await expect(page.locator('.tw-plan-card')).toHaveCount(25);
   await expect(page.locator('.tw-plan-card[data-game="25"]')).toHaveCount(0);
-  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('值得開');
+  await expect(chineseRow.locator('.tw-verdict-chip')).toHaveText('先觀察');
   await date.fill('2026-11-04');
   await expect(page.locator('#streamPlanStatus')).toContainText('沒有已發布的觀測快照');
   await expect(page.locator('.tw-plan-card')).toHaveCount(0);
@@ -218,24 +217,25 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#historyBack')).toHaveAttribute('href', /stream-planning\.html\?.*stream_date=2026-11-10/);
   await expect(page.locator('#historyEnd')).toHaveValue('2026-11-10');
   await expect(page.locator('#gameMeta')).toHaveText('Steam 11/05 上市・今天第 7 天・動作');
-  // The verdicts as of now: cooled worldwide, today already has Chinese heat.
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('建議收尾或換題');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('值得開');
-  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] strong')).toHaveText('有熱度');
+  // The verdicts as of now, as on the list.
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以先試一場');
+  await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
   await expect(page.locator('#dailyPanel .tw-daily-hot-label')).toHaveText('熱門線 3,000 人');
   // 什麼時候開: 60 viewers and 11:00～15:00 by default.
   await expect(page.locator('#slotViewers')).toHaveValue('60');
   await expect(page.locator('#slotStart')).toHaveValue('11');
   await expect(page.locator('#slotEnd')).toHaveValue('15');
   await expect(page.locator('#slotTiles .tw-slot-tile').first()).not.toContainText('你約排');
-  await expect(page.locator('#verdictPanel .tw-verdict-tile').nth(1)).toContainText('還不能算');
+  // The slot has closed since the launch: the four things instead of the tiles.
+  await expect(page.locator('#verdictPanel .tw-verdict-tile')).toHaveCount(0);
   // The tiers were counted at 22:00 only, before the 60-viewer tier: a range from 50 and 100.
   await page.locator('#slotStart').selectOption('22');
   await page.locator('#slotEnd').selectOption('23');
   await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 3～4 名');
   await page.locator('#slotViewers').selectOption('50');
   await expect(page.locator('#slotTiles .tw-slot-tile').first()).toContainText('你約排第 4 名');
-  await expect(page.locator('#verdictPanel .tw-verdict-tile').nth(1)).toContainText('常見第 4 名');
+  // 我的台 moved: the verdict above follows.
+  await expect(page.locator('#verdictPanel .tw-fit-setting')).toHaveText('照「我的台」算：平常 50 人・22:00～23:00・最近 3 天');
   await page.locator('#slotCompare').selectOption('20');
   const tiles = page.locator('#slotTiles .tw-slot-tile');
   await expect(tiles.nth(0).locator('.tw-slot-label')).toHaveText('22:00～23:00・你的時段');

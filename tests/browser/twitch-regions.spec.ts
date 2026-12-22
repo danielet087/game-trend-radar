@@ -41,7 +41,8 @@ test('the planning list shows the current hour for its region, sorts by it and c
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-10-31T00:20:00Z'));
   await page.goto('stream-planning.html?sort=now');
-  await expect(page.locator('#audienceRegion')).toHaveValue('global');
+  // 兩區一起看 at first, with the worldwide hour.
+  await expect(page.locator('#audienceRegion')).toHaveValue('both');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   const now = (id: string) => page.locator(`.tw-plan-card[data-game="${id}"] .tw-plan-now`);
   const order = () => page.locator('.tw-plan-group[data-group="none"] .tw-plan-card')
