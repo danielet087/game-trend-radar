@@ -439,6 +439,46 @@ function tookOff(days, first) {
   });
 }
 
+// The candidate label reads the third day (hours 48-72). While that day is
+// still running its reading can already be certain: a day holds one record an
+// hour, so once more than half of a whole day's hours are in and at or above a
+// bar, the finished day's median cannot end below that bar, whatever the hours
+// still to come say. The label then shows the hour its own rule is sure to
+// pass, not at hour 72, and the whole day cannot take it back (2026-12-22, the
+// owner: 「1 第3天一確定就標」). The count is a day's hours, not a threshold to
+// tune: with fewer it would be a guess. It is never under what makes a day
+// whole (minHours) or gives it its reading without the largest stream
+// (oneStreamHours), so the finished day has both.
+const SETTLED_HOURS = Math.max(Math.floor(DAY / HOUR / 2) + 1, LAUNCH_RULES.minHours, LAUNCH_RULES.oneStreamHours);
+const settled = (values, bar) => values.filter(value => value >= bar).length >= SETTLED_HOURS;
+
+/** The running third day's hours known at `now` (viewers, channels, viewers without the largest stream, as launchDays reads them); null outside that day or without `rows`. */
+function thirdDaySoFar(rows, releaseAt, now) {
+  const from = releaseAt + 2 * DAY;
+  if (!rows || !(now >= from) || now >= from + DAY) return null;
+  const viewers = [], channels = [], rest = [];
+  for (const row of rows) {
+    const at = Date.parse(row?.hour), value = observedViewers(row, now);
+    if (value === null || !(at >= from && at < from + DAY)) continue;
+    viewers.push(value);
+    const streams = count(row.streamer_count), largest = count(row.largest_worldwide);
+    if (streams !== null) channels.push(streams);
+    if (largest !== null && value > 0 && largest <= value) rest.push(value - largest);
+  }
+  return { viewers, channels, rest };
+}
+
+/** tookOff's bar already certain on the running third day: read without the largest stream, as the whole day will be. */
+const takingOff = (soFar, first) => Boolean(soFar) && settled(soFar.rest, Math.max(LAUNCH_RULES.firstDay, first * LAUNCH_RULES.lateStart));
+
+/** darkHorse's candidate from the running third day, once its hours settle it (`settled`; the ratio and channels are the day's so far). */
+function settledHorse(days, first, soFar) {
+  // At least the first day, whatever darkHorse is: the label also needs the latest day not below it.
+  if (!soFar || !settled(soFar.viewers, first * Math.max(LAUNCH_RULES.darkHorse, 1))) return null;
+  return { kind: 'candidate', ratio: quantile(soFar.viewers, .5) / first, day: 2, settled: true,
+    channels: [days[0].channels, soFar.channels.length ? quantile(soFar.channels, .5) : null] };
+}
+
 /** The trial day's largest-stream share when one stream carried it (oneStreamShare), else null. */
 function oneStream(day) {
   return Number.isFinite(day?.largestShare) && day.largestShare >= LAUNCH_RULES.oneStreamShare ? { share: day.largestShare } : null;
@@ -452,7 +492,8 @@ function oneStream(day) {
  * Without a release instant, `fallback` (the latest whole Taiwan day) decides.
  * A trial day one stream carried (`oneStream`, with its share) is 先不用排.
  * Inside the first 24 hours, `rows` (hourly, worldwide) give the launch-day
- * call as `early` (earlyCall).
+ * call as `early` (earlyCall); during the third day they give the candidate
+ * label as soon as that day's hours settle it (`settled`, settledHorse).
  */
 export function launchAdvice({ days = [], releaseAt = null, now, fallback = null, rows = null } = {}) {
   const rule = LAUNCH_RULES;
@@ -471,8 +512,10 @@ export function launchAdvice({ days = [], releaseAt = null, now, fallback = null
     return { stage: latest.median >= rule.trialDay && !carried ? 'trial' : 'skip', basis: 'no_first_day', latest, darkHorse: null,
       ...(carried ? { oneStream: carried } : {}) };
   }
-  const late = first < rule.firstDay && tookOff(days, first);
-  const found = first >= rule.firstDay || late ? darkHorse(days, first) : null;
+  // The third day while it runs: its hours may already settle the label (settledHorse).
+  const soFar = thirdDaySoFar(rows, releaseAt, now);
+  const late = first < rule.firstDay && (tookOff(days, first) || takingOff(soFar, first));
+  const found = first >= rule.firstDay || late ? darkHorse(days, first) ?? settledHorse(days, first, soFar) : null;
   const horse = found && late ? { ...found, late: true, first } : found;
   const base = { first, third, darkHorse: horse, peer: peerComparison(days, first) };
   if (first < rule.firstDay) return { ...base, stage: 'skip', basis: 'first_day' };

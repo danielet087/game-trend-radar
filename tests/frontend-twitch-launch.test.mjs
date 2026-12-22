@@ -266,3 +266,113 @@ test('the take-off and 延燒中 doubling count the day without its largest stre
   assert.equal(launchDays(few, release, release + 5 * DAY)[4].withoutLargest, null);
   assert.equal(at(few, 5).darkHorse.kind, 'candidate');
 });
+
+// 2026-12-22, the owner: 「1 第3天一確定就標」 (claude/黑馬提早標-2026-12-22.md): the candidate label
+// shows during the third day once more than half of a day's hours are in and not below the first day,
+// because the whole day's median can then no longer end below it.
+// `third[h]` is hour h of the third day ([viewers, largest stream] or viewers; null is a missing hour),
+// each record written ten minutes after its hour, like the first two days'.
+const thirdDay = (first, second, third) => [...series([first, second]), ...third.map((cell, hour) => {
+  const at = release + 2 * DAY + hour * HOUR, [viewers, largest] = [cell].flat();
+  return { hour: iso(at), generated_at: iso(at + 600000), status: viewers === null ? 'missing' : 'observed', viewer_count: viewers,
+    streamer_count: 20, ...(largest === undefined ? {} : { largest_worldwide: largest }) };
+})];
+// Asked at half past, `known` records of the third day written; 24.5 is the first ask after the day closed.
+const asked = (rows, known) => {
+  const now = release + 2 * DAY + (known - 1) * HOUR + HOUR / 2;
+  return launchAdvice({ days: launchDays(rows, release, now), releaseAt: release, now, rows });
+};
+
+test('the dark-horse label shows during the third day once more than half of its hours settle it', () => {
+  const rising = thirdDay(600, 500, Array(24).fill(900));
+  assert.deepEqual([asked(rising, 12).darkHorse, asked(rising, 12).stage], [null, 'wait']);
+  const early = asked(rising, 13);
+  assert.deepEqual(early.darkHorse, { kind: 'candidate', ratio: 1.5, day: 2, settled: true, channels: [10, 20] });
+  assert.deepEqual([early.stage, early.third], ['wait', null]);
+  // The whole day then says the same, without the mark.
+  assert.deepEqual(asked(rising, 25).darkHorse, { kind: 'candidate', ratio: 1.5, day: 2, channels: [10, 20] });
+  // Without the hourly rows (the days alone) nothing shows before the day is whole, as before.
+  const now = release + 2 * DAY + 20 * HOUR;
+  assert.equal(launchAdvice({ days: launchDays(rising, release, now), releaseAt: release, now }).darkHorse, null);
+  // Hours below the first day do not count: twelve at the bar are a guess, though this whole day passes.
+  const half = thirdDay(600, 500, [...Array(12).fill(900), ...Array(12).fill(599)]);
+  assert.deepEqual([asked(half, 24).darkHorse, asked(half, 25).darkHorse.kind], [null, 'candidate']);
+  // Missing hours and records written after the ask are not counted either.
+  const gaps = thirdDay(600, 500, [null, null, null, ...Array(21).fill(700)]);
+  assert.deepEqual([asked(gaps, 15).darkHorse, asked(gaps, 16).darkHorse.settled], [null, true]);
+  const slow = rising.map(row => Date.parse(row.hour) === release + 2 * DAY ? { ...row, generated_at: iso(release + 2 * DAY + 14 * HOUR) } : row);
+  assert.deepEqual([asked(slow, 13).darkHorse, asked(slow, 14).darkHorse.settled], [null, true]);
+  // Exactly at the first day counts, as for the whole day; a hair under does not.
+  assert.equal(asked(thirdDay(600, 500, Array(24).fill(600)), 13).darkHorse.ratio, 1);
+  assert.equal(asked(thirdDay(600, 500, Array(24).fill(599)), 24).darkHorse, null);
+  // The worst the rest of the day can do, every later hour empty, still leaves the whole day at the first day.
+  const fell = thirdDay(600, 500, [...Array(13).fill(600), ...Array(11).fill(0)]);
+  assert.deepEqual([asked(fell, 13).darkHorse.settled, asked(fell, 25).darkHorse.kind, asked(fell, 25).darkHorse.ratio], [true, 'candidate', 1]);
+  // Once the third day is over only whole days speak: a fourth day below the first takes the label away, as before.
+  const fourth = [...rising, ...series([0, 0, 0, 500]).slice(72)];
+  const later = release + 4 * DAY + HOUR / 2;
+  assert.equal(launchAdvice({ days: launchDays(fourth, release, later), releaseAt: release, now: later, rows: fourth }).darkHorse, null);
+});
+
+test('a first day under 300 gets the early label only once its take-off is settled too', () => {
+  // Took off on the whole second day (Playrooms): the third day's hours settle the rest.
+  const playrooms = thirdDay(153, 1071, Array(24).fill(1596));
+  assert.equal(asked(playrooms, 12).darkHorse, null);
+  const early = asked(playrooms, 13);
+  assert.deepEqual([early.stage, early.basis], ['skip', 'first_day']);
+  assert.deepEqual([early.darkHorse.kind, early.darkHorse.late, early.darkHorse.first, early.darkHorse.settled], ['candidate', true, 153, true]);
+  // Taking off only on the third day: its hours without the largest stream must reach the take-off bar.
+  const many = thirdDay(200, 250, Array(24).fill([900, 100]));
+  assert.deepEqual([asked(many, 12).darkHorse, asked(many, 13).darkHorse.late, asked(many, 13).darkHorse.settled], [null, true, true]);
+  assert.equal(asked(many, 25).darkHorse.kind, 'candidate');
+  // One big stream's day is no take-off, during the day or after it.
+  const carried = thirdDay(200, 250, Array(24).fill([900, 700]));
+  assert.deepEqual([asked(carried, 24).darkHorse, asked(carried, 25).darkHorse], [null, null]);
+  // Without the largest-stream record the day's median decides once it is whole, not before:
+  // the hours still to come could bring the record and a lower reading.
+  const bare = thirdDay(200, 250, Array(24).fill(900));
+  assert.deepEqual([asked(bare, 24).darkHorse, asked(bare, 25).darkHorse.kind], [null, 'candidate']);
+  const turned = thirdDay(200, 250, [...Array(13).fill(900), ...Array(11).fill([900, 700])]);
+  assert.deepEqual([asked(turned, 24).darkHorse, asked(turned, 25).darkHorse], [null, null]);
+});
+
+test('a label shown during the third day is never taken back when the day closes', () => {
+  // Any third day: random levels, gaps, largest streams and late records (a fixed seed).
+  let seed = 20261222;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+  let shown = 0;
+  for (let run = 0; run < 400; run++) {
+    const first = run % 2 ? 150 + Math.floor(random() * 140) : 300 + Math.floor(random() * 700), second = Math.floor(first * (0.4 + random() * 2.4));
+    const level = first * (0.5 + random() * 2.5), record = random() < 0.7;
+    const rows = thirdDay(first, second, Array.from({ length: 24 }, () => {
+      if (random() < 0.12) return null;
+      const viewers = Math.floor(level * (0.2 + random() * 1.6));
+      return record && random() < 0.9 ? [viewers, Math.floor(viewers * random())] : viewers;
+    })).map(row => random() < 0.05 ? { ...row, generated_at: iso(Date.parse(row.generated_at) + Math.floor(random() * 6) * HOUR) } : row);
+    const closed = asked(rows, 25).darkHorse;
+    let before = null;
+    for (let known = 1; known <= 24; known++) {
+      const horse = asked(rows, known).darkHorse;
+      if (before) assert.ok(horse, `run ${run}: gone at hour ${known}`);
+      if (!horse) continue;
+      assert.ok(horse.settled && horse.ratio >= 1 && closed?.kind === 'candidate' && closed.ratio >= 1 && Boolean(horse.late) === Boolean(closed.late), `run ${run}: hour ${known}`);
+      before = horse;
+    }
+    if (before) shown++;
+  }
+  // The runs do reach the label, with and without a low first day.
+  assert.ok(shown > 40, `${shown} runs showed the label`);
+});
+
+test('the lines say so while the third day is still running', () => {
+  const flag = asked(thirdDay(600, 500, Array(24).fill(900)), 13).darkHorse;
+  assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）還沒過完，到目前是首日的 1.5 倍，已經確定不會比首日少；一般新作這時已經少很多。開台數 10→20。');
+  assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', text: '第 3 天到目前是首日 1.5 倍 · 開台 10→20' });
+  const low = asked(thirdDay(153, 1071, Array(24).fill(1596)), 13).darkHorse;
+  assert.match(launchFlagText(low, 'zh'), /^黑馬候選（全球觀眾）：首日只有 153 人，上市第 3 天（48～72 小時）還沒過完，到目前是首日的 /);
+  const small = { popularAt: null, days: [{ complete: true }], outlook: { signal: 'low', comparison: null, latest: { date: '2026-11-07', median: 900 } } };
+  assert.deepEqual(globalVerdict(small, { stage: 'wait', darkHorse: flag, small: true }), { group: 'horse', label: '黑馬候選', headline: '可以趁早試播',
+    reason: '第 3 天還沒過完，看的人已經確定不會比首日少，一般新作這時已經掉很多。' });
+  assert.equal(globalVerdict(small, { stage: 'skip', basis: 'first_day', darkHorse: low, small: true }).reason,
+    '首日看的人不多，後來衝起來了，第 3 天還沒過完，已經確定不會比首日少。');
+});

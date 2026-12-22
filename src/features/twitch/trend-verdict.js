@@ -139,9 +139,11 @@ function earlyVerdict(early) {
 function smallVerdict(outlook, launch) {
   const horse = launch?.darkHorse;
   if (horse) {
+    // `settled`: the third day is still running and already sure to pass (launch-model.js settledHorse).
     const reason = horse.kind === 'burning' ? '上市一週後看的人還比首日多，越燒越旺。'
-      : horse.late ? '首日看的人不多，後來衝起來了，第 3 天也沒有比首日少。'
-        : '第 3 天看的人沒有比首日少，一般新作這時已經掉很多。';
+      : horse.late ? `首日看的人不多，後來衝起來了，第 3 天${horse.settled ? '還沒過完，已經確定不會' : '也沒有'}比首日少。`
+        : horse.settled ? '第 3 天還沒過完，看的人已經確定不會比首日少，一般新作這時已經掉很多。'
+          : '第 3 天看的人沒有比首日少，一般新作這時已經掉很多。';
     return verdict('horse', horse.kind === 'burning' ? '延燒中' : '黑馬候選', reason, '可以趁早試播');
   }
   const { stage, basis, trend } = launch ?? {};
