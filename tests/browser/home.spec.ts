@@ -20,8 +20,8 @@ async function open(page: Page, time: Date, path = 'index.html') {
 
 /** Stop the clock so the carousel only moves when a test advances time. */
 async function holdClock(page: Page) {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(new Date(now + 100));
+  // A busy page can run past that moment before the clock stops: then the next one is taken.
+  await expect(async () => page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100))).toPass();
 }
 
 test('the carousel shows the five most-followed Steam games of the next two weeks and rotates', async ({ page }) => {
