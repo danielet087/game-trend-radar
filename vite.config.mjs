@@ -23,7 +23,7 @@ function seoTags(html, { filename }) {
   const description = /<meta\s+name="description"\s+content="([^"]+)"/.exec(html)?.[1];
   if (!title || !description) return html; // The redirect pages carry their own canonical.
   const url = siteURL + (page === 'index' ? '' : `${page}.html`);
-  const og = { type: 'website', site_name: 'Game Trend Radar', locale: 'zh_TW', title, description };
+  const og = { type: 'website', site_name: '新作發售雷達', locale: 'zh_TW', title, description };
   if (!byParameter.includes(page)) og.url = url;
   const tags = ['<!--seo-->',
     ...(og.url ? [`<link rel="canonical" href="${url}" />`] : []),
@@ -31,6 +31,13 @@ function seoTags(html, { filename }) {
     '<meta name="twitter:card" content="summary" />', '<!--/seo-->'];
   return html.replace('</title>', () => `</title>\n    ${tags.join('\n    ')}`);
 }
+
+// The icon in search results and on a phone's home screen, with the short name under it. The
+// manifest names no start page on purpose: the icon then opens the page it was added from.
+const homeScreen = html => html.replace(/<link rel="icon" id="siteFavicon"[^>]*>/, `<link rel="icon" id="siteFavicon" type="image/svg+xml" href="./assets/radar-mark.svg" />
+    <link rel="apple-touch-icon" href="./assets/icon-180.png" />
+    <link rel="manifest" href="./assets/site.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="新作雷達" />`);
 
 // The deploy writes each listed game's own page (scripts/seo_pages.py); here every one is the game page itself.
 const ownPages = server => server.middlewares.use((req, _res, next) => {
@@ -52,6 +59,7 @@ export default defineConfig({
       }
     },
     { name: 'seo-tags', transformIndexHtml: { order: 'pre', handler: seoTags } },
+    { name: 'home-screen', transformIndexHtml: { order: 'post', handler: homeScreen } },
     {
       name: 'public-data-snapshot',
       closeBundle() {
@@ -59,6 +67,9 @@ export default defineConfig({
         mkdirSync(output, { recursive: true });
         if (existsSync(siteData())) cpSync(siteData(), resolve(output, 'data'), { recursive: true });
         writeFileSync(resolve(output, '.nojekyll'), '');
+        // The deploy takes these straight from the repository; a preview shows them too.
+        const own = resolve(import.meta.dirname, 'assets');
+        cpSync(own, resolve(output, 'assets'), { recursive: true, filter: file => file !== resolve(own, 'app') });
       },
       configureServer(server) {
         ownPages(server);

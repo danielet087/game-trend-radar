@@ -30,11 +30,11 @@ export function createDateNavigation(D: CatalogAPI, filters: FilterState, state:
       $('dateTitle').textContent = `${Number(date.slice(5, 7))} 月 ${Number(date.slice(8))} 日（${weekday}）`;
       $('dateTitle').title = date.replaceAll('-', '/');
       $<HTMLAnchorElement>('backCalendar').href = `./index.html?month=${date.slice(0, 7)}`;
-      document.title = `${date} 發售遊戲｜Game Trend Radar`;
+      document.title = `${date} 發售遊戲｜新作發售雷達`;
       setCanonical(`./date.html?date=${date}`);
     } else {
       $('dateTitle').textContent = '選擇發售日期'; $('dateTitle').title = '';
-      $<HTMLAnchorElement>('backCalendar').href = './index.html'; document.title = '找不到指定日期｜Game Trend Radar';
+      $<HTMLAnchorElement>('backCalendar').href = './index.html'; document.title = '找不到指定日期｜新作發售雷達';
     }
     $<HTMLInputElement>('datePicker').value = date || '';
     $('dateCurrent').classList.toggle('date-invalid', !date); refreshLinks();

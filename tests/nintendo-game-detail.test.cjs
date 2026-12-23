@@ -875,7 +875,7 @@ test('every merged game entry point keeps the game title and shows the edition a
     assert.equal(e.get('gameTitle').textContent, '王國之心 III');
     assert.equal(e.get('gameEnglish').textContent, 'KINGDOM HEARTS III');
     assert.equal(e.get('gameEnglish').hidden, false);
-    assert.equal(document.title, '王國之心 III｜遊戲資訊・Game Trend Radar');
+    assert.equal(document.title, '王國之心 III 遊戲資訊｜新作發售雷達');
     assert.equal(e.get('gameHeroDate').textContent, native ? '2027.03.19' : '2027.01.15');
     assert.equal(versionRow(e, native ? 'NS2' : 'Steam').dataset.selected, 'true');
     assert.deepEqual(titleChips(e), ['即將上市', 'Steam', 'NS2']);
@@ -897,7 +897,7 @@ test('Nintendo-only expansion and Deluxe releases keep their own confirmed editi
     const { elements: e, document } = await display('?igdb=366896&date=2027-01-15', sample({ platform_editions: { NS2: version } }));
     assert.equal(e.get('detailPage').hidden, false);
     assert.equal(e.get('gameTitle').textContent, "Fire Emblem: Fortune's Weave");
-    assert.equal(document.title, "Fire Emblem: Fortune's Weave｜遊戲資訊・Game Trend Radar");
+    assert.equal(document.title, "Fire Emblem: Fortune's Weave 遊戲資訊｜新作發售雷達");
     assert.doesNotMatch(e.get('gamePlatforms').textContent, /本體|Dark Arisen|Deluxe/);
     assert.equal(versionCell(versionRow(e, 'NS2'), 'platform').textContent,
       `NS2 獨佔Nintendo Switch 2 版${version.label}商店名稱：${version.title}`);

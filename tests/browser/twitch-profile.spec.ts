@@ -89,7 +89,7 @@ test('a Twitch-only game shows IGDB facts, its release, official links and its T
   await expect(page.locator('#gameSectionNav a:not([hidden])')).toHaveText(['遊戲簡介', '遊戲資訊']);
   await expect(page.locator('[data-game-save]')).toHaveCount(2);
   for (const button of await page.locator('[data-game-save]').all()) await expect(button).toBeHidden();
-  await expect(page).toHaveTitle('Azur Promilia｜遊戲資訊・Game Trend Radar');
+  await expect(page).toHaveTitle('Azur Promilia 遊戲資訊｜新作發售雷達');
 });
 
 test('a Chinese title leads and an adult game keeps no summary or images', async ({ page }) => {
