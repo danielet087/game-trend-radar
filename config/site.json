@@ -2,5 +2,6 @@
   "primary": "cloudflare",
   "site_url": "https://radar.gametrend.workers.dev/game-trend-radar/",
   "cloudflare_site_url": "https://radar.gametrend.workers.dev/game-trend-radar/",
-  "github_site_url": "https://danielet087.github.io/game-trend-radar/"
+  "github_site_url": "https://danielet087.github.io/game-trend-radar/",
+  "web_analytics_token": "a11b9f029e0342ac92b962e8f2ec4389"
 }

@@ -299,6 +299,11 @@ jobs:
           # in later. The pages work without it, so a failure only warns.
           timeout 240 node scripts/first_screens.mjs _site \
             || echo "::warning::The first screens were not written; the pages fill in as before."
+      - name: Add the visitor statistics to every page
+        run: |
+          # After the first screens, whose Chrome is not a visitor. A commit
+          # published by verify_live may predate this step.
+          [ ! -f scripts/visitor_stats.py ] || python scripts/visitor_stats.py _site
       - name: Record the data files this deploy publishes
         env:
           COMMIT: ${{ steps.target.outputs.commit }}

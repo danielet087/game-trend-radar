@@ -5,12 +5,13 @@
 
 # Security headers on every response (security fix 2026-12-21). The site has
 # no iframes, so it may never be framed. Only the site's own script files run
-# (security fix 2026-12-22); no img/font/connect rule: those come from many CDNs.
+# (security fix 2026-12-22), and Cloudflare's visitor statistics (2026-12-23,
+# scripts/visitor_stats.py); no img/font/connect rule: those come from many CDNs.
 # worker-src blob: is hls.js playing trailers. No HSTS: all of .dev is HSTS-preloaded.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-  Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 
