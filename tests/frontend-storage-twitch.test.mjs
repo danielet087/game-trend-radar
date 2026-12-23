@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RadarTwitch as D } from '../src/features/twitch/data.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
+import { searchGames } from '../src/features/twitch/search.js';
 const at = '2026-09-29T12:20:00Z';
 // The tracking sources still active (2026-12-05: the list's source filters and the
 // is_twitch_new / is_steam_recent flags are gone; their facts are checked here).
@@ -94,7 +95,7 @@ test('expired or incomplete predictions and undated badge claims remain unknown'
 test('filtered medians sort without using large old medians; search supports IDs', () => {
   const d = D.normalize(snapshot([candidate({median_viewer_count:9000}),candidate({game_id:'102',filtered_audience:filtered({median_viewer_count:10,eligible_viewer_count:20})}),candidate({game_id:'103',filtered_audience:filtered()})]));
   assert.deepEqual(D.select(d.games,{sort:'median'}).map(g=>g.game_id),['103','102','101']);
-  assert.deepEqual(D.select(d.games,{query:'１０２'}).map(g=>g.game_id),['102']);
+  assert.deepEqual(searchGames(d.games,'１０２').map(g=>g.game_id),['102']);
   assert.equal(D.count('7'),null);
   assert.equal(D.count(Infinity),null);
 });
@@ -294,7 +295,7 @@ test('Steam enrichment preserves Twitch artwork and all searchable names without
   assert.match(g.box_art_url,/static-cdn\.jtvnw\.net.*144x192/);
   assert.equal(g.steam_matches[0].followers,52000);
   assert.equal(g.steam_matches[0].tag_labels_zh_tw.Simulation,'模擬');
-  for (const query of ['守墓人','Graveyard Keeper II','Graveyard Keeper 2','４３５８６９０','Simulation']) assert.equal(D.select(d.games,{query}).length,1,query);
+  for (const query of ['守墓人','Graveyard Keeper II','Graveyard Keeper 2','４３５８６９０','Simulation']) assert.equal(searchGames(d.games,query).length,1,query);
   assert.equal(steamRecent(g),false);
   const futureOnly = D.normalize(snapshot([], {tracked_games:[candidate({viewer_count:400,tracking:entry('103',{tracking_sources:{'steam:4358690':source('steam_recent',{release_at:'2027-01-01T00:00:00Z'})}})})]}));
   assert.equal(futureOnly.games.length,0);
@@ -350,7 +351,7 @@ test('verified Onimusha store identity appears on current, tracked and retained 
     assert.deepEqual(D.steamStoreLinks(g),[{steam_appid:'2638890',store_url:'https://store.steampowered.com/app/2638890/'}]);
     assert.equal(steamRecent(g),false);
     assert.deepEqual(D.select(d.games.filter(steamRecent),{filter:'all'}),[]);
-    assert.equal(D.select(d.games,{query:'２６３８８９０'}).length,1);
+    assert.equal(searchGames(d.games,'２６３８８９０').length,1);
     assert.deepEqual(d.pending_steam,[]);
   }
 });
@@ -424,7 +425,7 @@ test('fresh public catalog enriches a verified reverse identity before forward m
   assert.equal(steamRecent(g),false);
   const originalFields=row=>Object.fromEntries(Object.entries(row).filter(([key])=>!['game_name','steam_matches'].includes(key)));
   assert.deepEqual(originalFields(g),originalFields(before.games[0]));
-  for(const query of ['鬼武者','Onimusha: Way of the Sword','2638890','Action'])assert.equal(D.select(after.games,{query}).length,1,query);
+  for(const query of ['鬼武者','Onimusha: Way of the Sword','2638890','Action'])assert.equal(searchGames(after.games,query).length,1,query);
   assert.deepEqual(D.select(after.games.filter(steamRecent),{filter:'all'}),[]);
   assert.equal(after.games.length,before.games.length);
 });
@@ -534,7 +535,7 @@ test('official IGDB website identity supplies an old Steam Chinese name and link
   assert.equal(steamRecent(g),false);
   assert.deepEqual(g.active_tracking_sources,before.games[0].active_tracking_sources);
   for(const key of ['game_id','igdb_id','viewer_count','streamer_count','filtered_audience','box_art_url','tracking','release_experiment'])assert.deepEqual(g[key],before.games[0][key],key);
-  for(const query of ['巫師','Wild Hunt Remastered','292030'])assert.equal(D.select(after.games,{query,filter:'signals'}).length,1);
+  for(const query of ['巫師','Wild Hunt Remastered','292030'])assert.equal(searchGames(after.games.filter(g=>D.matches(g,'signals')),query).length,1);
   assert.deepEqual(D.select(after.games.filter(steamRecent),{filter:'all'}),[]);
 });
 

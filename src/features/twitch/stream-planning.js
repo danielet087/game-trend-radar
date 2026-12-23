@@ -11,7 +11,8 @@ import { steamStoreLinks } from './identity.js';
 import { canonicalID, HOUR } from './metrics.js';
 import { audienceNote, node, pendingLegacyMeasurement } from './presentation.js';
 import { PLANNING_SORTS, dateStart, dayOf, detailHref, validIndex } from './series.js';
-import { select } from './selection.js';
+import { searchGames } from './search.js';
+import { matches, select } from './selection.js';
 import { latestHistorySnapshot } from './history.js';
 import { readCurrentTwitchSnapshot, readPublishedJSON } from './load.js';
 import { normalize } from './snapshot.js';
@@ -669,9 +670,8 @@ export function initStreamPlanningPage() {
 
   function visibleIds() {
     if (!data) return new Set();
-    const ids = select(data.games, { query: search.value, filter: 'signals', sort: 'viewers' }).map(game => game.game_id);
-    ids.push(...select(data.upcoming, { query: search.value, filter: 'all', sort: 'viewers' }).map(game => game.game_id));
-    return new Set(ids);
+    const listed = [...data.games.filter(game => matches(game, 'signals')), ...data.upcoming];
+    return new Set(searchGames(listed, search.value).map(game => game.game_id));
   }
 
   // Search matches in the history archive that the list does not show, and

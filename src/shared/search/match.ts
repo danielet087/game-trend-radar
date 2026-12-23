@@ -51,10 +51,6 @@ export interface SearchResult {
 
 export const LIMITS = { games: 6, followed: 3, tags: 3 };
 
-/** One width, case and spacing (the scheduler page's own search). */
-export const normalize = (value: unknown): string =>
-  String(value ?? '').normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g, ' ').trim();
-
 export function daysBetween(today: string, date: string): number {
   return Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
 }

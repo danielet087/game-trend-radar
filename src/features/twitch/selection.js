@@ -1,11 +1,10 @@
 import { SOURCES, DEFAULT_SORT, VIEWER_PRIORITY_THRESHOLD, VIEWER_SECONDARY_THRESHOLD, STREAMER_PRIORITY_THRESHOLD, count } from "./metrics.js";
-// 開台選題's search: "signals" (a game the radar tracks or that looks new), else every game.
+// 開台選題's list: "signals" (a game the radar tracks or that looks new), else every game.
 function matches(game, filter) {
   if (filter === "signals") return game.is_tracked || game.verification.status !== "not_new" && (game.verification.status === "new" || SOURCES.some(source => game.release_experiment[source].predicted_new === true));
   return true;
 }
-function select(games, { query = "", filter = "all", sort = DEFAULT_SORT } = {}) {
-  const search = query.normalize("NFKC").trim().toLocaleLowerCase();
+function select(games, { filter = "all", sort = DEFAULT_SORT } = {}) {
   const metric = { viewers: "viewer_count", streamers: "streamer_count" }[sort] || "viewer_count";
   const measure = g => g.observation_status === "retained" ? null : sort === "median" ? g.filtered_audience?.median_viewer_count : g[metric];
   const viewerTier = g => {
@@ -14,7 +13,7 @@ function select(games, { query = "", filter = "all", sort = DEFAULT_SORT } = {})
     return viewers >= VIEWER_PRIORITY_THRESHOLD ? 0 : viewers >= VIEWER_SECONDARY_THRESHOLD ? 1 : 2;
   };
   const streamerPriority = g => count(g.streamer_count) !== null && g.streamer_count >= STREAMER_PRIORITY_THRESHOLD;
-  return games.filter(g => matches(g, filter) && `${g.game_name} ${g.twitch_name || ""} ${g.game_id} ${(g.steam_matches || []).map(s => `${s.name} ${s.name_en} ${s.steam_appid} ${s.tags.join(" ")}`).join(" ")} ${(g.steam_store_links || []).map(s => s.steam_appid).join(" ")}`.normalize("NFKC").toLocaleLowerCase().includes(search)).sort((a, b) => {
+  return games.filter(g => matches(g, filter)).sort((a, b) => {
     // Saved observations stay behind current measurements in every sorting mode.
     const freshness = Number(a.observation_status === "retained") - Number(b.observation_status === "retained");
     if (freshness) return freshness;

@@ -1,9 +1,9 @@
+import { finder, queryOf } from '../../shared/search/words.ts';
 import { canonicalID, count, timestamp, safeURL } from './metrics.js';
 
 export const archiveStates = { all: '全部狀態', active: '追蹤中', ended: '已結束追蹤' };
 export const archiveSorts = ['recent', 'peak', 'records', 'name'];
 export const PAGE_SIZE = 24;
-const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('zh-TW');
 const collator = new Intl.Collator('zh-TW', { numeric: true });
 
 export function archiveURLState(search) {
@@ -26,13 +26,14 @@ export function archiveGames(index, region = 'global') {
       samples: count(scope?.sample_count), peak: count(scope?.peak_viewer_count),
       region, regionAvailable: region !== 'zh' || scope?.sample_count > 0,
       chineseSamples: count(game.audience_regions?.zh?.sample_count), chinesePeak: count(game.audience_regions?.zh?.peak_viewer_count),
-      search: normalize([id, name, displayName, ...(Array.isArray(game.aliases) ? game.aliases : []),
-        ...(Array.isArray(game.steam_appids) ? game.steam_appids : [])].join(' ')) }];
+      // As the shared search reads a game (shared/search/words.ts).
+      nameSearchAliases: [displayName, ...(Array.isArray(game.aliases) ? game.aliases : [])],
+      appid: [id, ...(Array.isArray(game.steam_appids) ? game.steam_appids : [])].join(' ') }];
   });
 }
 export function selectArchive(games, state) {
-  const words = normalize(state.query).trim().split(/\s+/).filter(Boolean);
-  return games.filter(game => (state.filter === 'all' || game.status === state.filter) && words.every(word => game.search.includes(word)))
+  const query = queryOf(state.query), finds = query.text ? finder(games, query) : () => true;
+  return games.filter(game => (state.filter === 'all' || game.status === state.filter) && finds(game))
     .sort((a, b) => {
       if (state.sort === 'name') return collator.compare(a.displayName, b.displayName) || a.id.localeCompare(b.id);
       const key = { peak: 'peak', records: 'samples' }[state.sort];

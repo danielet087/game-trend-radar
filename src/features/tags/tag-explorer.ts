@@ -1,5 +1,6 @@
 import { node } from '../catalog/dom';
 import { PHONE_QUERY } from '../../shared/phone-slots';
+import { queryOf, rankOf, tagWords } from '../../shared/search/words';
 import type { CatalogAPI } from '../catalog/types';
 import type { FilterState } from '../catalog/filter-state';
 interface TagControl extends HTMLElement { value: string }
@@ -41,8 +42,8 @@ export function createTagExplorer(R: CatalogAPI, filters: FilterState, changeFil
   }
   function renderTagCatalog() {
     if (mode !== "explore") return;
-    const term = R.key($("tagSearch")?.value || "");
-    const matches = allTagChoices.filter(entry => R.key(entry.tag + " " + entry.label).includes(term));
+    const query = queryOf($("tagSearch")?.value), term = query.text;
+    const matches = allTagChoices.filter(entry => rankOf(tagWords(entry.tag, entry.label), query) < Infinity);
     // On phones the search is in the 篩選 sheet, and what it finds shows right under it.
     const inSheet = !!$("tagSearch").closest(".filter-sheet"), searching = !!term && !inSheet;
     const visible = searching ? matches : showAllTags ? [...allTagChoices] : allTagChoices.slice(0, 14);

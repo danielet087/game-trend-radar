@@ -1,7 +1,7 @@
 import { HOUR, DAY, JOBS, num, appid, instant, day } from "./primitives.js";
 import { queueGameState, wishlistQueueCounts } from "./queue.js";
 import { clock, followersLimit, spaced, when } from "./freshness.js";
-import { normalize } from "../../shared/search/match.ts";
+import { eachIn, gameWords, queryOf, rankOf } from "../../shared/search/words.ts";
 
 // The Steam Followers queue in plain words: when the important games are done,
 // about when each game's turn comes, and where one game is. Pure functions.
@@ -116,14 +116,14 @@ export function followersSummary(queue, now) {
 }
 
 /**
- * The site's Steam games by App ID: { name, names, followers, at }. The queue
+ * The site's Steam games by App ID: { name, words, followers, at }. The queue
  * and its checks only carry Steam's English names; people type the site's.
  */
 export function siteGames(games) {
   return new Map(games.flatMap(game => {
     const id = appid(game.appid);
     return id === null ? [] : [[id, { name: game.name, followers: num(game.followers), at: instant(game.followersCheckedAt),
-      names: [game.name, game.nameEn, game.nameOriginalTw, game.nameOriginalCn, ...(game.nameSearchAliases || [])].filter(Boolean).map(normalize) }]];
+      words: gameWords(game) }]];
   }));
 }
 
@@ -133,13 +133,15 @@ export function siteGames(games) {
  * games on the site (`games`, from siteGames) with their last count.
  */
 export function findGame(queue, query, now, games = null, limit = 3) {
-  const text = normalize(query);
-  if (!text || !queue) return [];
-  const id = appid(text), found = [];
-  const rank = (number, names) => number === id || names.includes(text) ? 0 : names.some(name => name.startsWith(text)) ? 1 : names.some(name => name.includes(text)) ? 2 : null;
+  const typed = queryOf(query);
+  if (!typed.text || !queue) return [];
+  const id = appid(typed.text), found = [];
+  // The rules of the header's search, after an App ID or a whole name; words in another order last.
+  const rank = words => words.names.includes(typed.text) ? 0 : Math.min(rankOf(words, typed), eachIn(words, typed) ? 5 : Infinity);
   const add = (game, order, answer) => {
-    const number = Number(game.appid), site = games?.get(number), score = rank(number, [normalize(game.name), ...(site?.names ?? [])]);
-    if (score !== null && !found.some(item => item.appid === number))
+    const number = Number(game.appid), site = games?.get(number);
+    const score = number === id ? 0 : Math.min(rank(gameWords(game)), site ? rank(site.words) : Infinity);
+    if (score < Infinity && !found.some(item => item.appid === number))
       found.push({ appid: number, name: site?.name || game.name || `App ID ${number}`, score, order, answer });
   };
   queue.queue.forEach((game, index) => add(game, 0, () => {

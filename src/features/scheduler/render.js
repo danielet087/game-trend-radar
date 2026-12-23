@@ -5,6 +5,7 @@ import { reviewPanel } from "./review.js";
 import { clock, duration, judgeAll, shortDay, spaced, when } from "./freshness.js";
 import { claudeReport, limitsText, overallStatus, workflowUrl } from "./status.js";
 import { findGame, followerLimits, followersSummary, queueTimes } from "./followers.js";
+import { finder, queryOf } from "../../shared/search/words.ts";
 const PAGE = 20;
 const count = value => Number(value).toLocaleString("zh-TW");
 const ICONS = {
@@ -135,17 +136,17 @@ function gameRow({ game, index, parked, turn }, now) {
     + `<tr class="queue-row-detail" id="${id}" hidden><td colspan="5"><p>${esc(facts.join(" · "))}</p><p>${progress.label ? esc(progress.label) + "。" : ""}${esc(progress.detail)}</p></td></tr>`;
 }
 function renderQueue(more = false) {
-  const q = state.queue, now = Date.now(), search = ($("queueSearch")?.value || "").trim().toLocaleLowerCase(), filter = $("queueFilter")?.value || "all";
-  const key = search + "|" + filter;
+  const q = state.queue, now = Date.now(), search = queryOf($("queueSearch")?.value), filter = $("queueFilter")?.value || "all";
+  const key = search.text + "|" + filter;
   if (more === true) view.limit += PAGE; else if (key !== view.key) view.limit = PAGE;
   view.key = key;
   text("queueSummary", q ? `${count(q.summary.total_pending)} 款` : "讀不到");
   if (view.panel !== "queue") return;
   if (!q) { put("pendingQueue", '<tr><td colspan="5" class="empty-state">待查清單讀不到，沒有把它當成 0 款。</td></tr>'); $("queueMore").hidden = true; text("queueCount", ""); return; }
-  const turns = queueTimes(q, now);
+  const turns = queueTimes(q, now), finds = search.text ? finder([...q.queue, ...q.parked], search) : () => true;
   const rows = [...q.queue.map((game, index) => ({ game, index, parked: false, turn: turns[index] })), ...q.parked.map((game, index) => ({ game, index, parked: true, turn: "" }))]
     .filter(({ game: g, parked }) => (filter === "all" || filter === "paused" && parked || filter === "twitch" && !parked && g.priority || filter === "ordinary" && !parked && !g.priority || filter === "first" && !parked && g.cold !== true || filter === "cold" && !parked && g.cold === true)
-      && (!search || String(g.name).toLocaleLowerCase().includes(search) || String(g.appid).includes(search)));
+      && finds(g));
   const shown = rows.slice(0, view.limit);
   text("queueCount", `顯示 ${shown.length} / ${rows.length} 款`);
   put("pendingQueue", shown.length ? shown.map(row => gameRow(row, now)).join("") : '<tr><td colspan="5" class="empty-state">沒有符合搜尋條件的遊戲。</td></tr>');

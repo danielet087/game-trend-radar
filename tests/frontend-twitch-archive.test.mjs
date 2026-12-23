@@ -19,7 +19,8 @@ test('archive searches retained games by Chinese, English, Twitch ID and Steam I
   assert.equal(games[1].cover, null);
   assert.equal(games[2].cover, null);
   assert.equal(selectArchive(games, { query: 'Grand Theft', filter: 'all', sort: 'peak' }).length, 0);
-  for (const query of ['鬼武者', 'ONIMUSHA', 'Way Sword', '42', '２６３８８９０']) {
+  // By the rules of the header's search: also without the colon, shortened, or in two languages.
+  for (const query of ['鬼武者', 'ONIMUSHA', 'Way Sword', '42', '２６３８８９０', 'onimusha way of', 'wots', '鬼武者 sword']) {
     assert.equal(selectArchive(games, { query, filter: 'all', sort: 'recent' })[0].id, '42');
   }
   assert.deepEqual(selectArchive(games, { query: '', filter: 'active', sort: 'recent' }).map(g => g.id), ['43']);

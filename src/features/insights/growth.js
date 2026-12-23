@@ -1,3 +1,5 @@
+import { finder, queryOf } from '../../shared/search/words.ts';
+
 export function growthCollectionNotice(run) {
   if (!run) return "";
   const coverage = run.coverage;
@@ -42,9 +44,9 @@ export function createGrowthView(ctx, presentation) {
     return row;
   }
   function renderGrowth() {
-    const term = $("growthSearch").value.trim().toLocaleLowerCase();
+    const query = queryOf($("growthSearch").value), finds = query.text ? finder(state.games, query) : () => true;
     const eligible = state.games.filter(game => I.tracking(game.date, today) && game.date <= I.offset(today, 365) &&
-      (!term || `${game.name} ${game.nameEn} ${game.appid}`.toLocaleLowerCase().includes(term)) &&
+      finds(game) &&
       (state.scope === "all" || (state.scope === "future" ? game.date > today : game.date <= today)));
     // Which games are followed enough to rank is decided when the data is built
     // (scripts/build_radar_insights.py). A file from before that marks none.
