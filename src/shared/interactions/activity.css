@@ -25,12 +25,14 @@
 #activityMore { padding:8px 12px; color:var(--yellow-37); background:var(--sand-92b); font-weight:700; }
 #activityMore:hover { background:var(--yellow-89); }
 .activity-empty { font-size:var(--text-xs); color:var(--platform-other); padding:8px 0; }
-.activity-dialog { width:min(760px, calc(100% - 24px)); max-height:80vh; max-height:80dvh; padding:27px; border:1px solid var(--sand-74); border-radius:var(--radius-lg); color:var(--ink); background:var(--paper); box-shadow:var(--shadow-lg); }
+.activity-dialog { width:min(760px, calc(100% - 24px)); max-height:80vh; max-height:80dvh; padding:0 27px 27px; border:1px solid var(--sand-74); border-radius:var(--radius-lg); color:var(--ink); background:var(--paper); box-shadow:var(--shadow-lg); }
 .activity-dialog::backdrop { background:var(--ink-a40); }
-.activity-dialog-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+/* The head stays in sight: 14 days can be hundreds of lines, and × is how a phone leaves them. */
+.activity-dialog-head { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 -27px; padding:27px 27px 8px; background:var(--paper); }
 .activity-dialog h2 { font-size:var(--text-lg); }
 #activityClose { width:44px; height:44px; border-radius:50%; background:var(--sand-92); font-size:var(--text-xl); }
-.activity-dialog > p { font-size:var(--text-xs); color:var(--muted); line-height:1.9; margin:12px 0; }
+.activity-dialog > p { font-size:var(--text-xs); color:var(--muted); line-height:1.9; margin:4px 0 12px; }
+.activity-kinds { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
 .activity-list { list-style:none; padding:0; margin:0; }
 .activity-list li { padding:12px 0; border-top:1px solid var(--line); }
 .activity-list .activity-item { display:flex; flex-wrap:wrap; justify-content:flex-start; height:auto; white-space:normal; padding:3px 0; line-height:1.8; }
@@ -52,5 +54,9 @@
   .activity-ticker .activity-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
   .activity-ticker > button { min-width:44px; min-height:44px; padding:0 8px; }
   .activity-label-text, .activity-more-text { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .activity-dialog { padding:19px; }
+  .activity-dialog { padding:0 19px 19px; }
+  .activity-dialog-head { margin:0 -19px; padding:19px 19px 8px; }
+  /* 全部 and three kinds in one row from 390px on. */
+  .activity-kinds { gap:6px; }
+  .activity-kinds .filter-chip { padding:0 7px; }
 }

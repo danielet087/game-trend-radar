@@ -5,6 +5,40 @@ body[data-page="explore"] {
   --page-orbit: var(--green-82);
   --page-orbit-line: var(--teal-69);
 }
+/* 還沒上市, 已上市 or 全部: which games the page and its TAG numbers are about. */
+.period-switch {
+  align-self: center;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.period-switch b {
+  margin-left: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  /* Beside the title too, so the list still opens on five games. The switch says the numbers;
+     the count stays for screen readers. */
+  .period-switch,
+  .period-switch button {
+    flex: 1 1 auto;
+  }
+  .period-switch button {
+    min-height: 40px;
+    padding: 8px 4px;
+  }
+  .list-heading:has(> .period-switch) {
+    gap: 6px 10px;
+  }
+  .list-heading:has(> .period-switch) > .page-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .tag-browser {
   margin: 0 0 14px;
   padding: 12px 14px;

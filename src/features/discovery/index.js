@@ -374,9 +374,10 @@ function theme(game) {
   if (any("RPG", "Fantasy", "JRPG", "Adventure")) return "iris";
   return "sunset";
 }
-const url = (tag = "") =>
+/** TAG 探索 with a TAG picked, on what is still to come unless `period` says 'past' or 'all'. */
+const url = (tag = "", period = "") =>
   "./explore.html" +
-  (tag ? "?" + new URLSearchParams({ tag }).toString() : "");
+  (tag ? "?" + new URLSearchParams(period ? { tag, period } : { tag }).toString() : "");
 const RadarDiscovery = {
   key,
   label,

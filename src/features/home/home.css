@@ -588,6 +588,54 @@ body[data-page="home"] .month-controls h3 {
   color: var(--white);
 }
 
+/* What the other months have of what the calendar is searched for. */
+.other-months {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 26px 18px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--blue-light);
+  font-size: var(--text-sm);
+}
+.other-months button,
+.other-months a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--blue-dark);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.other-months button {
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--blue-84);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+.other-months button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.other-months time {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.other-months a {
+  padding: 0 6px;
+}
+@media (max-width: 620px) {
+  .other-months {
+    margin: 0 15px 10px;
+  }
+}
+
 /* The month as a dated list: dates on a line at the left, one row per game. */
 body[data-page="home"] .games-grid.schedule-list {
   display: block;

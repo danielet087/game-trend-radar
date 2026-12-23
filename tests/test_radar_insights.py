@@ -1263,10 +1263,29 @@ class NintendoInsightTests(unittest.TestCase):
         self.assertEqual(M.projections(merged, date(2026, 10, 3))[0]["events"], [])
         self.assertEqual(len(M.projections(merged, date(2026, 10, 18))[0]["events"]), 2)
         self.assertEqual(M.projections(merged, date(2026, 10, 19))[0]["events"], [])
-        state["events"] = [{**steam, "id": str(index)} for index in range(251)]
-        merged = self.update(state)
-        self.assertEqual(len(merged["events"]), 250)
-        self.assertEqual(len(M.projections(merged, date(2026, 10, 4))[0]["events"]), 40)
+
+    def test_activity_lists_every_event_of_its_days_however_many_one_day_brings(self):
+        # 2026-11-19 listed 142 games at once. The page promises 14 days: such a day
+        # must not push the days before it out, neither of the list nor of the state.
+        state = self.update()
+        event = {"appid": 1, "type": "added", "name": "Test", "date": "2026-11-05"}
+        first_day = [{**event, "id": "first-day", "at": "2026-09-20T00:00:00+08:00"}]
+        before = [{**event, "id": f"before-{index}", "at": f"2026-09-0{index}T02:00:00Z"} for index in range(1, 4)]
+        busy = [{**event, "id": f"busy-{index:03}", "at": "2026-10-03T02:00:00Z"} for index in range(300)]
+
+        def later(events):  # The last minute of 10/4 in Taiwan
+            return M.update({**state, "events": events}, catalog(game()), observed_at="2026-10-04T15:59:00Z")
+
+        merged = later(before + first_day + busy)
+        self.assertEqual(len(merged["events"]), 301)
+        self.assertEqual(merged["events"][0]["id"], "first-day")
+        listed = M.projections(merged, date(2026, 10, 4))[0]["events"]
+        self.assertEqual((len(listed), listed[-1]["id"]), (301, "first-day"))
+        self.assertEqual(len(M.projections(merged, date(2026, 10, 5))[0]["events"]), 300)
+        # On quiet days the newest 250 stay, older than the list shows or not.
+        quiet = later(before + first_day + busy[:247])
+        self.assertEqual([row["id"] for row in quiet["events"][:3]], ["before-2", "before-3", "first-day"])
+        self.assertEqual(len(quiet["events"]), 250)
 
     def test_ps5_addition_preserves_nintendo_first_seen_history_and_does_not_repeat_old_events(self):
         original = nintendo_game(381222, releases={"NS2": "2026-11-05"}, display_name="跨平台遊戲")

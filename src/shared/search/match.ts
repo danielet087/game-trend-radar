@@ -155,7 +155,7 @@ export interface Domain {
   platformFirstReleases?(game: any): { row: any }[];
   estimatedDay?(rows: any[]): boolean;
 }
-interface Discovery { label(tag: string): string; url(tag?: string): string }
+interface Discovery { label(tag: string): string; url(tag?: string, period?: string): string }
 
 const number = new Intl.NumberFormat('zh-TW');
 /** A game as one row, with the day its card shows. */
@@ -194,7 +194,8 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
   for (const game of cards) for (const tag of new Set<string>(game.tags || [])) counts.set(tag, (counts.get(tag) || 0) + 1);
   const tags: SearchTag[] = [...counts].map(([key, count]) => {
     const label = R.label(key);
-    return { key, label, count, url: R.url(key), words: tagWords(key, label) };
+    // The count is of every game, out or not, so the page opens on all of them.
+    return { key, label, count, url: R.url(key, 'all'), words: tagWords(key, label) };
   });
   const all = [...events, ...listed];
   return { today, games, followed: [], tags, listed: query =>

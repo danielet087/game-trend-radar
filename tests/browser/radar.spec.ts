@@ -203,6 +203,35 @@ test('ticker shows collector reasons for Twitch-discovered Steam, daily Steam ch
   await expect(page.locator('#activityList .activity-platform')).toHaveText(['Steam', 'Steam', 'PS5', 'Steam']);
 });
 
+test('雷達動態 lists all 14 days, one kind at a press, with × in reach all the way down', async ({ page }) => {
+  await page.clock.install({ time: frozenAt });
+  const event = (index: number, fields = {}) => ({ source: 'steam', appid: 9000 + index, name: `動態 ${index}`, type: 'added', date: '2026-11-05',
+    at: new Date(Date.parse('2026-10-13T07:00:00Z') - index * 3600_000).toISOString(), update_reason: 'steam_daily_search', ...fields });
+  const events = Array.from({ length: 120 }, (_, index) => event(index, index % 10 ? {} : { type: 'release_date', previous_date: '2026-11-01' }));
+  await page.route('**/data/activity.json', route => route.fulfill({ json: { version: 1, events } }));
+  for (const [width, height] of [[1280, 900], [390, 780]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`index.html?month=${month}`);
+    await page.locator('#activityMore').click();
+    const dialog = page.locator('#activityDialog'), rows = page.locator('#activityList .activity-item');
+    await expect(rows).toHaveCount(120);
+    await expect(page.locator('#activityKinds button')).toHaveText(['全部 120', '新收錄 108', '日期更新 12']);
+    await rows.last().scrollIntoViewIfNeeded();
+    const [close, box] = [(await page.locator('#activityClose').boundingBox())!, (await dialog.boundingBox())!];
+    expect(close.y).toBeGreaterThanOrEqual(box.y);
+    expect(close.y - box.y).toBeLessThan(60);
+    // Nothing of the list shows above the title or beside it.
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.activity-dialog-head'), [box.x + 40, box.y + 6])).toBe(true);
+    await dialog.evaluate(element => { element.scrollTop = 0; });
+    await page.getByRole('button', { name: '日期更新 12' }).click();
+    await expect(rows).toHaveCount(12);
+    await expect(page.locator('#activityList .activity-kind.is-date')).toHaveCount(12);
+    await expect(page.getByRole('button', { name: '日期更新 12' })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#activityClose').click();
+    await expect(dialog).toBeHidden();
+  }
+});
+
 test('search, card reuse, collection and filtered return remain usable', async ({ page }) => {
   await page.clock.install({ time: frozenAt });
   await page.goto('games.html');

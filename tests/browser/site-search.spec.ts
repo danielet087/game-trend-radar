@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // The header's site search: a field with a dropdown above 1080px, a button and
 // a full-screen sheet below. It reads the frozen fixture catalog.
@@ -78,7 +80,7 @@ test('desktop: TAGs open TAG 探索, the count is what 全部遊戲 shows, and E
   await page.goto('growth.html');
   const field = page.locator('#siteSearchInput');
   await field.fill('開放');
-  await expect(page.locator('.site-search-tag-row').first()).toHaveAttribute('href', './explore.html?tag=Open+World');
+  await expect(page.locator('.site-search-tag-row').first()).toHaveAttribute('href', './explore.html?tag=Open+World&period=all');
   await expect(page.locator('.site-search-all')).toContainText('在全部遊戲看有這些 TAG 的遊戲');
   await field.press('Escape');
   await expect(page.locator('.site-search-panel')).toHaveCount(0);
@@ -96,6 +98,48 @@ test('desktop: TAGs open TAG 探索, the count is what 全部遊戲 shows, and E
   await expect(page).toHaveURL(/games\.html\?q=%E7%8E%8B%E5%9C%8B/);
   await expect(page.locator('#searchInput')).toHaveValue('王國');
   await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${count} / [\\d,]+ 款$`));
+});
+
+test('a TAG opens on as many games as the search says, and its page can keep to those to come or those out', async ({ page }) => {
+  await page.clock.install({ time: new Date(JSON.parse(readFileSync(resolve('tests/fixtures/site-data/catalog.json'), 'utf8')).generated_at) });
+  const side = (name: string) => page.locator('#periodSwitch button', { hasText: name });
+  const number = async (name: string) => Number(await side(name).locator('b').textContent());
+  await page.goto('growth.html');
+  await page.locator('#siteSearchInput').fill('動作');
+  const row = page.locator('.site-search-tag-row').first();
+  await expect(row.locator('.site-search-name')).toHaveText('動作');
+  const count = parseInt((await row.locator('.site-search-count').textContent())!, 10);
+  await row.click();
+  await expect(page).toHaveURL(/explore\.html\?tag=Action&period=all$/);
+  await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${count} / \\d+ 款$`));
+  await expect(side('全部')).toHaveAttribute('aria-pressed', 'true');
+  const [ahead, out] = [await number('還沒上市'), await number('已上市')];
+  expect([ahead + out, await number('全部')]).toEqual([count, count]);
+  expect(Math.min(ahead, out)).toBeGreaterThan(0);
+  // The TAGs' own numbers are of the games the switch lists.
+  for (const [name, games, address] of [['已上市', out, /[?&]period=past(&|$)/], ['還沒上市', ahead, /\?tag=Action$/]] as const) {
+    await side(name).click();
+    await expect(side(name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#periodSwitch [aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${games} / \\d+ 款$`));
+    await expect(page.locator('#tagCatalog [data-tag="Action"] small')).toHaveText(String(games));
+    await expect(page).toHaveURL(address);
+  }
+  // A TAG whose games are all out says so, and leads to them.
+  await page.goto('explore.html?tag=Horror');
+  await expect(page.locator('.empty-state h3')).toHaveText('符合的都已經上市了');
+  const past = await number('已上市');
+  await page.getByRole('button', { name: `看已上市的 ${past} 款` }).click();
+  await expect(side('已上市')).toBeFocused();
+  await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${past} / \\d+ 款$`));
+  // From the menu, and on a phone: what is still to come, with the numbers beside the title.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('explore.html');
+  await expect(side('還沒上市')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#resultCount')).toHaveText(`${await number('還沒上市')} 款`);
+  const [title, control] = [(await page.locator('#pageTitle').boundingBox())!, (await page.locator('#periodSwitch').boundingBox())!];
+  expect(control.y).toBeLessThan(title.y + title.height);
+  expect(control.x + control.width).toBeLessThanOrEqual(390);
 });
 
 test('desktop: punctuation, spaces and initials do not matter, there and in 全部遊戲', async ({ page }) => {
