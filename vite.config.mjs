@@ -17,6 +17,8 @@ const siteData = () => resolve(import.meta.dirname, process.env.RADAR_SITE_DATA 
 // These pages show something else for each parameter: their script sets the canonical.
 const byParameter = ['game', 'date', 'twitch-game'];
 const siteURL = JSON.parse(readFileSync(resolve(import.meta.dirname, 'config/site.json'), 'utf8')).site_url;
+// The picture a shared link carries, 1200 x 630. Apps keep a copy by its address: a new picture needs a new name.
+const pictures = { site: '一支簡化的遊戲手把：左邊十字鍵，中間寫新作發售雷達，右邊的圓按鈕是藍色雷達', stream: '一支簡化的遊戲手把：左邊十字鍵，中間寫開台、選題，右邊是紅色圓按鈕' };
 function seoTags(html, { filename }) {
   const page = basename(filename, '.html');
   const title = /<title>([^<]+)<\/title>/.exec(html)?.[1];
@@ -25,10 +27,12 @@ function seoTags(html, { filename }) {
   const url = siteURL + (page === 'index' ? '' : `${page}.html`);
   const og = { type: 'website', site_name: '新作發售雷達', locale: 'zh_TW', title, description };
   if (!byParameter.includes(page)) og.url = url;
+  const picture = ['stream-planning', 'twitch-game'].includes(page) ? 'stream' : 'site';
+  Object.assign(og, { image: `${siteURL}assets/share-${picture}.png`, 'image:width': 1200, 'image:height': 630, 'image:alt': pictures[picture] });
   const tags = ['<!--seo-->',
     ...(og.url ? [`<link rel="canonical" href="${url}" />`] : []),
     ...Object.entries(og).map(([key, value]) => `<meta property="og:${key}" content="${value}" />`),
-    '<meta name="twitter:card" content="summary" />', '<!--/seo-->'];
+    '<meta name="twitter:card" content="summary_large_image" />', '<!--/seo-->'];
   return html.replace('</title>', () => `</title>\n    ${tags.join('\n    ')}`);
 }
 

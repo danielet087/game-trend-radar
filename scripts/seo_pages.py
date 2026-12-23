@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "site.json"
 SITE_NAME = "新作發售雷達"  # As in the pages' own titles and vite.config.mjs.
+SHARE_PICTURE = "assets/share-site.png"  # For a game without a picture of its own.
 # Pages without a sitemap line: saved (each visitor's own), date and
 # twitch-game (need a parameter), scheduler (noindex), discover and twitch (redirects).
 LISTS = ("", "games.html", "upcoming.html", "released.html", "explore.html", "growth.html",
@@ -94,12 +95,10 @@ def game_page(template: str, game: dict, site: str) -> str:
     url = f"{site}game-{game['id']}.html"
     image = https(game.get("image"))
     metas = [("og:type", "website"), ("og:site_name", SITE_NAME), ("og:locale", "zh_TW"),
-             ("og:title", title), ("og:description", summary), ("og:url", url)]
-    if image:
-        metas.append(("og:image", image))
+             ("og:title", title), ("og:description", summary), ("og:url", url), ("og:image", image or site + SHARE_PICTURE)]
     seo = [f'<link rel="canonical" href="{attr(url)}">',
            *(f'<meta property="{key}" content="{attr(value)}">' for key, value in metas),
-           f'<meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">']
+           '<meta name="twitter:card" content="summary_large_image">']
     shown = [f"{escape(platforms)}：" + (f'<time datetime="{day}">{words}</time>（{escape(basis)}）' if day else escape(words))
              for platforms, day, words, basis in lines]
     store = https(game.get("store_url"))

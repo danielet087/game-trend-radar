@@ -102,7 +102,7 @@ class SeoPagesTests(unittest.TestCase):
     def test_only_https_pictures_and_links_are_used(self):
         for bad in ("javascript:alert(1)", "http://a.test/a.jpg", "https://user@a.test/a.jpg", 'https://a.test/" onload="x', None, 7):
             page = Page(self.page(game(image=bad, store_url=bad)))
-            self.assertNotIn("og:image", page.meta, bad)
+            self.assertEqual(page.meta["og:image"], SITE + "assets/share-site.png", bad)
             self.assertNotIn("商店頁", page.text, bad)
         self.assertIn("a=1&b='2'", self.page(game(store_url="https://a.test/?a=1&b='2'")).replace("&amp;", "&").replace("&#x27;", "'"))
 
@@ -131,6 +131,13 @@ class SeoPagesTests(unittest.TestCase):
         header = path.read_bytes()[:24]
         self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n", path.name)
         return struct.unpack(">II", header[16:24])
+
+    def test_a_shared_link_has_its_picture(self):
+        for name, picture in (("index.html", "site"), ("games.html", "site"), ("stream-planning.html", "stream"), ("twitch-game.html", "stream")):
+            page = Page((ROOT / name).read_text(encoding="utf-8"))
+            self.assertEqual(page.meta["og:image"], f"{SITE}assets/share-{picture}.png")
+            self.assertEqual(self.size(ROOT / page.meta["og:image"].removeprefix(SITE)), (1200, 630))
+            self.assertEqual((page.meta["og:image:width"], page.meta["og:image:height"]), ("1200", "630"))
 
     def test_a_phone_home_screen_has_the_icon_and_its_name(self):
         page = Page(self.page(game()))  # A game's own page keeps the icon too.
