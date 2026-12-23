@@ -16,6 +16,7 @@ import { gameMeta } from './verdict-words.js';
 import { doorMark, doorWords } from './prerelease-words.js';
 import { cooldownRecord, validVerdict, verdictPath } from './verdict-file.js';
 import { setCanonical } from '../../shared/canonical.js';
+import { setting } from '../../shared/settings.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -33,7 +34,8 @@ export function initTwitchDetail() {
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search), events = new AbortController();
   const id = canonicalID(params.get('game')), cache = new Map(), back = overviewQuery(params.get('back') || '');
-  let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh'));
+  // Without one in the address, the region this visitor keeps on 開台選題; looking at the other one here does not change that.
+  let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh') ?? setting('region'));
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
   const slots = createStreamSlots({ $, params, onChange: syncURL, onMove: channel => verdict.setChannel(channel), signal: events.signal });
@@ -65,7 +67,7 @@ export function initTwitchDetail() {
   function syncURL() {
     params.set('game', id);
     for (const key of [...LEGACY_SCOPES, ...LEGACY_CHART]) params.delete(key);
-    if (region === 'global') params.delete('region'); else params.set('region', region);
+    params.set('region', region);
     const next = new URLSearchParams(back).toString();
     if (next) params.set('back', next); else params.delete('back');
     history.replaceState(null, '', location.pathname + '?' + params + location.hash);

@@ -4,6 +4,7 @@ import { RadarData } from '../../domain/index.mjs';
 import { earlyPlay, storeFacts } from '../detail/store.js';
 import { demoTickerItem, earlyList, earlyTickerItem } from '../detail/early-ticker.js';
 import { createFlipTicker } from '../../shared/flip-ticker.js';
+import { keepSetting, setting } from '../../shared/settings.js';
 import { archiveGames, selectArchive } from './archive-model.js';
 import { createTwitchArchive } from './archive.js';
 import { forRegion } from './audience-region.js';
@@ -345,10 +346,13 @@ export function initStreamPlanningPage() {
     return url.href;
   }
 
+  // The region chosen here is the one the next visit opens with; an address that names one comes first.
+  const keptRegion = () => VIEWS.includes(setting('region')) ? setting('region') : 'both';
   function saveURL() {
     const url = new URL(location.href);
+    // Both regions go without saying, unless this visitor would get another one then.
     for (const [key, value, fallback] of [['q', search.value.trim(), ''],
-      ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, 'both'], ['group', group, 'all'],
+      ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, keptRegion() === 'both' ? 'both' : ''], ['group', group, 'all'],
       ['open', FOLDED_GROUPS.filter(key => opened.has(key)).join(), '']]) {
       if (value === fallback) url.searchParams.delete(key); else url.searchParams.set(key, value);
     }
@@ -973,7 +977,7 @@ export function initStreamPlanningPage() {
     load();
   }, { signal });
   refresh.addEventListener('click', () => load(true), { signal });
-  regionSelect.addEventListener('change', rerender, { signal });
+  regionSelect.addEventListener('change', () => { keepSetting('region', regionSelect.value); rerender(); }, { signal });
   sortSelect.addEventListener('change', rerender, { signal });
   search.addEventListener('input', event => {
     clearTimeout(searchTimer);
@@ -1012,7 +1016,7 @@ export function initStreamPlanningPage() {
     search.value = (params.get('q') || params.get('stream_q') || '').slice(0, 160);
     sortSelect.value = SORTS.includes(params.get('sort')) ? params.get('sort') : 'advice';
     const region = params.get('region') ?? params.get('stream_region');
-    regionSelect.value = VIEWS.includes(region) ? region : 'both';
+    regionSelect.value = VIEWS.includes(region) ? region : keptRegion();
     opened.clear();
     for (const key of (params.get('open') ?? '').split(',')) if (FOLDED_GROUPS.includes(key)) opened.add(key);
     group = ['all', ...CHIP_GROUPS].includes(params.get('group')) ? params.get('group') : 'all';

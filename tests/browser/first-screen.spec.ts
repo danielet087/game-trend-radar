@@ -192,6 +192,22 @@ test('開台選題 asks a first visitor for 我的台 until they set it or keep 
   expect(await score(page)).toBeLessThan(0.02);
 });
 
+test('開台選題 opens on the region kept on this device, not showing both first', async ({ page }) => {
+  await open(page, 'games.html');
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:settings:v1', '{"region":"zh"}'));
+  const release = await open(page, 'stream-planning.html'), worldwide = page.locator('.tw-plan-region[data-region="global"]'), region = page.locator('#audienceRegion');
+  await expect(page.locator('#streamPlanStatus')).toHaveText(/ 更新$/);
+  for (const part of [worldwide.first(), region]) await expect(part).toBeHidden();
+  // 我的台 is not set: its default fields stand, and the page asks for it.
+  await expect(page.locator('#planChannelStart')).toBeVisible();
+  await expect(page.locator('#planChannelAsk')).toBeVisible();
+  await release();
+  await expect(region).toBeVisible();
+  await expect(region).toHaveValue('zh');
+  await expect(worldwide).toHaveCount(0);
+  await expect(page.locator('.tw-plan-fold').first()).toBeVisible();
+});
+
 test("a game page says whose 我的台 its conclusions are for, and keeps the default one's from a visitor with their own", async ({ page }) => {
   await (await open(page, GAME))();
   const whose = page.locator('#gameChannelText'), why = page.locator('#gameVerdict .game-verdict-why').first();
