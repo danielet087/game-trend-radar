@@ -3,7 +3,7 @@
 /* Only source-backed activity moves; readers can pause or open the full list. */
 .activity-ticker { display:flex; align-items:center; gap:12px; min-width:0; margin:-4px 0 27px; padding:7px 9px 7px 16px; background:var(--paper); border:1px solid var(--sand-81); border-radius:var(--radius-md); box-shadow:0 var(--depth-1) 0 var(--sand-81-a30); }
 .activity-label { display:flex; align-items:center; gap:7px; flex-shrink:0; padding-right:12px; border-right:1px solid var(--sand-85); font-size:var(--text-xs); font-weight:800; color:var(--yellow-37); white-space:nowrap; }
-.activity-label > span { font-size:var(--text-xl); color:var(--orange-56); }
+.activity-label > [aria-hidden] { font-size:var(--text-xl); color:var(--orange-56); }
 .activity-viewport { flex:1; min-width:0; height:42px; overflow:hidden; }
 .activity-track { width:100%; }
 .activity-item { display:flex; align-items:center; gap:9px; width:100%; height:42px; box-sizing:border-box; padding:8px 0; font-size:var(--text-xs); white-space:nowrap; }
@@ -41,15 +41,16 @@
 .activity-list .activity-name { max-width:100%; overflow:visible; overflow-wrap:anywhere; }
 .activity-list .activity-change { width:auto; }
 @media (max-width:700px) {
-  /* One line on phones: the latest update, pause and the full list. */
+  /* One line on phones: the latest update, pause and the full list. The name comes first: only the
+     label's mark shows, the day goes without its year, and a long name takes two lines in the same height. */
   .activity-ticker { gap:4px; margin:0 0 14px; padding:2px 2px 2px 12px; }
-  .activity-label { gap:5px; padding-right:6px; border-right:0; font-size:var(--text-sm); }
-  .activity-label > span { font-size:var(--text-md); }
+  .activity-label { padding-right:4px; border-right:0; }
+  .activity-label > [aria-hidden] { font-size:var(--text-md); }
   .activity-viewport { height:44px; }
   .activity-ticker .activity-item { gap:6px; height:44px; padding:0; }
-  .activity-ticker .activity-origin, .activity-ticker .activity-platform, .activity-ticker .activity-change { display:none; }
-  .activity-ticker .activity-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .activity-ticker .activity-year, .activity-ticker .activity-origin, .activity-ticker .activity-platform, .activity-ticker .activity-change { display:none; }
+  .activity-ticker .activity-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
   .activity-ticker > button { min-width:44px; min-height:44px; padding:0 8px; }
-  .activity-more-text { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .activity-label-text, .activity-more-text { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .activity-dialog { padding:19px; }
 }

@@ -37,17 +37,16 @@ export function hideClone(element) {
 }
 
 /**
- * `shortLabel` stands in for the label on phones; `lead(count)` is a line
- * under the list's title.
+ * Phones show the label's mark alone; `lead(count)` is a line under the
+ * list's title.
  * @param {HTMLElement} root
- * @param {{ label: string, shortLabel?: string, title: string, lead?: ((count: number) => string) | null, note?: string, unit?: string }} options
+ * @param {{ label: string, title: string, lead?: ((count: number) => string) | null, note?: string, unit?: string }} options
  */
-export function createFlipTicker(root, { label, shortLabel = '', title, lead = null, note = '', unit = '款' }) {
+export function createFlipTicker(root, { label, title, lead = null, note = '', unit = '款' }) {
   const id = root.id || 'flipTicker';
   const heading = make('h2', 'flip-ticker-label');
   heading.id = `${id}Title`;
-  heading.append(icon(), make('span', shortLabel ? 'flip-ticker-label-long' : '', label),
-    ...(shortLabel ? [make('span', 'flip-ticker-label-short', shortLabel)] : []));
+  heading.append(icon(), make('span', '', label));
   const viewport = make('div', 'flip-ticker-viewport'), track = make('div', 'flip-ticker-track');
   viewport.append(track);
   const pause = make('button', 'flip-ticker-pause');
