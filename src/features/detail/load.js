@@ -35,12 +35,11 @@ export function createDetailLoader(ctx, render, favorites, related, twitch = nul
     try {
       const previous = new URL(document.referrer);
       if (previous.origin !== location.origin) return;
-      if (previous.pathname.endsWith("/stream-planning.html") ||
-          previous.pathname.endsWith("/twitch.html") && previous.searchParams.get("view") === "streamer") {
-        const back = previous.pathname + previous.search + previous.hash;
-        $("gameBack").href = $("detailStatusBack").href = back;
-        $("gameBack").textContent = "← 返回開台選題";
-        $("detailStatusBack").textContent = "返回開台選題";
+      const from = { "stream-planning.html": "開台選題", "twitch-game.html": "詳細分析" }[previous.pathname.split("/").pop()];
+      if (from) {
+        $("gameBack").href = $("detailStatusBack").href = previous.pathname + previous.search;
+        $("gameBack").textContent = `← 返回${from}`;
+        $("detailStatusBack").textContent = `返回${from}`;
         return;
       }
       if (/\/game(?:-(?:igdb-)?\d+)?\.html$/.test(previous.pathname)) {

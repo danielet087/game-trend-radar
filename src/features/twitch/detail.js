@@ -64,6 +64,9 @@ export function initTwitchDetail() {
   // Every way back lands on 開台選題: its list, or its history archive tab.
   $('historyBack').href = planningRedirectHref(back);
   $('historyBack').textContent = backView === 'archive' ? '← 歷史資料庫' : '← 開台選題';
+  // The game's own page: its address comes with the result, and the simple page of its Twitch data stands in until then.
+  $('gamePageLink').href = `./game.html?twitch=${id}`;
+  $('gamePageLink').hidden = !id;
   function syncURL() {
     params.set('game', id);
     for (const key of [...LEGACY_SCOPES, ...LEGACY_CHART]) params.delete(key);
@@ -235,12 +238,17 @@ export function initTwitchDetail() {
       }
       if (!resultLoader) {
         let pending;
-        resultLoader = () => pending ||= read(verdictPath(id), value => validVerdict(value, id)).catch(error => { pending = null; throw error; });
+        resultLoader = () => pending ||= read(verdictPath(id), value => validVerdict(value, id))
+          .then(result => { if (result.page) $('gamePageLink').href = result.page; return result; })
+          .catch(error => { pending = null; throw error; });
       }
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;
       document.title = name + '｜Twitch 遊戲頁｜新作發售雷達'; $('pageTitle').textContent = name;
       setCanonical(`./twitch-game.html?game=${id}`);
+      // By the category's own name, which is what Twitch's address takes.
+      $('gameTwitchLink').href = `https://www.twitch.tv/directory/game/${encodeURIComponent(game.name)}`;
+      $('gameTwitchLink').hidden = false;
       metaLine = metaOf(); metaDoor = null;
       showMeta();
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';

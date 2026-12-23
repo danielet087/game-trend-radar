@@ -16,18 +16,43 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
+import { RadarData } from '../src/domain/index.mjs';
 import { gameResult } from '../src/features/twitch/game-result.js';
+import { steamStoreLinks } from '../src/features/twitch/identity.js';
 import { forecastModel, steamAppOf } from '../src/features/twitch/launch-model.js';
-import { HOUR } from '../src/features/twitch/metrics.js';
-import { consoleOpenings, launchTimes } from '../src/features/twitch/plan-list.js';
+import { HOUR, canonicalID } from '../src/features/twitch/metrics.js';
+import { consoleOpenings, launchTimes, planEntries } from '../src/features/twitch/plan-list.js';
 import { dayOf, validChunk, validIndex } from '../src/features/twitch/series.js';
-import { directoryReader, offersReader } from './build_twitch_plan.mjs';
+import { currentSnapshot, directoryReader, offersReader } from './build_twitch_plan.mjs';
 
 const FOLDER = 'twitch_verdicts';
 
 /** The games with a page of their own: archived, with months. */
 export const archivedGames = index => Object.entries(index.games)
   .filter(([, record]) => record?.archive_eligible === true && Array.isArray(record.months) && record.months.length).map(([id]) => id);
+
+/**
+ * Each game's own page on the site, the one its card on 開台選題 links (stream-planning.js):
+ * its listed Steam game's, that of its Steam version, the console game's, else the simple
+ * one of its Twitch data. A game no longer on that list goes by the archive's Steam AppIDs.
+ */
+export function gamePages(read) {
+  const catalog = read('catalog.json', true), profiles = read('twitch_profiles.json', true)?.games ?? {};
+  const listed = new Map(), consoles = new Map(), current = new Map();
+  for (const raw of Array.isArray(catalog?.games) ? catalog.games : []) {
+    const game = RadarData.normalize(raw, true);
+    if (game) listed.set(String(game.appid), RadarData.detailURL(game));
+  }
+  for (const game of RadarData.nintendoGames(read('nintendo_upcoming.json', true)))
+    if (!consoles.has(String(game.igdbId))) consoles.set(String(game.igdbId), RadarData.detailURL(game));
+  const admitted = RadarData.twitchCatalogPages(catalog), versions = RadarData.twitchReferencePages(read('steam_references.json', true));
+  try { for (const { game } of planEntries(currentSnapshot(read))) current.set(game.game_id, game); } catch { /* Then by the archive alone. */ }
+  return (id, record) => {
+    const game = current.get(id), appids = [...(game ? steamStoreLinks(game).map(link => link.steam_appid) : []), ...(record.steam_appids ?? []).map(String)];
+    return appids.map(appid => listed.get(appid)).find(Boolean) ?? admitted.get(id) ?? versions.get(id)
+      ?? consoles.get(canonicalID(game?.igdb_id ?? profiles[id]?.igdb_id)) ?? `./game.html?twitch=${id}`;
+  };
+}
 
 /** What every game's result reads besides its own months, once. */
 export function sharedFacts(read, now = Date.now(), curvesFile = null) {
@@ -38,12 +63,12 @@ export function sharedFacts(read, now = Date.now(), curvesFile = null) {
   const listed = plan?.index_generated_at === index.generated_at && plan.date === dayOf(now) && Number.isFinite(plan.now) ? plan.now : now;
   const facts = read('store_facts.json', true), openings = consoleOpenings(read('nintendo_upcoming.json', true));
   return { index, at: now, listed, facts, openings, offersOf: offersReader(read, launchTimes(new Map(), facts, openings).offers),
-    model: forecastModel(curves?.forecast) };
+    model: forecastModel(curves?.forecast), pageOf: gamePages(read) };
 }
 
 /** One game's result from the files `read` gives. */
 export function buildVerdict(read, shared, id) {
-  const { index, at, listed, facts, openings, offersOf, model } = shared, record = index.games[id], appid = steamAppOf(record), chunks = {};
+  const { index, at, listed, facts, openings, offersOf, model, pageOf } = shared, record = index.games[id], appid = steamAppOf(record), chunks = {};
   for (const month of record.months) {
     const chunk = read(`twitch_series/${id}/${month}.json`);
     if (!validChunk(chunk, id, month)) throw new Error(`${month}: invalid`);
@@ -54,8 +79,8 @@ export function buildVerdict(read, shared, id) {
   const own = document => document?.[appid] ? { [appid]: document[appid] } : {};
   const { times, early } = launchTimes(new Map(appid ? [[appid, read(`games/${appid}.json`, true)?.release_time_utc]] : []),
     { ...facts, games: own(facts?.games) }, own(openings));
-  return gameResult({ id, record, index, chunks, now: ended ? Math.min(at, last + HOUR) : listed, at, model,
-    releaseTimes: times.get(appid) ?? null, earlyAt: early.get(appid) ?? null, offers: offersOf(id, record) });
+  return { ...gameResult({ id, record, index, chunks, now: ended ? Math.min(at, last + HOUR) : listed, at, model,
+    releaseTimes: times.get(appid) ?? null, earlyAt: early.get(appid) ?? null, offers: offersOf(id, record) }), page: pageOf(id, record) };
 }
 
 const fileOf = id => `${id}.json.gz`;

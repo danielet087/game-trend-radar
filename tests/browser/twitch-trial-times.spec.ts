@@ -219,6 +219,8 @@ test(`plans from the list to the game page with a past date, a stream slot and o
   await expect(page.locator('#historyBack')).toHaveAttribute('href', /stream-planning\.html\?.*stream_date=2026-11-10/);
   await expect(page.locator('#historyEnd')).toHaveValue('2026-11-10');
   await expect(page.locator('#gameMeta')).toHaveText('Steam 11/05 上市・今天第 7 天・動作');
+  // The page its card links, known by the list's Steam link.
+  await expect(page.locator('#gamePageLink')).toHaveAttribute('href', './game-88001.html');
   // The verdicts as of now, as on the list.
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="global"] strong')).toHaveText('可以先試一場');
   await expect(page.locator('#verdictPanel .tw-verdict-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');

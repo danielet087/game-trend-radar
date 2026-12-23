@@ -10,7 +10,8 @@
 
 .tw-game-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 16px; margin:0 0 20px; }
 .tw-game-title { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.tw-game-title .tw-back { margin:0; }
+.tw-game-ways { display:flex; flex-wrap:wrap; gap:0 20px; }
+.tw-game-title .tw-back { gap:4px; margin:0; }
 .tw-game-title h1 { margin:0; font-size:clamp(var(--text-xl),3.4vw,36px); line-height:1.2; letter-spacing:-.02em; overflow-wrap:anywhere; }
 .tw-game-meta { margin:0; color:var(--muted); font-size:var(--text-sm); line-height:1.5; }
 .tw-game-meta:empty { display:none; }

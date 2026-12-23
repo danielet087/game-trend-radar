@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { publicCurves } from '../scripts/build_twitch_curves.mjs';
 import { RULE_MODULES, ruleFields, ruleModules } from '../scripts/rule-modules.mjs';
-import { buildVerdict, buildVerdicts, sharedFacts } from '../scripts/build_twitch_verdicts.mjs';
+import { buildVerdict, buildVerdicts, gamePages, sharedFacts } from '../scripts/build_twitch_verdicts.mjs';
 import { directoryReader } from '../scripts/build_twitch_plan.mjs';
 import { analyzeCooldown } from '../src/features/twitch/cooldown-model.js';
 import { analyzeStreamHeat } from '../src/features/twitch/stream-heat-model.js';
@@ -153,6 +153,41 @@ test('a game finds its Twitch record by its Steam AppID, or for a console game b
   assert.equal(twitchEntry({ appid: 70 }, null), null);
   assert.equal(stoppedDay(index.games[5]), '');
   assert.equal(stoppedDay(entry('Alpha', { tracking_status: 'ended' })), '2026-10-04');
+});
+
+test('each result names the game\'s own page, the one its card on 開台選題 links', () => {
+  const steam = appid => ({ appid, name: `Steam ${appid}`, followers: 9000, release_start: '2026-11-05' });
+  const live = (id, more) => ({ game_id: id, game_name: `Game ${id}`, viewer_count: 9000, streamer_count: 5, verification: { status: 'new', observed_at: iso(NOW) }, ...more });
+  const files = {
+    'twitch_live.json': { schema_version: 2, generated_at: iso(NOW), min_viewers: 7000, coverage: { collection_complete: true },
+      candidate_games: [live('1', { steam_matches: [{ steam_appid: 11, display_name: 'Steam 11' }] }), live('3', { igdb_id: '303' }), live('6')] },
+    'catalog.json': { version: 3, generated_at: iso(NOW), count: 3, games: [steam(11), steam(12), { ...steam(17), followers: null, steam_type: 'game', sexual_content_screened: true,
+      release_end: '2026-11-05', release_precision: 'day', release_display_precision: 'date_full', release_date_timezone: 'Asia/Taipei', release_time_utc: '2026-11-04T17:00:00Z',
+      twitch_admission: { schema_version: 1, method: 'twitch_igdb_external_steam_v1', appid: 17, twitch_game_id: '7', igdb_id: '707', checked_at: iso(NOW), source_frontend_commit: 'a'.repeat(40),
+        source_enrollment: { min_viewers: 7000, observed_at: iso(NOW), source: 'igdb_first_release_date', viewer_count: 9000 } } }] },
+    'steam_references.json': { schema_version: 1, generated_at: iso(NOW), games: [{ appid: 14, name: 'Game 4', name_en: 'Game 4', display_name: 'Game 4', steam_type: 'game', followers: null,
+      sexual_content_screened: true, release_start: '2026-11-20', release_precision: 'day', reference: { method: 'igdb_console_steam_link_v1', igdb_ids: [404],
+        console_titles: [], twitch_game_ids: ['4'], twitch_titles: ['Game 4'], title_match: 'exact' } }] },
+    'nintendo_upcoming.json': { schema_version: 1, generated_at: iso(NOW), games: [303, 505].map(id => ({ id: `igdb:${id}`, igdb_id: id, name: `Console ${id}`, hypes: 60,
+      sexual_content_screened: true, platforms: [{ id: 167, code: 'PS5' }], releases: [{ date: '2026-11-20', precision: 'day', platform: 'PS5', source: 'IGDB', region: 'worldwide',
+        source_region: 'worldwide', source_date: '2026-11-20', date_basis: 'igdb_calendar_day', timezone_status: 'date_only', time_zone: 'Asia/Taipei', taiwan_release_confirmed: false }] })) },
+    'twitch_profiles.json': { schema_version: 1, generated_at: iso(NOW), games: { 5: { igdb_id: 505 } } },
+  };
+  const reader = held => (name, optional) => { if (held[name]) return structuredClone(held[name]); if (optional) return null; throw new Error(`${name}: missing`); };
+  const pages = held => { const pageOf = gamePages(reader(held)); return Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map(id => [id, pageOf(id, { steam_appids: id === '2' ? ['99', '12'] : [] })])); };
+  const plain = id => `./game.html?twitch=${id}`;
+  // 1 is on today's list; 2 only in the archive, which keeps its Steam AppIDs; 3 and 5 are console games (5 known from its IGDB profile); 4 has a Steam version; Twitch brought 7 in.
+  const all = { 1: './game-11.html', 2: './game-12.html', 3: './game-igdb-303.html?date=2026-11-20', 4: './game.html?appid=14', 5: './game-igdb-505.html?date=2026-11-20', 6: plain(6), 7: './game-17.html' };
+  assert.deepEqual(pages(files), all);
+  // Without today's snapshot the archive's own AppIDs and the profiles still lead there.
+  assert.deepEqual(pages({ ...files, 'twitch_live.json': null }), { ...all, 1: plain(1), 3: plain(3) });
+  assert.deepEqual(pages({}), Object.fromEntries(Object.keys(all).map(id => [id, plain(id)])));
+  const { dir, write } = site();
+  try {
+    for (const name of ['twitch_live.json', 'catalog.json']) write(name, files[name]);
+    const read = directoryReader(dir), shared = sharedFacts(read, NOW), page = id => JSON.parse(JSON.stringify(buildVerdict(read, shared, id))).page;
+    assert.deepEqual([page('1'), page('2')], ['./game-11.html', plain(2)]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('no file carries a rule\'s setting', () => {
