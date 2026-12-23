@@ -4,8 +4,8 @@
 
 - game-<id>.html for every game in GAMES_FILE (scripts/seo_games.mjs: a Steam
   appid, or igdb-<IGDB id> for a console-only game): game.html with its title, description, og tags, canonical and a readable summary; the page's
-  script then takes over as on game.html?appid=... or ?igdb=... . They sit beside
-  game.html because the pages use relative addresses.
+  script then takes over as on game.html?appid=... or ?igdb=... and keeps this title.
+  They sit beside game.html because the pages use relative addresses.
 - sitemap.xml: the home page, the list pages and every game page.
 
 Names and descriptions are other people's text (Steam, IGDB, Nintendo): every
@@ -82,13 +82,14 @@ def game_page(template: str, game: dict, site: str) -> str:
     if not name:
         raise ValueError("no name")
     english = text(game.get("name_en"))
-    english = "" if english == name else english
+    # 「餘燼之鎮 Emberville」 already has it.
+    english = "" if english.casefold() in name.casefold() else english
     body = text(game.get("description"))
     language = "zh-Hant" if game.get("language") == "zh-Hant" else "en"
     lines = release_lines(game.get("releases"))
-    title = f"{name} 遊戲資訊｜{SITE_NAME}"
-    days = "；".join(f"{platforms} {words}" for platforms, _, words, _ in lines)
-    summary = f"{name}{f'（{english}）' if english else ''}：{f'發售日 {days}。' if days else ''}{body}"
+    title = f"{name} {text(game.get('topic'), 40) or '遊戲資訊'}｜{SITE_NAME}"
+    # What people look for comes first: a search result shows about half of this.
+    summary = text(game.get("facts"), 200) + "：".join(part for part in (english, body) if part) or name
     summary = summary if len(summary) <= 160 else summary[:159] + "…"
     url = f"{site}game-{game['id']}.html"
     image = https(game.get("image"))

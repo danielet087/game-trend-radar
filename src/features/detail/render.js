@@ -211,7 +211,8 @@ export function createDetailRenderer(ctx, policy, release, metadata, artwork, fa
         : "";
     $("gameFootnote").hidden = !$("gameFootnote").textContent;
     renderBuyButtons(game, targets);
-    document.title = `${name} 遊戲資訊｜新作發售雷達`;
+    // A game's own page has its title from the deploy (scripts/seo_pages.py).
+    if (!document.title.startsWith(name)) document.title = `${name} 遊戲資訊｜新作發售雷達`;
     // A Steam game whose media is not fetched yet (a new admission) has no key
     // art: its Store capsule stands in, blurred as the hero and whole in the card.
     const capsule = !isNativeConsole(game) && extras.mediaDone === true && !extras.media?.hero && Boolean(game.art);
