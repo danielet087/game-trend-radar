@@ -10,6 +10,8 @@ import { quantile } from '../src/features/twitch/statistics-model.js';
 import { projectRows } from '../src/features/twitch/region-views.js';
 import { prereleaseActivity, prereleaseCall } from '../src/features/twitch/plan-prerelease.js';
 import { planVerdicts } from '../src/features/twitch/plan-game.js';
+import { RULE, fitFacts, fitGame } from '../src/features/twitch/channel-fit.js';
+import { FIT_SIZES, SLOT_DAYS, SLOT_DEFAULTS, regionHours, slotLength, slotNumbers } from '../src/features/twitch/stream-slot-model.js';
 import { adviceOf, inFirstWeek } from '../src/features/twitch/trend-verdict.js';
 import { dayStartOf, regionDayOf } from '../src/features/twitch/stream-heat-model.js';
 import { CHINESE_DAILY_HEAT_HITS, cooldownThreshold } from '../src/features/twitch/cooldown-model.js';
@@ -92,17 +94,21 @@ export function lateDarkHorse(l, floor = LAUNCH_RULES.firstDay) {
 }
 
 /** The dark-horse rule (day 3 at least the first day) for launches whose first day reached `floor`;
- * `late`: those under it that took off later (2026-12-06), counted on their own. */
+ * `late`: those under it that took off later (2026-12-06), counted on their own; `labels`: how many of all
+ * the labelled ones were dark horses (2026-12-23), among launches whose two weeks are over, because one that
+ * doubled early is known before one that never will. Doubling as another platform opens counts too (the owner). */
 export function darkHorseOutcome(watched, floor = LAUNCH_RULES.firstDay) {
   const dark = watched.filter(l => l.dark);
   const flagged = watched.filter(l => l.value(0) >= floor && l.value(2) >= l.value(0) * LAUNCH_RULES.darkHorse);
   const caught = flagged.filter(l => l.dark);
   const lateFlagged = watched.filter(l => lateDarkHorse(l, floor));
+  const labelled = [...flagged, ...lateFlagged].filter(l => l.days.length >= 14);
   return { watched: watched.length, dark: dark.length, lasting: dark.filter(l => l.lasting).length,
     eligible: dark.filter(l => l.value(0) >= floor).length, flagged: flagged.length, caught: caught.length,
     caughtLasting: caught.filter(l => l.lasting).length,
     late: { eligible: dark.filter(l => l.value(0) < floor).length, flagged: lateFlagged.length,
-      caught: lateFlagged.filter(l => l.dark).length } };
+      caught: lateFlagged.filter(l => l.dark).length },
+    labels: { said: labelled.length, right: labelled.filter(l => l.dark).length } };
 }
 
 /** Cooldown calls by the fixed 3,000 rule and the own-peak rule on the game page's worldwide days. */
@@ -269,6 +275,43 @@ export function firstWeekOutcome(games, { asks = 14, clock = 4.5, launches = nul
     }
   }
   return { asks, from: dayOf(first + 8 * HOUR), to: dayOf(last + 8 * HOUR), rule, control };
+}
+
+/**
+ * 開台選題's worldwide 值得開 for 我的台 (channel-fit.js) replayed on the last
+ * `days` closed days (2026-12-23, the owner: 「對」): asked each morning at `clock`
+ * (10.5 is 10:30) for the default channel, in its own slot and in the evening,
+ * with the code the deploy runs. Right when that same day's slot, once over,
+ * had what the label promises: enough viewers beside the largest channel and
+ * few enough channels ahead. A slot with under half its hours on record is
+ * left out. `games` counts the games behind the labels: one that stays 值得開
+ * all month is many labels.
+ */
+export function channelFitOutcome(games, { days = 30, clock = 10.5 } = {}) {
+  const slots = { noon: SLOT_DEFAULTS, evening: { ...SLOT_DEFAULTS, start: 19, end: 23 } };
+  const size = FIT_SIZES.indexOf(SLOT_DEFAULTS.viewers), enough = RULE.enough * SLOT_DEFAULTS.viewers, labelled = new Set();
+  const today = dateStart(dayOf(Math.max(...games.map(item => item.now)))), first = today - days * DAY;
+  const said = { noon: { said: 0, right: 0 }, evening: { said: 0, right: 0 } };
+  for (const { id, game, rows, now: end, releaseTime, earlyAt } of games) {
+    const zhRows = projectRows(rows, 'zh');
+    const busy = rows.filter(row => row.status === 'observed' && row.viewer_count >= enough).map(row => Date.parse(row.hour));
+    for (let start = first; start < today; start += DAY) {
+      const now = start + clock * HOUR;
+      // Not tracked then, or no hour in the days the label reads with enough viewers: it cannot be 值得開.
+      if (now < Date.parse(game.first_hour) || now >= end || !busy.some(at => at >= start - SLOT_DAYS * DAY && at < start)) continue;
+      const facts = fitFacts(planVerdicts(game, rows, zhRows, { date: dayOf(now), now, releaseTime, earlyAt }), rows, zhRows), cache = new Map();
+      for (const [key, slot] of Object.entries(slots)) {
+        if (fitGame(facts, slot, cache).global[0] !== 'hot') continue;
+        // That day alone: the hours begin at its midnight.
+        const own = slotNumbers(regionHours(rows, 'global', start, start + DAY), slot.start, slotLength(slot), { since: 0, last: 0 });
+        if (!Number.isFinite(own?.ahead[size])) continue;
+        labelled.add(id);
+        said[key].said++;
+        if (own.rest >= enough && own.ahead[size] <= RULE.top) said[key].right++;
+      }
+    }
+  }
+  return { days, from: dayOf(first), to: dayOf(today - DAY), games: labelled.size, ...said };
 }
 
 /**

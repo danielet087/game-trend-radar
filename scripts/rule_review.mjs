@@ -13,13 +13,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EARLY_RULES, LAUNCH_RULES, PEER_CURVE } from '../src/features/twitch/launch-model.js';
 import { readLaunches } from './launch_sample.mjs';
-import { chineseOutcome, cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, firstWeekOutcome, prelaunchOutcome, releaseDayOutcome, ruleOutcome, sameAgeCurve,
-  sameAgeOutcome, smallLaunches, trialRule } from './rule_checks.mjs';
+import { channelFitOutcome, chineseOutcome, cooldownOutcome, darkHorseLaunches, darkHorseOutcome, earlyOutcome, firstWeekOutcome, prelaunchOutcome, releaseDayOutcome,
+  ruleOutcome, sameAgeCurve, sameAgeOutcome, smallLaunches, trialRule } from './rule_checks.mjs';
 
 // When a rule needs another look, and how many cases it takes to say so.
 export const REVIEW_RULES = Object.freeze({
   trial: { min: 10, held: 0.65, restHeld: 0.15 },
   darkHorse: { min: 3, caught: 0.75 },
+  darkHorseRight: { min: 10, right: 0.5 },
   cooldown: { min: 20, back: 0.3 },
   sameAge: { min: 50, outlasting: 0.8, fading: 0.15 },
   curve: { min: 30, drift: 0.3, days: [2, 6, 13] },
@@ -29,12 +30,14 @@ export const REVIEW_RULES = Object.freeze({
   chinese: { min: 30, hot: 0.75 },
   firstWeek: { min: 20 },
   releaseDay: { min: 10, right: 0.9 },
+  channelFit: { min: 30, games: 10, right: 0.85 },
 });
 
 // What each rule was validated on (11-25, with each launch's start as #122 counts it).
 export const BASELINES = Object.freeze({
   trial: '11-25：標出 24 款，19 款（79%）接下來一週還有 100 人；沒標出的 30 款裡 2 款有。',
   darkHorse: '11-25：看滿兩週的 78 款裡 7 款黑馬，首日 300 人以上的 4 款全部標出（共標出 9 款）。',
+  darkHorseRight: '12-23：標了 14 款，9 款（64%）真的是黑馬；其中 2 款是另一個平台開賣那天衝起來的，也算對。',
   peakCooldown: '11-25：涵蓋 102 款、判定 98 次，19 次（19%）一週內又回到高峰的 25% 以上。',
   thresholdCooldown: '11-25：涵蓋 52 款、判定 48 次，7 次（15%）一週內又回到 3,000 人。',
   sameAge: '11-25：標「撐得久」的 214 個遊戲日 96% 仍高於同期；標「掉得快」的 147 個只有 2%。',
@@ -45,13 +48,14 @@ export const BASELINES = Object.freeze({
   chinese: '12-02：重播 11-17～12-01 的 15 晚，中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次對 77 次（84%）；改之前中午 144 次對 78 次（54%）。',
   firstWeek: '12-03：重播 11-17～11-30 每天 12:30，改標先觀察的 29 次，3 晚內中文區有一小時過 100 人 10 次（34%）；上市一週內、全球先不用排或已退燒的 108 次裡 15 次（14%）；上市一週後全球值得播、中文區先不用排的 18 次裡 1 次。',
   releaseDay: '12-22：Steam 283 款量到開賣時間，270 款（95%）日期對，不對的都是提早不到 3 小時、剛好跨過午夜；NS、NS2 從 12-23 開始量。',
+  channelFit: '12-23：重播 12-01～12-21，中午 130 次對 121 次（93%），晚上 94 次對 84 次（89%），合起來 224 次對 205 次（92%），22 款。標籤是看 12-01～12-15 的資料訂的，之後 6 天也是 93%。',
 });
 
 const pct = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '—';
 const status = (enough, drifted) => !enough ? 'few' : drifted ? 'watch' : 'ok';
 
 /** The checks, each with its status and a one-line Chinese summary, from the computed outcomes. */
-export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch, chinese, firstWeek, releaseDay }) {
+export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, early, prelaunch, chinese, firstWeek, releaseDay, channelFit }) {
   const R = REVIEW_RULES, checks = [];
   checks.push({ id: 'trial', title: '小遊戲試播標準',
     rule: `首 24 小時 ${LAUNCH_RULES.firstDay} 人以上、最近一天還有 ${LAUNCH_RULES.trialDay} 人以上 → 值得試播（回測看上市第 3 天）`,
@@ -60,13 +64,19 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     summary: `標出 ${trial.flagged} 款，${trial.held} 款（${pct(trial.held, trial.flagged)}）接下來一週還有 100 人；沒標出的 ${trial.rest} 款裡 ${trial.restHeld} 款有。`,
     baseline: BASELINES.trial,
     advice: '標出的遊戲一週後還有 100 人的比例掉到 65% 以下，或沒標出的有超過 15% 還有 100 人時，試播門檻要重算。' });
-  checks.push({ id: 'dark_horse', title: '黑馬候選',
+  checks.push({ id: 'dark_horse', title: '黑馬候選：有沒有漏標',
     rule: `首日 ${LAUNCH_RULES.firstDay} 人以上、上市第 3 天不低於首日 → 黑馬候選`,
     status: status(dark.eligible >= R.darkHorse.min, dark.caught / dark.eligible < R.darkHorse.caught),
     summary: `看滿兩週的 ${dark.watched} 款裡 ${dark.dark} 款黑馬（後來衝到首日 2 倍），首日 ${LAUNCH_RULES.firstDay} 人以上的 ${dark.eligible} 款標出 ${dark.caught} 款；共標出 ${dark.flagged} 款。`
       + (dark.late ? `首日不到 ${LAUNCH_RULES.firstDay} 人、後來衝起來的（2026-12-06 起）另列：黑馬 ${dark.late.eligible} 款標出 ${dark.late.caught} 款，共標出 ${dark.late.flagged} 款。` : ''),
     baseline: BASELINES.darkHorse,
     advice: '首日 300 人以上的黑馬有超過四分之一沒標出時，第 3 天的條件要重看。' });
+  checks.push({ id: 'dark_horse_right', title: '黑馬候選：標對幾成',
+    rule: '標了黑馬候選（含首日人少、後來才標的）→ 上市兩週內真的衝成黑馬；因為新平台開賣才衝起來的也算對',
+    status: status(dark.labels.said >= R.darkHorseRight.min, dark.labels.right / dark.labels.said <= R.darkHorseRight.right),
+    summary: `看滿兩週的標了 ${dark.labels.said} 款，${dark.labels.right} 款（${pct(dark.labels.right, dark.labels.said)}）真的是黑馬。`,
+    baseline: BASELINES.darkHorseRight,
+    advice: '標的有一半以上不是黑馬時，黑馬候選的條件要重看。' });
   for (const [id, key, title, rule, back] of [
     ['peak_cooldown', 'peak', '退燒：跟自己高峰比', '高峰到過 300 人後，連續 3 天低於高峰的 25% → 已退燒', '又回到高峰的 25% 以上'],
     ['threshold_cooldown', 'threshold', '退燒：跟熱門線比', '到過每天 3,000 人後，連續 3 天低於 3,000 人 → 已退燒', '又回到 3,000 人']]) {
@@ -148,6 +158,15 @@ export function reviewChecks({ trial, dark, cooldown, sameAge, curve, forecast, 
     summary: releaseDay ? `NS、NS2 量到 ${right(releaseDay.nintendo)}；Steam 量到 ${right(releaseDay.steam)}。` : '還沒有量到開賣時間的版本。',
     baseline: BASELINES.releaseDay,
     advice: 'NS、NS2 或 Steam 任一邊的日期對不到九成時，看主機後端 08:30 回條的 nintendo_launch_times，找是哪一條上市時間規則不準。' });
+  // Both slots together: the evening alone has too few games to tell a drift from chance.
+  const { noon: day, evening: night, games: labelled } = channelFit, both = { said: day.said + night.said, right: day.right + night.right };
+  const suited = side => `${side.said} 次、真的適合 ${side.right} 次（${pct(side.right, side.said)}）`;
+  checks.push({ id: 'channel_fit', title: '值得開：照我的台',
+    rule: '全球照「我的台」標值得開 → 當天那一段真的適合：扣掉最大一台還有夠多人看，排在前面的台不多',
+    status: status(both.said >= R.channelFit.min && labelled >= R.channelFit.games, both.right / both.said < R.channelFit.right),
+    summary: `重播 ${channelFit.from}～${channelFit.to} 每天 10:30、預設的我的台：中午標值得開 ${suited(day)}，晚上 ${suited(night)}；合起來 ${suited(both)}，共 ${labelled} 款。`,
+    baseline: BASELINES.channelFit,
+    advice: '標值得開的，當天那一段真的適合的不到八成五時，照我的台的規則要重看。' });
   return checks;
 }
 
@@ -171,6 +190,7 @@ export function ruleReview(dir, generatedAt) {
     firstWeek: firstWeekOutcome(games, { launches: all }),
     releaseDay: releaseDayOutcome({ catalog: optional('catalog.json'), facts: optional('store_facts.json'), consoles: optional('nintendo_upcoming.json') },
       Date.parse(generatedAt)),
+    channelFit: channelFitOutcome(games),
   });
   return { schema_version: 1, generated_at: generatedAt, data_through: index.generated_at ?? null,
     launches: launches.length, attention: checks.filter(check => check.status === 'watch').length, checks };
