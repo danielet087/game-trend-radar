@@ -133,6 +133,7 @@ test('each card is judged for 我的台, the list can put the best places first,
   const main = page.locator('.tw-plan-card[data-game="1"]'), small = page.locator('.tw-plan-card[data-game="2"]');
   const big = page.locator('.tw-plan-card[data-game="3"]');
   await expect(page.locator('#planChannelViewers')).toHaveValue('60');
+  await expect(page.locator('#planChannelAsk')).toBeVisible();
   const why = (card: typeof main, region = 'global') => card.locator(`.tw-plan-region[data-region="${region}"] .tw-plan-why`);
   await expect(main).toHaveAttribute('data-group', 'hot');
   await expect(main.locator('.tw-plan-why')).toHaveText(['有人看，你大約排第 8', '有人看，你大約排第 5']);
@@ -149,6 +150,7 @@ test('each card is judged for 我的台, the list can put the best places first,
   // Another setting judges every card again and stays in this browser.
   await page.locator('#planChannelViewers').selectOption('100');
   await expect(why(main)).toHaveText('有人看，你大約排第 5');
+  await expect(page.locator('#planChannelAsk')).toBeHidden();
   await page.reload();
   await expect(page.locator('#planChannelViewers')).toHaveValue('100');
   await expect(why(main)).toHaveText('有人看，你大約排第 5');
@@ -438,6 +440,7 @@ test('a demo on PS5 alone reads the same on the card, the game page and 詳細�
   await page.goto('game.html?appid=2638890');
   await expect(page.locator('#gameVerdictBody .game-verdict-door')).toHaveText('Demo 可以播PS5・還沒正式上市');
   await expect(page.locator('#gameVerdictBody .game-verdict-region[data-region="global"] .tw-verdict-chip')).toHaveText('值得試播');
+  await expect(page.locator('#gameChannel')).toBeHidden(); // Not judged by 我的台.
   expect(errors).toEqual([]);
 });
 

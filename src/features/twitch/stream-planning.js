@@ -22,8 +22,8 @@ import { compactCount, formatCount as fmt } from './number-format.js';
 import { bindInfoNotes, infoHeading, infoPair } from './info-notes.js';
 import { CHART_SPAN, adviceOf, launchMeta, shortDate, sparkPoints, verdictState } from './verdict-words.js';
 import { FAMILIES, LABELS, LABEL_ORDER, REGIONS, REGION_NAMES, fitText, groupInfo, groupSummary, leadRegion, listedGroup, slotTrend, spreadText, watchedText } from './fit-words.js';
-import { SLOT_DEFAULTS, VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
-import { channelKey, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
+import { SLOT_DEFAULTS, slotLabel } from './stream-slot-model.js';
+import { channelFields, channelKey, channelText, hasMyChannel, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 import { compareMine, mineKey } from './plan-ranks.js';
 import { PRE_CALLS, PRE_TAGS, doorMark, doorWords, earlyPlayText, prereleaseDate, upcomingLaunch } from './prerelease-words.js';
 import { PLAN_PATH, PLAN_SLOTS_PATH, pastPlanPath, pastSlotsPath, tableFit, validPlan, validPlanSlots } from './plan-file.js';
@@ -45,7 +45,6 @@ const GROUP_PREVIEW = 6;
 const clock = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const updatedAt = value => Number.isFinite(Date.parse(value)) ? clock.format(new Date(value)).replace(/\s+/, ' ') : '';
 const amount = value => value == null ? '—' : fmt(value);
-const hh = hour => `${String(hour).padStart(2, '0')}:00`;
 // The ⓘ of the groups (fit-words.js groupInfo has the others').
 const PRE_INFO = ['還沒正式上市，但最近 3 天已經有人在播。名字下面第一行是現在能播什麼，第二行只寫一個日期：有還沒開放的豪華版就寫豪華版，沒有才寫正式上市。',
   'Demo 可以播：Steam 或 PS5 商店有免費 Demo，誰都能下載來播。',
@@ -304,32 +303,26 @@ export function initStreamPlanningPage() {
     return promise;
   }
 
-  // 我的台: the setting every label is for, shared with the game page.
+  // 我的台: the setting every label is for, shared with the game page. Until it is set, a line asks for it.
   const channelBox = $('planChannel'), channelToggle = $('planChannelToggle');
-  const channelViewers = $('planChannelViewers'), channelStart = $('planChannelStart'), channelEnd = $('planChannelEnd');
-  const options = (select, values, label) => select.replaceChildren(...values.map(value => {
-    const option = node('option', '', label(value));
-    option.value = String(value);
-    return option;
-  }));
-  options(channelViewers, VIEWER_CHOICES, value => `${value} 人`);
-  options(channelStart, Array.from({ length: 24 }, (_, i) => i), hh);
-  options(channelEnd, Array.from({ length: 24 }, (_, i) => i + 1), hh);
+  const channelSelects = [$('planChannelViewers'), $('planChannelStart'), $('planChannelEnd')], fields = channelFields(channelSelects);
   function showChannel() {
-    channelViewers.value = String(wanted.viewers);
-    channelStart.value = String(wanted.start); channelEnd.value = String(wanted.end);
-    $('planChannelSummary').textContent = `平常 ${fmt(wanted.viewers)} 人・${slotLabel(wanted)}`;
+    fields.show(wanted);
+    $('planChannelSummary').textContent = channelText(wanted);
+    $('planChannelAsk').hidden = hasMyChannel();
   }
   function setChannel(next) {
-    if (channelKey(next) === channelKey(wanted)) return;
+    const same = channelKey(next) === channelKey(wanted);
     wanted = next;
     showChannel();
-    moveChannel();
+    if (!same) moveChannel();
   }
   showChannel();
-  for (const select of [channelViewers, channelStart, channelEnd]) select.addEventListener('change', () => {
-    const slot = slotOf(channelStart.value, channelEnd.value);
-    setChannel(saveMyChannel({ viewers: Number(channelViewers.value), start: slot.start, end: slot.end }));
+  for (const select of channelSelects) select.addEventListener('change', () => saveMyChannel(fields.read()), { signal });
+  $('planChannelKeep').addEventListener('click', () => {
+    saveMyChannel(wanted);
+    // The line goes, and the keyboard goes on from the row it stood in: one button on a phone, else the fields.
+    for (const place of [channelSelects[0], channelToggle]) place.focus({ preventScroll: true });
   }, { signal });
   onMyChannelChange(setChannel, signal);
   channelToggle.addEventListener('click', () => {

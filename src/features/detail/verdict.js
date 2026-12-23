@@ -3,10 +3,11 @@
 // pick). The deploy worked it out (twitch/verdict-file.js); nothing is judged here.
 import { followerDay } from '../../domain/followers.mjs';
 import { LABELS, REGIONS, REGION_NAMES, fitText } from '../twitch/fit-words.js';
-import { MY_CHANNEL_KEY, readMyChannel } from '../twitch/my-channel.js';
+import { MY_CHANNEL_KEY, channelFields, channelNote, hasMyChannel, readMyChannel, saveMyChannel } from '../twitch/my-channel.js';
 import { channelResult, validVerdict, verdictPath } from '../twitch/verdict-file.js';
 import { doorMark, doorWords } from '../twitch/prerelease-words.js';
 import { adviceOf } from '../twitch/verdict-words.js';
+import { showOwn } from '../../shared/first-screen.js';
 
 const validIndex = value => !!value && typeof value === 'object' && !!value.games && typeof value.games === 'object' && !Array.isArray(value.games);
 const fold = value => typeof value === 'string' ? value.trim().toLocaleLowerCase('en') : '';
@@ -61,6 +62,7 @@ export function createDetailVerdict(ctx) {
   const page = document.body.dataset;
   const given = page.twitchGame === undefined ? null : { id: page.twitchGame, stopped: page.twitchStopped || '' };
   let index, indexRequest = null, currentGame = null, found = given, file = null, requested = '', work = Promise.resolve();
+  const selects = ['gameChannelViewers', 'gameChannelStart', 'gameChannelEnd'].map($), fields = channelFields(selects);
 
   function cells(lines) {
     return REGIONS.map(region => {
@@ -83,18 +85,30 @@ export function createDetailVerdict(ctx) {
     return [line];
   }
 
+  // Whose words these are: this visitor's 我的台, or the default one until it is set. It is changed in place, as
+  // the file has the words for every one. A game of 提前試玩, or one without a conclusion, does not go by it.
+  function drawChannel(channel) {
+    const mine = hasMyChannel();
+    $('gameChannel').hidden = Boolean(found.stopped || file === undefined || file?.pre);
+    $('gameChannelText').textContent = channelNote(channel);
+    $('gameChannelEdit').textContent = mine ? '改' : '設定';
+  }
+
   function draw() {
-    const box = $('gameVerdict'), body = $('gameVerdictBody');
+    const box = $('gameVerdict'), body = $('gameVerdictBody'), channel = readMyChannel();
     box.hidden = !found?.id;
     if (box.hidden) { body.replaceChildren(); return; }
     $('gameVerdictLink').href = `./twitch-game.html?game=${found.id}`;
+    fields.show(channel);
     if (found.stopped) {
       // Its file holds the last day's conclusion, which says nothing about now.
       const day = found.stopped.slice(0, 4) === today.slice(0, 4) ? found.stopped.slice(5) : found.stopped;
       body.replaceChildren(node('p', 'game-verdict-region is-note', `${day.replaceAll('-', '/')} 停止記錄，看不出現在的狀況`));
-    } else if (file) body.replaceChildren(...door(), ...cells(verdictLines(file, readMyChannel())));
+    } else if (file) { body.replaceChildren(...door(), ...cells(verdictLines(file, channel))); showOwn(); }
     else if (file === undefined) body.replaceChildren(node('p', 'game-verdict-region is-note', '結論暫時讀不到'));
-    else if (!body.children.length) body.replaceChildren(...cells(null)); // The words written in stay until the file is here.
+    else if (body.children.length) return; // The words written in stay until the file is here.
+    else body.replaceChildren(...cells(null));
+    drawChannel(channel);
   }
 
   function read(force = false) {
@@ -118,8 +132,9 @@ export function createDetailVerdict(ctx) {
     show(row && { id: row.id, stopped: stoppedDay(row.entry) });
   };
 
-  // 我的台 changed in another tab, or on 開台選題 before coming back here.
+  // 我的台 changed here, in another tab, or on 開台選題 before coming back here.
   const again = () => { if (file) draw(); };
+  for (const select of selects) on(select, 'change', () => { saveMyChannel(fields.read()); again(); });
   on(window, 'storage', event => { if (event.key === MY_CHANNEL_KEY) again(); });
   on(window, 'pageshow', event => { if (event.persisted) again(); });
 

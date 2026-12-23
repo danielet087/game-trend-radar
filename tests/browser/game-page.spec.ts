@@ -367,6 +367,7 @@ test('the Steam version says when a deluxe edition played early, and its stopped
   // Released already: nothing left to play early, so no line under the date.
   await expect(page.locator('#gameHeroEarly')).toBeHidden();
   await expect(page.locator('#gameVerdictBody')).toHaveText('11/18 停止記錄，看不出現在的狀況');
+  await expect(page.locator('#gameChannel')).toBeHidden();
   await expect(page.locator('#gameVerdictLink')).toHaveAttribute('href', './twitch-game.html?game=9001');
 });
 
@@ -394,12 +395,28 @@ test('值得開嗎 stands under the title card, one conclusion for each region, 
   await expect(regions.locator('.tw-verdict-chip')).toHaveText([/./, /./]);
   await expect(page.locator('#gameVerdictLink')).toHaveAttribute('href', `./twitch-game.html?game=${id}`);
   const words = await regions.allTextContents(), box = (await line.boundingBox())!;
+  // Whose they are, and where to say so: the default one's until it is set.
+  const whose = page.locator('#gameChannel summary');
+  await expect(whose).toHaveText('還沒設定「我的台」，先照平常 60 人・11:00～15:00算 設定');
   // Another 我的台, set on 開台選題: the words change, the line stays where it was.
   await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', JSON.stringify({ viewers: 100, start: 11, end: 15 })));
   await page.reload();
   await expect(regions.locator('.tw-verdict-chip')).toHaveText([/./, /./]);
+  await expect(whose).toHaveText('照「我的台」算：平常 100 人・11:00～15:00 改');
   expect(await regions.allTextContents()).not.toEqual(words);
-  expect((await line.boundingBox())!.y).toBe(box.y);
+  expect(await line.boundingBox()).toEqual(box);
+  // Set here: the words follow at once, and 開台選題 has it too.
+  await whose.click();
+  await expect(page.locator('#gameChannelViewers')).toHaveValue('100');
+  await page.locator('#gameChannelViewers').selectOption('60');
+  expect(await regions.allTextContents()).toEqual(words);
+  await page.locator('#gameChannelStart').selectOption('20');
+  await page.locator('#gameChannelEnd').selectOption('20');
+  await expect(page.locator('#gameChannelEnd')).toHaveValue('21');
+  await expect(whose).toHaveText('照「我的台」算：平常 60 人・20:00～21:00 改');
+  await page.goto('stream-planning.html');
+  await expect(page.locator('#planChannelStart')).toHaveValue('20');
+  await expect(page.locator('#planChannelAsk')).toBeHidden();
 });
 
 // 2026-12-06, the owner (FINAL FANTASY VII REVELATION): a long 「適用：…」 is one line

@@ -586,6 +586,51 @@ body[data-page="game"] .button.primary:hover {
   color: var(--muted);
   font-size: var(--text-xs);
 }
+/* Whose 我的台 the conclusion is for, and its fields. */
+.game-verdict-channel {
+  grid-column: 2 / -1;
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.game-verdict-channel summary {
+  width: fit-content;
+  padding: 3px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.game-verdict-channel summary::-webkit-details-marker {
+  display: none;
+}
+.game-verdict-channel strong {
+  margin-left: 6px;
+  color: var(--game-accent);
+}
+.game-verdict-channel :is(div, label) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.game-verdict-channel label {
+  gap: 6px;
+}
+.game-verdict-channel select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+}
+/* The words written into the page are the default one's (scripts/first_screens.mjs): a visitor's own wait for the
+   file, unless the game's do not go by it (no line then). */
+html[data-own~="channel"] .game-verdict:has(.game-verdict-channel:not([hidden])) .game-verdict-region > :not(small),
+html[data-own~="set"] .game-verdict-channel summary {
+  visibility: hidden;
+}
 @media (max-width: 1000px) {
   .game-verdict {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -598,6 +643,10 @@ body[data-page="game"] .button.primary:hover {
     grid-column: 1 / -1;
     flex-flow: column;
     gap: 8px;
+  }
+  .game-verdict-channel {
+    grid-column: 1 / -1;
+    margin-top: 0;
   }
   .game-verdict-door,
   .game-verdict-region {

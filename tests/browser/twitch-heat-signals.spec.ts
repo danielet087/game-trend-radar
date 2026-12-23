@@ -171,7 +171,7 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await expect(lasting.locator('.tw-fit-checks b')).toHaveText(['有人看', '排得到', '不靠一兩台', '撐得住']);
   await expect(lasting.locator('.tw-fit-checks span')).toHaveText(['約 3,500 人在看', '你大約排第 1', '只有 20 台在播', '最近 3 天都有人看，比前 3 天少 8%']);
   expect(await lasting.locator('.tw-fit-checks li').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ok))).toEqual(['true', 'true', 'false', 'true']);
-  await expect(page.locator('#verdictPanel .tw-fit-setting')).toHaveText('照「我的台」算：平常 60 人・11:00～15:00・最近 3 天');
+  await expect(page.locator('#verdictPanel .tw-fit-setting')).toHaveText('還沒設定「我的台」，先照平常 60 人・11:00～15:00算');
   expect(errors).toEqual([]);
 });
 

@@ -128,6 +128,7 @@ test('a Steam game shows its hero art, media gallery, radar news, heat and the f
   assert.equal(e.get('gameVerdictLink').href, './twitch-game.html?game=123456');
   assert.ok(requests.includes('twitch_verdicts/123456.json.gz'));
   assert.equal(e.get('gameVerdictBody').textContent, '結論暫時讀不到');
+  assert.equal(e.get('gameChannel').hidden, true);
   // The fixed info card names the developer and publisher from the media file.
   const facts = Object.fromEntries(e.get('gameFacts').children.map(row => [row.children[0].textContent, row.children[1].textContent]));
   assert.equal(facts['開發商'], 'EmilJoes Games');

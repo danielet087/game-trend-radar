@@ -11,13 +11,16 @@ export const painted = () => new Promise(done => {
   else requestAnimationFrame(() => setTimeout(done));
 });
 
+/** What stood back for a visitor's own 我的台 is there: it shows. */
+export const showOwn = () => { delete globalThis.document?.documentElement?.dataset?.own; };
+
 /** The live content stands in its place: the first screen is spent, and the deploy may take its picture. */
 export const settle = () => {
   const root = globalThis.document?.documentElement;
   if (!root?.dataset) return;
   if (root.dataset.firstScreen) root.dataset.firstScreen = '0';
   delete root.dataset.otherDay;
-  delete root.dataset.ownChannel;
+  showOwn();
   root.dataset.contentReady = '1';
 };
 

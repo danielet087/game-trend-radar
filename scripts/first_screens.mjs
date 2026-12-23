@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { channelOf } from '../src/features/twitch/my-channel.js';
 
 const BASE = '/game-trend-radar/';
 /** Page → what must be there before its picture is taken. */
@@ -121,22 +122,23 @@ const gamePictures = async files => {
  * Runs in every visitor's browser before the first paint, as a file of its own (the site allows
  * no inline scripts). What was written in is what a first visitor sees at the page's plain
  * address, so it steps aside where this visitor's page differs (styles/loading.css).
+ * `drawn` is the 我的台 the pages were drawn for, as my-channel.js stores it.
  */
-export const beforePaint = () => {
+export const beforePaint = drawn => {
   const root = document.documentElement, query = new URLSearchParams(location.search), page = location.pathname.split('/').pop();
   if (!root.dataset.firstScreen) return;
-  if ('firstDay' in root.dataset) { // A game's own page: another of its release days changes the day's box only.
-    if (query.has('date') && query.get('date') !== root.dataset.firstDay) root.dataset.otherDay = '';
-    return;
-  }
   let saved = [], channel = null;
   try {
     channel = localStorage.getItem('game-trend-radar:my-channel:v1');
     saved = JSON.parse(localStorage.getItem('game-trend-radar:saved:v1')) || [];
   } catch { /* No storage: nothing set or saved. */ }
+  const game = 'firstDay' in root.dataset, other = page === 'saved.html' ? saved.length : !game && query.size;
   if (page === 'saved.html') root.style.setProperty('--saved-rows', Math.ceil(Math.min(saved.length, 12) / 4));
-  if (page === 'saved.html' ? saved.length : query.size) root.dataset.firstScreen = 'off';
-  else if (page === 'stream-planning.html' && channel) root.dataset.ownChannel = ''; // Judged for 我的台: the list waits, the rest stands.
+  if (other) root.dataset.firstScreen = 'off';
+  // A game's own page: another of its release days changes the day's box only.
+  if (game && query.has('date') && query.get('date') !== root.dataset.firstDay) root.dataset.otherDay = '';
+  // 我的台 is set: nothing asks for it. Another one than the drawn: what is judged for it waits, the rest stands.
+  if (channel && (game || page === 'stream-planning.html')) root.dataset.own = other || channel === drawn ? 'set' : 'set channel';
 };
 
 /* Back in Node. */
@@ -289,7 +291,7 @@ export async function firstScreens(dir, { init = '' } = {}) {
     } finally { await browser.close(); }
   } finally { server.close(); }
   // Written only now, so every page above was drawn from the plain files. The script's name changes with it: kept a year.
-  const source = `(${beforePaint})();\n`, script = `assets/app/first-${createHash('sha256').update(source).digest('hex').slice(0, 8)}.js`;
+  const source = `(${beforePaint})(${JSON.stringify(JSON.stringify(channelOf()))});\n`, script = `assets/app/first-${createHash('sha256').update(source).digest('hex').slice(0, 8)}.js`;
   writeFileSync(join(dir, script), source);
   for (const [file, screen] of screens) try {
     writeFileSync(join(dir, file), withFirstScreen(readFileSync(join(dir, file), 'utf8'), screen, BASE + script));

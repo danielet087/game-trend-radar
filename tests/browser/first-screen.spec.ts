@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 const NOW = Date.parse('2026-10-16T04:00:00Z'), GAME = 'game-2315050.html';
 let site = '';
 
-/** 開台選題's files: two weeks of hours of a game watched all day and of one watched only from 20:00 to 24:00 in Taiwan. */
+/** 開台選題's files: two weeks of hours of a game watched all day (the one of GAME) and of one watched only from 20:00 to 24:00 in Taiwan. */
 function planningFiles() {
   const HOUR = 3600000, end = Date.parse('2026-10-16T03:00:00Z'), start = end - 14 * 24 * HOUR, generated = '2026-10-16T03:12:00Z';
   const stamp = (at: number) => new Date(at).toISOString().replace('.000Z', 'Z'), hours: Record<string, string> = {};
@@ -27,9 +27,10 @@ function planningFiles() {
       candidate_games: games.map(([id, name]) => ({ game_id: id, game_name: name, viewer_count: 6000, streamer_count: 200, verification: { status: 'new', observed_at: generated } })) },
     'twitch_series/index.json': { schema_version: 1, timezone: 'Asia/Taipei', generated_at: generated, months: { '2026-10': hours },
       games: Object.fromEntries(games.map(([id, name]) => [id, { name, display_name: name, archive_eligible: true, tracking_status: 'active', months: ['2026-10'],
-        first_hour: stamp(start), last_hour: stamp(end), sample_count: 14 * 24 + 1, release_reference: { date: '2026-10-01', precision: 'day', source: 'Steam 台灣商店' } }])) },
-    ...Object.fromEntries(games.map(([id]) => [`twitch_series/${id}/2026-10-heat.json`, { schema_version: 1, timezone: 'Asia/Taipei', game_id: id, month: '2026-10',
-      projection: 'stream_heat_v2', hours: rows[id] }])),
+        first_hour: stamp(start), last_hour: stamp(end), sample_count: 14 * 24 + 1, release_reference: { date: '2026-10-01', precision: 'day', source: 'Steam 台灣商店' },
+        steam_appids: id === '1' ? [GAME.match(/\d+/)![0]] : [] }])) },
+    ...Object.fromEntries(games.flatMap(([id]) => ['', '-heat'].map(kind => [`twitch_series/${id}/2026-10${kind}.json`, { schema_version: 1, timezone: 'Asia/Taipei',
+      game_id: id, month: '2026-10', ...(kind && { projection: 'stream_heat_v2' }), hours: rows[id] }]))),
   };
 }
 
@@ -42,7 +43,8 @@ test.beforeAll(async () => {
     mkdirSync(dirname(join(site, 'data', name)), { recursive: true });
     writeFileSync(join(site, 'data', name), JSON.stringify(json));
   }
-  execFileSync(process.execPath, ['scripts/build_twitch_plan.mjs', join(site, 'data'), '--now', new Date(NOW).toISOString()], { stdio: 'pipe' });
+  for (const script of ['build_twitch_plan', 'build_twitch_verdicts'])
+    execFileSync(process.execPath, [`scripts/${script}.mjs`, join(site, 'data'), '--now', new Date(NOW).toISOString()], { stdio: 'pipe' });
   const clock = `{ const Real = Date; globalThis.Date = class extends Real {
     constructor(...args) { super(...(args.length ? args : [${NOW}])); } static now() { return ${NOW}; } }; }`;
   const { written, failed } = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -54,8 +56,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => rmSync(site, { recursive: true, force: true }));
 
-/** Opens a page of that site with its data files held back; the returned function lets them in. */
-async function open(page: Page, address: string) {
+/** Opens a page of that site with its data files held back; the returned function lets them in. What `without` names never comes. */
+async function open(page: Page, address: string, without = /^$/) {
   let release = () => {};
   const held = new Promise<void>(done => { release = done; });
   await page.clock.setFixedTime(NOW);
@@ -67,7 +69,7 @@ async function open(page: Page, address: string) {
   });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.hostname !== '127.0.0.1') return route.abort();
+    if (url.hostname !== '127.0.0.1' || without.test(url.pathname)) return route.abort();
     const file = join(site, url.pathname.replace('/game-trend-radar/', ''));
     if (url.pathname.includes('/data/')) await held;
     return (existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' })).catch(() => {});
@@ -156,16 +158,55 @@ test('a date without data keeps none of today\'s numbers from the first screen',
 test('開台選題 with a 我的台 of their own waits for that list, not showing the default one first', async ({ page }) => {
   await (await open(page, 'stream-planning.html'))();
   const whose = page.locator('.tw-plan-slot'), viewers = page.locator('.tw-plan-card[data-game="1"] .tw-plan-number').first(), line = page.locator('.tw-plan-fold');
+  const ask = page.locator('#planChannelAsk');
   await expect(whose).toHaveText('人數是你的時段 11:00～15:00');
   await expect(line).toBeVisible();
+  await expect(ask).toBeVisible();
   await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', '{"viewers":60,"start":20,"end":24}'));
   const release = await open(page, 'stream-planning.html');
   await expect(page.locator('#streamPlanStatus')).toHaveText(/ 更新$/);
-  for (const part of [whose, viewers, line]) await expect(part).toBeHidden();
+  for (const part of [whose, viewers, line, ask]) await expect(part).toBeHidden();
   await release();
   await expect(viewers).toBeVisible();
   await expect(whose).toHaveText('人數是你的時段 20:00～24:00');
   await expect(page.locator('#planChannelStart')).toHaveValue('20');
+  await expect(ask).toBeHidden();
+  // From the first paint: the page's own scripts have not run here, only the one before it.
+  await open(page, 'stream-planning.html', /\/app\/(?!first-)[^/]+\.js$/);
+  for (const part of [viewers, ask]) await expect(part).toBeHidden();
+});
+
+test('開台選題 asks a first visitor for 我的台 until they set it or keep the default one', async ({ page }) => {
+  await (await open(page, 'stream-planning.html'))();
+  const ask = page.locator('#planChannelAsk'), card = page.locator('.tw-plan-card').first();
+  await expect(ask).toHaveText('這是預設的，先改成你的台，結果才準就用這個');
+  await page.getByRole('button', { name: '就用這個' }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.locator('#planChannelViewers')).toBeFocused();
+  // Kept: the list written in is theirs, so it stands at once and nothing asks again.
+  const release = await open(page, 'stream-planning.html');
+  await expect(card.locator('.tw-plan-number').first()).toBeVisible();
+  await expect(ask).toBeHidden();
+  await release();
+  await expect(ask).toBeHidden();
+  expect(await score(page)).toBeLessThan(0.02);
+});
+
+test("a game page says whose 我的台 its conclusions are for, and keeps the default one's from a visitor with their own", async ({ page }) => {
+  await (await open(page, GAME))();
+  const whose = page.locator('#gameChannelText'), why = page.locator('#gameVerdict .game-verdict-why').first();
+  await expect(whose).toHaveText('還沒設定「我的台」，先照平常 60 人・11:00～15:00算');
+  await expect(why).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:my-channel:v1', '{"viewers":30,"start":20,"end":24}'));
+  const release = await open(page, GAME);
+  await expect(page.locator('#gameTitle')).toBeVisible();
+  for (const part of [whose, why]) await expect(part).toBeHidden();
+  // Nor is theirs named before the file is in: a game of 提前試玩 has no such line.
+  await expect(whose).toHaveText('還沒設定「我的台」，先照平常 60 人・11:00～15:00算');
+  await release();
+  await expect(whose).toHaveText('照「我的台」算：平常 30 人・20:00～24:00');
+  await expect(why).toBeVisible();
+  expect(await score(page)).toBeLessThan(0.02);
 });
 
 test('a page whose first screen was not written in works as before', async ({ page }) => {
