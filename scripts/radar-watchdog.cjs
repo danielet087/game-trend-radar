@@ -3,9 +3,9 @@
 // Hourly health check for the whole radar pipeline. It reads the receipts the
 // published site serves and, from GitHub, the failure counters that
 // scheduled-failure-notice keeps in each repository, the daily credential
-// expiry records, the standby database's size and last full check, recent
-// workflow runs and the live Pages deployment. Collector
-// jobs use continue-on-error, so their runs stay green; these signals do not.
+// expiry records, the standby database's size and last full check, the main
+// database's use this month, recent workflow runs and the live Pages deployment.
+// Collector jobs use continue-on-error, so their runs stay green; these signals do not.
 // Findings go to one labelled issue that is opened, updated and closed here.
 // Its only write besides the issue is the scheduler token's reported expiry
 // date on the notification-state branch.
@@ -32,6 +32,10 @@ const FULL_CHECK_STALE_HOURS = 36;
 // Cloudflare's free D1 size per database. A full standby stops taking copies.
 const D1_LIMIT_MB = 500;
 const D1_WARN_MB = 400;
+// Turso's free rows per calendar month (UTC). Past either limit it blocks the
+// main database until the next month, and with it every update of the site.
+const TURSO_MONTH = [["rows_read", "讀取", 500e6], ["rows_written", "寫入", 10e6]];
+const TURSO_WARN_SHARE = 0.9;
 const FAILURE_STREAK = 3;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -236,7 +240,21 @@ function standbyProblems(value, now) {
     problems.push({ key: "standby:full-check", text: "備用資料庫：每天一次的完整比對" +
       (Number.isFinite(passed) ? `最後通過在 ${taipei(passed)}，已超過 ${FULL_CHECK_STALE_HOURS} 小時` : "還沒有通過的紀錄") });
   }
-  return problems;
+  return [...problems, ...usageProblems(value.primary_usage)];
+}
+
+// The same record sums what every job read and wrote in the main database, and
+// where the last seven days' pace takes it by the end of the month.
+function usageProblems(usage) {
+  if (!(usage?.rows_read > 0)) {
+    return [{ key: "primary", text: `主資料庫：${STANDBY_REPO} 的 \`${STANDBY_PATH}\` 沒有這個月的用量，看不到 Turso 用了多少` }];
+  }
+  return TURSO_MONTH.flatMap(([name, label, limit]) => {
+    const used = usage[name] / limit, end = usage[`${name}_by_month_end`] / limit;
+    if (used < TURSO_WARN_SHARE && end < 1) return [];
+    return [{ key: `primary:${name}`, text: `主資料庫：Turso 這個月的${label}量已用 ${Math.round(used * 100)}%，` +
+      `照最近 7 天的速度月底會到 ${Math.round(end * 100)}%，用完就停用到下個月，整個網站停止更新` }];
+  });
 }
 
 // The Cloudflare scheduler reports its own token's expiry ("none" or a time)

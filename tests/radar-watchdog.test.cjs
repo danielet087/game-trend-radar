@@ -9,7 +9,8 @@ const spec = W.RECEIPTS[0];
 // The live site's build record (site-data.json); since the host move it, not GitHub Pages, says when the site was built.
 const LIVE = { schema_version: 1, commit: 'live', built_at: '2026-11-16T10:33:00Z' };
 const SITE = 'https://radar.gametrend.workers.dev/game-trend-radar/';
-const STANDBY = { schema_version: 1, checked_at: hoursAgo(1), d1_bytes: 279_000_000, last_full_check_at: hoursAgo(10) };
+const USAGE = { month: '2026-11', rows_read: 60e6, rows_read_by_month_end: 120e6, rows_written: 1e6, rows_written_by_month_end: 2e6 };
+const STANDBY = { schema_version: 1, checked_at: hoursAgo(1), d1_bytes: 279_000_000, last_full_check_at: hoursAgo(10), primary_usage: USAGE };
 
 function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues = [], siteData = LIVE, standby = STANDBY } = {}) {
   files = { 'game-trend-radar@main:site-data.json': siteData, ...files };
@@ -233,6 +234,23 @@ test('the standby alerts before it is full, when its record stops and when no fu
   await W.run({ ...failing, context, core: { info() {}, warning: text => warnings.push(text) }, now: NOW });
   assert.equal(failing.calls.find(([name]) => name === 'create'), undefined);
   assert.deepEqual(warnings, ['Watchdog check unavailable: standby record: busy']);
+});
+
+test('the main database alerts when its month will not last, when it is nearly used up and when nothing is counted', () => {
+  const at = changes => W.standbyProblems({ ...STANDBY, primary_usage: { ...USAGE, ...changes } }, NOW);
+  assert.deepEqual(at({ rows_read: 449e6, rows_read_by_month_end: 499e6, rows_written: 8.9e6, rows_written_by_month_end: 9.9e6 }), []);
+  const [early, ...others] = at({ rows_read: 300e6, rows_read_by_month_end: 560e6 });
+  assert.deepEqual([early.key, others], ['primary:rows_read', []]);
+  assert.match(early.text, /Turso 這個月的讀取量已用 60%，照最近 7 天的速度月底會到 112%/);
+  const [late] = at({ rows_written: 9e6, rows_written_by_month_end: 9.4e6 });
+  assert.match(late.text, /寫入量已用 90%，照最近 7 天的速度月底會到 94%/);
+  assert.deepEqual(at({ rows_read_by_month_end: 500e6, rows_written_by_month_end: 10e6 }).map(problem => problem.key),
+    ['primary:rows_read', 'primary:rows_written']);
+  for (const primary_usage of [undefined, null, { ...USAGE, rows_read: 0 }]) {
+    const problems = W.standbyProblems({ ...STANDBY, primary_usage }, NOW);
+    assert.deepEqual(problems.map(problem => problem.key), ['primary']);
+    assert.match(problems[0].text, /看不到 Turso 用了多少/);
+  }
 });
 
 test('credentials alert 14 days ahead, when expired or invalid, and when the check stops', () => {
