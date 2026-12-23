@@ -23,10 +23,6 @@ export function highlightTags(game, R, limit = 6) {
   return (game.tags || []).filter(tag => !genres.has(R.key(tag)) && !PLAY_MODE_TAGS.has(R.key(tag))).slice(0, limit);
 }
 
-// A name counts as Chinese only when it carries Han characters; an English
-// store name is never labelled 中文名稱.
-export const hasChineseName = name => /[\u3400-\u9fff\uf900-\ufaff]/.test(String(name || ''));
-
 export function createDetailOverview(ctx) {
   const { $, node, R, state } = ctx;
 

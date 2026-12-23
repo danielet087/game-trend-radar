@@ -8,3 +8,7 @@ export function unwrapTitle(value) {
   const inner = name.slice(1, -1).trim();
   return name.startsWith('《') && name.endsWith('》') && inner && !/[《》]/.test(inner) ? inner : name;
 }
+
+// A name counts as Chinese only when it carries Han characters; an English
+// store name is never labelled 中文名稱.
+export const hasChineseName = name => /[\u3400-\u9fff\uf900-\ufaff]/.test(String(name || ''));

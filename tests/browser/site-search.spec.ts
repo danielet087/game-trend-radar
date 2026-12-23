@@ -48,6 +48,21 @@ test('desktop: 「/」 opens the header search where the page has none, and ↑�
   await expect(page.locator('.site-search-recent-term')).toHaveCount(0);
 });
 
+test('desktop: a recent search chosen before the data arrives stays chosen', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>(resolve => { arrive = resolve; });
+  await page.addInitScript(() => localStorage.setItem('game-trend-radar:search:recent:v1', JSON.stringify(['kingdom'])));
+  await page.route('**/data/catalog.json*', async route => { await held; await route.continue(); });
+  await page.goto('growth.html');
+  const field = page.locator('#siteSearchInput'), first = page.locator('#site-search-option-0');
+  await field.focus();
+  await field.press('ArrowDown');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  arrive();
+  await expect(page.locator('.site-search-panel')).toContainText('常見 TAG');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+});
+
 test('desktop: an exact AppID is chosen first, and Enter opens it', async ({ page }) => {
   await page.goto('growth.html');
   const field = page.locator('#siteSearchInput');
@@ -92,6 +107,61 @@ test('desktop: nothing found offers TAG 探索, and Enter searches 全部遊戲'
   await field.press('Enter');
   await expect(page).toHaveURL(/games\.html\?q=silksong/);
   await expect(page.locator('#searchInput')).toHaveValue('silksong');
+});
+
+// 實況追蹤 (2026-12-23, the owner): a game only 開台選題 has. Petit Planet was 值得開 while the search said 找不到.
+const PETIT = '2110853464', RUN = { schema_version: 2, date: '2026-12-23', now: 1797985926125 };
+async function follow(page: Page) {
+  const profile = (id: string, name: string) => ({ twitch_game_id: id, igdb_id: Number(id), name, name_zh_tw: null, cover_image_id: null,
+    platforms: [{ id: 6, name: 'PC' }, { id: 508, name: 'Nintendo Switch 2' }], releases: [{ platform_id: 6, date: '2026-12-04', precision: 'day' }],
+    steam_appids: [], content_withheld: false });
+  await page.route('**/data/twitch_profiles.json', route => route.fulfill({ json: { schema_version: 1,
+    games: { [PETIT]: profile(PETIT, 'Petit Planet'), 7: profile('7', 'Planet of Kingdoms') } } }));
+  await page.route(/data\/twitch_plan\.json/, route => route.fulfill({ json: { ...RUN, snapshot_generated_at: '2026-12-23T00:11:17Z',
+    channel: { start: 11, end: 15, viewers: 60 }, previous: null, games: { [PETIT]: {} }, groups: { [PETIT]: { global: 'hot', zh: 'hot' } } } }));
+  await page.route(/data\/twitch_plan_slots\.json/, route => route.fulfill({ json: { ...RUN, previous: null, hours: {},
+    today: { codes: [['skip', 'quiet'], ['watch', 'low']], games: { [PETIT]: { global: '0', zh: '1' } } } } }));
+}
+
+test('desktop: a game only 開台選題 has is found with today\'s label, and Enter opens it', async ({ page }) => {
+  await follow(page);
+  await page.goto('growth.html');
+  const field = page.locator('#siteSearchInput');
+  await field.fill('petit planet');
+  const first = page.locator('#site-search-option-0');
+  await expect(first).toContainText('Petit Planet');
+  await expect(first.locator('.site-search-verdict')).toHaveText('值得開');
+  await expect(page.locator('.site-search-panel .site-search-heading')).toHaveText(['實況追蹤 · 1 筆相符']);
+  // 全部遊戲 has nothing for these words: no link to it, and Enter opens the game.
+  await expect(page.locator('.site-search-all')).toHaveCount(0);
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  expect(await smallParts(page, '.site-search-panel')).toEqual([]);
+  await field.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/game\\.html\\?twitch=${PETIT}$`));
+
+  // Beside listed games it comes after them, before the TAGs, and Enter still means the full list.
+  await page.goto('growth.html');
+  await field.fill('kingdom');
+  await expect(page.locator('.site-search-panel .site-search-heading').nth(1)).toHaveText('實況追蹤 · 1 筆相符');
+  const listed = await page.locator('.site-search-section').first().locator('.site-search-game').count();
+  await expect(page.locator(`#site-search-option-${listed}`)).toContainText('Planet of Kingdoms');
+  await expect(page.locator(`#site-search-option-${listed} .site-search-verdict`)).toHaveText('已停止記錄');
+  await field.press('Enter');
+  await expect(page).toHaveURL(/games\.html\?q=kingdom$/);
+});
+
+test('phones: that label is for 我的台, and the keyboard\'s search opens the game', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('game-trend-radar:my-channel:v1', JSON.stringify({ viewers: 30, start: 20, end: 24 })));
+  await follow(page);
+  await page.goto('growth.html');
+  await page.getByRole('button', { name: '搜尋遊戲、AppID 或 TAG' }).click();
+  const field = page.locator('#siteSearchSheetInput');
+  await field.fill('petit planet');
+  await expect(page.locator('.site-search-sheet .site-search-verdict')).toHaveText('中文區先觀察');
+  expect(await smallParts(page, '.site-search-sheet')).toEqual([]);
+  await field.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/game\\.html\\?twitch=${PETIT}$`));
 });
 
 test('pages with their own search keep 「/」 for it', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { renderDescriptionSource } from '../../domain/descriptions.mjs';
-import { hasChineseName } from './overview.js';
+import { hasChineseName } from '../../domain/names.mjs';
 import { consoleMedia } from './media.js';
 import { earlyPlay, earlyTags, steamReleaseAt } from './store.js';
 import { crownIcon } from './icons.js';

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import SiteSearchResults from './SiteSearchResults.vue';
-import { popularTags, searchIndex, type SearchIndex } from '../search/match.ts';
+import type { SearchResult, SearchTag } from '../search/match.ts';
 import { clearRecent, forgetSearch, readRecent, rememberSearch } from '../search/recent.ts';
 
 // Site search in the header: a field with a dropdown on wide screens, a button
-// that opens a full-screen sheet on narrower ones. The game data loads the
-// first time someone opens it.
+// that opens a full-screen sheet on narrower ones. The game data and the code
+// that searches it load the first time someone opens it.
 const props = defineProps<{ page: string }>();
 // These pages' own search already takes 「/」 (全部遊戲, TAG 探索, Twitch and the
 // other list pages); everywhere else 「/」 opens this one.
@@ -23,16 +23,19 @@ const open = ref(false);
 const sheetOpen = ref(false);
 const focused = ref(false);
 const active = ref(-1);
-const index = shallowRef<SearchIndex | null>(null);
+const search = shallowRef<((input: string) => SearchResult) | null>(null);
+const starters = shallowRef<SearchTag[]>([]);
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
 const recent = ref<string[]>(readRecent());
 
 const term = computed(() => query.value.trim());
-const result = computed(() => searchIndex(index.value, query.value));
-const starters = computed(() => popularTags(index.value, 6));
+const result = computed<SearchResult>(() => search.value?.(query.value) ?? { query: term.value, games: [], gameCount: 0, followed: [], followedCount: 0,
+  tags: [], tagCount: 0, pageCount: 0, allURL: `./games.html?${new URLSearchParams({ q: term.value })}` });
 const optionCount = computed(() => term.value
-  ? state.value === 'ready' ? result.value.games.length + result.value.tags.length : 0
+  ? state.value === 'ready' ? result.value.games.length + result.value.followed.length + result.value.tags.length : 0
   : recent.value.length + starters.value.length);
+// Words that only games of 開台選題 answer to: 全部遊戲 has nothing for them, so Enter opens the first.
+const followedOnly = computed(() => result.value.pageCount === 0 && result.value.followed.length > 0);
 const expanded = computed(() => open.value && optionCount.value > 0);
 const activeId = computed(() => expanded.value && active.value >= 0 ? `site-search-option-${active.value}` : undefined);
 const slashHint = computed(() => !OWN_SLASH.has(props.page) && !focused.value && !query.value);
@@ -41,8 +44,12 @@ function ensureIndex(): void {
   if (state.value === 'loading' || state.value === 'ready') return;
   state.value = 'loading';
   import('../search/load.ts')
-    .then(module => module.loadSearchIndex())
-    .then(value => { index.value = value; state.value = 'ready'; })
+    .then(async ({ loadSearchIndex, popularTags, searchIndex }) => {
+      const index = await loadSearchIndex();
+      starters.value = popularTags(index);
+      search.value = input => searchIndex(index, input);
+      state.value = 'ready';
+    })
     .catch(error => { console.error('Unable to load site search:', error); state.value = 'error'; });
 }
 
@@ -64,7 +71,7 @@ function remember(): void {
 function submit(): void {
   if (!term.value) return;
   remember();
-  location.assign(result.value.allURL);
+  location.assign(followedOnly.value ? result.value.followed[0].url : result.value.allURL);
 }
 
 function fieldInput(): HTMLInputElement | undefined {
@@ -183,9 +190,12 @@ function restored(event: PageTransitionEvent): void {
   recent.value = readRecent();
 }
 
-watch([query, index], () => {
-  // An exact AppID is the obvious choice, so Enter opens it; otherwise Enter shows the full list.
-  active.value = result.value.games[0]?.exact ? 0 : -1;
+watch([query, search], ([typed], [before]) => {
+  // The data arriving under an empty field only adds TAGs below the recent searches: what is chosen there stays chosen.
+  if (typed === before && !term.value) return;
+  // An exact AppID is the obvious choice, so Enter opens it; otherwise Enter shows the full list, when it has anything.
+  const { games, followed } = result.value;
+  active.value = games[0]?.exact ? 0 : followedOnly.value || followed[0]?.exact ? games.length : -1;
   if (term.value) ensureIndex();
 });
 
