@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 const DATA = 'tests/fixtures/site-data';
 const frozenAt = new Date(JSON.parse(readFileSync(resolve(DATA, 'catalog.json'), 'utf8')).generated_at);
 const pages = ['index.html', 'games.html', 'upcoming.html', 'released.html', 'explore.html', 'growth.html', 'analysis.html',
-  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'stream-planning.html'];
+  'saved.html', 'date.html?date=2026-11-20', 'game.html?appid=2638890', 'stream-planning.html', 'twitch-game.html?game=1'];
 
 async function problems(page: Page) {
   return page.evaluate(() => {
@@ -58,3 +58,17 @@ for (const path of pages) {
     }
   });
 }
+
+// An iPhone zooms the whole page into a focused field whose text is under 16px (type-scale.css).
+// Fields in closed panels count, and so does the scheduler's.
+test('every field has 16px text on a phone, held either way', async ({ page }) => {
+  for (const path of [...pages, 'scheduler.html']) {
+    await page.goto(path);
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      const small = await page.locator('input, select, textarea').evaluateAll(fields => fields
+        .map(field => `#${field.id} ${getComputedStyle(field).fontSize}`).filter(field => parseFloat(field.split(' ')[1]) < 16));
+      expect(small, `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});

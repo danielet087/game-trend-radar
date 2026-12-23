@@ -9,3 +9,9 @@
   --text-xl: 24px;
   --text-2xl: 32px;
 }
+/* An iPhone enlarges the whole page around a focused field whose text is under
+   16px (menus and dates too; WebKit's _zoomToFocusRect), so on a phone, held
+   either way, every field has 16px whatever its own rule says. */
+@media (max-width: 800px), (max-height: 500px) {
+  input, select, textarea { font-size: var(--text-md) !important; }
+}
