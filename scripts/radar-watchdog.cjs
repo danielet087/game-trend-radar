@@ -42,7 +42,7 @@ const DAY = 24 * HOUR;
 const SITE = require("../config/site.json").site_url;
 // Each limit allows at least one missed run, so a single slow run stays quiet.
 // The limits are shared with the 排程觀測 page (config/freshness.json).
-const LIMITS = require("../config/freshness.json").max_hours;
+const { max_hours: LIMITS, followers_429: ASK } = require("../config/freshness.json");
 const QUEUE_PATH = "data/scheduler_queue_status.json";
 const RECEIPTS = [
   { path: "data/twitch_collection_status.json", field: "completed_at", maxHours: LIMITS.twitch, label: "Twitch 每小時收集" },
@@ -108,6 +108,32 @@ function refusalProblems(queue, now) {
       text: `Steam 拒絕查詢：《${plain(game.name)}》（${game.appid}）在 ${plain(game.refused_days?.join("、"))} 都被拒絕` +
         `（HTTP ${game.http}${said ? `，Steam 說「${said}」` : ""}），已排到佇列最後，要查這款是什麼問題` });
   }
+  return problems;
+}
+
+// The queue after Steam answered 429 (follower_limit of its status; the owner,
+// 2026-12-23): it stops until 03:00, tries one game a day until Steam answers
+// and goes on one level lower, all by itself. He is told at once, and asked
+// when the tests keep failing, when the lowest amount is refused too, and when
+// enough quiet days allow one level back. Each of these is a key of its own, so
+// each one notifies. The 排程觀測 page says the same (followersNotice).
+function limitProblems(queue, now) {
+  const limit = queue?.follower_limit, block = limit?.block;
+  if (!limit) return [];
+  const { per_run: amount, workflow_per_run: usual } = limit, name = "Steam Followers";
+  if (!block) {
+    const days = Math.floor((now - parseTime(limit.quiet_since)) / DAY);
+    return amount < usual && days >= ASK.ask_quiet_days ? [{ key: "followers:raise",
+      text: `${name}：已經 ${days} 天沒被 Steam 擋了，要不要加回一級？現在每小時 ${amount} 款，原本 ${usual} 款。要加就跟 Claude 說，不說就維持` }] : [];
+  }
+  const until = parseTime(queue.cooldown?.until), refused = block.per_run, problems = [];
+  const next = until > now ? `先停到 ${taipei(until)}，到時` : "下一輪";
+  if (block.failed_days >= ASK.ask_failed_days) problems.push({ key: "followers:identity",
+    text: `${name}：從 ${taipei(parseTime(block.since))} 被 Steam 擋到現在，試了 ${block.failed_days} 天都沒過。要不要換備用身分查？要換就跟 Claude 說，不換就每天再試 1 款` });
+  if (refused === amount) problems.push({ key: "followers:cause",
+    text: `${name}：每小時 ${amount} 款也被 Steam 擋下，不是次數的問題，要請 Claude 查原因。${next}再試 1 款` });
+  if (!problems.length) problems.push({ key: "followers:blocked",
+    text: `${name}：被 Steam 擋下，${next}先查 1 款，過了${refused === null ? `照樣每小時 ${amount} 款` : `改成每小時 ${amount} 款（原本 ${refused} 款）`}。會自己恢復，不用處理` });
   return problems;
 }
 
@@ -327,7 +353,7 @@ async function liveBuild(fetchImpl, now) {
 
 function findings(inputs, now) {
   const queue = inputs.receipts.find(({ spec }) => spec.path === QUEUE_PATH)?.value;
-  return [...receiptProblems(inputs.receipts, now), ...refusalProblems(queue, now), ...streakProblems(inputs.counters),
+  return [...receiptProblems(inputs.receipts, now), ...refusalProblems(queue, now), ...limitProblems(queue, now), ...streakProblems(inputs.counters),
     ...pagesProblems(inputs.pages),
     ...(inputs.deployment === undefined ? [] : deployProblems(inputs.deployment, now)),
     ...scheduledProblems(inputs.latest),

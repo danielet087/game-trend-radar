@@ -1,5 +1,6 @@
 import { OWNER, JOBS, num, instant, dateLabel } from "./primitives.js";
 import { SITE, SOURCES, clock, duration, spaced, when } from "./freshness.js";
+import { followersNotice } from "./followers.js";
 
 // The page's first card: is anything wrong? From the data's age (freshness.js),
 // the watchdog's open alert, the paused games and the monthly review.
@@ -50,10 +51,14 @@ export function overallStatus({ judged, alert = null, queue = null, review = nul
   // A site that stopped makes everything on it old: that is one thing, not seven.
   const rows = site.state === "stopped" ? [site] : [site, ...sources];
   const lines = alert?.lines ?? [], claimed = new Set();
-  const alertFor = row => { const found = lines.find(line => row.source.alert && line.startsWith(row.source.alert + "：")); if (found) claimed.add(found); return Boolean(found); };
-  const stopped = [], late = [], unreadable = [];
+  // By the name of its receipt in the watchdog, or by its own.
+  const alertFor = row => { const found = lines.filter(line => [row.source.alert, row.source.name].some(label => label && line.startsWith(label + "："))); found.forEach(line => claimed.add(line)); return found.length > 0; };
+  const stopped = [], late = [], unreadable = [], notice = followersNotice(queue, now);
   for (const row of rows) {
-    if (row.state === "stopped") stopped.push(stoppedItem(row, alertFor(row), alert, now));
+    // Steam's 429 and the amount after it say more than the data's age, until that is past its limit.
+    if (notice && row.id === "followers" && (notice.state === "stopped" || row.state !== "stopped"))
+      (notice.state === "stopped" ? stopped : late).push({ id: row.id, source: row.source, at: row.at, alertUrl: alertFor(row) ? alert.url : null, ...notice });
+    else if (row.state === "stopped") stopped.push(stoppedItem(row, alertFor(row), alert, now));
     else if (row.state === "unknown") unreadable.push({ id: row.id, name: row.source.name, title: `${after(row.source.name)}的時間讀不到`, note: "讀不到不代表正常，等一下再按更新。" });
     else if (row.state === "late") { alertFor(row); if (row === site || site.state !== "late") late.push(lateItem(row, now)); }
     else if (alertFor(row)) late.push({ id: row.id, title: `${after(row.source.name)}有警示`, note: "資料已恢復，下次健康檢查會自己關。", url: alert.url });
@@ -86,7 +91,7 @@ export function claudeReport(item, state, now) {
   const { source } = item;
   if (source) {
     const job = jobOf(source), run = latestRunUrl(source, state);
-    lines.push(`標準：超過 ${source.maxHours} 小時沒換新就算停了`, `影響：${source.impact}`,
+    lines.push(item.state ? `說明：${item.note}` : `標準：超過 ${source.maxHours} 小時沒換新就算停了`, `影響：${source.impact}`,
       `負責的工作：${OWNER}/${job.repo} 的 .github/workflows/${job.workflow}（${workflowUrl(source)}）`);
     if (run) lines.push(`最近一次執行：${run}`);
   }

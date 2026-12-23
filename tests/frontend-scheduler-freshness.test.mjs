@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { normalizeRun } from '../src/features/scheduler/data.js';
 import { SITE, SOURCES, duration, judgeAll } from '../src/features/scheduler/freshness.js';
 import { claudeReport, overallStatus, parseAlert } from '../src/features/scheduler/status.js';
-import { findGame, followerLimits, followersSummary, queueTimes, siteGames } from '../src/features/scheduler/followers.js';
+import { findGame, followerLimits, followersNotice, followersSummary, queueTimes, siteGames } from '../src/features/scheduler/followers.js';
 import { knownFollowers, newsEvents, newsLine, newsView } from '../src/features/scheduler/news.js';
 import { RadarInsights } from '../src/features/insights/metrics.js';
 import { validateReview } from '../src/features/scheduler/review.js';
@@ -160,6 +160,102 @@ test('the Followers card counts the runs still to come', () => {
   assert.equal(followersSummary(queue(), tw('2026-12-23 00:10')).today, '昨天查了');
   assert.equal(followersSummary(null, now).attempts, null);
   assert.equal(followerLimits(queue({ summary: { daily_request_limit: 150 } })).daily, 150);
+});
+
+// Steam answered 429 at 10:02 (the owner, 2026-12-23): the queue stops until 03:00, tests one game a day and goes on lower.
+const refused = { since: iso('2026-12-22 10:02'), job: 'queue', per_run: 8, failed_days: 0 };
+const limited = (limit = { block: refused }, changes = {}) => queue({ batch: { last_updated_at: iso('2026-12-22 10:05'), request_limit: 7 }, generated_at: iso('2026-12-22 10:06'),
+  cooldown: { active: true, until: iso('2026-12-23 03:00') }, follower_limit: { per_run: 7, workflow_per_run: 8, quiet_since: null, block: null, ...limit }, ...changes });
+const watchdogSays = (value, at) => W.findings({ receipts: [{ spec: W.RECEIPTS.find(item => item.path.includes('queue')), value }], counters: [], pages: [], latest: [] }, at).map(item => item.text);
+/** The first card with the watchdog's issue about the same status open. */
+function told(value, at = now, more = {}) {
+  const lines = watchdogSays(value, at);
+  return status(receipts({ queue: value, ...more }), at, { alert: lines.length ? parseAlert(issue(...lines)) : null });
+}
+
+test('a 429 is orange: until when, how many games after it, and nothing to do', () => {
+  const value = limited(), card = told(value);
+  assert.deepEqual([card.state, card.headline, card.stopped.length, card.late.length], ['late', '大致正常，有 1 件先知道就好', 0, 1]);
+  assert.deepEqual([card.late[0].title, card.late[0].note], ['Steam 擋下 Followers，停到明天 03:00', '到時先查 1 款，過了改成每小時 7 款（原本 8 款）。會自己恢復，不用處理。']);
+  // The amount before is the refused one, and a refusal of the growth job changes none. The issue says the same.
+  for (const [limit, after] of [[{ per_run: 6, block: { ...refused, per_run: 7 } }, '過了改成每小時 6 款（原本 7 款）。'],
+    ...[8, 7].map(per_run => [{ per_run, block: { ...refused, job: 'growth', per_run: null } }, `過了照樣每小時 ${per_run} 款。`])]) {
+    assert.ok(told(limited(limit)).late[0].note.includes(after), after);
+    assert.ok(followersSummary(limited(limit), now).note.startsWith(after), after);
+    assert.ok(watchdogSays(limited(limit), now)[0].includes(after), after);
+  }
+  // A test that got no answer either way leaves no time to wait for.
+  assert.deepEqual((({ title, note }) => [title, note.slice(0, 10)])(told(limited(undefined, { cooldown: {} })).late[0]), ['Steam 擋下 Followers，還沒恢復', '下一輪先查 1 款，']);
+  assert.equal(followersSummary(value, now).headline, '被 Steam 擋下，明天 03:00 先查 1 款');
+  assert.equal(followersSummary(value, now).note, '過了改成每小時 7 款（原本 8 款）。重要的還剩 14 款。冷門 16 款排在後面，有空檔才查，不急。');
+  assert.equal(followersSummary(limited(undefined, { summary: { priority_pending: 0, cold_pending: 30 } }), now).headline, '被 Steam 擋下，明天 03:00 先查 1 款');
+  // The first round after the stop tries one game.
+  assert.deepEqual([0, 1, 7, 8].map(index => queueTimes(value, now)[index]), ['明天 03:00', '明天 04:00', '明天 04:00', '明天 05:00']);
+});
+
+test('a long block stays orange with the growth list it holds, unless the queue stops reporting it', () => {
+  const at = tw('2026-12-23 21:40'), since = { source: { last_official_success_at: iso('2026-12-22 10:01'), eligible_screened_at: iso('2026-12-23 01:13') } };
+  const second = limited({ block: { ...refused, failed_days: 1 } }, { ...since, today_taipei: '2026-12-23', generated_at: iso('2026-12-23 21:06'), cooldown: { until: iso('2026-12-24 03:00') } });
+  const old = { twitch: { completed_at: iso('2026-12-23 21:14') }, site: { built_at: iso('2026-12-23 21:32') }, igdb: { committed_at: iso('2026-12-23 08:36'), state_persisted: true },
+    descriptions: { generated_at: iso('2026-12-23 19:31') }, growth: { collection: { at: iso('2026-12-22 01:20'), collection_complete: true } } };
+  const card = told(second, at, old);
+  assert.deepEqual([card.state, card.late.map(item => item.title)], ['late', ['Steam 擋下 Followers，停到明天 03:00', '關注成長榜慢了一輪']]);
+  assert.match(card.late[1].note, /明天 08:33 左右會自己補上/);
+  const rows = judgeAll(receipts({ queue: second, ...old }), at).sources, held = rows.filter(row => row.held);
+  assert.deepEqual(held.map(row => row.id), ['followers', 'growth']);
+  assert.equal(new Date(held[0].next.shown).toISOString(), iso('2026-12-24 03:33'));
+  // A growth run that was itself refused has half of the day, and no retry until the stop is over.
+  const half = { ...old, growth: { collection: { at: iso('2026-12-23 01:16'), collection_complete: false } } };
+  assert.deepEqual([told(second, at, half).state, told(queue({ ...since, today_taipei: '2026-12-23' }), at, half).stopped.at(-1).title], ['late', '關注成長榜今天只收到一半，重試也沒補齊']);
+  // The test at 03:02 ended it: the list's own next try comes at 07:15, and the wait was not its fault.
+  const back = tw('2026-12-24 03:40'), done = { today_taipei: '2026-12-24', generated_at: iso('2026-12-24 03:06'), cooldown: {}, source: { last_official_success_at: iso('2026-12-24 03:02'), eligible_screened_at: iso('2026-12-24 01:13') } };
+  for (const { growth } of [old, half]) {
+    const after = told(limited({ quiet_since: iso('2026-12-24 03:02') }, done), back, { ...old, growth, twitch: { completed_at: iso('2026-12-24 03:14') }, site: { built_at: iso('2026-12-24 03:32') }, descriptions: { generated_at: iso('2026-12-24 01:31') } });
+    assert.deepEqual([after.state, after.late.length], ['late', 1]);
+    assert.match(after.late[0].note, /，08:33 左右會自己補上，不用處理。$/);
+  }
+  // No status for seven hours: the job itself stopped, which nobody should wait out.
+  const silent = told({ ...second, generated_at: iso('2026-12-23 14:06') }, at, old);
+  assert.equal(silent.state, 'stopped');
+  assert.match(silent.stopped[0].title, /^Steam Followers 停在昨天 10:01/);
+});
+
+test('what a person decides about a 429 is said on the card, in the words of the watchdog\'s issue', () => {
+  const block = changes => limited({ per_run: 7, block: { ...refused, ...changes } });
+  const three = told(block({ failed_days: 3 }));
+  assert.deepEqual([three.state, three.headline, three.stopped.length, three.late.length], ['stopped', '有 1 件事要處理', 1, 0]);
+  assert.deepEqual([three.stopped[0].title, three.stopped[0].note], ['Steam 擋下 Followers，試了 3 天都沒過', '要不要換備用身分查，等你決定；不換就每天再試 1 款。']);
+  const report = claudeReport(three.stopped[0], { runs: [] }, now);
+  assert.match(report, /狀況：Steam 擋下 Followers，試了 3 天都沒過\n說明：要不要換備用身分查/);
+  assert.doesNotMatch(report, /標準：/);
+  assert.match(report, /issues\/9/);
+  const lowest = told(limited({ per_run: 6, block: { ...refused, per_run: 6 } }));
+  assert.deepEqual([lowest.state, lowest.stopped[0].title, lowest.stopped[0].note], ['stopped', '每小時 6 款也被 Steam 擋下，停到明天 03:00', '不是次數的問題，要查原因。到時再試 1 款。']);
+  // Both at once are two lines of the issue and one thing on the card; the data's own row is red too once it is past its limit.
+  const both = limited({ per_run: 6, block: { ...refused, per_run: 6, failed_days: 4 } }), card = told(both);
+  assert.equal(watchdogSays(both, now).length, 2);
+  assert.deepEqual([card.stopped.length, card.stopped[0].note], [1, '每小時 6 款也被擋，不是次數的問題。要不要換備用身分查，等你決定；不換就每天再試 1 款。']);
+  assert.match(followersSummary(both, now).note, /^試了 4 天都沒過。/);
+  assert.match(followersSummary(limited({ per_run: 6, block: { ...refused, per_run: 6 } }), now).note, /^每小時 6 款也被擋，要查原因。/);
+  assert.deepEqual([both, limited()].map(value => stateOf(receipts({ queue: { ...value, generated_at: iso('2026-12-22 17:06') } }), tw('2026-12-22 17:10'), 'followers')), ['stopped', 'late']);
+  // Seven quiet days on the lower amount: a question, nothing is broken.
+  const quiet = days => limited({ quiet_since: new Date(now - days * 86400000).toISOString() }, { cooldown: {} });
+  const week = told(quiet(7));
+  assert.deepEqual([week.state, week.stopped.length, week.late.map(item => [item.title, item.note])], ['late', 0,
+    [['Followers 已經 7 天沒被擋，要不要加回一級', '現在每小時 7 款，原本 8 款。要加就跟 Claude 說，不說就維持。']]]);
+  assert.equal(told(quiet(6)).state, 'ok');
+  assert.match(followersSummary(quiet(6), now).note, /^被擋過，現在每小時 7 款（原本 8 款）。/);
+  // Both speak in the same cases, and the page knows the watchdog's line by its name.
+  const cases = [limited(), block({ failed_days: 1 }), block({ failed_days: 3 }), limited({ per_run: 6, block: { ...refused, per_run: 6, failed_days: 4 } }), quiet(6), quiet(8),
+    limited({ per_run: 8, quiet_since: iso('2026-12-01 03:00') }, { cooldown: {} }), queue({ follower_limit: null }), queue()];
+  for (const value of cases) {
+    const lines = watchdogSays(value, now);
+    assert.equal(followersNotice(value, now) !== null, lines.length > 0);
+    assert.ok(lines.every(line => line.startsWith(SOURCES.find(item => item.id === 'followers').name + '：')));
+  }
+  // Over since the watchdog looked: said as for any other data.
+  const over = status(receipts(), now, { alert: parseAlert(issue(...watchdogSays(limited(), now))) });
+  assert.deepEqual([over.state, over.late[0].note], ['late', '資料已恢復，下次健康檢查會自己關。']);
 });
 
 test('each game has about when it is checked, and one game can be looked up', () => {

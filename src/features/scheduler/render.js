@@ -75,7 +75,7 @@ function sourceDetail(row, slots) {
   const today = state.repoChecks[repo]
     ? `<div class="day-cells" role="img" aria-label="今天 24 小時：跑了 ${ran} 次，還有 ${left} 次">${dayCells(slots, source.name)}</div><div class="day-hours" aria-hidden="true"><span>0 點</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`
     : `<p class="day-missing">${error ? "今天的執行紀錄讀不到（GitHub 暫時不給讀）。" : "正在讀取今天的執行紀錄…"}</p>`;
-  return `<div class="fresh-detail"><p><b>用在</b> ${esc(source.uses)}</p>${today}<p>${esc(source.how(state))}超過 ${source.maxHours} 小時沒換新，這裡會變紅。</p><a href="${workflowUrl(source)}" ${OUT}>看執行紀錄 <span aria-hidden="true">↗</span></a></div>`;
+  return `<div class="fresh-detail"><p><b>用在</b> ${esc(source.uses)}</p>${today}<p>${esc(source.how(state))}超過 ${source.maxHours} 小時沒換新，這裡會變紅${row.held ? "，被 Steam 擋下的時間不算" : ""}。</p><a href="${workflowUrl(source)}" ${OUT}>看執行紀錄 <span aria-hidden="true">↗</span></a></div>`;
 }
 const RANK = { stopped: 0, unknown: 1, late: 2, ok: 3 };
 function renderFreshness(now) {
@@ -88,7 +88,7 @@ function renderFreshness(now) {
       + (open ? sourceDetail(row, lanes.find(lane => lane.job.id === row.source.job)?.slots ?? []) : "") + "</li>";
   });
   const alert = state.alert.value, lines = alert?.lines.length ?? 0;
-  const upkeep = alert ? "stopped" : state.alert.status === "read" ? "ok" : "unknown";
+  const upkeep = alert ? (view.status.state === "stopped" ? "stopped" : "late") : state.alert.status === "read" ? "ok" : "unknown";
   const said = alert ? `<a href="${esc(alert.url || `https://github.com/danielet087/game-trend-radar/issues`)}" ${OUT}>健康檢查有 ${lines || 1} 個警示 <span aria-hidden="true">↗</span></a>` : ALERT_ROW[state.alert.status] ?? "健康檢查沒有警示";
   list.push(`<li class="fresh-row is-upkeep"><div class="fresh-line">${icon(upkeep)}<span class="fresh-name">維護工作</span><span class="fresh-said">${said}</span><span class="toggle-mark is-empty" aria-hidden="true"></span></div></li>`);
   const focused = globalThis.document?.activeElement?.dataset?.source;

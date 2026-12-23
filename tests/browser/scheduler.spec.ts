@@ -156,6 +156,30 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('a 429 from Steam is one orange line with when and how the queue goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.clock.install({ time: new Date(NOW) });
+  const state = site(), queue = state.files['scheduler_queue_status.json'] as object;
+  Object.defineProperty(state.files, 'scheduler_queue_status.json', { value: { ...queue, cooldown: { active: true, until: '2026-12-01T19:00:00Z', reason: 'steam_http_429' },
+    follower_limit: { per_run: 7, workflow_per_run: 8, quiet_since: null, block: { since: '2026-12-01T07:05:00Z', job: 'queue', per_run: 8, failed_days: 0 } } } });
+  state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar/issues/9', created_at: '2026-12-01T07:17:00Z',
+    body: '<!-- radar-watchdog keys=["followers:blocked"] -->\n1 項異常：\n\n- Steam Followers：被 Steam 擋下，先停到 2026-12-02 03:00\n' }];
+  await serve(page, state);
+  await page.goto('scheduler.html');
+  await expect(page.locator('#statusBar')).toHaveClass(/is-late/);
+  await expect(page.locator('#statusSummary')).toHaveText('大致正常，有 1 件先知道就好');
+  await expect(page.locator('.status-note')).toHaveCount(1);
+  await expect(page.locator('.status-note')).toContainText('Steam 擋下 Followers，停到明天 03:00');
+  await expect(page.locator('.status-note')).toContainText('過了改成每小時 7 款（原本 8 款）。會自己恢復，不用處理。');
+  await expect(page.locator('#followersHeadline')).toHaveText('被 Steam 擋下，明天 03:00 先查 1 款');
+  await expect(page.locator('.is-upkeep')).toContainText('健康檢查有 1 個警示');
+  await expect(page.locator('#freshRows .state-icon.is-stopped')).toHaveCount(0);
+  await page.locator('#freshToggle').click();
+  await page.locator('[data-source="followers"]').click();
+  await expect(page.locator('.fresh-detail')).toContainText('超過 6 小時沒換新，這裡會變紅，被 Steam 擋下的時間不算。');
+  expect(await noSideScroll(page)).toBe(true);
+});
+
 test('GitHub refusing every request changes only what is read from it', async ({ page }) => {
   await page.clock.install({ time: new Date(NOW) });
   const state = site();
