@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildPastPlans, buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
@@ -112,6 +113,42 @@ test('each game has the two play TAGs of its card in Steam\'s Chinese, today and
   assert.deepEqual(played()[0], ['第一人稱射擊', '玩家對戰']);
   assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].play, ['第一人稱射擊', '玩家對戰']);
   assert.equal(buildPlan(reader(data), { now:NOW }).games['4'].play, undefined);
+});
+
+test('each game has the numbers 我的收藏 may know it by, today and on a past day', () => {
+  const data = files(), ids = (map = data) => { const { games } = buildPlan(reader(map), { now:NOW }); return ['1', '2', '4'].map(id => games[id].ids); };
+  assert.deepEqual(ids(), [[], [], []]);
+  // Its Steam match, then the one the launch counts from; the snapshot's IGDB number, else the profile's. A game without hourly records too.
+  Object.assign(data['twitch_live.json'].candidate_games[0], { igdb_id:'501', steam_matches:[{ steam_appid:'77', display_name:'主力遊戲' }] });
+  data['twitch_series/index.json'].games['1'].steam_appids = ['77', '78'];
+  data['twitch_profiles.json'] = { schema_version:1, games:{ '1':{ igdb_id:999 }, '2':{ igdb_id:502 }, '4':{ igdb_id:504 } } };
+  assert.deepEqual(ids(), [[77, 78, 'igdb:501'], ['igdb:502'], ['igdb:504']]);
+  // A Steam page that names the Twitch game: a reference, or a game listed for its Twitch viewers.
+  data['steam_references.json'] = { schema_version:1, games:[{ appid:900, reference:{ igdb_ids:[502], twitch_game_ids:['2'] } }, { appid:901, reference:{ igdb_ids:[9] } }] };
+  data['catalog.json'] = { version:3, generated_at:generated, count:2, games:[{ appid:77, name:'主力遊戲' }, { appid:940, name:'新進遊戲', twitch_admission:{ twitch_game_id:'4', igdb_id:504 } }] };
+  assert.deepEqual(ids(), [[77, 78, 'igdb:501'], [900, 'igdb:502'], [940, 'igdb:504']]);
+  // That day's snapshot has no IGDB number of its own.
+  assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].ids, [77, 78, 'igdb:999']);
+});
+
+test('each game has what 我的條件 may ask of it, as its card and Steam in Taiwan have it, today and on a past day', () => {
+  const data = files(), terms = (map = data) => { const { games } = buildPlan(reader(map), { now:NOW }); return ['1', '2', '4'].map(id => games[id].terms); };
+  // On no list and without a profile: nothing is known, so nothing is said.
+  assert.deepEqual(terms(), [{}, {}, {}]);
+  // A listed Steam game with its price now, one listed for its consoles (GTA VI on PS5), and one that only IGDB knows.
+  data['twitch_series/index.json'].games['1'].steam_appids = ['77'];
+  data['catalog.json'] = { version:3, generated_at:generated, count:1, games:[{ appid:77, name:'主力遊戲', followers:9000, release_start:'2026-11-20', language_support:{ tchinese:true, english:true } }] };
+  data['store_facts.json'] = { schema_version:1, checked_at:generated, currency:'TWD', country:'TW',
+    games:{ '77':{ checked_at:generated, price:{ free:false, final_cents:44800, original_cents:56000, discount_pct:20 } } } };
+  data['nintendo_upcoming.json'] = JSON.parse(readFileSync('tests/fixtures/site-data/nintendo_upcoming.json', 'utf8'));
+  data['twitch_profiles.json'] = { schema_version:1, games:{ '2':{ igdb_id:52189 }, '4':{ twitch_game_id:'4', igdb_id:504, name:'新進遊戲', platforms:[{ id:39, name:'iOS' }, { id:6, name:'PC (Microsoft Windows)' }] } } };
+  const first = { languages:['tchinese', 'chinese', 'english'], price:448, platforms:['PC'] };
+  assert.deepEqual(terms(), [first, { platforms:['PS5'] }, { platforms:['PC'] }]);
+  assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].terms, first);
+  // Free is a price; a game for phones only is known to be on none of the platforms asked for.
+  data['store_facts.json'].games['77'].price = { free:true };
+  data['twitch_profiles.json'].games['4'].platforms = [{ id:39, name:'iOS' }];
+  assert.deepEqual(terms(), [{ ...first, price:0 }, { platforms:['PS5'] }, { platforms:[] }]);
 });
 
 test('yesterday comes from the live file: its groups after midnight, then carried through the day', () => {

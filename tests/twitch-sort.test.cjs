@@ -121,7 +121,7 @@ test('the planning page explains the tiered median sort, and the old address onl
   assert.doesNotMatch(planning,/data-source=/);
   // In words only (the owner, 2026-12-23: 「數字一起拿掉」).
   assert.match(planning,/每台中位數最高<\/strong>：先排總觀眾多、開台也多的，再比中位數/);
-  assert.doesNotMatch(planning,/1,000|≥/);
+  assert.doesNotMatch(planning.replace(/NT\$[\d,]+/g,''),/1,000|≥/); // The prices of 我的條件 are the visitor's own limits.
   assert.match(redirect,/<script type="module"[^>]*src="\/game-trend-radar\/assets\/app\/twitch-/);
   assert.match(redirect,/<link rel="canonical" href="[^"]*stream-planning\.html">/);
   assert.doesNotMatch(redirect,/id="gameResults"/);

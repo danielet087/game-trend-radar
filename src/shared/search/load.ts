@@ -6,8 +6,7 @@ import { RadarData } from '../../domain/index.mjs';
 import { RadarDiscovery } from '../../features/discovery/index.js';
 import { catalogCardDate, normalizeCatalog } from '../../features/catalog/boundary.ts';
 import { validProfiles } from '../../features/detail/twitch-profile-view.js';
-import { channelKey, readMyChannel } from '../../features/twitch/my-channel.js';
-import { PLAN_PATH, PLAN_SLOTS_PATH, validPlan, validPlanSlots } from '../../features/twitch/plan-file.js';
+import { readPlanLabels } from '../../features/twitch/plan-label.js';
 import { followedGames } from './followed.ts';
 import { buildIndex, type SearchIndex } from './match.ts';
 
@@ -18,13 +17,11 @@ let pending: Promise<SearchIndex> | null = null;
 export function loadSearchIndex(): Promise<SearchIndex> {
   pending ??= (async () => {
     // Only the listed Steam games are needed; what the rest adds is left out when it cannot be read.
-    const optional = (path: string, valid: (value: any) => boolean): Promise<any> => RadarStorage.readJSON(path, valid).catch(() => null);
-    const [sources, native, profiles, [plan, slots]] = await Promise.all([
+    const [sources, native, profiles, { plan, slots }] = await Promise.all([
       RadarStorage.loadSources(),
       Promise.resolve(RadarStorage.loadNintendo()).catch(() => null),
-      optional('./data/twitch_profiles.json', validProfiles),
-      optional(PLAN_PATH, validPlan).then(async plan => [plan, plan && channelKey(readMyChannel()) !== channelKey(plan.channel)
-        ? await optional(PLAN_SLOTS_PATH, value => validPlanSlots(value, plan)) : null]),
+      RadarStorage.readJSON('./data/twitch_profiles.json', validProfiles).catch(() => null),
+      readPlanLabels(RadarStorage.readJSON),
     ]);
     const { catalog: official, preview } = sources as any;
     const references = (sources as any).references ?? null;

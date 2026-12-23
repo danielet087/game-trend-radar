@@ -160,6 +160,9 @@
     font-size: var(--text-xs);
     line-height: 18px;
   }
+  .main-nav > a[aria-current] .saved-count {
+    background: var(--blue);
+  }
   .nav-scrim {
     display: block;
     position: fixed;

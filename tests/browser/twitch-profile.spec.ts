@@ -83,12 +83,12 @@ test('a Twitch-only game shows IGDB facts, its release, official links and its T
   await expect(facts).toContainText('發行商Yostar Games');
   await expect(facts.getByRole('link', { name:'Google Play ↗' })).toHaveAttribute('href', /play\.google\.com/);
   await expect(page.locator('#gameAppId')).toHaveText(`IGDB ID：292809・Twitch 分類 ID：${ID}`);
-  // Sections the two sources cannot fill stay out, and so do their links and saving.
+  // Sections the two sources cannot fill stay out, and so do their links.
   for (const id of ['gameNews', 'gameVersions', 'gameMedia', 'gameHeat', 'gameDiscovery']) await expect(page.locator(`#${id}`)).toBeHidden();
   await expect(page.locator('.followers-intel')).toBeHidden();
   await expect(page.locator('#gameSectionNav a:not([hidden])')).toHaveText(['遊戲簡介', '遊戲資訊']);
-  await expect(page.locator('[data-game-save]')).toHaveCount(2);
-  for (const button of await page.locator('[data-game-save]').all()) await expect(button).toBeHidden();
+  // It is saved by its IGDB number (saved.spec.ts).
+  await expect(page.locator('.game-hero [data-game-save]')).toBeVisible();
   await expect(page).toHaveTitle('Azur Promilia 遊戲資訊｜新作發售雷達');
 });
 
@@ -112,6 +112,8 @@ test('a game whose profile is not fetched yet shows its Twitch name and box art'
   await expect(page.locator('#gameCover img')).toHaveAttribute('src', new RegExp(`ttv-boxart/${ID}_IGDB-(?:285x380|570x760)\\.jpg$`));
   await expect(page.locator('#gameSteam')).toHaveAttribute('href', `./twitch-game.html?game=${ID}`);
   await expect(page.locator('#gameAppId')).toHaveText(`Twitch 分類 ID：${ID}`);
+  // Nothing to save it by until then.
+  await expect(page.locator('.game-hero [data-game-save]')).toBeHidden();
 });
 
 test('an unknown Twitch game or a malformed ID says so instead of an empty page', async ({ page }) => {

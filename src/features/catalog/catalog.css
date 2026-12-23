@@ -5,9 +5,15 @@ body[data-page="all"] {
   --page-orbit: var(--violet-78d);
   --page-orbit-line: var(--violet-66);
 }
-.catalog-filters { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 14px 24px 0; }
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 14px 24px 20px; }
 .catalog-filters label { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--text-xs); color: var(--muted); }
+.catalog-filters .platform-filter { color: var(--muted); font-size: var(--text-xs); }
+.catalog-filters .platform-filter button { color: var(--ink); }
 .catalog-filters select { min-width: 0; min-height: 40px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); padding: 9px 30px 9px 11px; color: var(--ink); font: inherit; }
+/* As high as the selects beside them; in the phones' sheet they keep a thumb's 44px. */
+@media (min-width: 801px) {
+  .catalog-filters .platform-filter button { min-height: 40px; }
+}
 @media (max-width: 680px) {
   .catalog-filters { padding: 12px 15px 0; gap: 10px; }
   .catalog-filters label { flex: 1 1 125px; flex-direction: column; align-items: stretch; gap: 6px; }

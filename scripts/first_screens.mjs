@@ -127,20 +127,25 @@ const gamePictures = async files => {
 export const beforePaint = drawn => {
   const root = document.documentElement, query = new URLSearchParams(location.search), page = location.pathname.split('/').pop();
   if (!root.dataset.firstScreen) return;
-  let saved = [], channel = null, region = 'both';
+  let saved = [], channel = null, kept = {};
   try {
     channel = localStorage.getItem('game-trend-radar:my-channel:v1');
-    region = JSON.parse(localStorage.getItem('game-trend-radar:settings:v1'))?.region ?? region;
+    kept = JSON.parse(localStorage.getItem('game-trend-radar:settings:v1')) || kept;
     saved = JSON.parse(localStorage.getItem('game-trend-radar:saved:v1')) || [];
   } catch { /* No storage: nothing set or saved. */ }
-  const game = 'firstDay' in root.dataset, plan = page === 'stream-planning.html', own = [], other = page === 'saved.html' ? saved.length : !game && query.size;
+  // A language or platforms kept on this device: the lists were drawn without them.
+  const asked = kept.language || kept.platforms?.length, list = ['games.html', 'upcoming.html', 'released.html', 'explore.html'].includes(page);
+  const game = 'firstDay' in root.dataset, plan = page === 'stream-planning.html', own = [];
+  const other = page === 'saved.html' ? saved.length : !game && (query.size || (list && asked));
   if (page === 'saved.html') root.style.setProperty('--saved-rows', Math.ceil(Math.min(saved.length, 12) / 4));
   if (other) root.dataset.firstScreen = 'off';
   // A game's own page: another of its release days changes the day's box only.
   if (game && query.has('date') && query.get('date') !== root.dataset.firstDay) root.dataset.otherDay = '';
-  // 我的台 is set: nothing asks for it. Another one than the drawn, or one region only: what goes by it waits, the rest stands.
+  // 我的台 is set: nothing asks for it. Another one than the drawn, one region only or 我的條件: what goes by it waits, the rest stands.
   if (channel && (game || plan)) own.push('set', ...(other || channel === drawn ? [] : ['channel']));
-  if (plan && region !== 'both') own.push('region');
+  if (plan && (kept.region ?? 'both') !== 'both') own.push('region');
+  if (list && asked) own.push('terms');
+  if (plan && (asked || kept.price)) own.push('terms', ...(kept.language || kept.price ? ['unsure'] : []));
   if (own.length) root.dataset.own = own.join(' ');
 };
 

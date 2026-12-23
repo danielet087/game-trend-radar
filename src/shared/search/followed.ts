@@ -6,13 +6,10 @@ import { RadarData } from '../../domain/index.mjs';
 import { steamRoute } from '../../domain/collections.mjs';
 import { releaseWindowText } from '../../domain/dates.mjs';
 import { twitchProfileView } from '../../features/detail/twitch-profile-view.js';
-import { LABELS, REGION_NAMES, leadRegion } from '../../features/twitch/fit-words.js';
-import { channelKey, readMyChannel } from '../../features/twitch/my-channel.js';
-import { tableFit } from '../../features/twitch/plan-file.js';
-import { gameRow, type Domain, type FollowedGame, type SearchGame, type SearchVerdict } from './match.ts';
+import { planLabel } from '../../features/twitch/plan-label.js';
+import { gameRow, type Domain, type FollowedGame, type SearchGame } from './match.ts';
 import { fold, wordsOf } from './words.ts';
 
-type Labels = { global: string; zh: string };
 interface Sources {
   /** The listed games' rows: what 全部遊戲 has is not repeated. */
   games: SearchGame[];
@@ -27,32 +24,13 @@ interface Sources {
   slots: any;
 }
 
-/**
- * A game's label on today's 開台選題 for 我的台 as it is now: of the region that
- * has the better one, named when the two differ. Null when there is none to
- * show: no hourly record yet, not listed before its launch, or the labels of
- * this 我的台 were not read.
- */
-export function verdictOf(id: string, plan: any, slots: any, channel = readMyChannel()): SearchVerdict | null {
-  if (!plan) return null;
-  if (!plan.games[id]) return { group: 'stopped', text: '已停止記錄' };
-  let labels: Labels | undefined = plan.groups[id];
-  if (channelKey(channel) !== channelKey(plan.channel)) {
-    const fit = tableFit(slots?.today, id, channel);
-    labels = fit ? { global: fit.global[0], zh: fit.zh[0] } : undefined;
-  }
-  if (!labels) return null;
-  const region = leadRegion(labels) as keyof Labels, group = labels[region], text = (LABELS as Record<string, string>)[group];
-  return text ? { group, text: `${labels.global === labels.zh ? '' : (REGION_NAMES as Labels)[region]}${text}` } : null;
-}
-
 export function followedGames({ games, pageOnly, catalog, references, native, profiles, plan, slots }: Sources): FollowedGame[] {
   const D = RadarData as any, listed = new Set(games.map(game => game.appid).filter(Boolean));
   const undated = (row: SearchGame) => row.date || row.estimate ? row : { ...row, estimate: '日期未定' };
   const steam = pageOnly.filter(game => !listed.has(String(game.appid))).map((game): FollowedGame => {
     const ids: string[] = game.referenceTwitchIds, id = ids.find(value => plan?.games[value]) ?? ids[0];
     const row = gameRow(game, D as Domain, game.date || '');
-    return { ...undated(row), url: steamRoute(game), verdict: () => verdictOf(id, plan, slots),
+    return { ...undated(row), url: steamRoute(game), verdict: () => planLabel(id, plan, slots),
       words: wordsOf([...row.words.names, ...game.referenceTwitchTitles]) };
   });
   // The rest have a page of their own only when they have no Steam or console page.
@@ -70,7 +48,7 @@ export function followedGames({ games, pageOnly, catalog, references, native, pr
       chips: D.cardPlatformChips({ knownPlatforms: view.platforms }, null).chips.filter((chip: any) => chip.code !== 'unknown')
         .map((chip: any) => ({ label: chip.label, family: chip.family })),
       interest: '', popularity: 0, words: wordsOf([view.name, view.nameEn]),
-      verdict: () => verdictOf(id, plan, slots) } as FollowedGame) as FollowedGame];
+      verdict: () => planLabel(id, plan, slots) } as FollowedGame) as FollowedGame];
   });
   return [...steam, ...twitch];
 }

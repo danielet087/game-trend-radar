@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
-import { HOUR } from '../src/features/twitch/metrics.js';
+import { HOUR, canonicalID } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { PLAN_SCHEMA, consoleOpenings, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
@@ -34,8 +34,12 @@ import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 import { forRegion } from '../src/features/twitch/audience-region.js';
 import { publicCatalog } from '../src/features/twitch/model.js';
 import { largestShare } from '../src/features/twitch/plan-tags.js';
+import { storeFacts } from '../src/features/detail/store.js';
+import { twitchProfileView } from '../src/features/detail/twitch-profile-view.js';
+import { RadarData } from '../src/domain/index.mjs';
 import { playTags } from '../src/domain/play-tags.mjs';
 import { consoleProfile } from '../src/domain/console-profile.mjs';
+import { LANGUAGES, platformsAmong, speaks } from '../src/shared/terms.js';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -76,13 +80,14 @@ export function offersReader(read, offers) {
   return (id, record) => offers.get(steamAppOf(record) ?? links.get(id)) ?? null;
 }
 
+const gamesOf = (read, name) => { const games = read(name, true)?.games; return Array.isArray(games) ? games : []; };
+
 /**
  * The two play TAGs on a game's card (domain/play-tags.mjs), in Steam's Chinese: its Steam record's, in the catalog or
  * as the snapshot has them, or for a game without them IGDB's genres and themes in the same words.
  */
 export function playTagsReader(read) {
-  const list = name => { const games = read(name, true)?.games; return Array.isArray(games) ? games : []; };
-  const records = new Map([...list('steam_references.json'), ...list('catalog.json')].map(game => [String(game.appid), game]));
+  const records = new Map([...gamesOf(read, 'steam_references.json'), ...gamesOf(read, 'catalog.json')].map(game => [String(game.appid), game]));
   const words = Object.assign({}, ...[...records.values()].map(game => game.tag_labels_zh_tw));
   const profiles = read('twitch_profiles.json', true)?.games ?? {};
   return (game, record) => {
@@ -95,6 +100,50 @@ export function playTagsReader(read) {
       if (play.length) return play.map(tag => known[tag]);
     }
     return [];
+  };
+}
+
+/**
+ * What 我的收藏 may know a game by (src/shared/state/favorites.ts): its Steam AppIDs, also those of the Steam references
+ * and of the listed games that name it, and its IGDB number.
+ */
+export function savedIdsReader(read) {
+  const profiles = read('twitch_profiles.json', true)?.games ?? {}, named = new Map();
+  const name = (id, appid) => named.set(String(id), [...(named.get(String(id)) ?? []), appid]);
+  for (const game of gamesOf(read, 'steam_references.json')) for (const id of game.reference?.twitch_game_ids ?? []) name(id, game.appid);
+  for (const game of gamesOf(read, 'catalog.json')) if (game.twitch_admission) name(game.twitch_admission.twitch_game_id, game.appid);
+  return (game, record) => {
+    const igdb = canonicalID(game.igdb_id ?? profiles[game.game_id]?.igdb_id);
+    return [...new Set([...steamStoreLinks(game).map(link => link.steam_appid), ...(record?.steam_appids ?? []), ...(named.get(game.game_id) ?? [])].map(Number)),
+      ...(igdb ? [`igdb:${igdb}`] : [])];
+  };
+}
+
+const listedBy = new WeakMap();
+/** The site's games by everything 我的收藏 may know them by, the same for every day that one `read` serves. */
+function listedGames(read) {
+  if (!listedBy.has(read)) {
+    const data = RadarData.datasets(read('catalog.json', true), null, read('nintendo_upcoming.json', true), read('steam_references.json', true));
+    listedBy.set(read, new Map([...(data?.pageOnly ?? []), ...(data?.demoListed ?? []), ...(data?.recent ?? []), ...(data?.games ?? [])]
+      .flatMap(game => [game.appid, ...game.savedAliases].map(id => [id, game]))));
+  }
+  return listedBy.get(read);
+}
+
+/**
+ * What 我的條件 asks of a game (twitch/plan-terms.js): `languages` and `platforms` as its card on the lists has them, or
+ * for a game on no list IGDB's platforms, and `price`, what Steam asks for it in Taiwan now. What nobody lists is left out.
+ */
+export function termsReader(read) {
+  const listed = listedGames(read), store = read('store_facts.json', true), profiles = read('twitch_profiles.json', true)?.games ?? {};
+  return (game, record, ids) => {
+    const own = ids.map(id => listed.get(id)).find(Boolean), profile = profiles[game.game_id], terms = {};
+    const chips = RadarData.cardPlatformChips(own ?? { knownPlatforms: profile ? twitchProfileView(profile, null, game.game_id).platforms : [] }, null).chips.map(chip => chip.code);
+    if (own?.languageBadges.some(badge => badge.status !== 'unknown')) terms.languages = LANGUAGES.filter(code => speaks(own, code));
+    const price = [steamAppOf(record), ...ids].map(id => storeFacts(store, id)?.price).find(Boolean);
+    if (price) terms.price = price.free ? 0 : price.final / 100;
+    if (!chips.includes('unknown')) terms.platforms = platformsAmong(chips);
+    return terms;
   };
 }
 
@@ -130,7 +179,7 @@ export function closingList(read, date) {
 
 /** Each listed game's result for the default 我的台, and what every other one's depends on. */
 function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, compare = false }) {
-  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [], playOf = playTagsReader(read);
+  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [], playOf = playTagsReader(read), idsOf = savedIdsReader(read), termsOf = termsReader(read);
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
     if (!Array.isArray(record?.months) || !record.months.length) {
@@ -148,6 +197,8 @@ function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, 
       }
     }
     if (games[id].state === 'none') groups[id] = { global: 'none', zh: 'none' };
+    games[id].ids = idsOf(game, record);
+    games[id].terms = termsOf(game, record, games[id].ids);
     // The 現在 line's 最大一台占 X%, of the snapshot's own hour.
     const largest = { global: largestShare(game), zh: largestShare(forRegion(game, 'zh')) };
     if (largest.global || largest.zh) games[id].largest = largest;

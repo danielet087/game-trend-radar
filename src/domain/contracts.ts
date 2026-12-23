@@ -174,7 +174,8 @@ export interface BoundaryProjection {
 /** Legacy presentation rows are used by established page modules. */
 export interface LegacyGame {
   appid: number | `igdb:${number}`;
-  source: 'steam' | 'nintendo';
+  /** 'twitch': known only from Twitch and IGDB, on 我的收藏 alone (features/favorites/saved-games.ts). */
+  source: 'steam' | 'nintendo' | 'twitch';
   identityKey: GameId;
   name: string;
   nameEn: string;
@@ -191,7 +192,7 @@ export interface LegacyGame {
 export interface LegacyDataset {
   games: LegacyGame[];
   recent: LegacyGame[];
-  /** Steam games listed for a free demo with only Steam's estimate: no day (`date` null), `demoListing` set. */
+  /** Steam games listed for a free demo with only Steam's estimate: no day (`date` null), `demoListing` set. On 我的收藏 also other saved games without a day. */
   demoListed?: LegacyGame[];
   updated: AwareTimestamp | null;
   steamUpdated: AwareTimestamp | null;

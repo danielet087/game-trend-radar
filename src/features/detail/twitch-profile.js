@@ -17,14 +17,15 @@ const NATIVE = { 130: 'NS', 508: 'NS2', 167: 'PS5' };
 const HIDDEN = ['gameNews', 'gameVersions', 'gameMedia', 'gameHeat', 'gameDiscovery'];
 const validIndex = value => isRecord(value) && isRecord(value.games);
 
-export function createTwitchProfilePage(ctx, { translation, navigation, verdict } = {}) {
+export function createTwitchProfilePage(ctx, { favorites, translation, navigation, verdict } = {}) {
   const { $, node, D, R, storage, document, state, today } = ctx;
   const releaseDays = date => Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
 
-  function hideUnfilled() {
+  function hideUnfilled(view) {
     for (const id of HIDDEN) if ($(id)) $(id).hidden = true;
-    // Saving needs a Steam AppID or a console listing.
-    document.querySelectorAll('[data-game-save]').forEach(button => { button.hidden = true; });
+    // It is saved by its IGDB number, which only the profile has.
+    document.querySelectorAll('[data-game-save]').forEach(button => { button.hidden = !view.igdbId; });
+    favorites?.updateSaveControls();
   }
 
   function renderCover(view) {
@@ -202,7 +203,7 @@ export function createTwitchProfilePage(ctx, { translation, navigation, verdict 
     state.currentGame = view;
     document.body.dataset.gameSource = 'twitch';
     document.body.dataset.gameHero = 'on';
-    hideUnfilled();
+    hideUnfilled(view);
     $('gameTitle').textContent = view.name;
     $('gameTitle').lang = hasChineseName(view.name) ? 'zh-Hant' : /^[\x20-\x7e]+$/.test(view.name) ? 'en' : '';
     const subline = !hasChineseName(view.name) ? '暫無官方中文名稱' : view.nameEn && view.nameEn !== view.name ? view.nameEn : '';

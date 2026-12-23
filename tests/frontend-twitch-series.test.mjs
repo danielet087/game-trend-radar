@@ -84,4 +84,6 @@ test('every filter of 開台選題 is still on after a game page', () => {
     const back = new URL(detailHref('42', `?view=streamer&group=${group}`), 'https://example.test/').searchParams.get('back');
     assert.equal(new URLSearchParams(overviewQuery(back)).get('group'), group);
   }
+  const saved = value => new URLSearchParams(overviewQuery(new URL(detailHref('42', `?view=streamer&saved=${value}`), 'https://example.test/').searchParams.get('back'))).get('saved');
+  assert.deepEqual([saved('1'), saved('yes')], ['1', null]);
 });

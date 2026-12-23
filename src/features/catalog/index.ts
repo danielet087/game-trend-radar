@@ -12,23 +12,26 @@ import { createCardFactory } from './GameCard';
 import { REMINDER_MEMORY, REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
 import { demoEvents, isDemoEvent } from './demo';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
-import { fillDays, otherMonths, selectCatalog } from './selectors';
+import { cardsByDay, fillDays, otherMonths, selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
 import { createCatalogMotion } from './motion';
 import { createCatalogStatus } from './status';
 import { createFilterSheet } from './filter-sheet';
 import { mountPhoneSlots } from '../../shared/phone-slots';
-import { picturesReady, prepared, settle } from '../../shared/first-screen.js';
+import { picturesReady, prepared, settle, showOwn } from '../../shared/first-screen.js';
+import { onOtherSettings } from '../../shared/settings.js';
+import { PLATFORMS } from '../../shared/terms.js';
 import { createHomeFeatures } from '../home/index';
 import { addDays, dotDate, longDate } from '../home/dates';
 import { normalizeCatalog } from './boundary';
+import type { TodayLabel } from '../favorites/saved-games';
 import type { CatalogAPI, CatalogGame, CatalogMode, CatalogState } from './types';
 import type { BoundaryInput } from '../../domain/contracts';
 
 export interface CatalogContext {
   data?: CatalogAPI;
   discovery?: CatalogAPI;
-  storage?: Pick<typeof RadarStorage, 'loadSources' | 'loadNintendo'> & Partial<Pick<typeof RadarStorage, 'loadNintendoResult' | 'loadMedia' | 'loadStoreFacts'>>;
+  storage?: Pick<typeof RadarStorage, 'loadSources' | 'loadNintendo'> & Partial<Pick<typeof RadarStorage, 'loadNintendoResult' | 'loadMedia' | 'loadStoreFacts' | 'readJSON'>>;
   favorites?: typeof sharedFavorites;
   artwork?: { load: (image: HTMLImageElement, game: CatalogGame, options: any) => void };
 }
@@ -42,10 +45,11 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const filters = new FilterState(mode, today, D, R, query, matchMedia('(max-width: 520px)').matches);
   const fieldIds = { term: 'searchInput', minimum: 'followersFilter', sort: 'sortSelect', period: 'releaseFilter', language: 'languageFilter' };
   const choices: Record<string, string[]> = {};
-  for (const key of ['minimum', 'sort', 'period', 'language'] as const) {
+  for (const key of ['minimum', 'sort', 'period'] as const) {
     const control = $<HTMLSelectElement>(fieldIds[key]);
     if (control) choices[key] = [...control.options].map(option => option.value);
   }
+  const platformButtons = [...document.querySelectorAll<HTMLButtonElement>('#platformFilter button')];
   // TAG 探索's switch: still to come, out, or all of them, each with its number of games.
   const periodButtons = [...document.querySelectorAll<HTMLButtonElement>('#periodSwitch button')];
   if (periodButtons.length) choices.period = periodButtons.map(button => button.dataset.period!);
@@ -61,11 +65,13 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const storeDocument = shallowRef<unknown>(null);
   const reminderRoot = REMINDER_TITLES[mode] ? document.getElementById('earlyPlay') : null;
   const reminder = reminderRoot ? createEarlyPlayReminder(reminderRoot, { D, title: REMINDER_TITLES[mode]!, memory: mode === 'home' ? REMINDER_MEMORY : '' }) : null;
+  const todayLabel = shallowRef<((game: CatalogGame) => TodayLabel | null) | null>(null);
   const cards = createCardFactory({ domain: D, discovery: R, mode, today, model: () => state.model, tags: () => filters.state.tags,
     isSaved: (game, entity) => collection.isSaved({ appid: game.appid, savedAliases: entity?.identity.savedAliases || game.savedAliases }),
     subscribeSaved: listener => collection.subscribeSaved(listener),
     artwork: context.artwork || RadarArtwork,
-    earlyPlay: game => gameEarlyPlay(storeDocument.value, game, D, Date.now()) });
+    earlyPlay: game => gameEarlyPlay(storeDocument.value, game, D, Date.now()),
+    todayLabel: game => todayLabel.value?.(game) ?? null });
   const calendar = createCalendarFeature(D, filters, state, motion);
   const tags = mode === 'explore' ? createTagExplorer(R, filters, changeFilters, notify) : null;
   const dateNavigation = mode === 'date' ? createDateNavigation(D, filters, state, writeURL, render, cancelSearch) : null;
@@ -98,7 +104,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
       const ready = waiting.get(game);
       if (ready) return ready;
       const old = retained.get(String(D.gameKey(game)));
-      return old && cards.gameFor(old) === game ? old : cards.create(game, { event, eager: false, priority: false });
+      return old && cards.shows(old, game, event) ? old : cards.create(game, { event, eager: false, priority: false });
     });
     for (const old of retained.values()) if (!next.includes(old)) cards.dispose(old);
     return next;
@@ -107,13 +113,15 @@ export function initCatalogPage(context: CatalogContext = {}) {
     area.replaceChildren(...cardsFor(area, games, event));
   }
   /** A list's cards; the Steam games listed for a free demo without a day close it
-      under a heading of their own (selectCatalog, 2026-12-07: the owner's approach A). */
+      under a heading of their own (selectCatalog, 2026-12-07: the owner's approach A),
+      on 我的收藏 with any other saved game without one. */
   function renderList(area: HTMLElement, games: CatalogGame[]) {
-    const nodes: HTMLElement[] = cardsFor(area, games, mode === 'date');
+    const nodes: HTMLElement[] = cardsFor(area, games, cardsByDay(filters));
     const first = games.findIndex(game => !game.date);
     if (first >= 0) {
-      const heading = node('h3', 'list-group-heading', '日期未定・有 Demo');
-      heading.append(node('small', '', 'Steam 只公布預計時間，已經可以玩免費 Demo；公布確定日期後就排進上面的日期'));
+      const demos = games.slice(first).every(game => game.demoListing);
+      const heading = node('h3', 'list-group-heading', demos ? '日期未定・有 Demo' : '日期未定');
+      heading.append(node('small', '', `${demos ? 'Steam 只公布預計時間，已經可以玩免費 Demo；' : ''}公布確定日期後就排進上面的日期`));
       nodes.splice(first, 0, heading);
     }
     area.replaceChildren(...nodes);
@@ -128,7 +136,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   function renderSchedule(area: HTMLElement, items: CatalogGame[]) {
     const f = filters.state, dated = f.sort === 'date';
     if (earlierMonth !== f.month) { showEarlier = false; earlierMonth = f.month; }
-    const fold = dated && !filters.active && f.month === today.slice(0, 7);
+    const fold = dated && !filters.searching && f.month === today.slice(0, 7);
     const earlier = fold ? items.filter(game => game.date < today) : [];
     const listed = earlier.length && !showEarlier ? items.filter(game => game.date >= today) : items;
     const shown = listed.slice(0, state.limit);
@@ -250,6 +258,13 @@ export function initCatalogPage(context: CatalogContext = {}) {
       storeDocument.value = value; renderReminder();
     }).catch(() => { reminder?.unavailable(); /* The chips, the reminder and the early days are optional. */ });
   }
+  /** 我的收藏 with something saved: what only it needs. Its cards wait for it, so 已上市 does not turn into a label. */
+  async function readSavedGames() {
+    if (mode !== 'saved' || !storage.readJSON || !collection.readSaved().size) return null;
+    const module = await import('../favorites/saved-games');
+    todayLabel.value = await module.readTodayLabels(storage.readJSON);
+    return module;
+  }
   /** `periods`: on TAG 探索, how many games each side of its switch has. `others`: on 月曆, how many the other months have. */
   function renderEmpty(filtered: boolean, periods?: Record<string, number>, others = 0) {
     let title = '這裡還有位置，留給下一款好遊戲', text = '目前沒有符合日期與關注人數條件的遊戲，資料會持續更新。';
@@ -296,6 +311,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     const { source, items, events, periods } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
     for (const button of periodButtons) button.setAttribute('aria-pressed', String(button.dataset.period === f.period));
+    for (const button of platformButtons) button.setAttribute('aria-pressed', String(f.platforms.includes(button.dataset.platform!)));
     if (state.loading) { if (mode === 'home' && !prepared()) calendar.render([]); return; }
     for (const button of periodButtons) button.querySelector('b')!.textContent = periods ? String(periods[button.dataset.period!]) : '';
     // Each TAG's number is of the games the switch lists.
@@ -335,8 +351,19 @@ export function initCatalogPage(context: CatalogContext = {}) {
     search.addEventListener('compositionend', () => { filters.state.term = search.value; scheduleSearch(); }, { signal: signal.signal });
     for (const key of ['minimum', 'sort', 'period', 'language'] as const) {
       const control = $<HTMLSelectElement>(fieldIds[key]);
-      if (control) control.addEventListener('change', () => { filters.state[key] = control.value; changeFilters(); }, { signal: signal.signal });
+      if (control) control.addEventListener('change', () => {
+        if (key === 'language') filters.ask({ language: control.value }); else filters.state[key] = control.value;
+        changeFilters();
+      }, { signal: signal.signal });
     }
+    for (const button of platformButtons) button.addEventListener('click', () => {
+      const pressed = filters.state.platforms, own = button.dataset.platform!;
+      filters.ask({ platforms: PLATFORMS.filter(code => (code === own) !== pressed.includes(code)) }); changeFilters();
+    }, { signal: signal.signal });
+    onOtherSettings(() => {
+      if (!filters.restoreTerms(new URLSearchParams(location.search))) return;
+      syncControls(); state.limit = PAGE_SIZE; render();
+    }, signal.signal);
     for (const button of periodButtons) button.addEventListener('click', () => { filters.state.period = button.dataset.period!; changeFilters(); }, { signal: signal.signal });
     $('followersFilter').title = '數字門檻只篩選 Steam Followers；查看 IGDB 主機遊戲請選全部關注度';
     $('savedFilter').addEventListener('click', () => { filters.state.savedOnly = !filters.state.savedOnly; changeFilters(); }, { signal: signal.signal });
@@ -390,15 +417,18 @@ export function initCatalogPage(context: CatalogContext = {}) {
     try {
       // The calendar and the day page wait for the small store file, so a
       // Steam version does not jump to its early day after the first paint.
-      const [sources, nativeResult] = await Promise.all([storage.loadSources(), storage.loadNintendoResult
+      const [sources, nativeResult, savedGames] = await Promise.all([storage.loadSources(), storage.loadNintendoResult
         ? storage.loadNintendoResult() : storage.loadNintendo().then(data => ({ data, status: data ? 'fresh' : 'unavailable' })),
-        mode === 'home' || mode === 'date' ? facts : null]);
+        readSavedGames().catch(() => null), mode === 'home' || mode === 'date' ? facts : null]);
       if (disposed) return;
       const { catalog: official, preview } = sources, nintendo = nativeResult.data;
       const references = (sources as { references?: typeof official }).references ?? null;
       const followers = (sources as { followers?: BoundaryInput['followers'] }).followers ?? null;
       const normalized = normalizeCatalog({ official, preview, native: nintendo, references, followers }, mode, R);
-      state.model = normalized.model; state.viewModel = normalized.viewModel; tagsOf = '';
+      const viewModel = normalized.viewModel && savedGames
+        ? await savedGames.withUnlisted(normalized.viewModel, collection.readSaved(), storage.readJSON!) : normalized.viewModel;
+      if (disposed) return;
+      state.model = normalized.model; state.viewModel = viewModel; tagsOf = '';
       if (!state.viewModel) {
         $('updateText').textContent = '資料暫時無法讀取'; $('notice').replaceChildren(node('span', '', '暫時連不上遊戲資料，請稍後再試。'));
         const retry = node('button', '', '重新讀取'); retry.addEventListener('click', load); $('notice').append(retry); $('notice').hidden = false;
@@ -428,7 +458,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
         // The prepared cards stay until the live ones can take their place at once.
         if (prepared() && $('gamesGrid').querySelector('.game-card')) {
           held = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos()).items.slice(0, state.limit)
-            .map(game => cards.create(game, { event: mode === 'date' || mode === 'home', eager: false, priority: false }));
+            .map(game => cards.create(game, { event: cardsByDay(filters), eager: false, priority: false }));
           await picturesReady(held.slice(0, 12));
         }
         render(); held = []; settle();
@@ -436,8 +466,10 @@ export function initCatalogPage(context: CatalogContext = {}) {
     }
   }
   const favorites = createCatalogFavorites(filters, render, cards.gameFor, notify, motion.celebrate, collection);
+  // Back from a page where 我的台 or the region was changed, with this one out of the browser's memory.
+  window.addEventListener('pageshow', event => { if (event.persisted) readSavedGames().catch(() => {}); }, { signal: signal.signal });
   const unsubscribeReminder = mode === 'saved' ? collection.subscribeSaved(renderReminder) : () => {};
-  bindFilters(); bindPage(); render();
+  bindFilters(); bindPage(); render(); showOwn();
   const panel = document.querySelector<HTMLElement>('.explorer-panel');
   const sheet = panel ? createFilterSheet(panel, { signal: signal.signal, also: document.querySelector<HTMLElement>('.tag-browser') }) : null;
   const slots = mountPhoneSlots(document, { signal: signal.signal });

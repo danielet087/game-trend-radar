@@ -102,6 +102,7 @@ export function overviewQuery(search) {
     // The groups opened on the list.
     const open = (input.get('open') ?? '').split(',').filter(key => ['crowded', 'cooled', 'skip', 'unknown', 'none'].includes(key));
     if (open.length) output.set('open', open.join());
+    if (input.get('saved') === '1') output.set('saved', '1');
     if (!output.has('region') && ['global', 'zh'].includes(input.get('stream_region'))) output.set('region', input.get('stream_region'));
     if (query && !output.has('q')) output.set('q', query);
   }

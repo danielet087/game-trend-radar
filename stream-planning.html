@@ -29,19 +29,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap" />
   <link rel="preconnect" href="https://static-cdn.jtvnw.net">
-  <script type="module" crossorigin src="/game-trend-radar/assets/app/stream-planning-DoTof8aP.js"></script>
+  <script type="module" crossorigin src="/game-trend-radar/assets/app/stream-planning-BsxR0gbm.js"></script>
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/carry-settings-942oVRaO.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/rolldown-runtime-DK3Fl9T5.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/first-screen-ByKI4IP3.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/constants-s8B_zIQ_.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/domain-EbP-fHEZ.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/domain-CZxNYfKo.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/contracts-CXfvy2kB.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/arrive-DHApUSA-.js">
   <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/remembered-DDyL2m76.js">
-  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-g9yDSZoa.js">
+  <link rel="modulepreload" crossorigin href="/game-trend-radar/assets/app/bootstrap-B9KSpfGb.js">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/bootstrap-EtuaCM6l.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/stream-planning-BG9MJ11G.css">
-  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-LDxzu82y.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/stream-planning-BGgmfS12.css">
+  <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/play-BIbsQNvB.css">
   <link rel="stylesheet" crossorigin href="/game-trend-radar/assets/app/styles-VWGMsmwL.css">
 </head>
 <body data-page="stream-planning">
@@ -103,6 +103,18 @@
               <label>開台時段<select id="planChannelStart" aria-label="開台時段從"></select>～<select id="planChannelEnd" aria-label="開台時段到"></select></label>
             </div>
             <p class="tw-plan-channel-ask" id="planChannelAsk" hidden>這是預設的，先改成你的台，結果才準<button type="button" id="planChannelKeep">就用這個</button></p>
+          </div>
+          <div class="tw-plan-channel tw-plan-terms" id="planTerms" role="group" aria-labelledby="planTermsLabel">
+            <span class="tw-plan-channel-label" id="planTermsLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2.5 2.5L10 4.5M14 7h7M3 17l2.5 2.5 4.5-5M14 17h7"></path></svg>我的條件</span>
+            <button type="button" class="tw-plan-channel-toggle" id="planTermsToggle" aria-expanded="false" aria-controls="planTermsFields"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2.5 2.5L10 4.5M14 7h7M3 17l2.5 2.5 4.5-5M14 17h7"></path></svg><strong>我的條件</strong><span id="planTermsSummary">語言、價格、平台</span><span class="tw-plan-channel-edit" aria-hidden="true">選 ›</span></button>
+            <div class="tw-plan-channel-fields" id="planTermsFields">
+              <label>語言<select id="planTermsLanguage"><option value="">不限</option><option value="tchinese">有繁中</option><option value="chinese">有中文（繁或簡）</option><option value="schinese">有簡中</option><option value="english">有英文</option><option value="japanese">有日文</option></select></label>
+              <label>價格<select id="planTermsPrice"><option value="">不限</option><option value="0">免費</option><option value="200">NT$200 以內</option><option value="500">NT$500 以內</option><option value="1000">NT$1,000 以內</option></select></label>
+              <div class="tw-plan-terms-platforms" role="group" aria-labelledby="planTermsPlatforms"><span id="planTermsPlatforms">平台</span><button type="button" data-platform="PC" aria-pressed="false">PC</button><button type="button" data-platform="PS5" aria-pressed="false">PS5</button><button type="button" data-platform="NS2" aria-pressed="false">NS2</button><button type="button" data-platform="NS" aria-pressed="false">NS</button></div>
+              <button type="button" id="planSavedOnly" aria-pressed="false">♡ 只看收藏</button>
+              <button type="button" class="tw-plan-text-button" id="planTermsClear" hidden>清除 ×</button>
+            </div>
+            <p class="tw-plan-terms-unsure" id="planTermsUnsure" role="status" hidden><span></span><button type="button"></button></p>
           </div>
         </div>
         <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
