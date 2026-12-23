@@ -27,9 +27,6 @@
 .tw-info-note[hidden] { display:none; }
 .tw-info-note p { margin:0; }
 .tw-info-note p + p { margin-top:6px; }
-.tw-info-more { margin-top:8px; color:var(--blue-34); }
-.tw-info-more summary { display:flex; align-items:center; min-height:32px; cursor:pointer; font-weight:700; }
-.tw-info-more > div { display:grid; gap:6px; margin-top:4px; }
 
 /* What can be streamed before the launch (prerelease-words.js doorMark): a free demo in the calendar's Demo plum, or none on record. */
 .door-mark { display:inline-block; padding:0 8px; border:1px solid transparent; border-radius:var(--radius-pill); font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }

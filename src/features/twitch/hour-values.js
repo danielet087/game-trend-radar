@@ -25,5 +25,5 @@ export function statusOf(row, metric) {
   if (filtered?.status === "invalid") return "此時段的篩選資料無法驗證，暫不顯示中位數。";
   if (filtered?.status !== "complete") return "此筆歷史紀錄未提供新版篩選中位數。";
   if (!filtered.eligible_streamer_count) return "此時段沒有符合篩選條件的頻道，中位數不適用。";
-  return `符合條件 ${formatCount(filtered.eligible_streamer_count)} 台 · Followers > 1,000 且觀眾 ≥ 10。`;
+  return `只算追隨者和觀眾都夠多的 ${formatCount(filtered.eligible_streamer_count)} 台。`;
 }

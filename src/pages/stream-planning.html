@@ -24,13 +24,24 @@
           <h1 id="pageTitle">開台選題</h1>
           <button type="button" class="tw-info" id="planInfoButton" aria-label="這頁怎麼看" aria-expanded="false" aria-controls="planInfo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.1"></path></svg></button>
           <div class="tw-info-note" id="planInfo" role="note" hidden>
-            <p id="planInfoJudging"><strong>怎麼判斷</strong>：照「我的台」的平常觀眾和開台時段，看那段時間最近 3 天，取中間那天。有人看、排得到前面、不靠一兩台撐、也不是剛上市，四件都過才標「值得開」。改了「我的台」，每一款的判斷就跟著變。</p>
-            <p id="planInfoRegions"><strong>兩區</strong>：全球看所有台，中文區只看中文台。兩區結論不一樣時，放在比較好的那一組。</p>
-            <p id="planInfoTiles"><strong>人數和圖</strong>：你的時段平常多少人看；線是最近 7 天的走勢，旁邊是比前 3 天多還是少；長條是最大一台拿走多少觀眾。</p>
-            <p id="planInfoNow"><strong>現在</strong>：排序選「現在觀眾最多」「現在開台最多」「每台中位數最高」時，名字下面寫最新一次快照（每小時一次）的那個數字，照「地區」看全球或中文區。每台中位數只算追隨者超過 1,000、觀眾至少 10 人的台。看過去的日期時寫「當時」，是那天最後一次快照。</p>
-            <p id="planInfoSorts"><strong>排序</strong>：「我開的話排得前面」先放你排得到前面、這段也夠多人看的遊戲。「每台中位數最高」先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前，再照每台中位數由高到低。</p>
-            <p id="planInfoSources"><strong>列哪些遊戲</strong>：網站正在追蹤的新遊戲，也就是 Twitch 熱門新作加上 Steam 近期上市。</p>
-            <p id="planInfoMarks"><strong>今天新進</strong>：跟昨天結束時的清單比，今天才進值得開、值得試播或黑馬候選的遊戲。<strong>昨天還值得開</strong>（或值得試播、黑馬候選）：昨天還在這幾組，今天不在了。這兩種在「建議優先」時排在那組最前面。</p>
+            <div class="tw-plan-demo" role="img" aria-label="一張卡怎麼看：標籤是結論，大數字是你的時段平常幾個人看，一句話是為什麼，線是最近 7 天，長條是最大一台拿走多少觀眾">
+              <div data-left="結論"><b class="tw-verdict-chip" data-group="hot">值得開</b></div>
+              <div data-left="你的時段&#10;幾人看" data-right="最近 7 天"><strong>2,900 <small>人</small></strong><svg class="tw-spark" viewBox="0 0 120 32" preserveAspectRatio="none"><polyline points="4,25 23,21 41,24 60,13 79,16 97,7 116,4"></polyline></svg></div>
+              <div data-left="為什麼">有人看，你大約排第 4</div>
+              <div data-right="最大一台&#10;佔多少"><span class="tw-plan-share"><i></i></span></div>
+            </div>
+            <p>照「我的台」算，改了就跟著變。</p>
+            <p>全球看所有台，中文區只看中文台。</p>
+            <details class="tw-info-more"><summary>其他細節</summary><div>
+              <p><strong>怎麼判斷</strong>：看你的時段最近幾天。有人看、排得到前面、不靠一兩台撐、也不是剛上市，才標「值得開」。</p>
+              <p><strong>兩區</strong>：結論不一樣時，放在比較好的那一組。</p>
+              <p><strong>↑ ↓</strong>：跟前幾天比，變多還是變少。</p>
+              <p><strong>列哪些遊戲</strong>：Twitch 熱門新作，加上 Steam 近期上市。</p>
+              <p><strong>今天新進</strong>：昨天還不在「可以開」那幾組。<strong>昨天還…</strong>：今天不在了。「建議優先」先排這兩種。</p>
+              <p><strong>我開的話排得前面</strong>：你排得到前面、也夠多人看的先排。</p>
+              <p><strong>現在…最多</strong>：名字下面多寫最新一小時的數字，看過去的日期就是那天最後一小時。</p>
+              <p><strong>每台中位數最高</strong>：先排總觀眾多、開台也多的，再比中位數。只算追隨者和觀眾都夠多的台。</p>
+            </div></details>
           </div>
         </div>
         <div class="tw-plan-tabs" role="tablist" aria-label="開台選題的兩種清單">

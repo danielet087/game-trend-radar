@@ -538,8 +538,39 @@ test('中文區 without a Chinese channel, and how much of the viewers the bigge
   // A fall over the last three days says how much.
   const main = page.locator('.tw-plan-card[data-game="1"]');
   await expect(main.locator('.tw-plan-region[data-region="global"] .tw-plan-trend')).toHaveText('↓ 比前 3 天少 42%');
-  await page.locator('#planInfoButton').click();
-  await expect(page.locator('#planInfoJudging')).toContainText('照「我的台」的平常觀眾和開台時段');
+  expect(errors).toEqual([]);
+});
+
+// The owner, 2026-12-23, on 「這頁怎麼看」: 「改成示範卡加兩行，數字一起拿掉」.
+test('這頁怎麼看 is an example card that names each part and two lines; the rest is folded, without a number', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await mockPlanning(page);
+  for (const [width, height] of [[360, 780], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('stream-planning.html');
+    await page.locator('#planInfoButton').click();
+    const note = page.locator('#planInfo'), more = note.locator('details');
+    await expect(note.getByRole('img', { name: '一張卡怎麼看：標籤是結論，大數字是你的時段平常幾個人看，一句話是為什麼，線是最近 7 天，長條是最大一台拿走多少觀眾' })).toBeVisible();
+    expect(await note.locator(':scope > p').allTextContents()).toEqual(['照「我的台」算，改了就跟著變。', '全球看所有台，中文區只看中文台。']);
+    // Under half a phone's screen (it was 84%), every name beside the card inside the note.
+    expect((await note.boundingBox())!.height, `${width}px`).toBeLessThan(height * .4);
+    const names = await note.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return [...element.querySelectorAll('.tw-plan-demo > div')].flatMap(row => (['::before', '::after'] as const).flatMap(side => {
+        const { content, left, right } = getComputedStyle(row, side), own = row.getBoundingClientRect();
+        return content === 'none' ? [] : [{ name: content.replace(/["\s]|\\a/g, ''), inside: own.left + parseFloat(left) >= box.left && own.right - parseFloat(right) <= box.right }];
+      }));
+    });
+    expect(names).toEqual(['結論', '你的時段幾人看', '最近7天', '為什麼', '最大一台佔多少'].map(name => ({ name, inside: true })));
+    // The rest opens in the note, which stays; no number stands in it.
+    await expect(more.locator('p').first()).toBeHidden();
+    await more.locator('summary').click();
+    await expect(more.locator('p').first()).toBeVisible();
+    expect((await more.locator('p').allTextContents()).join('')).not.toMatch(/[\d≥＜]/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(note).toBeHidden();
+  }
   expect(errors).toEqual([]);
 });
 

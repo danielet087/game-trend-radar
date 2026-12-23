@@ -119,7 +119,9 @@ test('the planning page explains the tiered median sort, and the old address onl
   assert.match(planning,/<option value="median">每台中位數最高<\/option>/);
   // No source buttons: the list holds the tracked games only (since 2026-12-01).
   assert.doesNotMatch(planning,/data-source=/);
-  assert.match(planning,/先依總觀眾分成 ≥ 10,000、1,000～9,999、＜ 1,000 人三組，每組裡總開台 ≥ 40 台的在前/);
+  // In words only (the owner, 2026-12-23: 「數字一起拿掉」).
+  assert.match(planning,/每台中位數最高<\/strong>：先排總觀眾多、開台也多的，再比中位數/);
+  assert.doesNotMatch(planning,/1,000|≥/);
   assert.match(redirect,/<script type="module"[^>]*src="\/game-trend-radar\/assets\/app\/twitch-/);
   assert.match(redirect,/<link rel="canonical" href="[^"]*stream-planning\.html">/);
   assert.doesNotMatch(redirect,/id="gameResults"/);

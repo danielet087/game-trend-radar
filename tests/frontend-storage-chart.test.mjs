@@ -11,6 +11,8 @@ test('history chart preserves real zero and keeps absent or missing measurements
 test('filtered median charts exclude partial, invalid and empty complete samples', () => {
   const filtered = {status:'complete',eligible_streamer_count:2,unknown_follower_count:0,median_viewer_count:12};
   assert.equal(valueOf({status:'observed',filtered_audience:filtered},'median'),12);
+  // Which channels count is said in words (the owner, 2026-12-23).
+  assert.equal(statusOf({status:'observed',filtered_audience:filtered},'median'),'只算追隨者和觀眾都夠多的 2 台。');
   for (const change of [{status:'partial'},{status:'invalid'},{unknown_follower_count:1},{eligible_streamer_count:0}]) {
     assert.equal(valueOf({status:'observed',filtered_audience:{...filtered,...change}},'median'),null);
   }

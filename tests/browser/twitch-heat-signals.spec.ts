@@ -129,7 +129,7 @@ test('the planning list groups an own-peak cooldown, a game holding up and a ris
   await expect(full.locator('.tw-plan-region[data-region="zh"] .tw-verdict-chip')).toHaveText('先觀察');
   await expect(full.locator('.tw-plan-region[data-region="zh"] .tw-plan-why')).toHaveText('剛上市，中文區有人播，但人不多');
   await page.locator('#planInfoButton').click();
-  await expect(page.locator('#planInfoJudging')).toContainText('照「我的台」的平常觀眾和開台時段');
+  await expect(page.locator('#planInfo')).toContainText('照「我的台」算，改了就跟著變');
   await page.keyboard.press('Escape');
   await expect(page.locator('#planInfo')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -172,6 +172,9 @@ test('the game page shows the own-peak cooldown and the same-age comparison', as
   await expect(lasting.locator('.tw-fit-checks span')).toHaveText(['約 3,500 人在看', '你大約排第 1', '只有 20 台在播', '最近 3 天都有人看，比前 3 天少 8%']);
   expect(await lasting.locator('.tw-fit-checks li').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.ok))).toEqual(['true', 'true', 'false', 'true']);
   await expect(page.locator('#verdictPanel .tw-fit-setting')).toHaveText('還沒設定「我的台」，先照平常 60 人・11:00～15:00算');
+  // Which channels the median counts, in words only (the owner, 2026-12-23).
+  await expect(page.locator('.tw-detail-method')).toContainText('單台觀眾中位數只算追隨者和觀眾都夠多的頻道');
+  await expect(page.locator('.tw-detail-method')).not.toContainText(/\d/);
   expect(errors).toEqual([]);
 });
 
