@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { latestHistorySnapshot } from '../src/features/twitch/history.js';
-import { HOUR } from '../src/features/twitch/metrics.js';
+import { HOUR, canonicalID } from '../src/features/twitch/metrics.js';
 import { dateStart, dayOf, validChunk, validHeatChunk, validIndex } from '../src/features/twitch/series.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { PLAN_SCHEMA, consoleOpenings, fitGame, fitTable, labelsOf, launchTimes, listedBefore, listedIds, packFacts, planEntries,
@@ -76,13 +76,14 @@ export function offersReader(read, offers) {
   return (id, record) => offers.get(steamAppOf(record) ?? links.get(id)) ?? null;
 }
 
+const gamesOf = (read, name) => { const games = read(name, true)?.games; return Array.isArray(games) ? games : []; };
+
 /**
  * The two play TAGs on a game's card (domain/play-tags.mjs), in Steam's Chinese: its Steam record's, in the catalog or
  * as the snapshot has them, or for a game without them IGDB's genres and themes in the same words.
  */
 export function playTagsReader(read) {
-  const list = name => { const games = read(name, true)?.games; return Array.isArray(games) ? games : []; };
-  const records = new Map([...list('steam_references.json'), ...list('catalog.json')].map(game => [String(game.appid), game]));
+  const records = new Map([...gamesOf(read, 'steam_references.json'), ...gamesOf(read, 'catalog.json')].map(game => [String(game.appid), game]));
   const words = Object.assign({}, ...[...records.values()].map(game => game.tag_labels_zh_tw));
   const profiles = read('twitch_profiles.json', true)?.games ?? {};
   return (game, record) => {
@@ -95,6 +96,22 @@ export function playTagsReader(read) {
       if (play.length) return play.map(tag => known[tag]);
     }
     return [];
+  };
+}
+
+/**
+ * What 我的收藏 may know a game by (src/shared/state/favorites.ts): its Steam AppIDs, also those of the Steam references
+ * and of the listed games that name it, and its IGDB number.
+ */
+export function savedIdsReader(read) {
+  const profiles = read('twitch_profiles.json', true)?.games ?? {}, named = new Map();
+  const name = (id, appid) => named.set(String(id), [...(named.get(String(id)) ?? []), appid]);
+  for (const game of gamesOf(read, 'steam_references.json')) for (const id of game.reference?.twitch_game_ids ?? []) name(id, game.appid);
+  for (const game of gamesOf(read, 'catalog.json')) if (game.twitch_admission) name(game.twitch_admission.twitch_game_id, game.appid);
+  return (game, record) => {
+    const igdb = canonicalID(game.igdb_id ?? profiles[game.game_id]?.igdb_id);
+    return [...new Set([...steamStoreLinks(game).map(link => link.steam_appid), ...(record?.steam_appids ?? []), ...(named.get(game.game_id) ?? [])].map(Number)),
+      ...(igdb ? [`igdb:${igdb}`] : [])];
   };
 }
 
@@ -130,7 +147,7 @@ export function closingList(read, date) {
 
 /** Each listed game's result for the default 我的台, and what every other one's depends on. */
 function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, compare = false }) {
-  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [], playOf = playTagsReader(read);
+  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [], playOf = playTagsReader(read), idsOf = savedIdsReader(read);
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
     if (!Array.isArray(record?.months) || !record.months.length) {
@@ -148,6 +165,7 @@ function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, 
       }
     }
     if (games[id].state === 'none') groups[id] = { global: 'none', zh: 'none' };
+    games[id].ids = idsOf(game, record);
     // The 現在 line's 最大一台占 X%, of the snapshot's own hour.
     const largest = { global: largestShare(game), zh: largestShare(forRegion(game, 'zh')) };
     if (largest.global || largest.zh) games[id].largest = largest;

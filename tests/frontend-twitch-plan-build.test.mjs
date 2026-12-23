@@ -114,6 +114,22 @@ test('each game has the two play TAGs of its card in Steam\'s Chinese, today and
   assert.equal(buildPlan(reader(data), { now:NOW }).games['4'].play, undefined);
 });
 
+test('each game has the numbers 我的收藏 may know it by, today and on a past day', () => {
+  const data = files(), ids = (map = data) => { const { games } = buildPlan(reader(map), { now:NOW }); return ['1', '2', '4'].map(id => games[id].ids); };
+  assert.deepEqual(ids(), [[], [], []]);
+  // Its Steam match, then the one the launch counts from; the snapshot's IGDB number, else the profile's. A game without hourly records too.
+  Object.assign(data['twitch_live.json'].candidate_games[0], { igdb_id:'501', steam_matches:[{ steam_appid:'77', display_name:'主力遊戲' }] });
+  data['twitch_series/index.json'].games['1'].steam_appids = ['77', '78'];
+  data['twitch_profiles.json'] = { schema_version:1, games:{ '1':{ igdb_id:999 }, '2':{ igdb_id:502 }, '4':{ igdb_id:504 } } };
+  assert.deepEqual(ids(), [[77, 78, 'igdb:501'], ['igdb:502'], ['igdb:504']]);
+  // A Steam page that names the Twitch game: a reference, or a game listed for its Twitch viewers.
+  data['steam_references.json'] = { schema_version:1, games:[{ appid:900, reference:{ igdb_ids:[502], twitch_game_ids:['2'] } }, { appid:901, reference:{ igdb_ids:[9] } }] };
+  data['catalog.json'] = { version:3, generated_at:generated, count:2, games:[{ appid:77, name:'主力遊戲' }, { appid:940, name:'新進遊戲', twitch_admission:{ twitch_game_id:'4', igdb_id:504 } }] };
+  assert.deepEqual(ids(), [[77, 78, 'igdb:501'], [900, 'igdb:502'], [940, 'igdb:504']]);
+  // That day's snapshot has no IGDB number of its own.
+  assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].ids, [77, 78, 'igdb:999']);
+});
+
 test('yesterday comes from the live file: its groups after midnight, then carried through the day', () => {
   const read = reader(files());
   const yesterday = { ...buildPlan(read, { now:NOW }), date:'2026-11-29', groups:{ '1':{ global:'hot', zh:'hot' }, '2':{ global:'skip', zh:'skip' } } };

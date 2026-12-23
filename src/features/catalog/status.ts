@@ -28,8 +28,8 @@ export function createCatalogStatus(D: CatalogAPI, model: CatalogState, mode: Ca
       .flatMap(game => game.igdbIds || (game.igdbId ? [game.igdbId] : []))).size;
     const nintendoCount = consoleCount(["NS", "NS2"]);
     const ps5Count = consoleCount(["PS5"]);
-    // A console game shown on its Steam version is not a Steam admission.
-    const steamCount = new Set(data.games.filter(game => game.source !== "nintendo" && !game.steamReference).map(game => game.appid)).size;
+    // A console game shown on its Steam version is not a Steam admission, nor is one known only from Twitch.
+    const steamCount = new Set(data.games.filter(game => !["nintendo", "twitch"].includes(game.source) && !game.steamReference).map(game => game.appid)).size;
     let coverage = `目前收錄 ${number.format(steamCount)} 款 Steam 遊戲、${number.format(nintendoCount)} 款 NS／NS2 遊戲、${number.format(ps5Count)} 款 PS5 遊戲。Steam 新作要有足夠的人關注才收錄，已驗證 Twitch 新作可另行收錄；主機新作依 IGDB 上的期待度收錄，NS／NS2 另收 IGDB 上特別熱門的遊戲。各平台以確切發售日收錄；僅有年、月或季度的遊戲持續觀察。${data.partial ? "清單尚在持續補齊，不代表全部符合條件的遊戲。" : ""}`;
     if (init?.candidate_count)
       coverage += ` 已取得 ${number.format(init.candidate_count)} 款候選新作，逐步核對關注人數。`;

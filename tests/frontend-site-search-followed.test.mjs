@@ -5,7 +5,8 @@ import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 import { FilterState } from '../src/features/catalog/filter-state.ts';
 import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
-import { followedGames, verdictOf } from '../src/shared/search/followed.ts';
+import { planLabel } from '../src/features/twitch/plan-label.js';
+import { followedGames } from '../src/shared/search/followed.ts';
 import { LIMITS, buildIndex, searchIndex } from '../src/shared/search/match.ts';
 
 // The search's 「實況追蹤」 (2026-12-23, the owner: 「開台選題的遊戲也搜得到」):
@@ -99,14 +100,17 @@ test('a game 全部遊戲 has is not repeated, and the group changes no other nu
 });
 
 test('the label is today\'s for 我的台, and left out when it cannot be known', () => {
-  const evening = { viewers: 30, start: 20, end: 24 };
-  assert.deepEqual(verdictOf(PETIT, plan, null), { group: 'hot', text: '值得開' });
+  const channel = { viewers: 30, start: 20, end: 24 };
+  assert.deepEqual(planLabel(PETIT, plan, null), { group: 'hot', text: '值得開' });
   // Another 我的台: the region with the better label, named because the two differ.
-  assert.deepEqual(verdictOf(PETIT, plan, slots, evening), { group: 'watch', text: '中文區先觀察' });
-  assert.equal(verdictOf(PETIT, plan, null, evening), null);
+  assert.deepEqual(planLabel(PETIT, plan, slots, { channel }), { group: 'watch', text: '中文區先觀察' });
+  assert.equal(planLabel(PETIT, plan, null, { channel }), null);
+  // One region only: its own label, still named where the other one says something else.
+  assert.deepEqual(['global', 'zh'].map(view => planLabel(PETIT, plan, slots, { channel, view }).text), ['全球先不用排', '中文區先觀察']);
+  assert.equal(planLabel(PETIT, plan, slots, { view: 'zh' }).text, '值得開');
   // Not listed before its launch (no groups), no hourly record yet, and no list at all.
-  assert.equal(verdictOf('791047566', plan, slots), null);
-  assert.equal(verdictOf(PETIT, { ...plan, groups: { [PETIT]: { global: 'none', zh: 'none' } } }, slots), null);
-  assert.equal(verdictOf(PETIT, null, null), null);
-  assert.deepEqual(verdictOf('5', plan, slots), { group: 'stopped', text: '已停止記錄' });
+  assert.equal(planLabel('791047566', plan, slots), null);
+  assert.equal(planLabel(PETIT, { ...plan, groups: { [PETIT]: { global: 'none', zh: 'none' } } }, slots), null);
+  assert.equal(planLabel(PETIT, null, null), null);
+  assert.deepEqual(planLabel('5', plan, slots), { group: 'stopped', text: '已停止記錄' });
 });

@@ -33,7 +33,7 @@ export function initGameDetail(options = {}) {
     overview: createDetailOverview(ctx), versions: createDetailVersions(ctx, policy),
     translation: createDescriptionTranslation(ctx), navigation: createDetailSections(ctx) };
   const render = createDetailRenderer(ctx, policy, release, metadata, artwork, favorites, related, sections);
-  const twitch = createTwitchProfilePage(ctx, { translation: sections.translation, navigation: sections.navigation, verdict: sections.verdict });
+  const twitch = createTwitchProfilePage(ctx, { favorites, translation: sections.translation, navigation: sections.navigation, verdict: sections.verdict });
   const loader = createDetailLoader(ctx, render, favorites, related, twitch, sections.verdict);
   ctx.on(ctx.$('detailRetry'), 'click', async () => {
     ctx.$('detailRetry').disabled = true;

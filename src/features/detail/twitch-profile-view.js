@@ -1,6 +1,7 @@
 // What a game's IGDB profile (data/twitch_profiles.json, written by the Twitch
 // collection) and Twitch record say, as one view: for the simple game page
-// (twitch-profile.js) and the site search's 實況追蹤 rows (shared/search/followed.ts).
+// (twitch-profile.js), the site search's 實況追蹤 rows (shared/search/followed.ts)
+// and 我的收藏 (favorites/saved-games.ts).
 import { cardPlatformNames, hiddenPlatformIDs } from '../../domain/constants.mjs';
 import { consoleProfile, igdbImage } from '../../domain/console-profile.mjs';
 import { hasChineseName } from '../../domain/names.mjs';
@@ -67,7 +68,7 @@ export function twitchProfileView(profile, record, twitchId) {
     .filter(site => isRecord(site) && https(site.url) && (site.kind === 'official' || STORE_LABELS[site.kind]))
     .map(site => ({ kind: site.kind, url: https(site.url), label: site.kind === 'official' ? '官方網站' : STORE_LABELS[site.kind] }));
   return {
-    twitchId, hasProfile: has, igdbId: has ? profile.igdb_id : null,
+    twitchId, hasProfile: has, igdbId: has ? profile.igdb_id : null, savedAliases: has ? [`igdb:${profile.igdb_id}`] : [],
     name: chinese || english, nameEn: english,
     description: withheld ? '' : text(source.summary, 4000),
     igdbUrl: https(source.igdb_url) && /(^|\.)igdb\.com$/.test(new URL(source.igdb_url).hostname) ? https(source.igdb_url) : '',

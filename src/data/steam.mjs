@@ -242,6 +242,7 @@ export function normalizeReference(raw) {
   // Listed for its demo (no day of its own): a Steam list game with Steam's estimate and no countdown.
   const listing = date ? null : demoListing(raw);
   return { ...row, steamReference: true, referenceIgdbIds: igdbIds, referenceTwitchIds: twitchIds, referenceTwitchTitles: twitchTitles,
+    savedAliases: [appid, ...igdbIds.map(id => `igdb:${id}`)],
     releaseComingSoon: raw.release_coming_soon === true,
     referenceTitleMatch: typeof reference.title_match === "string" ? reference.title_match : "",
     releases, dateReleases: releases, releasePlatforms: date || listing ? ["Steam"] : [],
@@ -379,7 +380,8 @@ function steamRow(raw, { appid, date, followers, recent, translated, twitchQuali
     languageStatus,
     date,
     identityKey: `steam:${appid}`,
-    savedAliases: [appid],
+    // With the IGDB number Twitch knows it by, which it was saved as while it had no Steam page here.
+    savedAliases: [appid, ...(twitchQualified ? [`igdb:${raw.twitch_admission.igdb_id}`] : [])],
     platforms: ["Steam"],
     knownPlatforms: normalizeKnownPlatforms(raw.known_platforms),
     platformDataComplete: knownPlatformCompleteness(raw),

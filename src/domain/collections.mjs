@@ -5,8 +5,10 @@ import { consoleInterestCompare } from './interest.mjs';
 
 // A listed game's own page (scripts/seo_pages.py), which opens with its first screen.
 // A release event moved to another day (a Steam edition that plays early)
-// still opens the game page on its listed day (linkDate).
+// still opens the game page on its listed day (linkDate). A saved game that no
+// list has names its page itself (`page`, favorites/saved-games.ts).
 export function detailURL(game) {
+  if (game.page) return game.page;
   const date = game.linkDate || game.date;
   return game.source === "nintendo"
     ? `./game-igdb-${game.igdbId}.html?date=${date}`
