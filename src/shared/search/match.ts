@@ -2,6 +2,7 @@
 // matching, so the header and the tests share one set of rules (words.ts has
 // how words find a name, which the lists use too).
 import { CJK, eachIn, finder, gameWords, queryOf, rankOf, spell, tagWords, type Query, type Words } from './words.ts';
+import { withoutTerms } from '../terms.js';
 
 export interface SearchChip { label: string; family: string }
 export interface SearchGame {
@@ -100,7 +101,7 @@ export function highlight(text: string, query: Query | null): Part[] {
 
 export function searchIndex(index: SearchIndex | null, input: string, limits = LIMITS): SearchResult {
   const query = queryOf(input), term = String(input || '').trim();
-  const allURL = `./games.html?${new URLSearchParams({ q: term }).toString()}`;
+  const allURL = withoutTerms(`./games.html?${new URLSearchParams({ q: term }).toString()}`);
   if (!index || !query.text) return { query: term, games: [], gameCount: 0, followed: [], followedCount: 0, tags: [], tagCount: 0, pageCount: 0, allURL };
   // Where the words are as typed; when nothing has them so, each word on its own.
   let rank = ({ words }: { words: Words }) => rankOf(words, query);
@@ -194,8 +195,8 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
   for (const game of cards) for (const tag of new Set<string>(game.tags || [])) counts.set(tag, (counts.get(tag) || 0) + 1);
   const tags: SearchTag[] = [...counts].map(([key, count]) => {
     const label = R.label(key);
-    // The count is of every game, out or not, so the page opens on all of them.
-    return { key, label, count, url: R.url(key, 'all'), words: tagWords(key, label) };
+    // The count is of every game, out or not and whatever is kept on this device, so the page opens on all of them.
+    return { key, label, count, get url() { return withoutTerms(R.url(key, 'all')); }, words: tagWords(key, label) };
   });
   const all = [...events, ...listed];
   return { today, games, followed: [], tags, listed: query =>

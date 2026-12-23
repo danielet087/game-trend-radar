@@ -231,17 +231,19 @@ export const GameCard = defineComponent({
 
 /** Incremental Vue mounting keeps existing grid DOM and returns the real article. */
 export function createCardFactory(environment: CardEnvironment) {
-  const games = new WeakMap<Element, CatalogGame>(), applications = new Map<HTMLElement, App>();
+  const made = new WeakMap<Element, { game: CatalogGame; event?: boolean }>(), applications = new Map<HTMLElement, App>();
   return {
     create(game: CatalogGame, options: CardOptions = {}) {
       const host = document.createElement('div');
       const app = createApp(GameCard, { game, options, environment });
       app.mount(host);
       const card = host.firstElementChild as HTMLElement;
-      games.set(card, game); applications.set(card, app);
+      made.set(card, { game, event: options.event }); applications.set(card, app);
       return card;
     },
-    gameFor: (card: Element | null | undefined) => card ? games.get(card) : undefined,
+    gameFor: (card: Element | null | undefined) => card ? made.get(card)?.game : undefined,
+    /** Whether a card shows that game, and as its day's release or not (cardsByDay). */
+    shows: (card: Element, game: CatalogGame, event: boolean) => made.get(card)?.game === game && made.get(card)?.event === event,
     dispose(card: HTMLElement) { applications.get(card)?.unmount(); applications.delete(card); },
     disposeAll() { for (const app of applications.values()) app.unmount(); applications.clear(); },
   };

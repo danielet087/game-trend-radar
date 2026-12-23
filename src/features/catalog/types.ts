@@ -12,6 +12,7 @@ export interface FilterValues {
   sort: string;
   period: string;
   language: string;
+  platforms: string[];
   savedOnly: boolean;
   tags: TagFilters;
   month: string;

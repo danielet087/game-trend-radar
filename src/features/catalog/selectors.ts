@@ -1,6 +1,7 @@
 import type { CatalogAPI, CatalogDataset, CatalogGame, CatalogMode } from './types';
 import type { FilterState } from './filter-state';
 import { finder, queryOf } from '../../shared/search/words.ts';
+import { platformsAmong, speaks } from '../../shared/terms.js';
 
 export const NATIVE_PLATFORMS = ['NS', 'NS2', 'PS5'];
 export function cardDate(game: CatalogGame, domain: CatalogAPI, event = false): string {
@@ -10,6 +11,20 @@ export function cardDate(game: CatalogGame, domain: CatalogAPI, event = false): 
       ['Steam', ...NATIVE_PLATFORMS].includes(release.platform)).map((release: any) => release.date);
   return dates.sort()[0] || game.date;
 }
+
+/** Pages whose games are those of certain days: a platform asked for is one that comes out then. 全部遊戲 and TAG 探索 go by the game. */
+const DAYS: CatalogMode[] = ['home', 'date', 'upcoming', 'released'];
+/** Whether a card is one day's release, with its platforms. 即將上市 and 近期上市 show a game's first day, and with a platform asked for that one's. */
+export const cardsByDay = ({ mode, state }: FilterState) => mode === 'home' || mode === 'date' || (DAYS.includes(mode) && state.platforms.length > 0);
+
+/** What a game's languages are known from: a console version that comes out by itself has its own, once a store lists them. */
+function languagesOf(game: CatalogGame, domain: CatalogAPI, oneDay: boolean) {
+  const released: string[] = game.releasePlatforms || [], native = released.filter(platform => NATIVE_PLATFORMS.includes(platform));
+  const own = oneDay && native.length && !released.includes('Steam') ? domain.nativeCardLanguages(game.platformLanguages || {}, native) : null;
+  return own?.languageBadges.some((badge: { status: string }) => badge.status !== 'unknown') ? own : game;
+}
+const platformsOf = (game: CatalogGame, domain: CatalogAPI, mode: CatalogMode): string[] => platformsAmong(DAYS.includes(mode) && game.date
+  ? game.releasePlatforms || [] : domain.cardPlatformChips(game, null).chips.map((chip: { code: string }) => chip.code));
 
 export function releaseEventGames(games: CatalogGame[]): CatalogGame[] {
   const events = new Map<string, CatalogGame>();
@@ -76,19 +91,19 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
   // The words are looked for in every game, so that a filter or a month never changes what they mean.
   const finds = query.text ? finder([...domain.selectGames(data, 'all', today), ...listed], query,
     mode === 'all' ? tag => discovery.label(tag) : null) : null;
-  const period = mode === 'all' ? f.period : '';
-  const language = ['all', 'explore'].includes(mode) ? f.language : '';
+  const period = mode === 'all' ? f.period : '', oneDay = cardsByDay(filters);
   // A game without a day is still to come, and has no Followers to pass a minimum.
   const matches = (game: CatalogGame) =>
     (!finds || finds(game)) &&
     (minimum === 0 || (game.source !== 'nintendo' && game.followers >= minimum)) &&
     (!period || (!game.date ? period === 'future' : period === 'future' ? game.date >= today : game.date < today)) &&
-    (!language || game.languages?.[language] === true || game.languageBadges?.some((badge: { status: string }) => badge.status === language)) && (!f.savedOnly || domain.isSaved(game, saved));
+    (!f.language || speaks(languagesOf(game, domain, oneDay), f.language)) &&
+    (!f.platforms.length || platformsOf(game, domain, mode).some(code => f.platforms.includes(code))) && (!f.savedOnly || domain.isSaved(game, saved));
   const events = releaseEventGames(source.filter(matches));
   const eventScoped = mode === 'home' || mode === 'date';
   const items: CatalogGame[] = eventScoped ? [...events] : domain.cardGames(events,
     f.sort === 'newest' || mode === 'released' ? 'latest' : 'earliest');
-  const day = (game: CatalogGame) => cardDate(game, domain, eventScoped);
+  const day = (game: CatalogGame) => cardDate(game, domain, oneDay);
   /** A game is out once its first version is: the day its card shows. One without a day is still to come. */
   const isOut = (game: CatalogGame) => !!game.date && day(game) < today;
   // TAG 探索 goes from today both ways: the next ones to come first, then those that came, the latest first.

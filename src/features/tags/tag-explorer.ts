@@ -89,7 +89,7 @@ export function createTagExplorer(R: CatalogAPI, filters: FilterState, changeFil
   }
   function bind() {
     // A link that sets one of them opens them, so nothing filters unseen.
-    showConditions(!!filters.state.language || filters.state.tags.match !== "all");
+    showConditions(filters.state.tags.match !== "all");
     // Crossing 800px takes the search into the sheet or back.
     if (typeof matchMedia === "function") matchMedia(PHONE_QUERY).addEventListener("change", () => setTimeout(renderTagCatalog), { signal: controller.signal });
     $("tagSearch").addEventListener("input", renderTagCatalog, { signal: controller.signal });

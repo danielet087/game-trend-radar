@@ -50,3 +50,7 @@ html[data-other-day] .game-hero-release {
 html[data-first-screen="off"] #gamesGrid {
   min-height: calc(var(--saved-rows, 2) * 380px);
 }
+/* What the lists are filtered by on this device shows once the page has read it. */
+html[data-own~="terms"] :is(#languageFilter, #platformFilter button) {
+  visibility: hidden;
+}

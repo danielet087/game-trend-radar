@@ -80,7 +80,6 @@
             <button id="tagIntentExclude" type="button" aria-pressed="false">− 排除的 TAG</button>
           </div>
           <label class="tag-condition" data-sheet="filter"><span>符合方式</span> <select id="tagMatch"><option value="all">全部符合</option><option value="any">任一符合</option></select></label>
-          <label class="tag-condition" data-sheet="filter"><span>遊戲語言</span> <select id="languageFilter"><option value="">不限語言</option><option value="tchinese">支援繁體中文</option><option value="schinese">支援簡體中文</option><option value="english">支援英文</option><option value="japanese">支援日文</option></select></label>
         </div>
         <div class="tag-active tag-active-multiple" id="tagActive" hidden>
           <div class="tag-active-heading"><span id="tagSelectionSummary" tabindex="-1"></span><button id="clearTags" type="button">清除 TAG</button></div>
@@ -118,6 +117,12 @@
                 <option value="10000">1 萬人以上</option>
                 <option value="50000">5 萬人以上</option>
               </select></label
+            ><label class="select-wrap" data-sheet="filter"
+              ><span class="sr-only">遊戲語言</span
+              ><select id="languageFilter"><option value="">不限語言</option><option value="tchinese">支援繁體中文</option><option value="chinese">支援中文（繁或簡）</option><option value="schinese">支援簡體中文</option><option value="english">支援英文</option><option value="japanese">支援日文</option></select></label
+            ><div class="platform-filter" id="platformFilter" role="group" aria-labelledby="platformFilterLabel" data-sheet="filter"
+              ><span class="sr-only" id="platformFilterLabel">平台</span
+              ><button type="button" data-platform="PC" aria-pressed="false">PC</button><button type="button" data-platform="PS5" aria-pressed="false">PS5</button><button type="button" data-platform="NS2" aria-pressed="false">NS2</button><button type="button" data-platform="NS" aria-pressed="false">NS</button></div
             ><button class="filter-chip" id="savedFilter" aria-pressed="false" data-sheet="filter">
               ♡ 只看收藏
             </button><button class="reset-button" id="resetFilters" type="button" hidden>

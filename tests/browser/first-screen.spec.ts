@@ -228,6 +228,27 @@ for (const [size, width] of [['a computer', 1440], ['a small computer', 1024], [
     expect(await score(page)).toBeLessThan(0.02);
   });
 
+for (const [size, width] of [['a computer', 1440], ['a phone', 390]] as const)
+  test(`a list on ${size} never shows the games that a language kept on this device leaves out`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 'games.html');
+    await page.evaluate(() => localStorage.setItem('game-trend-radar:settings:v1', '{"language":"tchinese"}'));
+    const cards = page.locator('#gamesGrid .game-card'), field = page.locator('#languageFilter'), platform = page.locator('#platformFilter button').first();
+    // From the first paint: the page's own scripts have not run here, only the one before it.
+    await open(page, 'upcoming.html', /\/app\/(?!first-)[^/]+\.js$/);
+    await expect(cards).not.toHaveCount(0);
+    for (const part of [cards.first(), page.locator('#resultCount'), field, platform]) await expect(part).toBeHidden();
+    const release = await open(page, 'upcoming.html');
+    await expect(cards.first()).toBeHidden();
+    if (width > 800) for (const part of [field, platform]) await expect(part).toBeVisible();
+    await expect(field).toHaveValue('tchinese');
+    await release();
+    await expect(cards).toHaveCount(8);
+    await expect(cards.first()).toBeVisible();
+    await expect(cards.locator('.card-language')).toHaveText(Array(8).fill('繁中'));
+    expect(await score(page)).toBeLessThan(0.02);
+  });
+
 test("a game page says whose 我的台 its conclusions are for, and keeps the default one's from a visitor with their own", async ({ page }) => {
   await (await open(page, GAME))();
   const whose = page.locator('#gameChannelText'), why = page.locator('#gameVerdict .game-verdict-why').first();

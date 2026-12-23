@@ -169,6 +169,17 @@ test('開台選題 keeps its list back for a visitor who keeps one region, and s
   assert.deepEqual(visit('game-42.html', { settings, dataset: game }), game);
 });
 
+test('the lists step aside for a visitor with a language or platforms of their own; the calendar is not drawn in', () => {
+  for (const page of ['games.html', 'upcoming.html', 'released.html', 'explore.html']) {
+    for (const settings of [{ language: 'tchinese' }, { platforms: ['PS5'] }]) assert.deepEqual(visit(page, { settings }), { firstScreen: 'off', own: 'terms' }, page);
+    for (const settings of [{ language: '', platforms: [] }, { price: '500', region: 'zh' }]) assert.deepEqual(visit(page, { settings }), { firstScreen: '1' }, page);
+  }
+  const settings = { language: 'tchinese', platforms: ['PS5'] }, game = { firstScreen: '1', firstDay: '2026-10-20' };
+  for (const page of ['index.html', '', 'growth.html', 'analysis.html']) assert.deepEqual(visit(page, { settings }), { firstScreen: '1' }, page);
+  assert.deepEqual(visit('saved.html', { settings }), { firstScreen: '1', '--saved-rows': 0 });
+  assert.deepEqual(visit('game-42.html', { settings, dataset: game }), game);
+});
+
 test('開台選題 keeps its list back for a visitor with 我的條件, and a place for the games nobody can tell of', () => {
   const own = settings => visit('stream-planning.html', { settings }).own;
   assert.equal(own({ language: 'tchinese' }), 'terms unsure');
