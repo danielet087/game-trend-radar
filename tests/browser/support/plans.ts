@@ -43,7 +43,7 @@ export async function publishPlans(page: Page) {
       if (curves) { await get('twitch-launch-curves.json'); return { files, now: new Date(Date.now()).toISOString() }; }
       const now = Date.now(), before = (at: number) => new Date(at + 8 * 3600000 - 24 * 3600000).toISOString().slice(0, 10);
       const days = [before(now), ...(day ? [day] : [])];
-      await Promise.all(['twitch_live', 'twitch_tracking', 'twitch_steam_mapping', 'catalog', 'store_facts', 'nintendo_upcoming', 'twitch_series/index'].map(path => get(`${path}.json`)));
+      await Promise.all(['twitch_live', 'twitch_tracking', 'twitch_steam_mapping', 'catalog', 'steam_references', 'twitch_profiles', 'store_facts', 'nintendo_upcoming', 'twitch_series/index'].map(path => get(`${path}.json`)));
       await Promise.all([...new Set(days)].flatMap(date => [get(`twitch_history_close/${date}.json`), get(`twitch_history/${date}.json`)]));
       const games: Record<string, any> = files['twitch_series/index.json']?.games ?? {};
       await Promise.all(Object.entries(games).filter(([id]) => !only || id === only).flatMap(([id, record]) => (record.months ?? [])
@@ -51,7 +51,7 @@ export async function publishPlans(page: Page) {
       if (only) {
         const source = (games[only]?.admission_sources ?? []).find((value: string) => value.startsWith('steam:'))?.slice(6);
         const appid = games[only]?.release_reference?.steam_appid ?? source;
-        await Promise.all([...['twitch-launch-curves', 'steam_references', 'twitch_profiles'].map(path => get(`${path}.json`)), ...(appid ? [get(`games/${appid}.json`)] : [])]);
+        await Promise.all([get('twitch-launch-curves.json'), ...(appid ? [get(`games/${appid}.json`)] : [])]);
       }
       return { files, now: new Date(now).toISOString() };
     }, { day, only, curves }).catch(() => null);

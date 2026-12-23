@@ -207,6 +207,48 @@ test('cards mark what changed since the list at the end of yesterday, and those 
   expect(errors).toEqual([]);
 });
 
+test('a card says how its game plays after the launch: beside it, or both TAGs on the next line', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  // The owner, 2026-12-23: 「名字下面多寫兩個玩法 TAG」. Game 3 has none on Steam and no profile.
+  const files = planningFiles(), labels = { Indie: '獨立', FPS: '第一人稱射擊', PvP: '玩家對戰', 'Creature Collector': '生物收集', 'Turn-Based Combat': '回合制戰鬥',
+    'Action RPG': '動作角色扮演', 'Open World': '開放世界' };
+  const tags: Record<number, string[]> = { 77001: ['PvP', 'Indie', 'FPS'], 77002: ['Creature Collector', 'Indie', 'Turn-Based Combat'], 88010: ['Action RPG', 'Open World'] };
+  for (const game of (files['catalog.json'] as { games: Record<string, unknown>[] }).games) Object.assign(game, { tags: tags[game.appid as number] ?? [], tag_labels_zh_tw: labels });
+  await mockPlanning(page, { files });
+  await page.goto('stream-planning.html');
+  await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
+  const line = (id: string) => page.locator(`.tw-plan-card[data-game="${id}"] .tw-plan-sub`);
+  await expect(line('1')).toHaveText('上市第 11 天第一人稱射擊・玩家對戰');
+  await expect(line('2').locator('.tw-plan-play')).toHaveText('生物收集・回合制戰鬥');
+  await expect(line('10').locator('.tw-plan-play')).toHaveText('動作角色扮演・開放世界');
+  await expect(line('3')).toHaveText('上市第 21 天');
+  // Where each part stands, and whether the dot between them is in sight.
+  const places = (id: string) => line(id).evaluate(row => {
+    const [box, play, before] = [row, row.querySelector('.tw-plan-play')!, row.querySelector('.tw-plan-meta')!].map(part => part.getBoundingClientRect());
+    return { beside: Math.abs(play.bottom - before.bottom) < 4, fromLeft: Math.round(play.left - box.left), gap: Math.round(play.left - before.right), inside: play.right <= box.right + .5, lines: Math.round(play.height / 18) };
+  });
+  expect(await places('1')).toEqual({ beside: true, fromLeft: expect.any(Number), gap: 12, inside: true, lines: 1 });
+  expect(await line('1').locator('.tw-plan-play').evaluate(play => getComputedStyle(play, '::before').content)).toBe('"・"');
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await places('1')).toMatchObject({ beside: true, inside: true, lines: 1 });
+  // Without room for both beside 今天新進 they start the next line, and nothing is left hanging at the end of the first.
+  // The row is set from its own text, because how wide that is depends on the machine's Chinese font.
+  const room = (spare: number) => line('2').evaluate((row, spare) => {
+    const [play, before] = [row.querySelector('.tw-plan-play')!, row.querySelector('.tw-plan-meta')!].map(part => part.getBoundingClientRect());
+    (row as HTMLElement).style.width = `${before.right - row.getBoundingClientRect().left + 12 + play.width + spare}px`;
+  }, spare);
+  await room(1);
+  expect(await places('2')).toMatchObject({ beside: true, inside: true, lines: 1 });
+  await room(-1);
+  expect(await places('2')).toMatchObject({ beside: false, fromLeft: 0, inside: true, lines: 1 });
+  expect(await line('2').evaluate(row => getComputedStyle(row).overflow)).toBe('hidden');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // A past day has them too.
+  await page.goto('stream-planning.html?stream_date=2026-11-29');
+  await expect(line('1').locator('.tw-plan-play')).toHaveText('第一人稱射擊・玩家對戰');
+  expect(errors).toEqual([]);
+});
+
 test('on a phone a long name keeps to one line, cut short with the full name on hover, and both regions stay inside the card', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   // Re:Burn The Bonfire of Taiwan's card at 375 wide (2026-12-03): the name wrapped and pushed its chip 19px out of the card.

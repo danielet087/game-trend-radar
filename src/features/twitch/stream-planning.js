@@ -184,15 +184,18 @@ function cardTitle(text) {
   return element;
 }
 
-// The line under the name: 今天新進 or 昨天還… (plan-view.js changeMark) before the launch's line.
-function metaLine(text, mark) {
-  const meta = text ? node('span', 'tw-plan-meta', text) : null;
-  if (!mark) return meta;
-  const line = node('div', 'tw-plan-sub'), badge = node('span', 'tw-plan-mark', mark.text);
-  badge.dataset.kind = mark.kind;
-  line.append(badge);
+// The line under the name: 今天新進 or 昨天還… (plan-view.js changeMark), the launch's part, then how it plays
+// (「搶先體驗中・第一人稱射擊・玩家對戰」, 2026-12-23, the owner). Null with nothing to say.
+function metaLine(meta, play, mark = null) {
+  const line = node('div', 'tw-plan-sub');
+  if (mark) {
+    const badge = node('span', 'tw-plan-mark', mark.text);
+    badge.dataset.kind = mark.kind;
+    line.append(badge);
+  }
   if (meta) line.append(meta);
-  return line;
+  if (play?.length) line.append(node('span', 'tw-plan-play', play.join('・')));
+  return line.childNodes.length ? line : null;
 }
 
 function drawSpark(points) {
@@ -456,7 +459,7 @@ export function initStreamPlanningPage() {
     name.append(titleRow);
     const mark = markOf(entry);
     if (mark) card.dataset.mark = mark.kind;
-    const meta = metaLine(entry.meta, mark);
+    const meta = metaLine(entry.meta && node('span', 'tw-plan-meta', entry.meta), entry.play, mark);
     if (meta) name.append(meta);
     // Early play open before the launch: which edition plays (as on a 提前試玩 card).
     const early = earlyLaunch ? earlyPlayText(accessOf(entry), namesOf(entry), launchAtOf(entry), entry.asOf) : '';
@@ -509,12 +512,10 @@ export function initStreamPlanningPage() {
       line.append(doorMark(words, node), words.stores);
       name.append(line);
     }
-    const on = prereleaseDate(entry.record, entry.date, activity.door?.early, namesOf(entry));
-    if (on) {
-      const line = node('span', 'tw-plan-meta', on.text);
-      if (on.detail) line.title = on.detail;
-      name.append(line);
-    }
+    const on = prereleaseDate(entry.record, entry.date, activity.door?.early, namesOf(entry)), day = on && node('span', 'tw-plan-meta', on.text);
+    if (on?.detail) day.title = on.detail;
+    const line = metaLine(day, entry.play);
+    if (line) name.append(line);
     if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
     name.append(links(entry));
     head.append(cover(game), name);
@@ -809,8 +810,8 @@ export function initStreamPlanningPage() {
   // lacks came in after an earlier list was kept.
   function settle(entry, result = { message: '下次更新時判斷' }) {
     if (result.plan) {
-      const { plan, fit = null, slot = null } = result;
-      Object.assign(entry, { state: result.state, plan, fit, slot, asOf: plan.asOf,
+      const { plan, fit = null, slot = null, play } = result;
+      Object.assign(entry, { state: result.state, plan, fit, slot, play, asOf: plan.asOf,
         meta: launchMeta(entry.record, entry.date, plan.launch?.anchor, { dated: false }), judged: null, cards: null });
     } else Object.assign(entry, { state: entry.upcoming ? 'hidden' : 'none', message: result.message, judged: null, cards: null });
   }
