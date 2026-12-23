@@ -301,6 +301,7 @@ test('run reads receipts, counters and runs from GitHub', async () => {
 
 test('the hour limits come from the settings that the 排程觀測 page reads too', () => {
   const limits = require('../config/freshness.json').max_hours;
-  assert.deepEqual(W.RECEIPTS.map(item => item.maxHours), [limits.twitch, limits.followers, limits.descriptions, limits.content, limits.console]);
-  assert.deepEqual([limits.site, ...W.RECEIPTS.map(item => item.maxHours)], [3, 3, 6, 13, 25, 30]);
+  assert.deepEqual(W.RECEIPTS.map(item => item.maxHours), [limits.twitch, limits.followers, limits.descriptions, limits.content, limits.console,
+    limits.steam_new]);
+  assert.deepEqual([limits.site, ...W.RECEIPTS.map(item => item.maxHours)], [3, 3, 6, 13, 25, 30, 44]);
 });

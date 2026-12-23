@@ -50,6 +50,8 @@ const RECEIPTS = [
   { path: "data/description_refresh_status.json", field: "generated_at", maxHours: LIMITS.descriptions, label: "Steam 簡介更新" },
   { path: "data/content_refresh_status.json", field: "generated_at", maxHours: LIMITS.content, label: "Steam 內容更新" },
   { path: "data/nintendo_refresh_status.json", field: "generated_at", maxHours: LIMITS.console, label: "Nintendo 每日更新" },
+  // Read in the daily Steam job; a day that was not read cannot be read later.
+  { path: "data/steam_tw_charts.json", field: "completed_at", maxHours: LIMITS.steam_new, label: "Steam 台灣兩個榜的每日紀錄" },
 ];
 const SCHEDULED = [
   { repo: "game-trend-radar-backend", workflow: "storage-evidence-retention.yml", label: "資料庫每日清理" },
