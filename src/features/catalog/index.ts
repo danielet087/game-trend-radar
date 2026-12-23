@@ -46,6 +46,9 @@ export function initCatalogPage(context: CatalogContext = {}) {
     const control = $<HTMLSelectElement>(fieldIds[key]);
     if (control) choices[key] = [...control.options].map(option => option.value);
   }
+  // TAG 探索's switch: still to come, out, or all of them, each with its number of games.
+  const periodButtons = [...document.querySelectorAll<HTMLButtonElement>('#periodSwitch button')];
+  if (periodButtons.length) choices.period = periodButtons.map(button => button.dataset.period!);
   filters.configure(choices); filters.restore(query);
   const state = shallowReactive<CatalogState>({ model: null, viewModel: null, loading: true,
     limit: Math.max(PAGE_SIZE, window.RadarJourney?.restore?.limit || PAGE_SIZE) });
@@ -75,7 +78,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
   const homeView = () => (phoneList?.matches ? 'list' : filters.state.view);
   // Near a month's end a phone's list goes on into the next month until it has this many games.
   const PHONE_LEAST = 5;
-  let showEarlier = false, earlierMonth = '', held: HTMLElement[] = [];
+  let showEarlier = false, earlierMonth = '', held: HTMLElement[] = [], tagsOf = '';
 
   function syncControls() {
     for (const key of Object.keys(fieldIds) as (keyof typeof fieldIds)[]) {
@@ -221,13 +224,21 @@ export function initCatalogPage(context: CatalogContext = {}) {
       storeDocument.value = value; renderReminder();
     }).catch(() => { reminder?.unavailable(); /* The chips, the reminder and the early days are optional. */ });
   }
-  function renderEmpty(filtered: boolean) {
+  /** `periods`: on TAG 探索, how many games each side of its switch has. */
+  function renderEmpty(filtered: boolean, periods?: Record<string, number>) {
     let title = '這裡還有位置，留給下一款好遊戲', text = '目前沒有符合日期與關注人數條件的遊戲，資料會持續更新。';
     let action: {label: string; run: () => void} | null = null;
     if (!state.viewModel) {
       title = '遊戲資料暫時無法讀取'; text = '請稍後再試，你的收藏仍保留在這個瀏覽器。'; action = { label: '重新讀取', run: load };
     } else if (mode === 'date' && !filters.state.date) {
       title = '找不到指定日期'; text = '請使用上方的日期欄選擇有效日期，或返回發售月曆。';
+    } else if (periods?.all) {
+      // What fits is all on the switch's other side.
+      const past = filters.state.period === 'future', side = past ? 'past' : 'future', name = past ? '已上市' : '還沒上市';
+      title = past ? '符合的都已經上市了' : '符合的都還沒上市'; text = `切到「${name}」就看得到。`;
+      action = { label: `看${name}的 ${periods[side]} 款`, run: () => {
+        filters.state.period = side; changeFilters(); periodButtons.find(button => button.dataset.period === side)?.focus();
+      } };
     } else if (filtered) {
       title = '雷達暫時沒有收到訊號'; text = '試試其他關鍵字，或清除篩選看看所有遊戲。'; action = { label: '清除篩選', run: resetFilters };
     } else if (mode === 'saved') {
@@ -254,9 +265,13 @@ export function initCatalogPage(context: CatalogContext = {}) {
       $('monthLabel').setAttribute('aria-label', `${f.month.slice(0, 4)} 年 ${Number(f.month.slice(5))} 月`);
       renderMonthTabs();
     }
-    const { source, items, events } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
+    const { source, items, events, periods } = selectCatalog(state.viewModel, filters, D, R, collection.readSaved(), withDemos());
     $('savedFilter').setAttribute('aria-pressed', String(f.savedOnly)); $('resetFilters').hidden = !filters.active;
+    for (const button of periodButtons) button.setAttribute('aria-pressed', String(button.dataset.period === f.period));
     if (state.loading) { if (mode === 'home' && !prepared()) calendar.render([]); return; }
+    for (const button of periodButtons) button.querySelector('b')!.textContent = periods ? String(periods[button.dataset.period!]) : '';
+    // Each TAG's number is of the games the switch lists.
+    if (tags && state.viewModel && tagsOf !== f.period) { tagsOf = f.period; tags.setCatalog(R.catalog(source)); }
     // Demos going up are counted apart from the releases.
     const demos = items.filter(isDemoEvent).length, releases = items.length - demos;
     const every = filters.active ? source.filter((game: CatalogGame) => !isDemoEvent(game)).length : 0;
@@ -275,7 +290,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     } else {
       const listed = mode === 'home' ? renderSchedule(grid, items) : (renderList(grid, items.slice(0, state.limit)), items.length);
       $('loadMoreWrap').hidden = listed <= state.limit;
-      if (!items.length && !grid.querySelector('.game-card')) renderEmpty(filters.active);
+      if (!items.length && !grid.querySelector('.game-card')) renderEmpty(filters.active, periods);
     }
     document.dispatchEvent(new CustomEvent('radar:content-ready', { detail: { limit: state.limit } }));
   }
@@ -293,6 +308,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
       const control = $<HTMLSelectElement>(fieldIds[key]);
       if (control) control.addEventListener('change', () => { filters.state[key] = control.value; changeFilters(); }, { signal: signal.signal });
     }
+    for (const button of periodButtons) button.addEventListener('click', () => { filters.state.period = button.dataset.period!; changeFilters(); }, { signal: signal.signal });
     $('followersFilter').title = '數字門檻只篩選 Steam Followers；查看 IGDB 主機遊戲請選全部關注度';
     $('savedFilter').addEventListener('click', () => { filters.state.savedOnly = !filters.state.savedOnly; changeFilters(); }, { signal: signal.signal });
     $('resetFilters').addEventListener('click', resetFilters, { signal: signal.signal });
@@ -354,9 +370,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
       const references = (sources as { references?: typeof official }).references ?? null;
       const followers = (sources as { followers?: BoundaryInput['followers'] }).followers ?? null;
       const normalized = normalizeCatalog({ official, preview, native: nintendo, references, followers }, mode, R);
-      state.model = normalized.model; state.viewModel = normalized.viewModel;
-      if (mode === 'explore' && state.viewModel) tags!.setCatalog(R.catalog(D.cardGames([
-        ...state.viewModel.games.filter(game => game.date >= today), ...(state.viewModel.demoListed || [])])));
+      state.model = normalized.model; state.viewModel = normalized.viewModel; tagsOf = '';
       if (!state.viewModel) {
         $('updateText').textContent = '資料暫時無法讀取'; $('notice').replaceChildren(node('span', '', '暫時連不上遊戲資料，請稍後再試。'));
         const retry = node('button', '', '重新讀取'); retry.addEventListener('click', load); $('notice').append(retry); $('notice').hidden = false;

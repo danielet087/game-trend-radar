@@ -44,19 +44,21 @@ export function fillDays(games: CatalogGame[], listed: number, least: number): C
   return games.filter(game => game.date <= last);
 }
 
+/** `source` is what the page lists before its filters. `periods`: TAG 探索's switch, the games each side has with the filters. */
+interface Selection { source: CatalogGame[]; items: CatalogGame[]; events: CatalogGame[]; periods?: Record<string, number> }
+
 /** `month`: the calendar's, unless another is asked for. `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
   discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null,
-  month: string = filters.state.month) {
+  month: string = filters.state.month): Selection {
   if (!data) return { source: [], items: [], events: [] };
   const f = filters.state, mode: CatalogMode = filters.mode, today = filters.today;
   const listed: CatalogGame[] = data.demoListed || [];
   // A listed game without a day joins the calendar's days by its demo only (demo.ts).
   let source: CatalogGame[] = shift && (mode === 'home' || mode === 'date')
     ? shift([...data.games, ...listed]).filter(game => !!game.date && (mode !== 'date' || game.date === f.date))
-    : domain.selectGames(data, mode, today, f.date);
+    : domain.selectGames(data, mode === 'explore' ? 'all' : mode, today, f.date);
   let undated = UNDATED_MODES.includes(mode) ? listed : [];
-  if (mode === 'explore') source = source.filter(game => game.date >= today);
   if (mode === 'home') source = source.filter(game => game.date.startsWith(month));
   if (mode === 'saved') {
     source = source.filter(game => domain.isSaved(game, saved));
@@ -72,19 +74,28 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
   const matches = (game: CatalogGame) =>
     (!finds || finds(game)) &&
     (minimum === 0 || (game.source !== 'nintendo' && game.followers >= minimum)) &&
-    (mode !== 'explore' || discovery.matchesTags(game, f.tags)) &&
     (!period || (!game.date ? period === 'future' : period === 'future' ? game.date >= today : game.date < today)) &&
     (!language || game.languages?.[language] === true || game.languageBadges?.some((badge: { status: string }) => badge.status === language)) && (!f.savedOnly || domain.isSaved(game, saved));
   const events = releaseEventGames(source.filter(matches));
   const eventScoped = mode === 'home' || mode === 'date';
   const items: CatalogGame[] = eventScoped ? [...events] : domain.cardGames(events,
     f.sort === 'newest' || mode === 'released' ? 'latest' : 'earliest');
+  const day = (game: CatalogGame) => cardDate(game, domain, eventScoped);
+  /** A game is out once its first version is: the day its card shows. One without a day is still to come. */
+  const isOut = (game: CatalogGame) => !!game.date && day(game) < today;
+  // TAG 探索 goes from today both ways: the next ones to come first, then those that came, the latest first.
+  const byDay = (a: CatalogGame, b: CatalogGame) => mode === 'explore' && (isOut(a) || isOut(b))
+    ? day(b).localeCompare(day(a)) : day(a).localeCompare(day(b));
   items.sort((a, b) => f.sort === 'followers' ? domain.popularityCompare(a, b) : f.sort === 'name'
-    ? a.name.localeCompare(b.name, 'zh-TW') : f.sort === 'newest'
-      ? cardDate(b, domain, eventScoped).localeCompare(cardDate(a, domain, eventScoped)) || domain.popularityCompare(a, b)
-      : cardDate(a, domain, eventScoped).localeCompare(cardDate(b, domain, eventScoped)) || domain.popularityCompare(a, b));
+    ? a.name.localeCompare(b.name, 'zh-TW')
+    : (f.sort === 'newest' ? day(b).localeCompare(day(a)) : byDay(a, b)) || domain.popularityCompare(a, b));
   const rows: CatalogGame[] = eventScoped ? releaseEventGames(source) : domain.cardGames(source);
   rows.push(...undated);
   items.push(...undatedOrder(undated.filter(matches)));
-  return { source: rows, items, events };
+  if (mode !== 'explore') return { source: rows, items, events };
+  // A TAG is looked for on the card, as each TAG's number counts cards: the games of one collection can have different TAGs.
+  const tagged = items.filter(game => discovery.matchesTags(game, f.tags)), out = tagged.filter(isOut).length;
+  const chosen = (game: CatalogGame) => f.period === 'all' || isOut(game) === (f.period === 'past');
+  return { source: rows.filter(chosen), items: tagged.filter(chosen), events,
+    periods: { future: tagged.length - out, past: out, all: tagged.length } };
 }

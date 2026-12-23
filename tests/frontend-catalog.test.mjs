@@ -86,6 +86,70 @@ test('alias collections, past/future, invalid dates and sorting preserve catalog
   assert.equal(PAGE_SIZE,36);
 });
 
+/** TAG 探索 with its switch's three buttons. */
+function explorer(search = '') {
+  const result = new FilterState('explore', TODAY, D, R, new URLSearchParams(search));
+  result.configure({minimum:['0','5000'],sort:['date','followers','name'],period:['future','past','all'],language:['','tchinese']});
+  result.restore(new URLSearchParams(search));
+  return result;
+}
+
+test('TAG 探索 opens on what is still to come; its switch is in the address, is no filter, and outlives 清除篩選', () => {
+  const at=search=>explorer(search).url('https://radar.test/explore.html?period=old').searchParams.get('period');
+  assert.equal(new FilterState('explore',TODAY,D,R).state.period,'future');
+  assert.equal(new FilterState('all',TODAY,D,R).state.period,'');
+  assert.deepEqual(['','period=past','period=all','period=future','period=never'].map(at),[null,'past','all',null,null]);
+  const f=explorer('period=past');
+  assert.equal(f.active,false);
+  f.state.tags.include=['RPG']; assert.equal(f.active,true);
+  f.reset(); assert.equal(f.state.period,'past'); assert.deepEqual(f.state.tags.include,[]);
+  const all=filters('all','period=past');
+  assert.equal(all.url('https://radar.test/games.html').searchParams.get('period'),'past');
+  all.reset(); assert.equal(all.state.period,'');
+});
+
+test('TAG 探索 lists the games to come, those that are out or all, and says how many each has', () => {
+  const rows=[raw({appid:1,name:'Next',release_start:'2026-10-20'}),raw({appid:2,name:'Today',release_start:TODAY}),
+    raw({appid:3,name:'Yesterday',release_start:'2026-10-07'}),raw({appid:4,name:'Last month',release_start:'2026-09-10'}),
+    raw({appid:5,name:'Other',release_start:'2026-09-20'}),raw({appid:42,release_start:'2026-10-01'})];
+  const tags=appid=>appid===5?['Puzzle']:['Horror'];
+  // 42 is out on Steam and comes to PS5 on 10/18: its card says it is out, and it is counted once.
+  // 6 is only among the preview's recent games, which are part of the site too.
+  const recent={...raw({appid:6,name:'Recent only',release_start:'2026-10-02'}),tags:['Horror']};
+  const data=R.enrich(D.datasets({games:rows},null,native()),{games:rows.map(row=>({...row,tags:tags(row.appid)}))},null);
+  data.recent.push({...R.enrich(D.datasets({games:[recent]},null),{games:[recent]},null).games[0],recent:true});
+  const pick=search=>selectCatalog(data,explorer(search),D,R,new Set()), ids=result=>result.items.map(game=>game.appid);
+  assert.deepEqual(ids(pick('')),[2,1]);
+  assert.deepEqual(ids(pick('period=past')),[3,6,42,5,4]);
+  // From today both ways: the next ones first, then those that came, the latest first.
+  assert.deepEqual(ids(pick('period=all')),[2,1,3,6,42,5,4]);
+  for (const period of ['future','past','all']) {
+    const page=pick(`tag=Horror&period=${period}`);
+    assert.deepEqual(page.periods,{future:2,past:4,all:6},period);
+    assert.equal(page.items.length,page.periods[period],period);
+    // Before the filters: the games of that side, which the TAGs' numbers count.
+    const counts=Object.fromEntries(R.catalog(page.source).map(entry=>[entry.tag,entry.count]));
+    assert.deepEqual(counts,{future:{Horror:2},past:{Horror:4,Puzzle:1},all:{Horror:6,Puzzle:1}}[period]);
+  }
+  // The other filters count on the switch too; the other sorts take no side.
+  assert.deepEqual(pick('q=遊戲範例&tag=Puzzle').periods,{future:0,past:1,all:1});
+  assert.equal(pick('period=all&sort=name').items.length,7);
+  assert.equal(selectCatalog(data,filters('all'),D,R,new Set()).periods,undefined);
+});
+
+test('a TAG finds a collection by the TAGs on its card, as the numbers count it', () => {
+  const versions=[{appid:7,identityKey:'collection:1',date:'2026-10-20',name:'First',tags:['RPG'],releases:[]},
+    {appid:8,identityKey:'collection:1',date:'2026-10-21',name:'Second',tags:['RPG','Hack and Slash'],releases:[]}];
+  const pick=search=>selectCatalog({games:versions,recent:[]},explorer(search),D,R,new Set());
+  assert.equal(pick('tag=RPG').items.length,1);
+  assert.equal(pick('tag=Hack+and+Slash').items.length,0);
+  assert.deepEqual(R.catalog(pick('').source).map(entry=>[entry.tag,entry.count]),[['RPG',1]]);
+  // One already out on another platform goes by the day its card shows, not by its next version's.
+  const next={appid:9,identityKey:'game:9',date:'2026-10-20',name:'Later on Steam',tags:['RPG'],
+    releases:[{platform:'PS5',precision:'day',date:'2026-09-01'},{platform:'Steam',precision:'day',date:'2026-10-20'}]};
+  assert.deepEqual(selectCatalog({games:[...versions,next],recent:[]},explorer('period=past'),D,R,new Set()).items.map(game=>game.appid),[9]);
+});
+
 test('the latest official count replaces an older catalog count on cards, sorting and the followers metric only', async () => {
   const checked='2026-10-08T01:00:00Z', latest='2026-10-08T04:00:00Z';
   const rows=[raw({follower_checked_at:checked}),

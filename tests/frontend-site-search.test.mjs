@@ -68,11 +68,20 @@ test('games show at most six rows while the count says how many match', () => {
 test('TAGs match their label or Steam name, with how many games carry them', () => {
   const open = searchIndex(index, '開放');
   assert.deepEqual(open.tags.map(tag => [tag.label, tag.count]), [['開放世界', 2], ['開放世界生存製作', 1]]);
-  assert.equal(open.tags[0].url, './explore.html?tag=Open+World');
+  // Counted over every game, so the page opens on all of them.
+  assert.equal(open.tags[0].url, './explore.html?tag=Open+World&period=all');
   assert.deepEqual(open.games, []);
   assert.deepEqual(searchIndex(index, 'open world').tags.map(tag => tag.key), ['Open World', 'Open World Survival Craft']);
   assert.equal(searchIndex(index, 'a').tags.length <= LIMITS.tags, true);
   assert.deepEqual(popularTags(index, 2).map(tag => tag.key), ['Puzzle', 'Action']);
+});
+
+test('each TAG says the number of games its page opens on', () => {
+  for (const tag of index.tags) {
+    const filters = new FilterState('explore', TODAY, D, R, new URL(tag.url, 'https://radar.test/').searchParams);
+    assert.equal(selectCatalog(data, filters, D, R, new Set()).items.length, tag.count, tag.label);
+  }
+  assert.equal(index.tags.find(tag => tag.key === 'Strategy').count, 1, 'a game that is already out');
 });
 
 test('「看全部 N 筆」 counts exactly what 全部遊戲 shows for the same words', () => {

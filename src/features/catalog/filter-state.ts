@@ -13,6 +13,8 @@ export class FilterState {
 
   constructor(readonly mode: CatalogMode, readonly today: string, private domain: CatalogAPI,
     private discovery: CatalogAPI, params = new URLSearchParams(), compact = false) {
+    // TAG 探索's switch opens on what is still to come; the other two are 'past' and 'all'.
+    if (mode === 'explore') this.defaults.period = 'future';
     this.state = reactive({ term: '', ...this.defaults, savedOnly: false, tags: noTags(),
       month: today.slice(0, 7), view: compact ? 'list' : 'calendar', date: null });
     this.restore(params);
@@ -47,8 +49,10 @@ export class FilterState {
       (['all', 'explore'].includes(this.mode) && f.language));
   }
 
+  /** 清除篩選. TAG 探索's switch says which games the page is about, and stays. */
   reset() {
-    Object.assign(this.state, { term: '', minimum: this.defaults.minimum, period: this.defaults.period,
+    Object.assign(this.state, { term: '', minimum: this.defaults.minimum,
+      period: this.mode === 'explore' ? this.state.period : this.defaults.period,
       language: this.defaults.language, savedOnly: false, tags: noTags() });
   }
 
@@ -66,8 +70,10 @@ export class FilterState {
       f.tags.exclude.forEach(tag => url.searchParams.append('exclude', tag));
       set('match', f.tags.match === 'any' ? 'any' : '');
     }
-    if (['all', 'explore'].includes(this.mode)) set('language', f.language);
-    if (this.mode === 'all') set('period', f.period);
+    if (['all', 'explore'].includes(this.mode)) {
+      set('language', f.language);
+      set('period', f.period !== this.defaults.period ? f.period : '');
+    }
     return url;
   }
 }

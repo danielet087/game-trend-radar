@@ -29,6 +29,8 @@ test("official Taiwan labels override fallback translations without changing tag
   assert.equal(R.hasTag(game, "artificial intelligence"), true);
   assert.equal(R.catalog([game])[0].tag, "Artificial Intelligence");
   assert.equal(R.url("Artificial Intelligence"), "./explore.html?tag=Artificial+Intelligence");
+  assert.equal(R.url("Artificial Intelligence", "all"), "./explore.html?tag=Artificial+Intelligence&period=all");
+  assert.equal(R.url(), "./explore.html");
 });
 
 test("descriptions require their own Traditional Chinese locale and cannot borrow stale locale markers", () => {
