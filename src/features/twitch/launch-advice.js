@@ -1,4 +1,6 @@
 import { fmt } from './presentation.js';
+import { dayOf } from './series.js';
+import { shortDate } from './verdict-words.js';
 import { EARLY_RULES as E, FORECAST_RULES as F, LAUNCH_RULES as R, START_RULES as S } from './launch-model.js';
 
 const percent = value => `${Math.round(value * 100)}%`;
@@ -32,18 +34,27 @@ export const PEER_RULE_TEXT = `上市第 3～21 天、首 24 小時有 ${fmt(R.f
   + '剩下的觀眾比例比四分之三的同期遊戲多，標「比同期撐得久」；比四分之三的同期遊戲少，標「掉得比同期快」。'
   + '2026 年 10～11 月 60 款回測：標「撐得久」的，5 天後 96% 仍高於同期遊戲的中位數；標「掉得快」的只有 2%。';
 
+// 「12/04 Steam 也開賣後變多」: the platform a 黑馬 label rose with (launch-model.js laterPlatform), if any.
+const openedText = ({ opened }) => opened ? `${shortDate(dayOf(opened.at))} ${opened.platform} 也開賣後變多` : '';
+
+// 「164→341」: the channels on the first day and on the third, whole ones (a day's middle can fall between two counts).
+function channelsText({ channels }) {
+  const [before, after] = channels ?? [];
+  return Number.isFinite(before) && Number.isFinite(after) ? `${fmt(Math.round(before))}→${fmt(Math.round(after))}` : '';
+}
+
 /** Dark-horse line for the game page; `region` other than global marks the numbers as global. */
 export function launchFlagText(flag, region = 'global') {
   if (!flag) return null;
+  const opened = flag.opened ? `${openedText(flag)}。` : '';
   const scope = region === 'global' ? '' : '（全球觀眾）';
   // A first day under the bar that took off later says how low it started.
   const low = flag.late && Number.isFinite(flag.first) ? `首日只有 ${fmt(flag.first)} 人，` : '';
-  if (flag.kind === 'burning') return `延燒中${scope}：${low}上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。`;
-  const [before, after] = flag.channels ?? [];
-  const channels = Number.isFinite(before) && Number.isFinite(after) ? `開台數 ${fmt(before)}→${fmt(after)}。` : '';
+  if (flag.kind === 'burning') return `延燒中${scope}：${low}上市第 ${flag.day + 1} 天仍是首日的 ${times(flag.ratio)}。${opened}`;
+  const streams = channelsText(flag), channels = streams && `開台數 ${streams}。`;
   // Shown before the third day is over (launch-model.js settledHorse): the numbers are that day's so far.
-  if (flag.settled) return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）還沒過完，到目前是首日的 ${times(flag.ratio)}，已經確定不會比首日少；一般新作這時已經少很多。${channels}`;
-  return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般新作這時已經少很多。${channels}`;
+  if (flag.settled) return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）還沒過完，到目前是首日的 ${times(flag.ratio)}，已經確定不會比首日少；一般新作這時已經少很多。${channels}${opened}`;
+  return `黑馬候選${scope}：${low}上市第 3 天（48～72 小時）是首日的 ${times(flag.ratio)}，一般新作這時已經少很多。${channels}${opened}`;
 }
 
 // The share of the first day as a percentage, or as times when it grew.
@@ -56,13 +67,13 @@ export function launchPeerShort(peer) {
     text: `第 ${peer.day + 1} 天是首日${shareOf(peer.ratio)} · 同期一般 ${percent(peer.typical)}` };
 }
 
-/** Dark-horse label and reason for the planning list. */
+/** Dark-horse label for the planning list, and why in at most two lines: the platform it rose with, then the numbers. */
 export function launchFlagShort(flag) {
   if (!flag) return null;
-  if (flag.kind === 'burning') return { label: '延燒中', text: `第 ${flag.day + 1} 天是首日 ${times(flag.ratio)}` };
-  const [before, after] = flag.channels ?? [];
-  const channels = Number.isFinite(before) && Number.isFinite(after) ? ` · 開台 ${fmt(before)}→${fmt(after)}` : '';
-  return { label: '黑馬候選', text: `第 3 天${flag.settled ? '到目前' : ''}是首日 ${times(flag.ratio)}${channels}` };
+  const streams = channelsText(flag);
+  const [label, numbers] = flag.kind === 'burning' ? ['延燒中', `第 ${flag.day + 1} 天是首日 ${times(flag.ratio)}`]
+    : ['黑馬候選', `第 3 天${flag.settled ? '到目前' : ''}是首日 ${times(flag.ratio)}${streams && `，開台 ${streams}`}`];
+  return { label, lines: [openedText(flag), numbers].filter(Boolean) };
 }
 
 /** The method behind the forecast, with how the published backtest did. */

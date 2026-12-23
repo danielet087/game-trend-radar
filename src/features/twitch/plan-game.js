@@ -32,7 +32,7 @@ export function planVerdicts(record, rows, zhRows, { date, now, releaseTime, ear
   const days = Object.fromEntries(REGIONS.map(region => [region,
     analyzeStreamHeat(region === 'global' ? rows : zhRows, { game: record, region, date, now: asOf, launchAt: heatStart(anchor), starts })]));
   const latest = days.global?.outlook.latest;
-  const launch = { ...launchAdvice({ days: launchDays(rows, startAt, asOf), releaseAt: startAt, now: asOf, rows,
+  const launch = { ...launchAdvice({ days: launchDays(rows, startAt, asOf), releaseAt: startAt, now: asOf, rows, times: releaseTime, kind: anchor?.kind,
     fallback: latest ? { date: latest.date, median: latest.median } : null }), small: !days.global?.popularAt,
     peaks: launchPeaks(rows, record, asOf), anchor };
   // The launch day's Chinese hours, for its verdict and tile.
@@ -66,8 +66,8 @@ export function planGame(record, rows, { date, now, releaseTime, earlyAt = null,
   }
   const tiles = { global: regionTile(days.global, 'global', sofar.global, launchPath(launch, 'global')),
     zh: regionTile(days.zh, 'zh', sofar.zh, launchPath(launch, 'zh')) };
-  const facts = fitFacts(current, rows, zhRows);
+  const facts = fitFacts(current, rows, zhRows), horse = launchFlagShort(launch.darkHorse);
   // `silent` and `watched` stand beside the facts, as in the published file (plan-list.js storedPlan).
   return { days, launch, verdicts, pre: current.pre, asOf, before, tiles, facts, silent: facts.silent, watched: facts.watched,
-    horse: launchFlagShort(launch.darkHorse)?.label ?? null };
+    horse: horse?.label ?? null, horseWhy: horse?.lines ?? null };
 }

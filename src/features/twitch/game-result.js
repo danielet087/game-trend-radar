@@ -126,7 +126,7 @@ export function gameResult({ id, record, index, chunks, now, at = now, releaseTi
   const days = { global: analyzeStreamHeat(rows.global, { game: record, region: 'global', date, now, launchAt }),
     zh: analyzeStreamHeat(rows.zh, { game: record, region: 'zh', date, now, launchAt, starts }) };
   const latest = days.global.outlook.latest;
-  const launch = { ...launchAdvice({ days: launchDays(rows.global, startAt, now), releaseAt: startAt, now, rows: rows.global,
+  const launch = { ...launchAdvice({ days: launchDays(rows.global, startAt, now), releaseAt: startAt, now, rows: rows.global, times: releaseTimes, kind: anchor?.kind,
     fallback: latest ? { date: latest.date, median: latest.median } : null }),
   peaks: launchPeaks(rows.global, record, now), anchor, forecast: launchForecast(rows.global, startAt, now, model),
   laterForecast: launchForecast(rows.global, startAt, now, model, { later: true }) };

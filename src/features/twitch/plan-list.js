@@ -109,11 +109,12 @@ export const packFacts = facts => ({ since: facts.since, ...Object.fromEntries(R
  * own verdicts out of the browser.
  */
 export function storedPlan(plan) {
-  const { tiles, pre, asOf, launch, horse, silent, watched } = plan, anchor = launch.anchor;
+  const { tiles, pre, asOf, launch, horse, horseWhy, silent, watched } = plan, anchor = launch.anchor;
   // Early play keeps its kind and the launch's own instant, for the card's line and the early-play ticker.
   const early = anchor?.kind === 'early_play' ? { kind: anchor.kind, releaseAt: anchor.releaseAt } : {};
   // 提前試玩: the conclusion and the tags with the hours behind them.
   const judged = pre && { ...pre, call: prereleaseCall(pre), tags: prereleaseTags(pre), verdict: prereleaseVerdict(pre) };
-  return { tiles, pre: judged, asOf, horse, silent, watched,
+  // The label says why in its ⓘ (stream-planning.js horseLabel).
+  return { tiles, pre: judged, asOf, horse, ...(horseWhy && { horseWhy }), silent, watched,
     launch: { stage: launch.stage, anchor: anchor ? { startAt: anchor.startAt, ...early } : null } };
 }

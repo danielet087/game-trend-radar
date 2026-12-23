@@ -157,8 +157,14 @@ test('dark-horse lines read in Traditional Chinese with 1-based launch days', ()
   const flag = advise([600, 700, 900, 800], 4, { channels: day => [44, 50, 60][day] ?? 60 }).darkHorse;
   assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）是首日的 1.5 倍，一般新作這時已經少很多。開台數 44→60。');
   assert.match(launchFlagText(flag, 'zh'), /^黑馬候選（全球觀眾）：/);
-  assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', text: '第 3 天是首日 1.5 倍 · 開台 44→60' });
-  assert.deepEqual(launchFlagShort({ kind: 'burning', ratio: 11.5, day: 7 }), { label: '延燒中', text: '第 8 天是首日 11.5 倍' });
+  assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', lines: ['第 3 天是首日 1.5 倍，開台 44→60'] });
+  assert.deepEqual(launchFlagShort({ kind: 'burning', ratio: 11.5, day: 7 }), { label: '延燒中', lines: ['第 8 天是首日 11.5 倍'] });
+  // Whole channels: a day's middle can fall between two counts.
+  assert.deepEqual(launchFlagShort({ ...flag, channels: [15.5, 23.5] }).lines, ['第 3 天是首日 1.5 倍，開台 16→24']);
+  assert.match(launchFlagText({ ...flag, channels: [15.5, 23.5] }), /開台數 16→24。$/);
+  // No day's channels: only the viewers.
+  assert.deepEqual(launchFlagShort({ ...flag, channels: [null, 60] }).lines, ['第 3 天是首日 1.5 倍']);
+  assert.equal(launchFlagShort(null), null);
 });
 
 test('the verdicts use the launch rules only for games never popular worldwide', () => {
@@ -367,7 +373,7 @@ test('a label shown during the third day is never taken back when the day closes
 test('the lines say so while the third day is still running', () => {
   const flag = asked(thirdDay(600, 500, Array(24).fill(900)), 13).darkHorse;
   assert.equal(launchFlagText(flag), '黑馬候選：上市第 3 天（48～72 小時）還沒過完，到目前是首日的 1.5 倍，已經確定不會比首日少；一般新作這時已經少很多。開台數 10→20。');
-  assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', text: '第 3 天到目前是首日 1.5 倍 · 開台 10→20' });
+  assert.deepEqual(launchFlagShort(flag), { label: '黑馬候選', lines: ['第 3 天到目前是首日 1.5 倍，開台 10→20'] });
   const low = asked(thirdDay(153, 1071, Array(24).fill(1596)), 13).darkHorse;
   assert.match(launchFlagText(low, 'zh'), /^黑馬候選（全球觀眾）：首日只有 153 人，上市第 3 天（48～72 小時）還沒過完，到目前是首日的 /);
   const small = { popularAt: null, days: [{ complete: true }], outlook: { signal: 'low', comparison: null, latest: { date: '2026-11-07', median: 900 } } };
@@ -375,4 +381,60 @@ test('the lines say so while the third day is still running', () => {
     reason: '第 3 天還沒過完，看的人已經確定不會比首日少，一般新作這時已經掉很多。' });
   assert.equal(globalVerdict(small, { stage: 'skip', basis: 'first_day', darkHorse: low, small: true }).reason,
     '首日看的人不多，後來衝起來了，第 3 天還沒過完，已經確定不會比首日少。');
+});
+
+// 2026-12-23, the owner: a game that takes off once another platform sells it is 黑馬 too, and the label says so
+// (勇者鬥惡龍怪物仙境4: PS5 from 12/03 00:00, Steam 25 hours later). The stores' hours count from the start.
+const opened = (daily, { steam = 0, ps5 = 0, started = null, kind = 'release', hours = daily.length * 24, change = row => row } = {}) => {
+  const rows = series(daily).map(change), now = release + hours * HOUR, time = value => value === null ? null : iso(release + value * HOUR);
+  return launchAdvice({ days: launchDays(rows, release, now), releaseAt: release, now, rows, kind,
+    times: { steam: time(steam), console: time(ps5), started: time(started) } }).darkHorse;
+};
+
+test('a 黑馬 label names the platform whose opening it rose with', () => {
+  const steam = opened([600, 900, 1200], { steam: 25 });
+  assert.deepEqual(steam, { kind: 'candidate', ratio: 2, day: 2, channels: [10, 10], opened: { platform: 'Steam', at: release + 25 * HOUR } });
+  // The Taiwan date of the opening, before the numbers on the list and after them on the game page.
+  assert.deepEqual(launchFlagShort(steam), { label: '黑馬候選', lines: ['11/06 Steam 也開賣後變多', '第 3 天是首日 2 倍，開台 10→10'] });
+  assert.equal(launchFlagText(steam), '黑馬候選：上市第 3 天（48～72 小時）是首日的 2 倍，一般新作這時已經少很多。開台數 10→10。11/06 Steam 也開賣後變多。');
+  assert.deepEqual(opened([600, 900, 1200], { ps5: 25 }).opened, { platform: 'PS5', at: release + 25 * HOUR });
+  // Opened within the hour: its hour, as for the launch itself.
+  assert.equal(opened([600, 900, 1200], { steam: 25.7 }).opened.at, release + 25 * HOUR);
+  // During the third day, and a week on.
+  const early = opened([600, 900, 1200], { steam: 25, hours: 61.5 });
+  assert.deepEqual([early.settled, early.opened.platform], [true, 'Steam']);
+  assert.match(launchFlagText(early), /還沒過完.*開台數 10→10。11\/06 Steam 也開賣後變多。$/);
+  const burning = opened([300, 320, 330, 340, 500, 700, 800, 900], { ps5: 96 });
+  assert.deepEqual(launchFlagShort(burning), { label: '延燒中', lines: ['11/09 PS5 也開賣後變多', '第 8 天是首日 3 倍'] });
+  assert.equal(launchFlagText(burning), '延燒中：上市第 8 天仍是首日的 3 倍。11/09 PS5 也開賣後變多。');
+});
+
+test('no platform is named when it opened with the launch, too late for the day compared, or without a rise', () => {
+  const named = (daily, options) => {
+    const horse = opened(daily, options);
+    assert.ok(horse, 'the label itself stays');
+    return horse.opened?.platform ?? null;
+  };
+  // At least half of the first day without it, at least half of the third with it.
+  assert.deepEqual([9, 11, 12].map(steam => named([600, 900, 1200], { steam })), [null, null, 'Steam']);
+  assert.deepEqual([60, 61].map(steam => named([600, 900, 1200, 2400], { steam })), ['Steam', null]);
+  // Not before its first 24 hours are over.
+  assert.deepEqual([63, 64].map(hours => named([600, 900, 1200], { steam: 40, hours: hours + .5 })), [null, 'Steam']);
+  // Against the same hours the day before: up by a fifth is still 持平, and a rise from before it is not its own.
+  assert.deepEqual([720, 721].map(second => named([600, second, 900], { steam: 24 })), [null, 'Steam']);
+  assert.equal(named([600, 2000, 900], { steam: 47 }), null);
+  // Opened 12 hours in, it has those 12 to be measured on: what comes later the next day is not its rise.
+  assert.equal(named([600, 600, 900], { steam: 12, change: (row, hour) => hour >= 36 && hour < 48 ? { ...row, viewer_count: 2000 } : row }), null);
+  // Days that start before any platform opened (early play, a beta; Call of Duty): the launch itself.
+  assert.equal(named([600, 900, 1200], { steam: 47, ps5: 35 }), null);
+  // Only the stores' own times, both of them.
+  assert.deepEqual([named([600, 900, 1200], { steam: 25, ps5: null }), named([600, 900, 1200], { steam: null, ps5: 25 })], [null, null]);
+  assert.equal(launchAdvice({ days: launchDays(series([600, 900, 1200]), release, release + 3 * DAY), releaseAt: release, now: release + 3 * DAY,
+    rows: series([600, 900, 1200]), times: iso(release) }).darkHorse.opened, undefined);
+  // Early Access counts from when it really started; a full release was on Steam long before it.
+  assert.equal(named([600, 900, 1200], { kind: 'early_access', steam: 30, started: 0, ps5: 25 }), 'PS5');
+  assert.equal(named([600, 900, 1200], { kind: 'full_release', steam: 25 }), null);
+  assert.equal(named([600, 900, 1200], { kind: 'full_release', ps5: 25 }), 'PS5');
+  // No label, nothing to explain.
+  assert.equal(opened([600, 900, 500], { steam: 25 }), null);
 });

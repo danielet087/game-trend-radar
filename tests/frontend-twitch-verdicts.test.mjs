@@ -122,6 +122,25 @@ test('the game page says each region\'s label and why for 我的台, in the word
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('接下來會怎樣 ends the 黑馬 line with the platform whose opening it rose with', () => {
+  const { dir, index, write } = site();
+  try {
+    // On PS5 from 11/06 00:00, on Steam 25 hours later; followed for five days.
+    const hours = Object.fromEntries(Array.from({ length: 5 * 24 }, (_, i) => {
+      const at = FIRST + i * HOUR, day = Math.floor(i / 24);
+      return [iso(at), { generated_at: iso(at + 600000), viewer_count: [600, 900, 1200][day] ?? 1300, streamer_count: 44 + 10 * day }];
+    }));
+    index.games[4] = { ...index.games[2], name: 'Game 4', last_hour: Object.keys(hours).at(-1), release_reference: { ...index.games[2].release_reference, steam_appid: '14' } };
+    write('twitch_series/4/2026-11.json', { schema_version: 1, timezone: 'Asia/Taipei', game_id: '4', month: '2026-11', hours });
+    write('games/14.json', { appid: 14, name: 'Game 4', release_time_utc: '2026-11-06T17:00:00Z' });
+    const shared = { ...sharedFacts(directoryReader(dir), NOW), index }, line = '黑馬候選：上市第 3 天（48～72 小時）是首日的 2 倍，一般新作這時已經少很多。開台數 44→64。';
+    const lines = openings => buildVerdict(directoryReader(dir), { ...shared, openings }, '4').next.lines;
+    assert.deepEqual(lines({ 14: { release_at: '2026-11-05T16:00:00Z', early_at: null } }), [`${line}11/07 Steam 也開賣後變多。`]);
+    // Its Steam hour alone moves nothing: the days start at midnight, and no other platform is known.
+    assert.deepEqual(lines({}).filter(text => text.includes('也開賣')), []);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a game finds its Twitch record by its Steam AppID, or for a console game by one exact name', () => {
   const entry = (name, more) => ({ name, aliases: [], steam_appids: [], tracking_status: 'active', last_hour: '2026-10-04T10:00:00Z', ...more });
   const index = { games: { 5: entry('Alpha', { steam_appids: ['70'], peak_viewer_count: 5 }), 6: entry('Alpha Two', { steam_appids: ['70'], peak_viewer_count: 9 }),

@@ -18,7 +18,7 @@ import { normalize } from './snapshot.js';
 import { publicCatalog } from './model.js';
 import { steamAppOf } from './launches.js';
 import { compactCount, formatCount as fmt } from './number-format.js';
-import { bindInfoNotes, infoHeading } from './info-notes.js';
+import { bindInfoNotes, infoHeading, infoPair } from './info-notes.js';
 import { CHART_SPAN, adviceOf, launchMeta, shortDate, sparkPoints, verdictState } from './verdict-words.js';
 import { FAMILIES, LABELS, LABEL_ORDER, REGIONS, REGION_NAMES, fitText, groupInfo, groupSummary, leadRegion, listedGroup, slotTrend, spreadText, watchedText } from './fit-words.js';
 import { SLOT_DEFAULTS, VIEWER_CHOICES, slotLabel, slotOf } from './stream-slot-model.js';
@@ -156,6 +156,24 @@ function tag(label, tone) {
   return element;
 }
 
+/**
+ * A 黑馬 label that says why (the owner, 2026-12-23: 「縮減起來 作成類似 "i"」): the whole label is
+ * the ⓘ of its note, `lines` (plan-game.js horseWhy). A mouse over it opens the note as well (CSS).
+ * Without lines, in a list from before then, only the label.
+ */
+function horseLabel(label, lines, id) {
+  if (!lines) return label;
+  const box = node('div', 'tw-plan-horse'), { button, note } = infoPair({ id, label: `${label.textContent}：為什麼`, lines });
+  label.append(...button.childNodes);
+  button.append(label);
+  box.append(button, note);
+  // Opened by a click or a key, it closes once the mouse or the focus is gone; a finger closes it by a tap elsewhere.
+  const leave = event => { if ((event.pointerType ?? 'mouse') === 'mouse' && button.getAttribute('aria-expanded') === 'true') button.click(); };
+  box.addEventListener('pointerleave', leave);
+  box.addEventListener('focusout', leave);
+  return box;
+}
+
 // A card's name on one line, cut short with its full name on hover (the
 // owner, 2026-12-03 13:41: 「名字部分再優化一下 改短一點 只講重點」): the
 // row beside it keeps the advice chip whole, so nothing leaves the card.
@@ -190,14 +208,14 @@ function drawSpark(points) {
 /**
  * A region's block: its name with the label (or nothing for 提前試玩), the reason, the viewers,
  * and a row of pictures: the week's line with the change, and how much the biggest channel has.
- * The number is 你的時段's unless `value.per` says otherwise in front of it.
+ * The number is 你的時段's unless `value.per` says otherwise in front of it. `mark` draws the label's chip.
  */
-function regionBlock(region, value, { label = null, why = null, dim = false } = {}) {
+function regionBlock(region, value, { label = null, why = null, dim = false, mark = element => element } = {}) {
   const box = node('div', 'tw-plan-region'), who = node('div', 'tw-plan-who'), reason = node('div', 'tw-plan-why');
   box.dataset.region = region;
   if (label) box.dataset.label = label;
   if (dim) box.dataset.dim = 'true';
-  who.append(node('span', 'tw-plan-region-name', REGION_NAMES[region]), ...(label ? [chip({ group: label }, LABELS[label])] : []));
+  who.append(node('span', 'tw-plan-region-name', REGION_NAMES[region]), ...(label ? [mark(chip({ group: label }, LABELS[label]))] : []));
   if (why) reason.append(why);
   const number = node('div', 'tw-plan-number'), counted = value && !value.none && value.value !== '—';
   if (value?.per) number.append(node('span', 'tw-plan-per', value.per));
@@ -447,16 +465,19 @@ export function initStreamPlanningPage() {
     if (early) name.append(node('span', 'tw-plan-early', early));
     if (NOW_SORTS[sort]) name.append(nowLine(game, region, sort));
     const lead = leadOf(entry), regions = shownRegions();
+    // Why it is 黑馬, on its label under the name or in a region's block. The numbers are worldwide, said so beside 中文區 alone.
+    const lines = plan.horseWhy?.map((line, i, all) => i === all.length - 1 && !regions.includes('global') ? `全球${line}` : line);
     if (plan.horse && !regions.some(key => fit[key][0] === 'horse')) {
       const box = node('div', 'tw-plan-tags');
-      box.append(tag(plan.horse));
+      box.append(horseLabel(tag(plan.horse), lines, `horse-${game.game_id}`));
       name.append(box);
     }
     name.append(links(entry));
     head.append(cover(game), name);
     // Each region's label, why, viewers and pictures, for 我的台.
     card.append(head, ...regions.map(key => regionBlock(key, slotValue(key, slot[key], plan), { label: fit[key][0],
-      why: fitText(fit[key], { ahead: slot[key]?.ahead, early: earlyLaunch }), dim: key !== lead && FOLDED_GROUPS.includes(fit[key][0]) })));
+      why: fitText(fit[key], { ahead: slot[key]?.ahead, early: earlyLaunch }), dim: key !== lead && FOLDED_GROUPS.includes(fit[key][0]),
+      ...(fit[key][0] === 'horse' && { mark: label => horseLabel(label, lines, `horse-${game.game_id}-${key}`) }) })));
     return card;
   }
 
