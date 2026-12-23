@@ -237,7 +237,7 @@ export function initTwitchDetail() {
       }
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;
-      document.title = name + '｜Twitch 遊戲頁｜Game Trend Radar'; $('pageTitle').textContent = name;
+      document.title = name + '｜Twitch 遊戲頁｜新作發售雷達'; $('pageTitle').textContent = name;
       setCanonical(`./twitch-game.html?game=${id}`);
       metaLine = metaOf(); metaDoor = null;
       showMeta();

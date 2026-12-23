@@ -23,6 +23,7 @@ import sys
 from urllib.parse import urlsplit
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "site.json"
+SITE_NAME = "新作發售雷達"  # As in the pages' own titles and vite.config.mjs.
 # Pages without a sitemap line: saved (each visitor's own), date and
 # twitch-game (need a parameter), scheduler (noindex), discover and twitch (redirects).
 LISTS = ("", "games.html", "upcoming.html", "released.html", "explore.html", "growth.html",
@@ -85,13 +86,13 @@ def game_page(template: str, game: dict, site: str) -> str:
     body = text(game.get("description"))
     language = "zh-Hant" if game.get("language") == "zh-Hant" else "en"
     lines = release_lines(game.get("releases"))
-    title = f"{name}｜遊戲資訊・Game Trend Radar"
+    title = f"{name} 遊戲資訊｜{SITE_NAME}"
     days = "；".join(f"{platforms} {words}" for platforms, _, words, _ in lines)
     summary = f"{name}{f'（{english}）' if english else ''}：{f'發售日 {days}。' if days else ''}{body}"
     summary = summary if len(summary) <= 160 else summary[:159] + "…"
     url = f"{site}game-{game['id']}.html"
     image = https(game.get("image"))
-    metas = [("og:type", "website"), ("og:site_name", "Game Trend Radar"), ("og:locale", "zh_TW"),
+    metas = [("og:type", "website"), ("og:site_name", SITE_NAME), ("og:locale", "zh_TW"),
              ("og:title", title), ("og:description", summary), ("og:url", url)]
     if image:
         metas.append(("og:image", image))

@@ -219,7 +219,7 @@ export function createTwitchProfilePage(ctx, { translation, navigation, verdict 
     renderHero(view);
     verdict?.show({ id: view.twitchId, stopped: view.record ? stoppedDay(view.record) : '' });
     renderFacts(view);
-    document.title = `${view.name}｜遊戲資訊・Game Trend Radar`;
+    document.title = `${view.name} 遊戲資訊｜新作發售雷達`;
     $('detailStatus').hidden = true;
     $('detailPage').hidden = false;
     navigation?.update();

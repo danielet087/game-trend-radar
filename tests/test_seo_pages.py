@@ -1,8 +1,10 @@
 from contextlib import redirect_stdout
 from html.parser import HTMLParser
 import io
+import json
 from pathlib import Path
 import shutil
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
@@ -71,7 +73,8 @@ class SeoPagesTests(unittest.TestCase):
                          "Nintendo Switch 2：日期未定", "一段介紹", "Steam 商店頁"):
             self.assertIn(expected, page.text)
         self.assertEqual(page.meta["canonical"], SITE + "game-123.html")
-        self.assertEqual(page.meta["og:title"], "測試遊戲｜遊戲資訊・Game Trend Radar")
+        self.assertEqual(page.meta["og:title"], "測試遊戲 遊戲資訊｜新作發售雷達")
+        self.assertEqual(page.meta["og:site_name"], "新作發售雷達")
         self.assertIn("一段介紹", page.meta["description"])
         self.assertEqual(page.meta["og:image"], "https://shared.akamai.steamstatic.com/a.jpg?t=1")
 
@@ -114,6 +117,22 @@ class SeoPagesTests(unittest.TestCase):
         self.assertEqual([path.name for path in root.glob("game-*.html")], ["game-123.html"])
         self.assertIn("game-123.html", (root / "sitemap.xml").read_text(encoding="utf-8"))
         self.assertNotIn("game-1.html", (root / "sitemap.xml").read_text(encoding="utf-8"))
+
+    def size(self, path):
+        header = path.read_bytes()[:24]
+        self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n", path.name)
+        return struct.unpack(">II", header[16:24])
+
+    def test_a_phone_home_screen_has_the_icon_and_its_name(self):
+        page = Page(self.page(game()))  # A game's own page keeps the icon too.
+        self.assertEqual(page.meta["apple-mobile-web-app-title"], "新作雷達")
+        self.assertTrue((ROOT / page.meta["icon"]).is_file())
+        self.assertEqual(self.size(ROOT / page.meta["apple-touch-icon"]), (180, 180))
+        manifest = json.loads((ROOT / page.meta["manifest"]).read_text(encoding="utf-8"))
+        self.assertEqual((manifest["name"], manifest["short_name"]), (seo_pages.SITE_NAME, "新作雷達"))
+        self.assertNotIn("start_url", manifest)  # The icon opens the page it was added from.
+        for icon in manifest["icons"]:
+            self.assertEqual("x".join(map(str, self.size(ROOT / "assets" / icon["src"]))), icon["sizes"])
 
     def test_robots_names_the_sitemap_and_blocks_nothing(self):
         robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
