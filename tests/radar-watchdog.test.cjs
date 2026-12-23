@@ -80,6 +80,32 @@ test('a refusal by Steam alerts while it stops the queue, and a game refused on 
     'Steam 拒絕查詢：《Bar》（5）在 2026-11-15、2026-11-16 都被拒絕（HTTP 401），已排到佇列最後，要查這款是什麼問題');
 });
 
+test('a 429 is told at once, and each thing a person decides is a problem of its own', async () => {
+  const receipt = W.RECEIPTS.find(item => item.path === 'data/scheduler_queue_status.json');
+  const block = { since: hoursAgo(1), job: 'queue', per_run: 8, failed_days: 0 };
+  const status = (limit, until = hoursAgo(-16)) => ({ generated_at: hoursAgo(1), cooldown: { active: true, until, reason: 'steam_http_429' },
+    follower_limit: { per_run: 7, workflow_per_run: 8, quiet_since: null, block: null, ...limit } });
+  const found = (...args) => W.findings({ receipts: [{ spec: receipt, value: status(...args) }], counters: [], pages: [], latest: [] }, NOW);
+  const keys = limit => found(limit).map(problem => problem.key);
+  assert.deepEqual(found({ block }), [{ key: 'followers:blocked',
+    text: 'Steam Followers：被 Steam 擋下，先停到 2026-11-17 10:50，到時先查 1 款，過了改成每小時 7 款（原本 8 款）。會自己恢復，不用處理' }]);
+  // The growth job was refused: the queue stops too, its amount stays.
+  assert.match(found({ per_run: 8, block: { ...block, job: 'growth', per_run: null } })[0].text, /過了照樣每小時 8 款/);
+  assert.match(found({ block }, hoursAgo(1))[0].text, /擋下，下一輪先查 1 款/);
+  assert.deepEqual([2, 3].map(failed_days => keys({ block: { ...block, failed_days } })), [['followers:blocked'], ['followers:identity']]);
+  assert.match(found({ block: { ...block, failed_days: 3 } })[0].text, /從 2026-11-16 17:50 被 Steam 擋到現在，試了 3 天都沒過。要不要換備用身分查？/);
+  assert.deepEqual(keys({ per_run: 6, block: { ...block, per_run: 6 } }), ['followers:cause']);
+  assert.deepEqual(keys({ per_run: 6, block: { ...block, per_run: 6, failed_days: 3 } }), ['followers:identity', 'followers:cause']);
+  // Seven quiet days on a lower amount are a question; the full amount never is.
+  const quiet = days => ({ quiet_since: hoursAgo(days * 24) });
+  assert.deepEqual([quiet(6.9), { ...quiet(9), per_run: 8 }, {}].map(keys), [[], [], []]);
+  assert.match(found(quiet(7))[0].text, /已經 7 天沒被 Steam 擋了，要不要加回一級？現在每小時 7 款，原本 8 款/);
+  // A line that changes its key notifies again: here from the stop to the question.
+  const { github, calls } = fakeGithub({ issues: [{ number: 9, body: W.issueBody(found({ block }), NOW) }] });
+  await W.report({ github, context, core, problems: found({ block: { ...block, failed_days: 3 } }), errors: [], now: NOW });
+  assert.match(calls.find(([name]) => name === 'comment')[1].body, /^新增異常：\n- Steam Followers：從 .*要不要換備用身分查？/);
+});
+
 test('failure streaks, Pages deployments and scheduled runs', () => {
   const counter = n => ({ repo: 'r', workflow: 'w.yml', state: { consecutive_failures: n, updated_at: hoursAgo(1) } });
   assert.deepEqual(W.streakProblems([counter(W.FAILURE_STREAK - 1)]), []);

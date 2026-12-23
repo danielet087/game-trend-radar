@@ -9,5 +9,7 @@
     "console": 30,
     "steam_new": 44,
     "growth": 44
-  }
+  },
+  "comment_followers_429": "After Steam answers 429 the queue stops, tests with one game a day and goes on one level lower by itself (2026-12-23, the owner). After this many failed days he is asked about the backup identity, and after this many days without a 429 about going one level up. Read by the same two.",
+  "followers_429": { "ask_failed_days": 3, "ask_quiet_days": 7 }
 }
