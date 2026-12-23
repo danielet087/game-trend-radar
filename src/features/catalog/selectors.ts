@@ -1,5 +1,6 @@
 import type { CatalogAPI, CatalogDataset, CatalogGame, CatalogMode } from './types';
 import type { FilterState } from './filter-state';
+import { finder, queryOf } from '../../shared/search/words.ts';
 
 export const NATIVE_PLATFORMS = ['NS', 'NS2', 'PS5'];
 export function cardDate(game: CatalogGame, domain: CatalogAPI, event = false): string {
@@ -61,12 +62,15 @@ export function selectCatalog(data: CatalogDataset | null, filters: FilterState,
     source = source.filter(game => domain.isSaved(game, saved));
     undated = undated.filter(game => domain.isSaved(game, saved));
   }
-  const term = f.term.trim().toLocaleLowerCase(), minimum = Number(f.minimum);
+  const query = queryOf(f.term), minimum = Number(f.minimum);
+  // The words are looked for in every game, so that a filter or a month never changes what they mean.
+  const finds = query.text ? finder([...domain.selectGames(data, 'all', today), ...listed], query,
+    mode === 'all' ? tag => discovery.label(tag) : null) : null;
   const period = mode === 'all' ? f.period : '';
   const language = ['all', 'explore'].includes(mode) ? f.language : '';
   // A game without a day is still to come, and has no Followers to pass a minimum.
   const matches = (game: CatalogGame) =>
-    (!term || `${game.name} ${game.nameEn} ${game.nameOriginalTw || ''} ${game.nameOriginalCn || ''} ${(game.nameSearchAliases || []).join(' ')} ${game.appid} ${mode === 'all' ? (game.tags || []).map((tag: string) => tag + ' ' + discovery.label(tag)).join(' ') : ''}`.toLocaleLowerCase().includes(term)) &&
+    (!finds || finds(game)) &&
     (minimum === 0 || (game.source !== 'nintendo' && game.followers >= minimum)) &&
     (mode !== 'explore' || discovery.matchesTags(game, f.tags)) &&
     (!period || (!game.date ? period === 'future' : period === 'future' ? game.date >= today : game.date < today)) &&

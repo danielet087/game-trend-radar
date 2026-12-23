@@ -5,6 +5,7 @@ import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 import { FilterState } from '../src/features/catalog/filter-state.ts';
 import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
 import { LIMITS, buildIndex, highlight, normalize, popularTags, releaseStatus, searchIndex } from '../src/shared/search/match.ts';
+import { queryOf } from '../src/shared/search/words.ts';
 import { RECENT_LIMIT, clearRecent, forgetSearch, readRecent, rememberSearch } from '../src/shared/search/recent.ts';
 
 const TODAY = '2026-10-08';
@@ -101,8 +102,8 @@ test('release state and highlighting', () => {
   assert.deepEqual(releaseStatus(TODAY, TODAY), { status: '今天', kind: 'today' });
   assert.deepEqual(releaseStatus(TODAY, '2026-10-11'), { status: '3 天後', kind: 'upcoming' });
   assert.deepEqual(releaseStatus(TODAY, '2026-10-07'), { status: '已上市', kind: 'released' });
-  assert.deepEqual(highlight('Kingdom Rush', 'KING'), [{ text: 'King', hit: true }, { text: 'dom Rush', hit: false }]);
-  assert.deepEqual(highlight('Echo', ''), [{ text: 'Echo', hit: false }]);
+  assert.deepEqual(highlight('Kingdom Rush', queryOf('KING')), [{ text: 'King', hit: true }, { text: 'dom Rush', hit: false }]);
+  assert.deepEqual(highlight('Echo', queryOf('')), [{ text: 'Echo', hit: false }]);
   assert.deepEqual(searchIndex(null, 'kingdom').games, []);
   assert.equal(searchIndex(index, '   ').gameCount, 0);
 });

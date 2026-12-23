@@ -28,8 +28,8 @@ const sections = computed(() => [
   heading: section.rows[0].exact ? 'AppID 完全相符' : `${section.count} 筆相符` })));
 const allLabel = computed(() => {
   if (exact.value) return `在全部遊戲搜尋「${term.value}」`;
-  if (!props.result.games.length) return '在全部遊戲看有這些 TAG 的遊戲';
-  return props.result.pageCount > 0 ? `在全部遊戲看全部 ${props.result.pageCount} 筆` : `在全部遊戲搜尋「${term.value}」`;
+  if (!props.result.games.length && props.result.tags.length) return '在全部遊戲看有這些 TAG 的遊戲';
+  return `在全部遊戲看全部 ${props.result.pageCount} 筆`;
 });
 const slashDate = (date: string) => (date || '').replaceAll('-', '/');
 
@@ -58,7 +58,7 @@ const hideImage = (event: Event) => { (event.target as HTMLImageElement).hidden 
     <template v-if="term">
       <p v-if="state === 'error'" class="site-search-status" role="status">遊戲資料暫時讀不到，請稍後再試，或按 Enter 到全部遊戲搜尋。</p>
       <p v-else-if="state !== 'ready'" class="site-search-status" role="status">正在讀取遊戲資料…</p>
-      <div v-else-if="!sections.length && !result.tags.length" class="site-search-empty" role="status">
+      <div v-else-if="!sections.length && !result.tags.length && !result.pageCount" class="site-search-empty" role="status">
         <span class="site-search-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6" /></svg></span>
         <strong>找不到「{{ term }}」</strong>
         <p>雷達只收錄一年內上市、通過收錄條件的新作。可以試試中文名、英文原名或 Steam AppID。</p>
@@ -68,7 +68,7 @@ const hideImage = (event: Event) => { (event.target as HTMLImageElement).hidden 
         </div>
       </div>
       <template v-else>
-        <div v-bind="listbox" class="site-search-list">
+        <div v-if="sections.length || result.tags.length" v-bind="listbox" class="site-search-list">
           <section v-for="section in sections" :key="section.name" v-bind="group(`${section.name}，${section.heading}`)" class="site-search-section">
             <div class="site-search-heading-row" v-bind="decorative">
               <h3 class="site-search-heading">{{ section.name }} <span>· {{ section.heading }}</span></h3>
@@ -145,7 +145,7 @@ const hideImage = (event: Event) => { (event.target as HTMLImageElement).hidden 
       </div>
       <p v-if="state === 'loading'" class="site-search-status" role="status">正在讀取遊戲資料…</p>
       <p v-else-if="state === 'error'" class="site-search-status" role="status">遊戲資料暫時讀不到，請稍後再試。</p>
-      <p class="site-search-hint">可以用中文名、英文原名、Steam AppID 或 TAG 找。最近搜尋只記在這台裝置，最多 5 筆。</p>
+      <p class="site-search-hint">可以用中文名、英文原名、縮寫、Steam AppID 或 TAG 找。最近搜尋只記在這台裝置，最多 5 筆。</p>
     </template>
   </div>
 </template>
