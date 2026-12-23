@@ -479,6 +479,24 @@ function settledHorse(days, first, soFar) {
     channels: [days[0].channels, soFar.channels.length ? quantile(soFar.channels, .5) : null] };
 }
 
+/**
+ * The second platform whose opening came with a 黑馬 label's rise, { platform, at }, or null: a game
+ * that takes off once more players can buy it is 黑馬 too, and the label says so (the owner,
+ * 2026-12-23). `times` is storeTimes', the stores' own times and never an estimate. The first
+ * platform sells the game when its days start; the second opens after half of the first day and
+ * before half of the day the label compares; and its first 24 hours have a fifth more viewers than
+ * the same hours a day earlier (less is 人數持平, as on the launch day).
+ */
+export function laterPlatform(rows, day, { kind, startAt }, times, now) {
+  // An Early Access game was on Steam long before its full release.
+  const steam = kind === 'full_release' ? -Infinity : Date.parse((kind === 'early_access' && times?.started) || times?.steam);
+  const ps5 = Date.parse(times?.console), first = Math.min(steam, ps5), later = Math.max(steam, ps5), at = later - later % HOUR;
+  if (!(first < startAt + DAY / 2 && at >= startAt + DAY / 2 && at <= startAt + (day + .5) * DAY && now >= at + DAY)) return null;
+  const from = Math.max(startAt, at - DAY), hours = (at - from) / HOUR;
+  const before = windowMedian(rows, from, hours, now), after = windowMedian(rows, from + DAY, hours, now);
+  return before !== null && after > before * 1.2 ? { platform: later === ps5 ? 'PS5' : 'Steam', at } : null;
+}
+
 /** The trial day's largest-stream share when one stream carried it (oneStreamShare), else null. */
 function oneStream(day) {
   return Number.isFinite(day?.largestShare) && day.largestShare >= LAUNCH_RULES.oneStreamShare ? { share: day.largestShare } : null;
@@ -494,8 +512,10 @@ function oneStream(day) {
  * Inside the first 24 hours, `rows` (hourly, worldwide) give the launch-day
  * call as `early` (earlyCall); during the third day they give the candidate
  * label as soon as that day's hours settle it (`settled`, settledHorse).
+ * With the stores' `times` and the launch's `kind`, the label also names the
+ * platform it rose with (`opened`, laterPlatform).
  */
-export function launchAdvice({ days = [], releaseAt = null, now, fallback = null, rows = null } = {}) {
+export function launchAdvice({ days = [], releaseAt = null, now, fallback = null, rows = null, times = null, kind = null } = {}) {
   const rule = LAUNCH_RULES;
   if (!Number.isFinite(releaseAt)) {
     if (!Number.isFinite(fallback?.median)) return { stage: 'insufficient', darkHorse: null };
@@ -516,7 +536,8 @@ export function launchAdvice({ days = [], releaseAt = null, now, fallback = null
   const soFar = thirdDaySoFar(rows, releaseAt, now);
   const late = first < rule.firstDay && (tookOff(days, first) || takingOff(soFar, first));
   const found = first >= rule.firstDay || late ? darkHorse(days, first) ?? settledHorse(days, first, soFar) : null;
-  const horse = found && late ? { ...found, late: true, first } : found;
+  const opened = found && laterPlatform(rows, found.day, { kind, startAt: releaseAt }, times, now);
+  const horse = found && { ...found, ...(late && { late: true, first }), ...(opened && { opened }) };
   const base = { first, third, darkHorse: horse, peer: peerComparison(days, first) };
   if (first < rule.firstDay) return { ...base, stage: 'skip', basis: 'first_day' };
   if (days.length < 3) return { ...base, stage: 'wait' };

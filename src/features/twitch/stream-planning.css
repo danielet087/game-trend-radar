@@ -134,6 +134,24 @@ html[data-own-channel] :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,#
 .tw-plan-tag[data-tone] { border-style:dashed; }
 .tw-plan-tag[data-tone="warn"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }
 .tw-plan-tag[data-tone="open"] { border-color:var(--teal-69); background:var(--green-96); color:var(--teal-36); }
+/* A 黑馬 label that says why: the whole label is its ⓘ (44px to touch, down to the links); a mouse over it opens the note. */
+.tw-plan-horse { position:relative; display:flex; }
+.tw-plan-horse button.tw-info { width:auto; margin:-12px -10px -8px; padding:4px 10px 0; background:none; font:inherit; }
+.tw-plan-horse :is(.tw-plan-tag,.tw-verdict-chip) { display:inline-flex; align-items:center; gap:4px; padding-right:6px; }
+.tw-plan-horse :is(:hover,[aria-expanded="true"]) > :is(.tw-plan-tag,.tw-verdict-chip) { outline:1px solid currentColor; outline-offset:-1px; }
+.tw-plan-horse button.tw-info:focus-visible { outline:none; }
+.tw-plan-horse :focus-visible > :is(.tw-plan-tag,.tw-verdict-chip) { outline:2px solid var(--violet-42); outline-offset:3px; }
+.tw-plan-horse .tw-info svg { width:15px; height:15px; }
+.tw-plan-horse .tw-info-note { top:calc(100% + 9px); width:max-content; max-width:min(300px,calc(100vw - 104px)); padding:9px 13px; }
+.tw-plan-horse .tw-info-note::before { content:""; position:absolute; top:-6px; left:36px; width:10px; height:10px; border:solid var(--sand-85); border-width:1px 0 0 1px;
+  background:var(--white); transform:rotate(45deg); }
+.tw-plan-horse .tw-info-note p { margin:0; }
+.tw-plan-horse .tw-info-note p:first-child:not(:last-child) { font-weight:700; }
+@media (hover:hover) {
+  /* Over base.css's [hidden]. Away from the label it closes, so it never keeps the mouse from the links under it. */
+  .tw-plan-horse:hover .tw-info-note { display:block !important; }
+  .tw-plan-horse .tw-info-note { pointer-events:none; }
+}
 /* Which edition plays before the launch, while its early play is open. */
 .tw-plan-early { color:var(--teal-36); font-size:var(--text-xs); font-weight:700; line-height:1.5; }
 /* 提前試玩: what can be streamed now, under the name. */

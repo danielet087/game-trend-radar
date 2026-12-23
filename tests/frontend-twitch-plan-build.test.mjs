@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
+import { buildPastPlans, buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
 import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
@@ -238,4 +238,36 @@ test('the deploy carries the console openings it used, and the list works the sa
   // A list from before the openings still reads.
   assert.equal(validPlan({ ...plan, openings:undefined }), true);
   assert.equal(validPlan({ ...plan, openings:[] }), false);
+});
+
+test('a 黑馬 label keeps why beside it, on today\'s list and on a past date', () => {
+  // On PS5 from 11/26 00:00 and on Steam 25 hours later: 600 viewers on its first day, 1,200 on its third.
+  const data = files(), from = taipei('2026-11-26T00:00:00'), appid = 2916700, index = data['twitch_series/index.json'];
+  const hours = Object.fromEntries(Array.from({ length:(END - from) / HOUR + 1 }, (_, i) => {
+    const at = from + i * HOUR, day = Math.floor(i / 24);
+    return [stamp(at), { generated_at:stamp(at + 600000), viewer_count:[600, 900, 1200][day] ?? 1300, streamer_count:44 + 10 * day,
+      streamer_counts_above_viewers:[3, 2, 1, 0], audience_regions:{ zh:zh(0, 0) } }];
+  }));
+  data['twitch_series/6/2026-11-heat.json'] = { ...data['twitch_series/1/2026-11-heat.json'], game_id:'6', hours };
+  index.games['6'] = { ...index.games['1'], name:'黑馬遊戲', display_name:'黑馬遊戲', first_hour:stamp(from),
+    release_reference:{ date:'2026-11-26', precision:'day', source:'Steam 台灣商店', steam_appid:String(appid) } };
+  const listed = { ...data['twitch_live.json'].candidate_games[0], game_id:'6', game_name:'黑馬遊戲' };
+  data['twitch_live.json'].candidate_games.push(listed);
+  const [closing] = Object.values(data['twitch_history_close/2026-11-29.json'].hours);
+  closing.games.push({ ...listed, verification:{ status:'new', observed_at:closing.generated_at } });
+  data['catalog.json'] = { version:3, generated_at:generated, count:1, games:[{ appid, name:'黑馬遊戲', followers:1000, release_start:'2026-11-27', release_time_utc:'2026-11-26T17:00:00Z' }] };
+  data['nintendo_upcoming.json'] = titan({ platform_early_access:{},
+    releases:[{ ...titanPS5, date:'2026-11-26', source_date:'2026-11-26', official_release_time_utc:'2026-11-25T16:00:00Z' }] });
+  const why = ['11/27 Steam 也開賣後變多', '第 3 天是首日 2 倍，開台 44→64'];
+  const today = buildPlan(reader(data), { now:NOW }), past = buildPastPlans(reader(data), '2026-11-29').plan;
+  for (const plan of [today, past]) {
+    assert.deepEqual([plan.games['6'].plan.horse, plan.games['6'].plan.horseWhy], ['黑馬候選', why]);
+    // No label, no lines: the file does not grow for the other games.
+    assert.deepEqual([plan.games['1'].plan.horse, Object.hasOwn(plan.games['1'].plan, 'horseWhy')], [null, false]);
+    assert.equal(validPlan(plan), true);
+  }
+  // Without the PS5 store's time only the numbers are left.
+  delete data['nintendo_upcoming.json'];
+  data['catalog.json'].games[0].release_time_utc = '2026-11-25T16:00:00Z';
+  assert.deepEqual(buildPlan(reader(data), { now:NOW }).games['6'].plan.horseWhy, why.slice(1));
 });

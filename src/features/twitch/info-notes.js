@@ -4,13 +4,8 @@
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.1"></path></svg>';
 
-/** A heading with an ⓘ button and its note (one paragraph per line). */
-export function infoHeading(tag, title, { id, label, lines, className = '' }) {
-  const wrap = document.createElement('div');
-  wrap.className = `tw-info-anchor ${className}`.trim();
-  const heading = document.createElement(tag);
-  heading.textContent = title;
-  heading.id = `${id}Title`;
+/** An ⓘ button and the note it opens (one paragraph per line). */
+export function infoPair({ id, label, lines }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'tw-info';
@@ -24,6 +19,17 @@ export function infoHeading(tag, title, { id, label, lines, className = '' }) {
   note.setAttribute('role', 'note');
   note.hidden = true;
   setInfoLines(note, lines);
+  return { button, note };
+}
+
+/** A heading with an ⓘ button and its note. */
+export function infoHeading(tag, title, { id, label, lines, className = '' }) {
+  const wrap = document.createElement('div');
+  wrap.className = `tw-info-anchor ${className}`.trim();
+  const heading = document.createElement(tag);
+  heading.textContent = title;
+  heading.id = `${id}Title`;
+  const { button, note } = infoPair({ id, label, lines });
   wrap.append(heading, button, note);
   return { wrap, heading, button, note };
 }

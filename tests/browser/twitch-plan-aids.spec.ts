@@ -270,12 +270,17 @@ test('a list the deploy kept from before says when it was worked out, and a miss
   // Kept from 11:31, before game 2 came in.
   Object.assign(plan, { snapshot_generated_at: '2026-11-30T03:15:00Z', computed_at: '2026-11-30T03:31:00Z' });
   delete plan.games['2'];
+  // A 黑馬 label from before 2026-12-23, without its reasons.
+  plan.games['1'].plan.horse = '黑馬候選';
   await mockPlanning(page, { plan });
   await page.goto('stream-planning.html?open=none');
   await expect(page.locator('#streamRefresh')).toBeHidden();
   const status = page.locator('#streamPlanStatus'), main = page.locator('.tw-plan-card[data-game="1"] .tw-plan-region[data-region="global"] .tw-plan-why');
   await expect(status).toHaveText('11/30 13:15 更新・判斷是 11/30 11:31 算的');
   await expect(page.locator('.tw-plan-group[data-group="none"] [data-game="2"] .tw-plan-meta')).toHaveText('下次更新時判斷');
+  const horse = page.locator('.tw-plan-card[data-game="1"] .tw-plan-tags');
+  await expect(horse).toHaveText('黑馬候選');
+  await expect(horse.locator('button, svg')).toHaveCount(0);
   await expect(main).toHaveText('有人看，你大約排第 8');
   // Set to another 我的台 whose file cannot be read: the cards stay as they are, and the page says so.
   await page.locator('#planChannelViewers').selectOption('100');
