@@ -139,6 +139,11 @@ class SeoPagesTests(unittest.TestCase):
             self.assertEqual(self.size(ROOT / page.meta["og:image"].removeprefix(SITE)), (1200, 630))
             self.assertEqual((page.meta["og:image:width"], page.meta["og:image:height"]), ("1200", "630"))
 
+    def test_the_site_says_it_is_for_streamers_too(self):
+        meta = Page((ROOT / "index.html").read_text(encoding="utf-8")).meta
+        self.assertIn("也幫實況主看今天哪些新遊戲值得開", meta["description"])
+        self.assertEqual(meta["og:description"], meta["description"])
+
     def test_a_phone_home_screen_has_the_icon_and_its_name(self):
         page = Page(self.page(game()))  # A game's own page keeps the icon too.
         self.assertEqual(page.meta["apple-mobile-web-app-title"], "新作雷達")

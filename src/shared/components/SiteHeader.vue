@@ -137,6 +137,11 @@ onBeforeUnmount(() => {
           <summary class="explore-toggle" aria-controls="analysisMenu"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16" /><path d="m7 15 4-4 3 3 5-6" /></svg><span class="nav-label">趨勢分析</span><span class="nav-short">趨勢</span><svg class="explore-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
           <div id="analysisMenu" class="explore-menu">
             <div class="explore-menu-head"><strong>趨勢分析</strong><button type="button" class="explore-menu-close" aria-label="關閉趨勢分析選單" @click="closeMenus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+            <a class="explore-route explore-route-twitch" href="./stream-planning.html" :aria-current="planningActive ? 'page' : undefined">
+              <span class="explore-route-art"><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="16" y="19" width="49" height="46" rx="7" /><path d="M16 32h49M27 14v11m26-11v11M29 48l7 7 15-15" /></svg></span>
+              <span class="explore-route-copy"><span class="explore-route-title">開台選題</span><span class="explore-route-note">今天哪些新遊戲值得開</span></span>
+              <span class="explore-route-arrow" aria-hidden="true">{{ planningActive ? '✓' : '↗' }}</span>
+            </a>
             <a class="explore-route explore-route-growth" href="./growth.html" :aria-current="page === 'growth' ? 'page' : undefined">
               <span class="explore-route-art"><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M15 16v48h52M22 50l15-16 12 7 16-22M53 19h12v13" /><circle cx="37" cy="34" r="4" /></svg></span>
               <span class="explore-route-copy"><span class="explore-route-title">關注成長榜</span><span class="explore-route-note">找出正在上升的新作</span></span>
@@ -146,11 +151,6 @@ onBeforeUnmount(() => {
               <span class="explore-route-art"><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="12" y="20" width="23" height="42" rx="6" /><rect x="45" y="13" width="23" height="49" rx="6" /><path d="M20 33h7m-7 9h7m26-14h7m-7 9h7m-7 9h7M25 71h30" /></svg></span>
               <span class="explore-route-copy"><span class="explore-route-title">遊戲比較 <small>實驗</small></span><span class="explore-route-note">一次並排 2～3 款</span></span>
               <span class="explore-route-arrow" aria-hidden="true">{{ page === 'analysis' ? '✓' : '↗' }}</span>
-            </a>
-            <a class="explore-route explore-route-twitch" href="./stream-planning.html" :aria-current="planningActive ? 'page' : undefined">
-              <span class="explore-route-art"><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="16" y="19" width="49" height="46" rx="7" /><path d="M16 32h49M27 14v11m26-11v11M29 48l7 7 15-15" /></svg></span>
-              <span class="explore-route-copy"><span class="explore-route-title">開台選題</span><span class="explore-route-note">每日選題、現在觀測與歷史資料庫</span></span>
-              <span class="explore-route-arrow" aria-hidden="true">{{ planningActive ? '✓' : '↗' }}</span>
             </a>
           </div>
         </details>

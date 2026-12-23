@@ -260,8 +260,25 @@ test('the old 即將登場 and 新鮮上架 sections are gone; the ticker and th
   await expect(page.locator('.activity-ticker')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1, name: /發售月曆/ })).toBeVisible();
   const links = page.getByRole('navigation', { name: '更多探索' }).getByRole('link');
-  await expect(links).toHaveCount(6);
+  await expect(links).toHaveCount(7);
   await expect(links.first()).toHaveAttribute('href', './games.html');
+});
+
+test('the link row has 開台選題, and every card keeps to a name and one line', async ({ page }) => {
+  await open(page, fixtureTime);
+  const row = page.getByRole('navigation', { name: '更多探索' }), planning = row.getByRole('link', { name: /^開台選題/ });
+  await expect(planning).toHaveAttribute('href', './stream-planning.html');
+  for (const width of [1440, 1101, 820, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const cards = await row.evaluate(nav => [...nav.querySelectorAll(':scope > a')].map(card => ({
+      rows: [...card.children].map(part => { const text = document.createRange(); text.selectNodeContents(part); return text.getClientRects().length; }),
+      share: card.getBoundingClientRect().width / nav.getBoundingClientRect().width })));
+    expect(cards.map(card => card.rows), `${width} wide`).toEqual(Array(5).fill([1, 1]));
+    // One line of five cards and the two small links, or two columns, where the fifth has a line to itself and fills it.
+    if (width <= 1100) expect(cards[4]!.share).toBeCloseTo(1, 2);
+    else expect(await row.evaluate(nav => new Set([...nav.children].map(cell => cell.getBoundingClientRect().top)).size)).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });
 
 test('phones get the calendar as a dated list with the earlier days folded', async ({ page }) => {
