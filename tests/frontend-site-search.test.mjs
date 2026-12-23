@@ -4,7 +4,7 @@ import { RadarData as D } from '../src/domain/index.mjs';
 import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 import { FilterState } from '../src/features/catalog/filter-state.ts';
 import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
-import { LIMITS, buildIndex, highlight, normalize, popularTags, releaseStatus, searchIndex } from '../src/shared/search/match.ts';
+import { LIMITS, buildIndex, highlight, popularTags, releaseStatus, searchIndex } from '../src/shared/search/match.ts';
 import { queryOf } from '../src/shared/search/words.ts';
 import { RECENT_LIMIT, clearRecent, forgetSearch, readRecent, rememberSearch } from '../src/shared/search/recent.ts';
 
@@ -48,7 +48,6 @@ test('names that start with the words come first, then names that contain them, 
 });
 
 test('width, case and spacing do not change a match', () => {
-  assert.equal(normalize('ＫＩＮＧＤＯＭ　 Rush'), 'kingdom rush');
   assert.deepEqual(names(searchIndex(index, ' ＫＩＮＧＤＯＭ ')), names(searchIndex(index, 'kingdom')));
 });
 

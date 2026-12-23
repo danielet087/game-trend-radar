@@ -269,6 +269,8 @@ test('each game has about when it is checked, and one game can be looked up', ()
   assert.deepEqual(answer('needle'), ['今天 09:03 查過，6,903 人']);
   assert.deepEqual(answer('撈針'), []);
   assert.deepEqual(answer('nothing'), []);
+  // By the rules of the header's search: shortened, or with words left out.
+  for (const query of ['niahs', 'needle haystack']) assert.deepEqual(answer(query), ['今天 09:03 查過，6,903 人'], query);
   const games = siteGames([{ appid: 900, name: '大海撈針模擬器', nameEn: 'Needle In A Haystack Simulator', nameOriginalCn: '大海捞针模拟器', followers: 6000, followersCheckedAt: iso('2026-12-01 08:00') },
     { appid: 2638890, name: '鬼武者 Way of the Sword', nameEn: 'Onimusha: Way of the Sword', followers: 82455, followersCheckedAt: '2026-10-03T21:02:07.414834+08:00' },
     { appid: 7, name: '還沒查的遊戲', followers: null }, { appid: null, name: '只有主機版的遊戲' }]);

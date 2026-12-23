@@ -101,6 +101,10 @@ test('legacy absolute-count sort links keep percentage ranking through period, s
   get('growthSearch').value = 'Game 1';
   view.render();
   assert.deepEqual(get('growthRows').children.map(row => row.dataset.appid), [1, 10]);
+  // By the rules of the header's search: shortened.
+  get('growthSearch').value = 'g10';
+  view.render();
+  assert.deepEqual(get('growthRows').children.map(row => row.dataset.appid), [10]);
 });
 
 for (const span of [7, 30]) {

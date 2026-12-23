@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const D = require('../src/features/twitch/data.js').RadarTwitch;
+const { searchGames } = require('../src/features/twitch/search.js');
 const row = (id, streamers, median, extra = {}) => ({
   game_id:String(id), game_name:`Game ${id}`, is_tracked:true,
   observation_status:'current', streamer_count:streamers, viewer_count:10000,
@@ -52,7 +53,7 @@ test('ties are deterministic; source filtering, search and input order are prese
   const rows = [row(3,40,50,{viewer_count:12000}),row(2,80,50),row(1,40,50),row(4,50,90,{is_tracked:false})];
   const before = rows.map(g=>g.game_id);
   assert.deepEqual(ids(rows,{filter:'signals'}),['3','1','2']);
-  assert.deepEqual(ids(rows,{query:'Ｇａｍｅ ２'}),['2']);
+  assert.deepEqual(searchGames(rows,'Ｇａｍｅ ２').map(g=>g.game_id),['2']);
   assert.deepEqual(rows.map(g=>g.game_id),before);
 });
 

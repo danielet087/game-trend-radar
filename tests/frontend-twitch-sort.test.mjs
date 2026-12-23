@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { searchGames } from '../src/features/twitch/search.js';
 import { select } from '../src/features/twitch/selection.js';
 import { DEFAULT_SORT, VIEWER_PRIORITY_THRESHOLD, VIEWER_SECONDARY_THRESHOLD, STREAMER_PRIORITY_THRESHOLD, SOURCES } from '../src/features/twitch/metrics.js';
 
@@ -92,6 +93,19 @@ test('sorting preserves input records, source filters and normalized name search
   const rows = [row(3, 999, 40, 100), row(2, 1000, 39, 10), row(1, 10000, 40, 10, { is_tracked: false })];
   const before = structuredClone(rows);
   assert.deepEqual(ids(rows, { filter: 'signals' }), ['2', '3']);
-  assert.deepEqual(ids(rows, { query: 'Ｇａｍｅ ２' }), ['2']);
+  assert.deepEqual(searchGames(rows, 'Ｇａｍｅ ２').map(game => game.game_id), ['2']);
   assert.deepEqual(rows, before);
+});
+
+test('the list is searched by the rules of the header: names, IDs and TAGs', () => {
+  const steam = (steam_appid, name, name_en, tags) => ({ steam_appid, display_name: name, name, name_en, tags: Object.keys(tags), tag_labels_zh_tw: tags });
+  const rows = [
+    row(1, 900, 40, 50, { game_name: '惡靈古堡 安魂曲', twitch_name: 'Resident Evil Requiem', steam_matches: [steam('3764200', '惡靈古堡 安魂曲', 'Resident Evil Requiem', { Horror: '恐怖', 'Co-op': '合作' })] }),
+    row(2, 800, 40, 50, { game_name: 'FINAL FANTASY VII REVELATION', steam_store_links: [{ steam_appid: '4000001' }] }),
+    row(3, 700, 40, 50, { game_name: "Dragon's Dogma 2", steam_matches: [steam('2054970', "Dragon's Dogma 2", "Dragon's Dogma 2", { RPG: '角色扮演' })] }),
+  ];
+  const found = words => searchGames(rows, words).map(game => game.game_id);
+  assert.equal(searchGames(rows, '  '), rows);
+  for (const [words, ids] of [['惡靈古堡安魂曲', ['1']], ['resident requiem', ['1']], ['ff7', ['2']], ['dragons dogma', ['3']],
+    ['恐怖', ['1']], ['coop', ['1']], ['恐怖 合作', ['1']], ['2054970', ['3']], ['4000001', ['2']], ['不存在', []]]) assert.deepEqual(found(words), ids, words);
 });
