@@ -799,7 +799,7 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
 /* Links to the other lists, like Nintendo's software list links. */
 .home-more {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 200px;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 200px;
   gap: 16px;
   margin-top: 64px;
 }
@@ -808,7 +808,7 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   flex-direction: column;
   justify-content: center;
   min-height: 88px;
-  padding: 14px 44px 14px 20px;
+  padding: 14px 36px 14px 20px;
   position: relative;
   border-top: 4px solid var(--line);
   background: var(--white);
@@ -866,8 +866,11 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   .home-more {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .home-more > a:last-of-type,
   .home-more-side {
     grid-column: 1 / -1;
+  }
+  .home-more-side {
     flex-direction: row;
   }
   .home-more-side a {

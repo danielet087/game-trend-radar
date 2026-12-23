@@ -47,7 +47,8 @@ test('探索 and 趨勢 open as sheets that close by scrim, button and Escape', 
   await expect(sheet).toBeHidden();
 
   await page.locator('.analysis-nav summary').click();
-  await expect(page.locator('#analysisMenu .explore-route')).toHaveCount(3);
+  await expect(page.locator('#analysisMenu .explore-route-title')).toHaveText(['開台選題', '關注成長榜', /^遊戲比較/]);
+  await expect(page.locator('#analysisMenu .explore-route').first()).toHaveAttribute('href', './stream-planning.html');
   await page.locator('#analysisMenu .explore-menu-close').click();
   await expect(page.locator('#analysisMenu')).toBeHidden();
 
