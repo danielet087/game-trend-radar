@@ -278,7 +278,7 @@ export function initStreamPlanningPage() {
   // It leads 提前試玩, inside the list; the prepared page may carry it there already.
   const earlyRoot = $('planEarlyPlay') ?? node('section', 'flip-ticker');
   if (!earlyRoot.id) { earlyRoot.id = 'planEarlyPlay'; earlyRoot.hidden = true; }
-  const earlyTicker = createFlipTicker(earlyRoot, { label: '提前玩', shortLabel: '提前玩', title: '提前玩：買豪華版提前玩，或播免費 Demo',
+  const earlyTicker = createFlipTicker(earlyRoot, { label: '提前玩', title: '提前玩：買豪華版提前玩，或播免費 Demo',
     lead: count => `${count} 款・資料來自 Steam 商店的「提前玩」（Advance Access）和免費 Demo，主機版不算`, note: '時間都是台灣時間。' });
   let source = null, snapshot = null, request = 0, selectedDate = null, searchTimer, frame = 0;
   // The page came with its list (shared/first-screen.js): it stays until every file is in, then one drawing takes its place.

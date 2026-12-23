@@ -64,6 +64,7 @@
   height: 330px;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--blue-27);
+  touch-action: pan-y pinch-zoom; /* A sideways swipe is hero.ts's. */
 }
 .home-hero[aria-busy] .home-hero-stage {
   background: var(--line);
@@ -855,7 +856,9 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
     margin: 0 -16px 40px;
   }
   .home-hero-stage {
-    overflow: visible;
+    display: grid;
+    grid-template-columns: 100%;
+    overflow: clip visible;
     height: auto;
     border-radius: 0;
     background: none;
@@ -866,6 +869,7 @@ body[data-page="home"] .schedule-list .game-card:focus-within {
   }
   .home-hero-slide {
     position: static;
+    grid-area: 1 / 1; /* While a finger turns them, two are there at once. */
   }
   .home-hero-slide::after {
     content: none;

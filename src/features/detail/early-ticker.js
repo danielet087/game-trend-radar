@@ -34,7 +34,8 @@ export function earlySentence({ name, play, verb = '玩', launch = '上市', ext
  * element: 「12/02（三）01:00 開放」 (開台選題: 可以播), the name, then
  * 「買怪物大師版・比正式上市早 2 天」; once open 「現在可以玩」 and
  * 「買 Commander Edition・12/04（五）正式上市」. Phones keep the day and the
- * name. `extra` adds a flag such as 還沒人播; `href` makes it a link.
+ * name, 「12/02 提前玩」: the label beside it has only its mark there.
+ * `extra` adds a flag such as 還沒人播; `href` makes it a link.
  */
 /** The line's last words: what a narrow line leaves to 「全部」 (home.css), then the launch day. */
 function meta(aside, day = '') {
@@ -51,9 +52,10 @@ export function earlyTickerItem({ name, play, href = '', verb = '玩', launch = 
     if (href) item.href = href;
     const when = make('span', `flip-ticker-when${play.open ? ' is-open' : ''}`, play.open ? `現在可以${verb}` : null);
     if (!play.open) {
-      const day = taipeiDayWeek(play.startsAt, year);
-      when.append(day.replace(/（.）$/, ''), make('span', 'flip-ticker-week', `（${taipeiWeekday(play.startsAt)}）`),
-        make('span', 'flip-ticker-time', taipeiHour(play.startsAt)), verb === '播' ? ' 可以播' : ' 開放');
+      const day = taipeiDayWeek(play.startsAt, year).replace(/（.）$/, ''), other = day.slice(0, -5);
+      when.append(...(other ? [make('span', 'flip-ticker-year', other)] : []), day.slice(-5),
+        make('span', 'flip-ticker-week', `（${taipeiWeekday(play.startsAt)}）`), make('span', 'flip-ticker-time', taipeiHour(play.startsAt)),
+        make('span', 'flip-ticker-opens', verb === '播' ? ' 可以播' : ' 開放'), make('span', 'flip-ticker-early', ' 提前玩'));
     }
     item.append(when, make('span', 'flip-ticker-name', name),
       play.open ? meta(`${buy}・`, `${taipeiDayWeek(play.releaseAt, year)}${word}`) : meta(`${buy}・比${word}早 ${play.lead}`),

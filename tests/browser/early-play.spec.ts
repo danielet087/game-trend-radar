@@ -22,7 +22,7 @@ facts.games['3660710'] = { checked_at: '2026-10-16T00:00:00Z', advance_access: {
 async function open(page: Page, path: string, saved: number[] = []) {
   await page.clock.install({ time: now });
   if (saved.length) await page.addInitScript(ids => localStorage.setItem('game-trend-radar:saved:v1', JSON.stringify(ids)), saved);
-  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
   await page.route('**/data/store_facts.json', route => route.fulfill({ json: facts }));
   await page.goto(path);
 }
@@ -47,7 +47,7 @@ test('the home page runs every edition a visitor can still use, one date a line,
   // It flips to the next one by itself: the opening time, and how early.
   await page.clock.runFor(5_000);
   await expect(shown).toHaveAttribute('aria-label', 'Nomad Drive：買 Deluxe Edition，10/17（六）23:00 起可以玩，比正式上市早 3 天');
-  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17（六）23:00 開放');
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17 開放', { useInnerText: true }); // Two tickers side by side leave no room for the hour.
   await expect(shown.locator('.flip-ticker-meta')).toHaveText('買 Deluxe Edition・比正式上市早 3 天');
   await expect(shown).not.toContainText('10/20');
   // Paused, it stays.
@@ -79,6 +79,34 @@ test('the home page runs every edition a visitor can still use, one date a line,
   await expect(dialog).toBeHidden();
 });
 
+test('on a phone both tickers give their room to the name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const name = 'Wo Long 2: Wings of Ember';
+  await page.route('**/data/activity.json', route => route.fulfill({ json: { version: 1, events: [
+    { source: 'steam', appid: 2223980, name, type: 'added', date: '2026-10-20', at: '2026-10-14T07:30:00Z', update_reason: 'steam_daily_search' }] } }));
+  await open(page, 'index.html');
+  const news = page.locator('#activityTicker'), early = page.locator('#earlyPlay');
+  // The label's words are for screen readers: its mark alone is on the screen.
+  for (const [ticker, words, label] of [[news, '.activity-label-text', '雷達動態'], [early, '.flip-ticker-label > span', '提前玩']] as const) {
+    await expect(ticker.locator(words)).toHaveText(label);
+    expect((await ticker.locator(words).boundingBox())!.width).toBe(1);
+    expect((await ticker.boundingBox())!.height).toBeLessThan(56);
+  }
+  // The day without its year (the list has it), then the whole name, on two lines when it is long.
+  await expect(news.locator('.activity-added-at')).toHaveText('10/14', { useInnerText: true });
+  await expect(news.locator('.activity-name')).toHaveText(name);
+  const room = await news.locator('.activity-name').evaluate(element => [element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight, element.clientHeight]);
+  expect(room.slice(0, 2)).toEqual([0, 0]);
+  expect(room[2]).toBeGreaterThan(24);
+  // An edition that opens next year: no year either.
+  const shown = early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
+  await expect(async () => {
+    await page.clock.runFor(4_600);
+    await expect(shown).toHaveAttribute('aria-label', /^阿瑪塔斯：.*2027\/01\/06/, { timeout: 600 });
+  }).toPass();
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('01/06 提前玩', { useInnerText: true });
+});
+
 test('on a phone the ticker keeps the day and the name, and the list stands its line up', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'index.html');
@@ -86,8 +114,8 @@ test('on a phone the ticker keeps the day and the name, and the list stands its 
   const shown = ticker.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])');
   await expect(shown.locator('.flip-ticker-when')).toHaveText('現在可以玩');
   await page.clock.runFor(5_000);
-  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17（六）23:00 開放');
-  expect(await shown.locator('.flip-ticker-when').evaluate(element => (element as HTMLElement).innerText)).toBe('10/17 開放');
+  // The day says 提前玩 itself: of the label only its mark shows.
+  await expect(shown.locator('.flip-ticker-when')).toHaveText('10/17 提前玩', { useInnerText: true });
   await expect(shown.locator('.flip-ticker-meta')).toBeHidden();
   expect(await ticker.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(56);
   await ticker.locator('.flip-ticker-more').click();
@@ -189,6 +217,7 @@ test('我的收藏 lists only the saved games, and follows the hearts', async ({
   await expect(reminder.locator('.flip-ticker-label')).toHaveText('提前玩');
   await expect(reminder.locator('.flip-ticker-dialog-head h2')).toHaveText('你收藏的遊戲可以提前玩');
   await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', 'Nomad Drive：買 Deluxe Edition，10/17（六）23:00 起可以玩，比正式上市早 3 天');
+  await expect(reminder.locator('.flip-ticker-track .flip-ticker-when')).toHaveText('10/17（六）23:00 開放', { useInnerText: true }); // The whole width is its own.
   await expect(reminder.locator('.flip-ticker-more')).toHaveText('全部 2 款 ↗');
   await page.locator('#gamesGrid .game-card[data-appid="2223980"] .save-button').click();
   await expect(reminder.locator('.flip-ticker-track .flip-ticker-item')).toHaveAttribute('aria-label', '戰錘倖存者：買 Deluxe Edition，11/07（六）17:51 起可以玩，比正式上市早 3 天');

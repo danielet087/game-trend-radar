@@ -10,8 +10,11 @@ export function activityLink(event, { insights: I, make }, clone = false) {
   const a = make("a", "activity-item");
   a.href = I.activityURL(event);
   const addedDay = I.taipeiDay(event.at);
-  const added = make("time", "activity-added-at", addedDay ? dateLabel(addedDay) : "日期未提供");
-  if (addedDay) added.dateTime = addedDay;
+  const added = make("time", "activity-added-at", addedDay ? "" : "日期未提供");
+  if (addedDay) {
+    added.append(make("span", "activity-year", `${addedDay.slice(0, 4)}/`), make("span", "", dateLabel(addedDay.slice(5))));
+    added.dateTime = addedDay;
+  }
   added.title = "這則動態的新增日期（台灣時間）";
   const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : event.type === "demo" ? "is-demo" : "is-date"),
     event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : event.type === "demo" ? "Demo 上架" : "日期更新");

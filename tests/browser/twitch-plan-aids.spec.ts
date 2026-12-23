@@ -357,8 +357,7 @@ test('提前試玩 lists the games streamed before their release with one conclu
   await expect(page.locator('.tw-plan-card[data-game="11"]')).toHaveCount(0);
   const early = page.locator('#planEarlyPlay');
   await expect(group.locator('.tw-plan-group-head + #planEarlyPlay + .tw-plan-card')).toHaveCount(1);
-  await expect(early.locator('.flip-ticker-label-long')).toHaveText('提前玩');
-  await expect(early.locator('.flip-ticker-label-short')).toBeHidden();
+  await expect(early.locator('.flip-ticker-label')).toHaveText('提前玩');
   // One date a line: the opening time and how early (whichever runs now; it flips on real time here).
   await expect(early.locator('.flip-ticker-track > .flip-ticker-item:not([aria-hidden])')).toHaveAttribute('aria-label',
     /^(上市前大作：買豪華版，12\/01（二）00:00 起可以播，比正式上市早 2 天|豪華版遊戲：買數位豪華版，12\/07（一）09:00 起可以播，比正式上市早 3 天・還沒人播)$/);

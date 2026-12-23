@@ -186,7 +186,8 @@ a.flip-ticker-item:hover .flip-ticker-name {
   font-size: var(--text-xs);
   line-height: 1.7;
 }
-.flip-ticker-label-short {
+/* A phone's line says 提前玩 with the day (the phone rules below). */
+.flip-ticker-early {
   display: none;
 }
 /* Steam early play's list (early-ticker.js; the owner picked A, 11-30): three
@@ -360,7 +361,8 @@ body[data-page="saved"] .flip-ticker {
 .tw-plan-panel > .flip-ticker {
   margin: 14px 0 0;
 }
-/* One line on phones, as 雷達動態: when, the name, pause and the full list. */
+/* One line on phones, as 雷達動態: when, the name, pause and the full list. The name comes first:
+   only the label's mark shows, the day goes without its year, and a long name takes two lines. */
 @media (max-width: 700px) {
   .flip-ticker {
     gap: 4px;
@@ -368,10 +370,8 @@ body[data-page="saved"] .flip-ticker {
     padding: 2px 2px 2px 10px;
   }
   .flip-ticker-label {
-    gap: 5px;
-    padding-right: 6px;
+    padding-right: 4px;
     border-right: 0;
-    font-size: var(--text-sm);
   }
   .flip-ticker-viewport,
   .flip-ticker-item {
@@ -381,19 +381,19 @@ body[data-page="saved"] .flip-ticker {
     gap: 6px;
     padding: 0;
   }
-  .flip-ticker .flip-ticker-meta,
-  .flip-ticker .flip-ticker-week,
-  .flip-ticker .flip-ticker-time,
-  .flip-ticker-label-long {
+  .flip-ticker-track :is(.flip-ticker-meta, .flip-ticker-year, .flip-ticker-week, .flip-ticker-time, .flip-ticker-opens, .flip-ticker-flag) {
     display: none;
   }
-  .flip-ticker-label-short {
+  .flip-ticker-track .flip-ticker-early {
     display: inline;
   }
-  .flip-ticker-list .flip-ticker-meta,
-  .flip-ticker-list .flip-ticker-week,
-  .flip-ticker-list .flip-ticker-time {
-    display: inline;
+  .flip-ticker-track .flip-ticker-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   /* The list's line stands up: 提前玩, 早 N 天, then the launch, on a rail. */
   .early-row {
@@ -462,6 +462,7 @@ body[data-page="saved"] .flip-ticker {
     min-height: 44px;
     padding: 0 8px;
   }
+  .flip-ticker-label > span,
   .flip-ticker-more-text {
     position: absolute;
     width: 1px;

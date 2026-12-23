@@ -87,6 +87,45 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     if (count) count.textContent = `${current + 1} / ${slides.length}`;
   }
 
+  /** A finger's swipe turns to the game before or after, which comes in beside this one (2026-12-23, the owner). */
+  function swipe(stage: HTMLElement) {
+    const panels = [...stage.querySelectorAll<HTMLElement>('.home-hero-slide')];
+    if (panels.length < 2) return;
+    // side: 1 while the next game shows beside this one, -1 while the one before does.
+    let start: PointerEvent | null = null, side = 0, beside = 0, moving: Animation[] = [];
+
+    function follow(dx: number) {
+      side = -Math.sign(dx);
+      beside = (current + side + panels.length) % panels.length;
+      panels.forEach((panel, i) => { panel.hidden = i !== current && i !== beside; });
+      panels[beside].style.translate = `calc(${side * 100}% + ${dx}px)`;
+      panels[current].style.translate = `${dx}px`;
+    }
+    async function settle(turn: boolean) {
+      start = null;
+      if (!side) return;
+      const end = turn ? -side * 100 : 0;
+      const options = { duration: window.RadarMotion?.enabled === false ? 0 : 200, easing: 'ease-out' };
+      moving = [panels[current].animate({ translate: `${end}%` }, options),
+        panels[beside].animate({ translate: `${end + side * 100}%` }, options)];
+      await Promise.all(moving.map(animation => animation.finished));
+      for (const panel of panels) panel.style.translate = '';
+      side = 0;
+      show(turn ? beside : current);
+    }
+
+    stage.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      for (const animation of moving) animation.finish(); // The next swipe need not wait for the last one.
+      start = event;
+    }, listen);
+    const on = (type: 'pointermove' | 'pointerup' | 'pointercancel', act: (dx: number) => void) =>
+      stage.addEventListener(type, event => { if (start && event.isPrimary) act(event.clientX - start.clientX); }, listen);
+    on('pointermove', dx => { if (side || Math.abs(dx) > 10) follow(dx - Math.sign(dx) * 10); });
+    on('pointerup', dx => settle(Math.abs(dx) >= 40));
+    on('pointercancel', () => settle(false)); // The browser took it: up or down scrolls the page.
+  }
+
   function slide(item: HeroSlide, index: number) {
     const { game } = item, days = daysBetween(today, game.date);
     const display = D.releaseCardNames?.(game, game.releasePlatforms) || { name: game.name };
@@ -161,6 +200,7 @@ export function createHomeHero(root: HTMLElement, context: HeroContext, signal?:
     const controls = node('div', 'home-hero-controls');
     controls.append(node('span', 'home-hero-count'));
     stage.append(...slides.map(slide), controls);
+    swipe(stage);
     const tabs = node('div', 'home-hero-tabs');
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', '焦點新作');

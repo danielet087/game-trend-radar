@@ -84,6 +84,9 @@ circle.tw-launch-peer { fill:var(--teal-45); }
   .tw-history-controls { display:block; }
   .tw-history-dates { margin-top:16px; }
   .tw-history-dates label { flex:1; }
+  /* Room for an iPhone's 「2026年12月16日」 in both fields. */
+  .tw-history-dates > span { display:none; }
+  .tw-history-dates input { padding-inline:6px; }
   .tw-history-dates button { width:100%; }
   .tw-hourly-tools { flex-wrap:wrap; }
   .tw-detail-shell .tw-workspace-head,.tw-history-controls,.tw-history-stats,.tw-detail-status,.tw-history-range-label,.tw-detail-note,.tw-hourly-tools,.tw-history-pagination { padding-left:16px; padding-right:16px; }

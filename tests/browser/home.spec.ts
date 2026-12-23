@@ -71,11 +71,55 @@ test('a click or the arrow keys change the slide, and it stays', async ({ page }
   await expect(tabs.nth(1)).toHaveAttribute('tabindex', '-1');
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: phone, hasTouch: true, isMobile: true });
+
+  test('a finger turns the carousel sideways, and scrolls the page up and down', async ({ page }) => {
+    await open(page, october);
+    const hero = page.locator('#homeHero'), count = hero.locator('.home-hero-count'), slides = hero.getByRole('tabpanel');
+    await expect(count).toHaveText('1 / 5');
+    // As the browser itself reads a finger: it keeps a scroll and hands the page a swipe.
+    const browser = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+      browser.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+    const link = (await slides.locator('.home-hero-link').boundingBox())!, y = link.y + link.height / 2; // Every swipe starts on the link.
+    const drag = async (from: number, to: number, down = 0) => {
+      await touch('touchStart', from, y);
+      for (let step = 1; step <= 5; step++) await touch('touchMove', from + (to - from) * step / 5, y + down * step / 5);
+    };
+    const swipe = async (from: number, to: number, shows: string) => {
+      await drag(from, to);
+      await touch('touchEnd');
+      await expect(slides).toHaveCount(1);
+      await expect(count).toHaveText(shows);
+    };
+
+    await drag(300, 120);
+    await expect(slides).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(phone.width);
+    await touch('touchEnd');
+    await expect(slides).toHaveCount(1);
+    await expect(count).toHaveText('2 / 5');
+    await expect(hero.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await swipe(120, 300, '1 / 5');
+    await swipe(120, 300, '5 / 5');
+    await swipe(300, 275, '5 / 5'); // Too short to mean the next game.
+    await swipe(300, 120, '1 / 5');
+
+    await drag(200, 200, -200);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    await expect(count).toHaveText('1 / 5');
+    await expect(page).toHaveURL(/index\.html$/);
+  });
+});
+
 test('a desktop opens on the carousel and the days of 近期新作', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, october);
   const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
   await expect(page.locator('.release-day-label').first()).toBeVisible();
+  await expect(page.locator('.home-hero-title').filter({ visible: true })).toBeVisible();
   expect((await page.locator('.home-hero-stage').boundingBox())!.height).toBe(330);
   const day = (await page.locator('.release-day.is-today .release-day-label').boundingBox())!;
   expect(day.y + day.height).toBeLessThan(900);
