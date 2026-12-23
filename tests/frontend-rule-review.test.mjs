@@ -8,7 +8,7 @@ const calls = (count, back) => Array.from({ length: count }, (_, i) => ({ back7:
 const curve = factor => Object.fromEntries(Object.entries(PEER_CURVE).map(([k, row]) => [k, row.map(value => value * factor)]));
 const healthy = {
   trial: { small: 54, flagged: 24, held: 19, rest: 30, restHeld: 2 },
-  dark: { watched: 78, dark: 7, lasting: 2, eligible: 4, flagged: 9, caught: 4, caughtLasting: 2, late: { eligible: 3, flagged: 2, caught: 2 } },
+  dark: { watched: 78, dark: 7, lasting: 2, eligible: 4, flagged: 9, caught: 4, caughtLasting: 2, late: { eligible: 3, flagged: 2, caught: 2 }, labels: { said: 14, right: 9 } },
   cooldown: { games: 267, rules: { peak: { covered: 102, calls: calls(98, 19) }, threshold: { covered: 52, calls: calls(48, 7) } }, earlier: [] },
   sameAge: { launches: 60, outcome: { outlasting: { labels: 214, above: 205 }, fading: { labels: 147, above: 3 } } },
   curve: { sample: 88, curve: curve(1) },
@@ -22,12 +22,13 @@ const healthy = {
   },
   firstWeek: { asks: 14, from: '2026-11-17', to: '2026-11-30', rule: { said: 29, reached: 10 }, control: { said: 108, reached: 15 } },
   releaseDay: { nintendo: { measured: 12, right: 11 }, steam: { measured: 283, right: 270 } },
+  channelFit: { days: 21, from: '2026-12-01', to: '2026-12-21', games: 22, noon: { said: 130, right: 121 }, evening: { said: 94, right: 84 } },
 };
 const byId = checks => Object.fromEntries(checks.map(check => [check.id, check]));
 
 test('the rules as validated on 11-25 all pass, each with a plain summary and what it was validated on', () => {
   const checks = byId(reviewChecks(healthy));
-  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night', 'chinese_first_week', 'release_day']);
+  assert.deepEqual(Object.keys(checks), ['trial', 'dark_horse', 'dark_horse_right', 'peak_cooldown', 'threshold_cooldown', 'same_age', 'same_age_curve', 'forecast', 'early_call', 'prelaunch', 'chinese_night', 'chinese_first_week', 'release_day', 'channel_fit']);
   for (const check of Object.values(checks)) {
     assert.equal(check.status, 'ok', check.id);
     assert.ok(check.title && check.rule && check.summary && check.baseline && check.advice, check.id);
@@ -47,6 +48,8 @@ test('the rules as validated on 11-25 all pass, each with a plain summary and wh
   assert.equal(checks.prelaunch.summary, '上市前 3 天有追蹤的 27 次上市：說「值得試播」的 10 款，10 款首日到每天 3,000 人（8 款一週後還有 1,000 人）；其他有人播的 12 款，3 款到。');
   assert.equal(checks.chinese_night.summary, '重播 2026-11-17～2026-12-01 的 15 晚：中午問的值得開 83 次、當晚有熱度 68 次（82%），22:30 問的 92 次、當晚有熱度 77 次（84%）；有熱度的 105 晚裡，中午沒標值得開或值得試播的 37 晚。');
   assert.equal(checks.chinese_first_week.summary, '重播 2026-11-17～2026-11-30 每天 12:30：改標先觀察的 29 次，3 晚內中文區有一小時過 100 人 10 次（34%）；上市一週內、全球先不用排或已退燒的 108 次裡 15 次（14%）。');
+  assert.equal(checks.dark_horse_right.summary, '看滿兩週的標了 14 款，9 款（64%）真的是黑馬。');
+  assert.equal(checks.channel_fit.summary, '重播 2026-12-01～2026-12-21 每天 10:30、預設的我的台：中午標值得開 130 次、真的適合 121 次（93%），晚上 94 次、真的適合 84 次（89%）；合起來 224 次、真的適合 205 次（92%），共 22 款。');
 });
 
 test("中文區's first week needs another look when its 先觀察 finds a Chinese audience no more often than the games left 先不用排", () => {
@@ -182,4 +185,46 @@ test('a version is right when a store opened it on the Taiwan day its page shows
   assert.deepEqual(releaseDayOutcome({ catalog, facts, consoles }, Date.parse('2026-12-22T00:00:00Z')),
     { nintendo: { measured: 4, right: 3 }, steam: { measured: 2, right: 1 } });
   assert.deepEqual(releaseDayOutcome({}, 0), { nintendo: { measured: 0, right: 0 }, steam: { measured: 0, right: 0 } });
+});
+
+// 2026-12-23, the owner: 「對」 — the review also asks how often 值得開 for 我的台 was right, and how many 黑馬候選 were dark horses.
+test('黑馬候選 needs another look when half of the labels or more were wrong', () => {
+  const right = labels => byId(reviewChecks({ ...healthy, dark: { ...healthy.dark, labels } })).dark_horse_right.status;
+  assert.equal(right({ said: 14, right: 8 }), 'ok');
+  assert.equal(right({ said: 14, right: 7 }), 'watch');
+  assert.equal(right({ said: 9, right: 0 }), 'few');
+});
+
+test('a 黑馬候選 is right or wrong only once its two weeks are over', () => {
+  const launch = (first, days, dark) => ({ value: k => [first, 500, 500, 700][k] ?? 700, days: Array.from({ length: days }, () => null), dark, lasting: false });
+  // One of each: labelled from a first day at the bar, from one under it, and one that doubled within a week.
+  assert.deepEqual(darkHorseOutcome([launch(400, 14, false), launch(150, 20, true), launch(320, 6, true)]).labels, { said: 2, right: 1 });
+});
+
+test('值得開 for 我的台 needs another look when both slots together are right too seldom, with enough games behind them', () => {
+  const fit = (noon, evening, games = 22) => byId(reviewChecks({ ...healthy, channelFit: { ...healthy.channelFit, noon, evening, games } })).channel_fit.status;
+  assert.equal(fit({ said: 60, right: 54 }, { said: 40, right: 31 }), 'ok', 'the evening alone is too few games to judge');
+  assert.equal(fit({ said: 60, right: 54 }, { said: 40, right: 30 }), 'watch');
+  assert.equal(fit({ said: 60, right: 0 }, { said: 40, right: 0 }, 9), 'few');
+  assert.equal(fit({ said: 20, right: 0 }, { said: 9, right: 0 }), 'few');
+});
+
+test("the 值得開 replay asks each morning with the deploy's own code and scores that same day's slot", async () => {
+  const { channelFitOutcome } = await import('../scripts/rule_checks.mjs');
+  const HOUR = 3600000, DAY = 24 * HOUR, start = Date.parse('2026-11-01T00:00:00+08:00');
+  const iso = at => new Date(at).toISOString().replace('.000Z', 'Z');
+  // From 11-01, busy at every hour; `change` gives a day's (11-01 is 1) and hour's differences.
+  const game = (id, hours, change = () => null) => ({ id, game: { release_reference: { date: '2026-10-01', precision: 'day' } }, now: start + hours * HOUR,
+    rows: Array.from({ length: hours }, (_, i) => ({ hour: iso(start + i * HOUR), generated_at: iso(start + i * HOUR + 600000), status: 'observed', viewer_count: 4000,
+      streamer_count: 120, largest_worldwide: 600, streamer_counts_above_viewers: [14, 9, 7, 3], ...change(Math.floor(i / 24) + 1, i % 24) })) });
+  const games = [
+    // 11-09's evening has one hour on record: left out. 11-10's noon has hardly anyone beside the largest channel, 11-12's evening too many channels
+    // ahead. 11-13 is not over at 16:00.
+    game('a', 12 * 24 + 16, (day, hour) => day === 9 && hour > 19 ? { status: 'missing', viewer_count: null } : day === 10 && hour < 15 ? { viewer_count: 700 }
+      : day === 12 && hour >= 19 ? { streamer_counts_above_viewers: [60, 40, 20, 9] } : null),
+    // Followed until 11-09 12:00, so only 11-08 can be scored; and one that is never watched enough.
+    game('b', 8 * 24 + 12), game('c', 12 * 24, () => ({ viewer_count: 100, largest_worldwide: 50 })),
+  ];
+  assert.deepEqual(channelFitOutcome(games, { days: 5 }), { days: 5, from: '2026-11-08', to: '2026-11-12', games: 2,
+    noon: { said: 6, right: 5 }, evening: { said: 5, right: 4 } });
 });
