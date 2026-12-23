@@ -45,6 +45,7 @@ class Page(HTMLParser):
 
 def game(**fields):
     return {"id": "123", "name": "測試遊戲", "name_en": "Test Game", "description": "一段介紹", "language": "zh-Hant",
+            "topic": "發售日・有沒有中文", "facts": "2026/9/4 已發售（Steam、PS5）；NS2 日期未定。支援繁體中文。",
             "image": "https://shared.akamai.steamstatic.com/a.jpg?t=1",
             "store_url": "https://store.steampowered.com/app/123/", "store_label": "Steam 商店頁",
             "releases": [{"platform": "PC（Steam）", "date": "2026-09-04", "basis": "台灣時間", "note": ""},
@@ -73,18 +74,26 @@ class SeoPagesTests(unittest.TestCase):
                          "Nintendo Switch 2：日期未定", "一段介紹", "Steam 商店頁"):
             self.assertIn(expected, page.text)
         self.assertEqual(page.meta["canonical"], SITE + "game-123.html")
-        self.assertEqual(page.meta["og:title"], "測試遊戲 遊戲資訊｜新作發售雷達")
+        self.assertEqual(page.meta["og:title"], "測試遊戲 發售日・有沒有中文｜新作發售雷達")
         self.assertEqual(page.meta["og:site_name"], "新作發售雷達")
-        self.assertIn("一段介紹", page.meta["description"])
+        self.assertEqual(page.meta["description"], "2026/9/4 已發售（Steam、PS5）；NS2 日期未定。支援繁體中文。Test Game：一段介紹")
+        self.assertEqual(page.meta["og:description"], page.meta["description"])
         self.assertEqual(page.meta["og:image"], "https://shared.akamai.steamstatic.com/a.jpg?t=1")
+        # A game without them (an older file) keeps the plain title.
+        self.assertEqual(Page(self.page(game(topic=None, facts=None))).meta["og:title"], "測試遊戲 遊戲資訊｜新作發售雷達")
+        # An English name that the name already has is not said twice.
+        both = Page(self.page(game(name="測試遊戲 TEST GAME", facts="")))
+        self.assertEqual(both.meta["description"], "一段介紹")
 
     def test_hostile_text_adds_no_tag_and_reads_as_written(self):
         plain = Page(self.page(game()))
-        for field in ("name", "name_en", "description"):
+        for field in ("name", "name_en", "description", "topic", "facts"):
             hostile = Page(self.page(game(**{field: HOSTILE})))
             self.assertEqual(hostile.tags, plain.tags, field)
-            self.assertIn(HOSTILE, hostile.text)
+            if field not in ("topic", "facts"):
+                self.assertIn(HOSTILE, hostile.text)
         self.assertTrue(Page(self.page(game(name=HOSTILE))).meta["og:title"].startswith(HOSTILE))
+        self.assertTrue(Page(self.page(game(facts=HOSTILE))).meta["description"].startswith(HOSTILE))
         # The shorter labels are cut, never read as markup.
         rows = [{"platform": HOSTILE, "date": "2026-09-04", "basis": HOSTILE}, {"platform": HOSTILE, "date": HOSTILE, "note": HOSTILE}]
         base = [{"platform": "a", "date": "2026-09-04", "basis": "b"}, {"platform": "c"}]
