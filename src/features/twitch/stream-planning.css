@@ -125,13 +125,17 @@ html[data-own~="region"] #audienceRegion { visibility:hidden; }
 .tw-plan-title-row h3 { min-width:0; margin:0; font-size:var(--text-md); font-weight:700; line-height:1.35;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tw-plan-title-row > .tw-chip-hint { flex:none; }
-/* Since yesterday's list, 今天新進 or 昨天還… leads the line under the name; the launch's line runs on after it. */
-.tw-plan-sub { font-size:var(--text-xs); line-height:1.5; }
+/* The line under the name. Since yesterday's list, 今天新進 or 昨天還… leads it; the launch's part and how it plays run on after it. */
+.tw-plan-sub { overflow:hidden; font-size:var(--text-xs); line-height:1.5; }
 .tw-plan-mark { display:inline-block; margin-right:6px; padding:0 8px; border:1px solid transparent; border-radius:var(--radius-pill);
   font-size:var(--text-xs); font-weight:700; line-height:1.5; white-space:nowrap; }
 .tw-plan-mark[data-kind="new"] { background:var(--teal-36); color:var(--white); }
 .tw-plan-mark[data-kind="left"] { border-color:var(--orange-80c); background:var(--yellow-98); color:var(--orange-39); }
 .tw-plan-meta { color:var(--muted); font-size:var(--text-xs); line-height:1.5; }
+/* How it plays, after the launch's part or, without room for both TAGs there, on a line of its own, where the dot between the two is cut off. */
+.tw-plan-play { display:inline-block; position:relative; color:var(--muted); word-break:keep-all; }
+.tw-plan-meta:has(+ .tw-plan-play) { margin-right:1em; }
+.tw-plan-meta + .tw-plan-play::before { content:"・"; position:absolute; right:100%; }
 /* The snapshot's hour, for the sorts that go by it. */
 .tw-plan-now { color:var(--blue-34); font-size:var(--text-xs); line-height:1.5; }
 .tw-plan-now strong { color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; }

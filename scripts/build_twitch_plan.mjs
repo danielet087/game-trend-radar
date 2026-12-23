@@ -5,7 +5,8 @@
 // usage: node scripts/build_twitch_plan.mjs DATA_DIR [--previous FILE] [--previous-slots FILE] [--now ISO] [--out FILE] [--out-slots FILE]
 //   DATA_DIR is laid out like the site's ./data/ (twitch_live.json,
 //   twitch_tracking.json, twitch_steam_mapping.json, catalog.json,
-//   store_facts.json, twitch_series/, twitch_history_close/). Writes
+//   steam_references.json, twitch_profiles.json, store_facts.json,
+//   twitch_series/, twitch_history_close/). Writes
 //   DATA_DIR/twitch_plan.json, the list for the default 我的台, and
 //   DATA_DIR/twitch_plan_slots.json, the labels and the slot's hours for every
 //   other one, unless --out and --out-slots say otherwise. Both or neither: the
@@ -33,6 +34,8 @@ import { analyzeGame } from '../src/features/twitch/plan-analysis.js';
 import { forRegion } from '../src/features/twitch/audience-region.js';
 import { publicCatalog } from '../src/features/twitch/model.js';
 import { largestShare } from '../src/features/twitch/plan-tags.js';
+import { playTags } from '../src/domain/play-tags.mjs';
+import { consoleProfile } from '../src/domain/console-profile.mjs';
 
 /** Reads `name` under `dir` as JSON; null for a missing or broken optional file. */
 export function directoryReader(dir) {
@@ -73,6 +76,28 @@ export function offersReader(read, offers) {
   return (id, record) => offers.get(steamAppOf(record) ?? links.get(id)) ?? null;
 }
 
+/**
+ * The two play TAGs on a game's card (domain/play-tags.mjs), in Steam's Chinese: its Steam record's, in the catalog or
+ * as the snapshot has them, or for a game without them IGDB's genres and themes in the same words.
+ */
+export function playTagsReader(read) {
+  const list = name => { const games = read(name, true)?.games; return Array.isArray(games) ? games : []; };
+  const records = new Map([...list('steam_references.json'), ...list('catalog.json')].map(game => [String(game.appid), game]));
+  const words = Object.assign({}, ...[...records.values()].map(game => game.tag_labels_zh_tw));
+  const profiles = read('twitch_profiles.json', true)?.games ?? {};
+  return (game, record) => {
+    const match = game.steam_matches?.[0], profile = profiles[game.game_id];
+    const known = { ...match?.tag_labels_zh_tw, ...words };
+    const sources = [records.get(steamAppOf(record) ?? steamStoreLinks(game)[0]?.steam_appid)?.tags, match?.tags,
+      profile && consoleProfile({ igdb_genres: profile.genres, igdb_themes: profile.themes }).tags];
+    for (const tags of sources) {
+      const play = playTags((tags ?? []).filter(tag => known[tag]));
+      if (play.length) return play.map(tag => known[tag]);
+    }
+    return [];
+  };
+}
+
 /** A game's months as the page reads them: the heat file, else the full month. */
 function chunksOf(read, index, id, record) {
   const chunks = {};
@@ -105,7 +130,7 @@ export function closingList(read, date) {
 
 /** Each listed game's result for the default 我的台, and what every other one's depends on. */
 function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, compare = false }) {
-  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [];
+  const channel = { ...SLOT_DEFAULTS }, games = {}, groups = {}, facts = [], befores = [], playOf = playTagsReader(read);
   for (const { game, upcoming } of planEntries(snapshot)) {
     const id = game.game_id, record = index.games[id];
     if (!Array.isArray(record?.months) || !record.months.length) {
@@ -116,7 +141,7 @@ function judgeGames(read, index, snapshot, { date, now, times, early, offersOf, 
         const { state, plan } = analyzeGame({ id, record, index, chunks, upcoming, date, now, times, early, offers: offersOf(id, record), compare });
         const fit = fitGame(plan.facts, channel);
         games[id] = { state, plan: storedPlan(plan), fit, slot: slotViews(plan.facts, channel) };
-        if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); }
+        if (state === 'ready') { groups[id] = labelsOf(fit); facts.push([id, plan.facts]); games[id].play = playOf(game, record); }
         befores.push([id, plan.before]);
       } catch {
         games[id] = { state: upcoming ? 'hidden' : 'none', message: '逐時資料暫時無法讀取' };

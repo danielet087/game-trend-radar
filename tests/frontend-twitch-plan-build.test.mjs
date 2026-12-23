@@ -89,6 +89,31 @@ test('the deploy works out each game once, as the page would, with the labels fo
   assert.equal(closingList(read, '2026-11-28'), null);
 });
 
+test('each game has the two play TAGs of its card in Steam\'s Chinese, today and on a past day', () => {
+  const data = files(), played = (map = data) => { const { games } = buildPlan(reader(map), { now:NOW }); return [games['1'].play, games['2'].play]; };
+  // No Steam record, no TAGs of its own and no profile: nothing to say.
+  assert.deepEqual(played(), [[], []]);
+  const labels = { FPS:'第一人稱射擊', PvP:'玩家對戰', 'Sci-fi':'科幻', Horror:'恐怖', Shooter:'射擊', Puzzle:'解謎' };
+  // On no Steam (Path of Exile 2 at first), IGDB's genres and themes, in the words the store has for other games.
+  data['twitch_profiles.json'] = { schema_version:1, games:{ '1':{ genres:['Puzzle'], themes:[] }, '2':{ genres:['Shooter', 'Music', 'Indie'], themes:['Horror'] } } };
+  data['steam_references.json'] = { schema_version:1, games:[{ appid:900, tags:['Horror'], tag_labels_zh_tw:labels }] };
+  assert.deepEqual(played(), [['解謎'], ['射擊', '恐怖']]);
+  // The snapshot's match, then the catalog's record, which is read again when the store changes.
+  Object.assign(data['twitch_live.json'].candidate_games[0], { steam_matches:[{ steam_appid:'77', display_name:'主力遊戲', tags:['Horror', 'Co-op'], tag_labels_zh_tw:{ Horror:'恐怖', 'Co-op':'合作' } }] });
+  assert.deepEqual(played()[0], ['恐怖', '合作']);
+  data['catalog.json'] = { version:3, generated_at:generated, count:1, games:[{ appid:77, name:'主力遊戲', release_start:'2026-11-20', tags:['Sci-fi', 'PvP', 'FPS', 'Racing'], tag_labels_zh_tw:labels }] };
+  assert.deepEqual(played()[0], ['第一人稱射擊', '玩家對戰']);
+  // A record names its own Steam edition: the one its launch counts from.
+  data['twitch_series/index.json'].games['1'].release_reference.steam_appid = '900';
+  assert.deepEqual(played()[0], ['恐怖']);
+  data['twitch_series/index.json'].games['1'].release_reference.steam_appid = '77';
+  // A TAG without a Chinese name yet is passed over, and a past day has the TAGs too.
+  data['catalog.json'].games[0].tags = ['Hero Shooter', 'PvP', 'FPS'];
+  assert.deepEqual(played()[0], ['第一人稱射擊', '玩家對戰']);
+  assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].play, ['第一人稱射擊', '玩家對戰']);
+  assert.equal(buildPlan(reader(data), { now:NOW }).games['4'].play, undefined);
+});
+
 test('yesterday comes from the live file: its groups after midnight, then carried through the day', () => {
   const read = reader(files());
   const yesterday = { ...buildPlan(read, { now:NOW }), date:'2026-11-29', groups:{ '1':{ global:'hot', zh:'hot' }, '2':{ global:'skip', zh:'skip' } } };
