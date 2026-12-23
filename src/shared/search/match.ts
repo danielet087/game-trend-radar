@@ -1,5 +1,7 @@
 // Site search over every published game and TAG: pure index building and
-// matching, so the header and the tests share one set of rules.
+// matching, so the header and the tests share one set of rules (words.ts has
+// how words find a name, which the lists use too).
+import { CJK, eachIn, finder, gameWords, queryOf, rankOf, spell, tagWords, type Query, type Words } from './words.ts';
 
 export interface SearchChip { label: string; family: string }
 export interface SearchGame {
@@ -13,7 +15,7 @@ export interface SearchGame {
   chips: SearchChip[];
   interest: string;
   popularity: number;
-  fields: string[];
+  words: Words;
   /** A game listed for its free demo with no day: Steam's estimate (「預計 2027 年第一季」), shown for its status. */
   estimate?: string;
   /** No store gives the day's versions a time: 「約 N 天後」. */
@@ -23,14 +25,14 @@ export interface SearchGame {
 export interface SearchVerdict { group: string; text: string }
 /** A game of 開台選題 that has a page and is in no list (followed.ts): the group 「實況追蹤」. */
 export interface FollowedGame extends SearchGame { verdict(): SearchVerdict | null }
-export interface SearchTag { key: string; label: string; count: number; url: string; fields: string[] }
+export interface SearchTag { key: string; label: string; count: number; url: string; words: Words }
 export interface SearchIndex {
   today: string;
   games: SearchGame[];
   followed: FollowedGame[];
   tags: SearchTag[];
-  // What the 全部遊戲 page matches, per game, so 「看全部 N 筆」 states its count.
-  page: { identity: string; text: string }[];
+  /** How many games the 全部遊戲 page shows for the words, for 「看全部 N 筆」. */
+  listed(query: Query): number;
 }
 export interface Part { text: string; hit: boolean }
 export interface GameHit extends SearchGame { titleParts: Part[]; subParts: Part[]; status: string; statusKind: string; exact: boolean; label?: SearchVerdict | null }
@@ -49,7 +51,7 @@ export interface SearchResult {
 
 export const LIMITS = { games: 6, followed: 3, tags: 3 };
 
-/** Width, case and spacing never decide a match: 「ＫＩＮＧＤＯＭ」 finds Kingdom. */
+/** One width, case and spacing (the scheduler page's own search). */
 export const normalize = (value: unknown): string =>
   String(value ?? '').normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g, ' ').trim();
 
@@ -64,62 +66,79 @@ export function releaseStatus(today: string, date: string, about = false): { sta
   return days > 0 ? { status: `${about ? '約 ' : ''}${days} 天後`, kind: 'upcoming' } : { status: '已上市', kind: 'released' };
 }
 
-/** The first place the query appears, marked; an unmatched text stays whole. */
-export function highlight(text: string, query: string): Part[] {
-  const value = String(text || ''), needle = String(query || '').trim().toLocaleLowerCase('en-US');
-  if (!value) return [];
-  const at = needle ? value.toLocaleLowerCase('en-US').indexOf(needle) : -1;
-  if (at < 0) return [{ text: value, hit: false }];
-  return [
-    { text: value.slice(0, at), hit: false },
-    { text: value.slice(at, at + needle.length), hit: true },
-    { text: value.slice(at + needle.length), hit: false },
-  ].filter(part => part.text);
-}
-
-function tier(fields: string[], query: string): number {
-  let best = Infinity;
-  for (const field of fields) {
-    if (field.startsWith(query) || field.includes(` ${query}`)) return 1;
-    if (field.includes(query)) best = 2;
+/** A text with the typed words marked where it has them: all together, else each that is there; an unmatched text stays whole. */
+export function highlight(text: string, query: Query | null): Part[] {
+  const value = String(text || '');
+  // Its letters as the search compares them, each with its place in the text and whether a word starts there.
+  let flat = '', at = 0, open = true;
+  const places: { from: number; to: number; first: boolean }[] = [];
+  for (const char of value) {
+    for (const letter of spell(char)) {
+      if (letter !== ' ') { places.push({ from: at, to: at + char.length, first: open }); flat += letter; }
+      open = letter === ' ';
+    }
+    at += char.length;
   }
-  return best;
+  /** Where a word starts with them, else inside one word. */
+  const find = (words: string) => {
+    let inside = -1;
+    for (let i = words ? flat.indexOf(words) : -1; i >= 0; i = flat.indexOf(words, i + 1)) {
+      if (places[i].first || CJK.test(words)) return i;
+      if (inside < 0 && !places.slice(i + 1, i + words.length).some(place => place.first)) inside = i;
+    }
+    return inside;
+  };
+  const spot = (words: string) => ({ at: find(words), length: words.length });
+  let found = query ? [spot(query.flat)] : [];
+  if (found[0]?.at === -1) found = query!.words.map(word => spot(word.flat)).sort((a, b) => a.at - b.at);
+  const parts: Part[] = [];
+  let done = 0;
+  for (const { at: i, length } of found) {
+    if (i < 0 || places[i].from < done) continue;
+    const { from } = places[i], { to } = places[i + length - 1];
+    parts.push({ text: value.slice(done, from), hit: false }, { text: value.slice(from, to), hit: true });
+    done = to;
+  }
+  return [...parts, { text: value.slice(done), hit: false }].filter(part => part.text);
 }
 
 export function searchIndex(index: SearchIndex | null, input: string, limits = LIMITS): SearchResult {
-  const query = normalize(input), term = String(input || '').trim();
+  const query = queryOf(input), term = String(input || '').trim();
   const allURL = `./games.html?${new URLSearchParams({ q: term }).toString()}`;
-  if (!index || !query) return { query: term, games: [], gameCount: 0, followed: [], followedCount: 0, tags: [], tagCount: 0, pageCount: 0, allURL };
+  if (!index || !query.text) return { query: term, games: [], gameCount: 0, followed: [], followedCount: 0, tags: [], tagCount: 0, pageCount: 0, allURL };
+  // Where the words are as typed; when nothing has them so, each word on its own.
+  let rank = ({ words }: { words: Words }) => rankOf(words, query);
+  if (query.words.length && ![...index.games, ...index.followed, ...index.tags].some(row => rank(row) < Infinity)) {
+    rank = ({ words }) => eachIn(words, query) ? 5 : Infinity;
+  }
   // A game without a day comes after those with one.
   const away = (game: SearchGame) => game.date ? Math.abs(daysBetween(index.today, game.date)) : Number.MAX_SAFE_INTEGER;
   /** The rows that match: an exact Steam AppID (rank 0), then by where the words are and how close the day is. */
   const matching = <T extends SearchGame>(rows: T[]) => rows
-    .map(game => ({ game, rank: game.appid && game.appid === query ? 0 : tier(game.fields, query) }))
+    .map(game => ({ game, rank: game.appid && game.appid === query.text ? 0 : rank(game) }))
     .filter(row => row.rank < Infinity)
     .sort((a, b) => a.rank - b.rank || away(a.game) - away(b.game)
       || b.game.popularity - a.game.popularity
       || a.game.name.localeCompare(b.game.name, 'zh-TW'));
   const hit = ({ game, rank }: { game: SearchGame; rank: number }): GameHit => {
     const { status, kind } = game.estimate ? { status: game.estimate, kind: 'unknown' } : releaseStatus(index.today, game.date, game.about);
-    const words = rank ? term : '';
+    const words = rank ? query : null;
     return { ...game, exact: !rank, status, statusKind: kind, titleParts: highlight(game.name, words), subParts: highlight(game.sub, words) };
   };
   const games = matching(index.games), followed = matching(index.followed);
   const tags = index.tags
-    .map(tag => ({ tag, rank: tier(tag.fields, query) }))
+    .map(tag => ({ tag, rank: rank(tag) }))
     .filter(row => row.rank < Infinity)
     .sort((a, b) => a.rank - b.rank || b.tag.count - a.tag.count || a.tag.label.localeCompare(b.tag.label, 'zh-TW'));
-  const pageTerm = term.toLocaleLowerCase();
-  const pageCount = new Set(index.page.filter(row => row.text.includes(pageTerm)).map(row => row.identity)).size;
   return {
     query: term,
     games: games.slice(0, limits.games).map(hit),
     gameCount: games.length,
     followed: followed.slice(0, limits.followed).map(row => ({ ...hit(row), label: row.game.verdict() })),
     followedCount: followed.length,
-    tags: tags.slice(0, limits.tags).map(({ tag }) => ({ ...tag, labelParts: highlight(tag.label, term), keyParts: highlight(tag.key, term) })),
+    tags: tags.slice(0, limits.tags).map(({ tag }) => ({ ...tag, labelParts: highlight(tag.label, query), keyParts: highlight(tag.key, query) })),
     tagCount: tags.length,
-    pageCount,
+    pageCount: index.listed(query),
     allURL,
   };
 }
@@ -163,8 +182,7 @@ export function gameRow(game: any, D: Domain, date: string): SearchGame {
     chips: (D.cardPlatformChips(game, null)?.chips || []).map(chip => ({ label: chip.label, family: chip.family })),
     interest: followers !== null ? `${number.format(followers)} 人關注` : D.consoleInterest(game)?.text || '',
     popularity: followers ?? 0,
-    fields: [game.name, game.nameEn, game.nameOriginalTw, game.nameOriginalCn, ...(game.nameSearchAliases || [])]
-      .map(normalize).filter(Boolean),
+    words: gameWords(game),
   };
 }
 
@@ -180,11 +198,9 @@ export function buildIndex(data: unknown, D: Domain, R: Discovery, today: string
   for (const game of cards) for (const tag of new Set<string>(game.tags || [])) counts.set(tag, (counts.get(tag) || 0) + 1);
   const tags: SearchTag[] = [...counts].map(([key, count]) => {
     const label = R.label(key);
-    return { key, label, count, url: R.url(key), fields: [normalize(label), normalize(key)] };
+    return { key, label, count, url: R.url(key), words: tagWords(key, label) };
   });
-  const page = [...events, ...listed].map(game => ({
-    identity: String(game.identityKey || game.appid),
-    text: `${game.name} ${game.nameEn} ${game.nameOriginalTw || ''} ${game.nameOriginalCn || ''} ${(game.nameSearchAliases || []).join(' ')} ${game.appid} ${(game.tags || []).map((tag: string) => `${tag} ${R.label(tag)}`).join(' ')}`.toLocaleLowerCase(),
-  }));
-  return { today, games, followed: [], tags, page };
+  const all = [...events, ...listed];
+  return { today, games, followed: [], tags, listed: query =>
+    new Set(all.filter(finder(all, query, tag => R.label(tag))).map(game => String(game.identityKey || game.appid))).size };
 }

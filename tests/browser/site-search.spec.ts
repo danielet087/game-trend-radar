@@ -98,6 +98,30 @@ test('desktop: TAGs open TAG 探索, the count is what 全部遊戲 shows, and E
   await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${count} / [\\d,]+ 款$`));
 });
 
+test('desktop: punctuation, spaces and initials do not matter, there and in 全部遊戲', async ({ page }) => {
+  await page.goto('growth.html');
+  const field = page.locator('#siteSearchInput'), first = page.locator('#site-search-option-0');
+  await field.fill('gta6');
+  await expect(first).toContainText('Grand Theft Auto VI');
+  await field.fill('starwars galactic racer');
+  await expect(first).toContainText('星際大戰：銀河賽車手');
+  await expect(first.locator('mark')).toHaveText('STAR WARS: Galactic Racer');
+  // No name or TAG has both words: the games that have each of them, which only 全部遊戲 can show.
+  await field.fill('恐怖 合作');
+  await expect(page.locator('.site-search-note')).toHaveText('沒有名稱裡有「恐怖 合作」的遊戲。');
+  const all = page.locator('.site-search-all');
+  await expect(all).toContainText(/看全部 \d+ 筆/);
+  const count = Number((await all.textContent())!.match(/看全部 (\d+) 筆/)![1]);
+  expect(count).toBeGreaterThan(0);
+  expect(await smallParts(page, '.site-search-panel')).toEqual([]);
+  await field.press('Enter');
+  await expect(page).toHaveURL(/games\.html\?q=/);
+  await expect(page.locator('#resultCount')).toHaveText(new RegExp(`^${count} / [\\d,]+ 款$`));
+  await page.locator('#searchInput').fill('gta6');
+  await expect(page.locator('#resultCount')).toHaveText(/^1 \/ /);
+  await expect(page.locator('#gamesGrid')).toContainText('Grand Theft Auto VI');
+});
+
 test('desktop: nothing found offers TAG 探索, and Enter searches 全部遊戲', async ({ page }) => {
   await page.goto('growth.html');
   const field = page.locator('#siteSearchInput');

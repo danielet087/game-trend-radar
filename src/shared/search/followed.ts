@@ -9,7 +9,8 @@ import { twitchProfileView } from '../../features/detail/twitch-profile-view.js'
 import { LABELS, REGION_NAMES, leadRegion } from '../../features/twitch/fit-words.js';
 import { channelKey, readMyChannel } from '../../features/twitch/my-channel.js';
 import { tableFit } from '../../features/twitch/plan-file.js';
-import { gameRow, normalize, type Domain, type FollowedGame, type SearchGame, type SearchVerdict } from './match.ts';
+import { gameRow, type Domain, type FollowedGame, type SearchGame, type SearchVerdict } from './match.ts';
+import { fold, wordsOf } from './words.ts';
 
 type Labels = { global: string; zh: string };
 interface Sources {
@@ -52,15 +53,15 @@ export function followedGames({ games, pageOnly, catalog, references, native, pr
     const ids: string[] = game.referenceTwitchIds, id = ids.find(value => plan?.games[value]) ?? ids[0];
     const row = gameRow(game, D as Domain, game.date || '');
     return { ...undated(row), url: steamRoute(game), verdict: () => verdictOf(id, plan, slots),
-      fields: [...new Set([...row.fields, ...game.referenceTwitchTitles.map(normalize)])] };
+      words: wordsOf([...row.words.names, ...game.referenceTwitchTitles]) };
   });
   // The rest have a page of their own only when they have no Steam or console page.
   const paged = new Set([...D.twitchReferencePages(references).keys(), ...D.twitchCatalogPages(catalog).keys()]);
   const consoles = new Set(D.nintendoGames(native).map((game: any) => Number(game.igdbId)));
-  const names = new Set(games.flatMap(game => game.fields));
+  const names = new Set(games.flatMap(game => game.words.names));
   const twitch = Object.entries<any>(profiles?.games ?? {}).flatMap(([id, profile]): FollowedGame[] => {
     const view = twitchProfileView(profile, null, id);
-    if (!view.hasProfile || paged.has(id) || consoles.has(view.igdbId) || names.has(normalize(view.nameEn)) ||
+    if (!view.hasProfile || paged.has(id) || consoles.has(view.igdbId) || names.has(fold(view.nameEn)) ||
       (Array.isArray(profile.steam_appids) && profile.steam_appids.some((appid: unknown) => listed.has(String(appid))))) return [];
     const { date, precision } = view.release, day = precision === 'day' ? date : '';
     return [undated({ key: `twitch:${id}`, name: view.name, sub: view.nameEn === view.name ? '' : view.nameEn, appid: '',
@@ -68,7 +69,7 @@ export function followedGames({ games, pageOnly, catalog, references, native, pr
       // A platform the site has no name for (a browser game) is left out, not called 待確認.
       chips: D.cardPlatformChips({ knownPlatforms: view.platforms }, null).chips.filter((chip: any) => chip.code !== 'unknown')
         .map((chip: any) => ({ label: chip.label, family: chip.family })),
-      interest: '', popularity: 0, fields: [...new Set([view.name, view.nameEn].map(normalize))].filter(Boolean),
+      interest: '', popularity: 0, words: wordsOf([view.name, view.nameEn]),
       verdict: () => verdictOf(id, plan, slots) } as FollowedGame) as FollowedGame];
   });
   return [...steam, ...twitch];
