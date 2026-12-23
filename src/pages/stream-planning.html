@@ -74,6 +74,18 @@
             </div>
             <p class="tw-plan-channel-ask" id="planChannelAsk" hidden>這是預設的，先改成你的台，結果才準<button type="button" id="planChannelKeep">就用這個</button></p>
           </div>
+          <div class="tw-plan-channel tw-plan-terms" id="planTerms" role="group" aria-labelledby="planTermsLabel">
+            <span class="tw-plan-channel-label" id="planTermsLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2.5 2.5L10 4.5M14 7h7M3 17l2.5 2.5 4.5-5M14 17h7"></path></svg>我的條件</span>
+            <button type="button" class="tw-plan-channel-toggle" id="planTermsToggle" aria-expanded="false" aria-controls="planTermsFields"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2.5 2.5L10 4.5M14 7h7M3 17l2.5 2.5 4.5-5M14 17h7"></path></svg><strong>我的條件</strong><span id="planTermsSummary">語言、價格、平台</span><span class="tw-plan-channel-edit" aria-hidden="true">選 ›</span></button>
+            <div class="tw-plan-channel-fields" id="planTermsFields">
+              <label>語言<select id="planTermsLanguage"><option value="">不限</option><option value="tchinese">有繁中</option><option value="chinese">有中文（繁或簡）</option><option value="schinese">有簡中</option><option value="english">有英文</option><option value="japanese">有日文</option></select></label>
+              <label>價格<select id="planTermsPrice"><option value="">不限</option><option value="0">免費</option><option value="200">NT$200 以內</option><option value="500">NT$500 以內</option><option value="1000">NT$1,000 以內</option></select></label>
+              <div class="tw-plan-terms-platforms" role="group" aria-labelledby="planTermsPlatforms"><span id="planTermsPlatforms">平台</span><button type="button" data-platform="PC" aria-pressed="false">PC</button><button type="button" data-platform="PS5" aria-pressed="false">PS5</button><button type="button" data-platform="NS2" aria-pressed="false">NS2</button><button type="button" data-platform="NS" aria-pressed="false">NS</button></div>
+              <button type="button" id="planSavedOnly" aria-pressed="false">♡ 只看收藏</button>
+              <button type="button" class="tw-plan-text-button" id="planTermsClear" hidden>清除 ×</button>
+            </div>
+            <p class="tw-plan-terms-unsure" id="planTermsUnsure" role="status" hidden><span></span><button type="button"></button></p>
+          </div>
         </div>
         <nav class="tw-plan-chips" id="verdictFilters" aria-label="依建議篩選">
           <button type="button" data-group="all" aria-pressed="true">全部<span class="tw-plan-chip-count"></span></button>

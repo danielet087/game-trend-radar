@@ -68,7 +68,8 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-channel :is(.tw-plan-channel-label,.tw-plan-channel-toggle) svg { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2.2; }
 .tw-plan-channel-toggle { display:flex; align-items:center; gap:6px; width:100%; min-height:44px; padding:0 14px; border:1px solid var(--violet-85);
   border-radius:var(--radius-md); background:var(--violet-96); color:var(--violet-21); font:inherit; font-size:var(--text-sm); text-align:left; cursor:pointer; }
-#planChannelSummary { color:var(--blue-34); }
+.tw-plan-channel-toggle strong,.tw-plan-channel-edit { flex:none; }
+#planChannelSummary,#planTermsSummary { color:var(--blue-34); }
 .tw-plan-channel-edit { margin-left:auto; font-weight:700; }
 .tw-plan-channel-toggle[aria-expanded="true"] .tw-plan-channel-edit { visibility:hidden; }
 .tw-plan-channel-fields { display:none; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; padding:12px;
@@ -83,6 +84,14 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-channel-ask button { flex:none; min-height:36px; margin-left:auto; padding:0 14px; border:0; border-radius:var(--radius-pill); background:var(--white);
   color:var(--violet-21); font:inherit; cursor:pointer; }
 html[data-own~="set"] .tw-plan-channel-ask { display:none; }
+/* 我的條件: a second row like it. What is asked for is filled in, and how many games nobody can tell of stands after it. */
+.tw-plan-terms .tw-plan-channel-toggle { padding-block:5px; }
+.tw-plan-terms-platforms { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--blue-34); font-size:var(--text-sm); }
+.tw-plan-terms button[aria-pressed] { min-width:44px; min-height:44px; padding:0 12px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
+  background:var(--white); color:var(--ink); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.tw-plan-terms button[aria-pressed="true"] { border-color:var(--violet-21); background:var(--violet-21); color:var(--white); font-weight:700; }
+.tw-plan-terms-unsure { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; margin:0; padding-left:14px; color:var(--blue-34); font-size:var(--text-sm); line-height:1.5; }
+.tw-plan-terms-unsure button { min-height:44px; padding:0 4px; border:0; background:none; color:var(--violet-21); font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 
 /* The four families of labels, each with a small title above its chips. */
 .tw-plan-family { flex:none; display:flex; flex-direction:column; gap:5px; }
@@ -104,9 +113,12 @@ html[data-own~="set"] .tw-plan-channel-ask { display:none; }
 /* The page comes with today's list for the default 我的台 in both regions (scripts/first_screens.mjs). For a visitor's
    own channel or region the cards stand empty until its list is in; another address keeps the whole place empty. */
 html[data-first-screen="off"] #streamTrendResults,
-html:is([data-own~="channel"],[data-own~="region"]) :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,.tw-plan-chip-count),
+html:is([data-own~="channel"],[data-own~="region"],[data-own~="terms"]) :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,.tw-plan-chip-count),
 html[data-own~="channel"] :is(#planChannelSummary,#planChannelFields select),
+html[data-own~="terms"] #planTerms :is(#planTermsSummary,.tw-plan-channel-edit,select,button[aria-pressed]),
 html[data-own~="region"] #audienceRegion { visibility:hidden; }
+/* The line about games nobody can tell of has its place until then. */
+html[data-own~="unsure"] .tw-plan-terms::after { content:""; flex:none; width:100%; height:44px; }
 .tw-plan-group { display:flex; flex-direction:column; gap:12px; }
 .tw-plan-group-head h2,.tw-plan-loading h2 { margin:0; font-size:var(--text-lg); font-weight:700; }
 /* Title, how many and the rule in one line (the rule is in the ⓘ on a phone). */
@@ -274,6 +286,7 @@ html[data-own~="region"] #audienceRegion { visibility:hidden; }
   .tw-plan-channel-toggle { display:none; }
   .tw-plan-channel-fields,.tw-plan-channel.is-open .tw-plan-channel-fields { display:contents; }
   .tw-plan-channel-ask { margin:0 0 0 auto; padding-block:4px; }
+  .tw-plan-terms-unsure { flex-basis:100%; padding:0; }
   /* The filters join the tools row. */
   .tw-plan-filters { display:contents; }
   .tw-plan-tools { gap:8px 12px; }
@@ -306,6 +319,10 @@ html[data-own~="region"] #audienceRegion { visibility:hidden; }
 }
 @media (min-width:1200px) {
   .tw-plan-graphs { grid-template-columns:68px minmax(0,1fr) 68px 73px; gap:8px; }
+}
+@media (min-width:1280px) {
+  .tw-plan-terms-unsure { flex-basis:auto; margin-left:auto; padding-right:8px; }
+  html[data-own~="unsure"] .tw-plan-terms::after { display:none; }
 }
 @media (max-width:620px) {
   /* The title with the time beside it, then the tabs. */

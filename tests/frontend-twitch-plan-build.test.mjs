@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildPastPlans, buildPlan, buildPlans, closingList } from '../scripts/build_twitch_plan.mjs';
 import { normalize } from '../src/features/twitch/snapshot.js';
 import { SLOT_DEFAULTS } from '../src/features/twitch/stream-slot-model.js';
@@ -128,6 +129,26 @@ test('each game has the numbers 我的收藏 may know it by, today and on a past
   assert.deepEqual(ids(), [[77, 78, 'igdb:501'], [900, 'igdb:502'], [940, 'igdb:504']]);
   // That day's snapshot has no IGDB number of its own.
   assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].ids, [77, 78, 'igdb:999']);
+});
+
+test('each game has what 我的條件 may ask of it, as its card and Steam in Taiwan have it, today and on a past day', () => {
+  const data = files(), terms = (map = data) => { const { games } = buildPlan(reader(map), { now:NOW }); return ['1', '2', '4'].map(id => games[id].terms); };
+  // On no list and without a profile: nothing is known, so nothing is said.
+  assert.deepEqual(terms(), [{}, {}, {}]);
+  // A listed Steam game with its price now, one listed for its consoles (GTA VI on PS5), and one that only IGDB knows.
+  data['twitch_series/index.json'].games['1'].steam_appids = ['77'];
+  data['catalog.json'] = { version:3, generated_at:generated, count:1, games:[{ appid:77, name:'主力遊戲', followers:9000, release_start:'2026-11-20', language_support:{ tchinese:true, english:true } }] };
+  data['store_facts.json'] = { schema_version:1, checked_at:generated, currency:'TWD', country:'TW',
+    games:{ '77':{ checked_at:generated, price:{ free:false, final_cents:44800, original_cents:56000, discount_pct:20 } } } };
+  data['nintendo_upcoming.json'] = JSON.parse(readFileSync('tests/fixtures/site-data/nintendo_upcoming.json', 'utf8'));
+  data['twitch_profiles.json'] = { schema_version:1, games:{ '2':{ igdb_id:52189 }, '4':{ twitch_game_id:'4', igdb_id:504, name:'新進遊戲', platforms:[{ id:39, name:'iOS' }, { id:6, name:'PC (Microsoft Windows)' }] } } };
+  const first = { languages:['tchinese', 'chinese', 'english'], price:448, platforms:['PC'] };
+  assert.deepEqual(terms(), [first, { platforms:['PS5'] }, { platforms:['PC'] }]);
+  assert.deepEqual(buildPastPlans(reader(data), '2026-11-29').plan.games['1'].terms, first);
+  // Free is a price; a game for phones only is known to be on none of the platforms asked for.
+  data['store_facts.json'].games['77'].price = { free:true };
+  data['twitch_profiles.json'].games['4'].platforms = [{ id:39, name:'iOS' }];
+  assert.deepEqual(terms(), [{ ...first, price:0 }, { platforms:['PS5'] }, { platforms:[] }]);
 });
 
 test('yesterday comes from the live file: its groups after midnight, then carried through the day', () => {

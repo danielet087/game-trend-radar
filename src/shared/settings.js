@@ -16,3 +16,8 @@ export function keepSetting(name, value) {
   kept = { ...all(), [name]: value };
   try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* Kept for this visit only. */ }
 }
+/** Calls `listener` when another page may have kept something else: in another tab, or before the browser's back shows this one again. */
+export function onOtherSettings(listener, signal) {
+  window.addEventListener('storage', event => { if (event.key === KEY) listener(); }, { signal });
+  window.addEventListener('pageshow', event => { if (event.persisted) listener(); }, { signal });
+}

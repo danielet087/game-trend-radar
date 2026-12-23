@@ -169,6 +169,15 @@ test('開台選題 keeps its list back for a visitor who keeps one region, and s
   assert.deepEqual(visit('game-42.html', { settings, dataset: game }), game);
 });
 
+test('開台選題 keeps its list back for a visitor with 我的條件, and a place for the games nobody can tell of', () => {
+  const own = settings => visit('stream-planning.html', { settings }).own;
+  assert.equal(own({ language: 'tchinese' }), 'terms unsure');
+  assert.equal(own({ price: '0', region: 'zh' }), 'region terms unsure');
+  // The platforms of a followed game are known.
+  assert.equal(own({ platforms: ['PS5'] }), 'terms');
+  for (const none of [{ language: '', price: '', platforms: [] }, { unsure: true }, {}]) assert.equal(own(none), undefined);
+});
+
 test("another of a game's release days changes the day's box only", () => {
   const dataset = { firstScreen: '1', firstDay: '2026-10-20' };
   assert.deepEqual(visit('game-42.html', { dataset }), dataset);

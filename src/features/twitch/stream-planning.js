@@ -29,6 +29,7 @@ import { compareMine, mineKey } from './plan-ranks.js';
 import { PRE_CALLS, PRE_TAGS, doorMark, doorWords, earlyPlayText, prereleaseDate, upcomingLaunch } from './prerelease-words.js';
 import { PLAN_PATH, PLAN_SLOTS_PATH, pastPlanPath, pastSlotsPath, tableFit, validPlan, validPlanSlots } from './plan-file.js';
 import { changeMark, labelsOf, planDate, planEntries, slotViews, unpackFacts } from './plan-view.js';
+import { createPlanTerms } from './plan-terms.js';
 
 // Every judgement on this page was worked out by the deploy (plan-file.js names
 // the files); the page shows them and works out only the slot's own numbers.
@@ -349,6 +350,9 @@ export function initStreamPlanningPage() {
     return url.href;
   }
 
+  // 我的條件 and ♡ 只看收藏: which of the games are listed, here and in the 提前玩 ticker.
+  const terms = createPlanTerms($, { signal, changed: () => rerender() });
+
   // The region chosen here is the one the next visit opens with; an address that names one comes first.
   const keptRegion = () => VIEWS.includes(setting('region')) ? setting('region') : 'both';
   function saveURL() {
@@ -356,7 +360,7 @@ export function initStreamPlanningPage() {
     // Both regions go without saying, unless this visitor would get another one then.
     for (const [key, value, fallback] of [['q', search.value.trim(), ''],
       ['sort', sortSelect.value, 'advice'], ['region', regionSelect.value, keptRegion() === 'both' ? 'both' : ''], ['group', group, 'all'],
-      ['open', FOLDED_GROUPS.filter(key => opened.has(key)).join(), '']]) {
+      ['open', FOLDED_GROUPS.filter(key => opened.has(key)).join(), ''], ['saved', terms.savedOnly ? '1' : '', '']]) {
       if (value === fallback) url.searchParams.delete(key); else url.searchParams.set(key, value);
     }
     // state: the source buttons' choice until 2026-12-01; the list holds the tracked games only.
@@ -570,7 +574,7 @@ export function initStreamPlanningPage() {
   // 多資訊通知有demo版可以玩」), the soonest launch first.
   function renderEarly() {
     const before = entry => entry.plan?.launch?.stage === 'prelaunch' || entry.plan?.launch?.anchor?.kind === 'early_play';
-    const ahead = !facts?.document || search.value.trim() ? [] : entries.filter(before);
+    const ahead = !facts?.document || search.value.trim() ? [] : entries.filter(entry => before(entry) && terms.ask(entry).listed);
     const items = ahead.flatMap(entry => {
       const launch = upcomingLaunch(entry.record);
       const play = launch ? earlyPlay(accessOf(entry), launchAtOf(entry), namesOf(entry), entry.asOf) : null;
@@ -595,7 +599,7 @@ export function initStreamPlanningPage() {
   const rowsOf = (key, list, region, sort) => list.map(entry => key === 'none' ? plainRow(entry, region, sort) : cardFor(entry, region, sort));
 
   // One line for a group of FOLDED_GROUPS: its name, how many, and 展開.
-  const folds = key => FOLDED_GROUPS.includes(key) && group === 'all' && !search.value.trim();
+  const folds = key => FOLDED_GROUPS.includes(key) && group === 'all' && !search.value.trim() && !terms.savedOnly;
   function foldedSection(key, list, region, sort) {
     const section = node('section', 'tw-plan-group tw-plan-folded'), heading = node('h2'), button = node('button', 'tw-plan-fold');
     section.dataset.group = key;
@@ -750,11 +754,16 @@ export function initStreamPlanningPage() {
     // The current hour's line and sorts read 全球 while both regions are shown.
     const region = regionSelect.value === 'zh' ? 'zh' : 'global', sort = sortSelect.value, ids = visibleIds();
     const buckets = Object.fromEntries(LIST_ORDER.map(key => [key, []]));
-    const shown = [];
+    const shown = [], unsure = [];
+    let left = 0; // The games there are, but not on 我的條件.
     for (const entry of entries) {
       const key = ids.has(entry.game.game_id) ? bucketOf(entry) : null;
-      if (key) { buckets[key].push(entry); shown.push(entry); }
+      if (!key) continue;
+      const { listed, unknown } = terms.ask(entry);
+      if (unknown) unsure.push(unknown);
+      if (listed) { buckets[key].push(entry); shown.push(entry); } else left++;
     }
+    terms.tell(unsure);
     const ranks = NOW_SORTS[sort] ? nowRanks(shown, sort, region) : null;
     for (const key of LIST_ORDER) {
       if (ranks) buckets[key] = [...buckets[key]].sort((a, b) => ranks.get(a.game.game_id) - ranks.get(b.game.game_id));
@@ -774,7 +783,7 @@ export function initStreamPlanningPage() {
       for (const key of LIST_ORDER) if (has(key)) parts.push((folds(key) && !opened.has(key) ? foldedSection : groupSection)(key, buckets[key], region, sort));
     } else if (has(group)) parts.push(groupSection(group, buckets[group], region, sort));
     else parts.push(node('p', 'tw-plan-empty', `目前沒有「${GROUP_TITLES[group]}」的遊戲。`));
-    if (data && !shown.length) parts.push(node('p', 'tw-plan-empty', search.value.trim() ? '找不到遊戲，試試英文名稱或遊戲 ID。' : '這個條件下沒有符合的遊戲。'));
+    if (data && !shown.length) parts.push(node('p', 'tw-plan-empty', !search.value.trim() ? terms.nothing : left ? `找到 ${left} 款，被「我的條件」濾掉了。` : '找不到遊戲，試試英文名稱或遊戲 ID。'));
     results.replaceChildren(...parts);
     noteSlot();
     refocus?.();
@@ -809,6 +818,7 @@ export function initStreamPlanningPage() {
   // An entry from its published result: a card, or a plain row with the reason. One the list
   // lacks came in after an earlier list was kept.
   function settle(entry, result = { message: '下次更新時判斷' }) {
+    Object.assign(entry, { ids: result.ids ?? [], terms: result.terms });
     if (result.plan) {
       const { plan, fit = null, slot = null, play } = result;
       Object.assign(entry, { state: result.state, plan, fit, slot, play, asOf: plan.asOf,
@@ -1021,6 +1031,7 @@ export function initStreamPlanningPage() {
     opened.clear();
     for (const key of (params.get('open') ?? '').split(',')) if (FOLDED_GROUPS.includes(key)) opened.add(key);
     group = ['all', ...CHIP_GROUPS].includes(params.get('group')) ? params.get('group') : 'all';
+    terms.savedOnly = params.get('saved') === '1';
   }
   // Two tabs: the list (選題) and the history archive (歷史資料庫, view=archive).
   // The list loads the first time it is shown, so the archive alone reads no

@@ -149,8 +149,8 @@ test('開台選題 on phones: the tabs and search come first, sources sit in 篩
   await page.goto('stream-planning.html?open=none');
   await expect(page.locator('#streamTrendResults')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('.tw-plan-card').first()).toBeVisible();
-  // 我的台 (the channel's viewers and slot) takes one row above the chips.
-  expect(await top(page, '.tw-plan-card')).toBeLessThanOrEqual(490);
+  // 我的台 (the channel's viewers and slot) and 我的條件 take one row each above the chips.
+  expect(await top(page, '.tw-plan-card')).toBeLessThanOrEqual(542);
   // The two tabs share one row across the page.
   const tabs = await page.getByRole('tab').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
   expect(new Set(tabs.map(Math.round)).size).toBe(1);

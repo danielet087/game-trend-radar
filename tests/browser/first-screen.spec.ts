@@ -60,6 +60,8 @@ test.afterAll(() => rmSync(site, { recursive: true, force: true }));
 async function open(page: Page, address: string, without = /^$/) {
   let release = () => {};
   const held = new Promise<void>(done => { release = done; });
+  // A page left with its data held back asks for it once more on its way out; between two pages, that is none of the next one's.
+  if (page.url() !== 'about:blank') await page.goto('about:blank');
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(() => {
     const shifts: number[] = [];
@@ -207,6 +209,24 @@ test('開台選題 opens on the region kept on this device, not showing both fir
   await expect(worldwide).toHaveCount(0);
   await expect(page.locator('.tw-plan-fold').first()).toBeVisible();
 });
+
+for (const [size, width] of [['a computer', 1440], ['a small computer', 1024], ['a phone', 390]] as const)
+  test(`開台選題 on ${size} waits for the list of 我的條件 kept on this device, and moves nothing`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 'games.html');
+    // GAME is in the fixed catalog, in Chinese. Nobody lists the languages of the other game, watched at night only.
+    await page.evaluate(() => { localStorage.setItem('game-trend-radar:settings:v1', '{"language":"tchinese"}'); localStorage.setItem('game-trend-radar:my-channel:v1', '{"viewers":60,"start":11,"end":15}'); });
+    const release = await open(page, 'stream-planning.html'), names = page.locator('.tw-plan-card h3'), field = page.locator(width < 900 ? '#planTermsSummary' : '#planTermsLanguage');
+    await expect(page.locator('#streamPlanStatus')).toHaveText(/ 更新$/);
+    await expect(page.locator('.tw-plan-card')).toHaveCount(1);
+    for (const part of [names.first(), page.locator('.tw-plan-fold').first(), field]) await expect(part).toBeHidden();
+    await release();
+    await expect(names).toHaveText(['整天有人看']);
+    await expect(field).toBeVisible();
+    await expect(page.locator('.tw-plan-fold')).toHaveCount(0);
+    await expect(page.locator('#planTermsUnsure')).toHaveText('另有 1 款查不到語言也列出來');
+    expect(await score(page)).toBeLessThan(0.02);
+  });
 
 test("a game page says whose 我的台 its conclusions are for, and keeps the default one's from a visitor with their own", async ({ page }) => {
   await (await open(page, GAME))();
