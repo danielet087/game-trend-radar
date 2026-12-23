@@ -59,8 +59,11 @@ ACTIVITY_REASONS = {
     "steam_official_verification", "steam_metadata_refresh", "steam_catalog_sync",
     "steam_recent_release", "steam_store", "legacy_unrecorded",
 }
-# A demo is news for the days the activity list shows (projections).
-DEMO_NEWS_DAYS = 14
+# The activity list shows every event of these days (projections). The state
+# keeps all of them and at least the newest ACTIVITY_KEPT events: one day can
+# list 142 games (2026-11-19) and must not push the days before it out.
+ACTIVITY_DAYS = 14
+ACTIVITY_KEPT = 250
 # The Steam list takes new games from 30 days before today on. A game first
 # listed more than that after its release is an owner's backfill (Beetleball,
 # 2026-12-09), not a game the radar caught as new: it joins without an
@@ -757,7 +760,7 @@ def demo_news(state, current, store_facts, now, baseline):
         if record.get("demo_appid") == appid or released > now:
             continue
         record["demo_appid"] = appid
-        if baseline or now - released > timedelta(days=DEMO_NEWS_DAYS):
+        if baseline or now - released > timedelta(days=ACTIVITY_DAYS):
             continue
         event = {"type": "demo", "appid": int(aid), "name": record["name"], "demo_appid": appid,
                  "date": released.astimezone(TAIPEI).date().isoformat(),
@@ -837,9 +840,11 @@ def update(previous, catalog, *, observed_at, measurements=None, nintendo_catalo
         if aid in current and observation.get("source") == "steam_community":
             merge_measurement(state["records"][aid], observation, now)
     merge_nintendo(state, nintendo_catalog, now, nintendo_receipt)
-    state["events"] = sorted({event["id"]: event for event in state["events"]
-                              if stamp(event.get("at"))}.values(),
-                             key=lambda event: stamp(event["at"]))[-250:]
+    events = sorted({event["id"]: event for event in state["events"]
+                     if stamp(event.get("at"))}.values(), key=lambda event: stamp(event["at"]))
+    # One day more than the list shows: its days are Taiwan's, not 24 hours each.
+    recent = sum(now - stamp(event["at"]) <= timedelta(days=ACTIVITY_DAYS + 1) for event in events)
+    state["events"] = events[-max(ACTIVITY_KEPT, recent):]
     annotate_activity_origins(state, current, origin_ledger, nintendo_catalog)
     state["events"].sort(key=lambda event: stamp(event["at"]))
     # Do not rewrite files merely because an identical catalog was polled again.
@@ -858,11 +863,11 @@ def projections(state, today):
                   else records.get(str(event.get("appid")), {}))
         shown = record.get("active") or (event.get("type") == "delayed" and record.get("delayed"))
         if (shown and instant
-                and 0 <= (today - instant.astimezone(TAIPEI).date()).days <= 14):
+                and 0 <= (today - instant.astimezone(TAIPEI).date()).days <= ACTIVITY_DAYS):
             events.append({**event, "name": record["name"]})
     events.sort(key=lambda event: stamp(event["at"]))
     activity = {"version": 1, "generated_at": state.get("updated_at"),
-                "started_at": state["started_at"], "events": list(reversed(events))[:40]}
+                "started_at": state["started_at"], "events": list(reversed(events))}
     games = []
     for aid, row in records.items():
         if not row.get("active"):

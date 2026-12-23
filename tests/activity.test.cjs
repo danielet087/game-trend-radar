@@ -171,7 +171,7 @@ class Element {
   close() { this.open = false; this.listeners.close?.(); }
 }
 async function display(events, animated = false, payloadOverrides = {}) {
-  const elements = new Map(['activityTicker', 'activityViewport', 'activityTrack', 'activityPause', 'activityMore', 'activityDialog', 'activityList', 'activityClose'].map(id => [id, new Element()]));
+  const elements = new Map(['activityTicker', 'activityViewport', 'activityTrack', 'activityPause', 'activityMore', 'activityDialog', 'activityKinds', 'activityList', 'activityClose'].map(id => [id, new Element()]));
   const frames = [], timeouts = [];
   if (animated) elements.get('activityTrack').animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
   const payload = { version: 1, events, ...payloadOverrides };
@@ -196,11 +196,17 @@ async function display(events, animated = false, payloadOverrides = {}) {
   await new Promise(resolve => setImmediate(resolve));
   return { elements, frames, timeouts };
 }
+/** The full list as a reader sees it: the rows of the open dialog. */
+function openList(elements) {
+  elements.get('activityMore').listeners.click();
+  assert.equal(elements.get('activityDialog').open, true);
+  return elements.get('activityList').children.map(item => item.children[0]);
+}
 
 test('actual ticker and history render safe mixed-source names with Taipei date first and correct detail routes', async () => {
   const name = '<img src=x onerror=alert(1)> & Nintendo';
   const { elements: e } = await display([steam({ update_reason: 'twitch_rankings' }), nintendo({ name }), nintendo({ type: 'release_date', previous_date: '2026-10-30', at: '2026-10-04T02:31:00Z' })]);
-  const rows = e.get('activityList').children.map(item => item.children[0]);
+  const rows = openList(e);
   assert.equal(rows.length, 3);
   assert.equal(rows[0].children[0].tagName, 'time');
   assert.equal(rows[0].children[0].textContent, '2026/10/04');
@@ -222,7 +228,7 @@ test('actual ticker and history render safe mixed-source names with Taipei date 
 test('the ticker names a delay and links to the game page', async () => {
   const { elements: e } = await display([steam({ type: 'delayed', previous_date: '2026-12-08', date: '2027-03-31', precision: 'quarter',
     update_reason: 'steam_metadata_refresh' })]);
-  const row = e.get('activityList').children[0].children[0];
+  const [row] = openList(e);
   assert.equal(row.href, './game-42.html');
   assert.equal(row.children[1].textContent, '延期');
   assert.equal(row.children[1].className, 'activity-kind is-delay');
@@ -231,7 +237,7 @@ test('the ticker names a delay and links to the game page', async () => {
 
 test('the ticker names a demo going up, in the calendar\'s plum', async () => {
   const { elements: e } = await display([steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z', update_reason: 'steam_store' })]);
-  const row = e.get('activityList').children[0].children[0];
+  const [row] = openList(e);
   assert.equal(row.href, './game-42.html');
   assert.equal(row.children[0].textContent, '2026/12/01');
   assert.equal(row.children[1].textContent, 'Demo 上架');
@@ -248,9 +254,7 @@ test('platform additions show their IGDB trigger and retain native platform cont
     assert.equal(link.children[2].title, '更新原因：IGDB 更新；平台：' + platform);
     assert.equal(link.children[0].textContent, '2026/10/04');
     assert.doesNotMatch(link.textContent, /NS2/);
-    e.get('activityMore').listeners.click();
-    assert.equal(e.get('activityDialog').open, true);
-    assert.equal(e.get('activityList').children[0].children[0].textContent, link.textContent);
+    assert.equal(openList(e)[0].textContent, link.textContent);
   }
 });
 
@@ -272,7 +276,7 @@ test('ticker and history visibly identify only the platforms of each date or lau
     nintendo({ type: 'platform_added', platforms: ['PS5'], name: 'PS5 launch', at: '2026-10-04T01:00:00Z' }),
   ];
   const { elements: e } = await display(input);
-  const rows = e.get('activityList').children.map(item => item.children[0]);
+  const rows = openList(e);
   const labels = rows.map(row => row.children.find(child => child.className === 'activity-kind activity-platform'));
   assert.deepEqual(labels.map(label => label.textContent), ['NS／NS2／PS5', 'Steam', 'NS', 'NS2', 'PS5']);
   assert.equal(e.get('activityTrack').children[0].children[3].textContent, 'NS／NS2／PS5');
@@ -288,7 +292,6 @@ test('vertical ticker still flips upward through only the latest eight valid mix
     ...(index % 2 ? {} : { platforms: index % 4 ? ['NS2'] : ['PS5'] }),
     name: 'Game ' + index, at: new Date(Date.UTC(2026, 9, 4, 2, index)).toISOString() }));
   const { elements: e, frames, timeouts } = await display(events, true);
-  assert.equal(e.get('activityList').children.length, 10);
   assert.match(e.get('activityTrack').textContent, /Game 9/);
   timeouts.at(-1)();
   assert.deepEqual(JSON.parse(JSON.stringify(frames[0])), [{ transform: 'translateY(0)' }, { transform: 'translateY(-42px)' }]);
@@ -299,6 +302,42 @@ test('vertical ticker still flips upward through only the latest eight valid mix
   for (let index = 0; index < 7; index++) { timeouts.at(-1)(); await new Promise(resolve => setImmediate(resolve)); }
   assert.match(e.get('activityTrack').textContent, /Game 9/);
   assert.doesNotMatch(e.get('activityTrack').textContent, /Game [01]/);
+  assert.equal(openList(e).length, 10);
+});
+
+test('the full list is drawn when it opens, and shows one kind of news at a press', async () => {
+  // The owner, 2026-12-23: 14 days are hundreds of lines, so one kind can be read alone.
+  const at = minute => new Date(Date.UTC(2026, 9, 4, 2, minute)).toISOString();
+  const { elements: e } = await display([
+    steam({ name: 'New one', at: at(9) }), steam({ name: 'New two', at: at(5) }),
+    steam({ type: 'release_date', previous_date: '2026-10-30', name: 'Moved', at: at(8) }),
+    steam({ type: 'delayed', previous_date: '2026-11-05', date: '2027-03-31', precision: 'quarter', name: 'Delayed', at: at(7) }),
+    nintendo({ type: 'platform_added', platforms: ['PS5'], name: 'Port', at: at(6) }),
+  ]);
+  const list = e.get('activityList'), kinds = e.get('activityKinds');
+  const names = () => list.children.map(item => item.children[0].children.find(child => child.className === 'activity-name').textContent);
+  const pressed = () => kinds.children.filter(button => button.attributes['aria-pressed'] === 'true').map(button => button.textContent);
+  assert.equal(list.children.length, 0);
+  openList(e);
+  assert.equal(kinds.hidden, false);
+  // A delay is one of the date changes; a kind without news has no button.
+  assert.deepEqual(kinds.children.map(button => button.textContent), ['全部 5', '新收錄 2', '日期更新 2', '新增平台 1']);
+  assert.deepEqual([names(), pressed()], [['New one', 'Moved', 'Delayed', 'Port', 'New two'], ['全部 5']]);
+  for (const [index, expected] of [[1, ['New one', 'New two']], [2, ['Moved', 'Delayed']], [3, ['Port']]]) {
+    kinds.children[index].listeners.click();
+    assert.deepEqual([names(), pressed()], [expected, [kinds.children[index].textContent]]);
+  }
+  // 「全部動態」 opens on everything again.
+  e.get('activityClose').listeners.click();
+  openList(e);
+  assert.deepEqual([names().length, pressed()], [5, ['全部 5']]);
+  // With one kind of news there is nothing to choose.
+  const { elements: same } = await display([steam(), nintendo()]);
+  assert.equal(openList(same).length, 2);
+  assert.equal(same.get('activityKinds').hidden, true);
+  const { elements: demo } = await display([steam(), steam({ type: 'demo', date: '2026-12-01', at: '2026-12-01T01:00:00Z' })]);
+  openList(demo);
+  assert.deepEqual(demo.get('activityKinds').children.map(button => button.textContent), ['全部 2', '新收錄 1', 'Demo 上架 1']);
 });
 
 test('invalid or missing activity stays non-navigable and hides unused controls', async () => {

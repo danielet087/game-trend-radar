@@ -3,6 +3,10 @@ import { arrive } from "../arrive.js";
 import { readRemembered, remember } from "../remembered.js";
 
 const FEATURED = 8;
+const KIND_LABELS = { added: "新收錄", release_date: "日期更新", platform_added: "新增平台", delayed: "延期", demo: "Demo 上架" };
+/** What the 14-day list can be narrowed to. A delay is one of the date changes there. */
+const LIST_KINDS = ["added", "release_date", "platform_added", "demo"];
+const listKind = event => event.type === "delayed" ? "release_date" : event.type;
 
 const dateLabel = value => String(value || "").replaceAll("-", "/");
 /** One event as a link with all its facts: a line of the ticker, or of the 14-day list. */
@@ -17,7 +21,7 @@ export function activityLink(event, { insights: I, make }, clone = false) {
   }
   added.title = "這則動態的新增日期（台灣時間）";
   const type = make("span", "activity-kind " + (event.type === "added" ? "is-new" : event.type === "delayed" ? "is-delay" : event.type === "demo" ? "is-demo" : "is-date"),
-    event.type === "added" ? "新收錄" : event.type === "platform_added" ? "新增平台" : event.type === "delayed" ? "延期" : event.type === "demo" ? "Demo 上架" : "日期更新");
+    KIND_LABELS[event.type]);
   a.append(added, type);
   const reason = make("span", "activity-kind activity-origin", I.activityReason(event));
   reason.title = `更新原因：${I.activityReason(event)}；平台：${I.activityPlatform(event)}`;
@@ -41,6 +45,7 @@ const { make } = helpers;
   const pause = document.getElementById("activityPause");
   const open = document.getElementById("activityMore");
   const dialog = document.getElementById("activityDialog");
+  const kinds = document.getElementById("activityKinds");
   const list = document.getElementById("activityList");
   open.disabled = true;
   let manualPause = false, events = [], featured = [], current = 0, timer = null, flip = null;
@@ -95,7 +100,29 @@ const { make } = helpers;
   ticker.addEventListener("focusin", motion);
   ticker.addEventListener("focusout", () => queueMicrotask(motion));
   document.addEventListener("visibilitychange", () => { ticker.classList.toggle("ticker-background", document.hidden); motion(); });
-  open.addEventListener("click", () => { dialog.showModal(); ticker.classList.add("ticker-reading"); motion(); });
+  /** The full list, one kind of it or all. */
+  function showKind(kind) {
+    for (const button of kinds.children) button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
+    list.replaceChildren(...events.filter(event => kind === "all" || listKind(event) === kind).map(event => {
+      const item = make("li");
+      item.append(eventLink(event));
+      return item;
+    }));
+  }
+  /** Drawn when the dialog opens: 14 days can bring hundreds of lines. */
+  function drawDialog() {
+    const counts = LIST_KINDS.map(kind => [kind, events.filter(event => listKind(event) === kind).length]).filter(([, count]) => count);
+    kinds.hidden = counts.length < 2;
+    kinds.replaceChildren(...[["all", events.length], ...counts].map(([kind, count]) => {
+      const button = make("button", "filter-chip", `${KIND_LABELS[kind] || "全部"} ${count}`);
+      button.type = "button";
+      button.dataset.kind = kind;
+      button.addEventListener("click", () => showKind(kind));
+      return button;
+    }));
+    showKind("all");
+  }
+  open.addEventListener("click", () => { drawDialog(); dialog.showModal(); ticker.classList.add("ticker-reading"); motion(); });
   document.getElementById("activityClose").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => { ticker.classList.remove("ticker-reading"); open.focus({ preventScroll: true }); motion(); });
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
@@ -128,11 +155,6 @@ const { make } = helpers;
     feature(events.slice(0, FEATURED));
     remember("activity", featured);
     open.disabled = false;
-    list.replaceChildren(...events.map(event => {
-      const item = make("li");
-      item.append(eventLink(event));
-      return item;
-    }));
     motion();
   }
   loadActivity();
