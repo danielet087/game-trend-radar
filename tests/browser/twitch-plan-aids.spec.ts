@@ -229,9 +229,17 @@ test('a card says how its game plays after the launch: beside it, or both TAGs o
   });
   expect(await places('1')).toEqual({ beside: true, fromLeft: expect.any(Number), gap: 12, inside: true, lines: 1 });
   expect(await line('1').locator('.tw-plan-play').evaluate(play => getComputedStyle(play, '::before').content)).toBe('"・"');
-  // Beside 今天新進 a phone has no room for them: both start the next line, and nothing is left hanging at the end of the first.
   await page.setViewportSize({ width: 360, height: 780 });
   expect(await places('1')).toMatchObject({ beside: true, inside: true, lines: 1 });
+  // Without room for both beside 今天新進 they start the next line, and nothing is left hanging at the end of the first.
+  // The row is set from its own text, because how wide that is depends on the machine's Chinese font.
+  const room = (spare: number) => line('2').evaluate((row, spare) => {
+    const [play, before] = [row.querySelector('.tw-plan-play')!, row.querySelector('.tw-plan-meta')!].map(part => part.getBoundingClientRect());
+    (row as HTMLElement).style.width = `${before.right - row.getBoundingClientRect().left + 12 + play.width + spare}px`;
+  }, spare);
+  await room(1);
+  expect(await places('2')).toMatchObject({ beside: true, inside: true, lines: 1 });
+  await room(-1);
   expect(await places('2')).toMatchObject({ beside: false, fromLeft: 0, inside: true, lines: 1 });
   expect(await line('2').evaluate(row => getComputedStyle(row).overflow)).toBe('hidden');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
