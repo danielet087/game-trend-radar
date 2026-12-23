@@ -69,7 +69,8 @@ class CloudflareSiteTests(unittest.TestCase):
             if name:
                 self.assertTrue(package["resolved"].startswith("https://registry.npmjs.org/") and package["integrity"], name)
         headers = (ROOT / "cloudflare" / "_headers").read_text(encoding="utf-8")
-        self.assertIn("Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; object-src 'none';", headers)
+        self.assertIn("Content-Security-Policy: script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; "
+                      "worker-src 'self' blob:; object-src 'none';", headers)
         for page in ROOT.glob("*.html"):
             self.assertNotRegex(page.read_text(encoding="utf-8"), r"<script(?![^>]*\bsrc=)|\son\w+=", page.name)
 
