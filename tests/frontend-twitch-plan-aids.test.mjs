@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dateStart } from '../src/features/twitch/series.js';
-import { MY_CHANNEL_KEY, channelKey, channelOf, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
+import { MY_CHANNEL_KEY, channelKey, channelNote, channelOf, hasMyChannel, onMyChannelChange, readMyChannel, saveMyChannel } from '../src/features/twitch/my-channel.js';
 import { compareMine, mineKey, placeKind } from '../src/features/twitch/plan-ranks.js';
 import { PRE_CALLS, editionName, earlyPlayText, prereleaseActivity, prereleaseCall, prereleaseDate, prereleaseTags } from '../src/features/twitch/plan-prerelease.js';
 import { doorWords, playableNow } from '../src/features/twitch/prerelease-words.js';
@@ -24,6 +24,9 @@ test('我的台 keeps valid settings in this browser and tells every page when t
   globalThis.window = new EventTarget();
   try {
     assert.deepEqual(readMyChannel(), { viewers:60, start:11, end:15 });
+    // Until it is set the pages say so, and go by the default one.
+    assert.equal(hasMyChannel(), false);
+    assert.equal(channelNote(readMyChannel()), '還沒設定「我的台」，先照平常 60 人・11:00～15:00算');
     assert.deepEqual(channelOf({ viewers:45, start:'25', end:'x' }), { viewers:60, start:11, end:15 });
     assert.deepEqual(channelOf({ viewers:'100', start:22, end:2 }), { viewers:100, start:22, end:2 });
     // An end equal to the start is one hour.
@@ -40,9 +43,24 @@ test('我的台 keeps valid settings in this browser and tells every page when t
     other.key = MY_CHANNEL_KEY;
     window.dispatchEvent(other);
     assert.deepEqual(heard, ['30:20:24', '100:0:3']);
+    // The browser's back brings a page out of its memory: it follows what changed since it was left, and nothing else.
+    const leave = () => window.dispatchEvent(new Event('pagehide'));
+    const back = (persisted = true) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+    leave(); back();
+    assert.equal(heard.length, 2);
+    leave();
+    store.set(MY_CHANNEL_KEY, JSON.stringify({ viewers:50, start:22, end:2 }));
+    back(false);
+    assert.equal(heard.length, 2);
+    back();
+    assert.deepEqual(heard.slice(2), ['50:22:2']);
     events.abort();
     store.set(MY_CHANNEL_KEY, '{oops');
     assert.deepEqual(readMyChannel(), { viewers:30, start:20, end:24 });
+    // The default one, chosen: set all the same.
+    saveMyChannel(channelOf());
+    assert.equal(hasMyChannel(), true);
+    assert.equal(channelNote(readMyChannel(), '・最近 3 天'), '照「我的台」算：平常 60 人・11:00～15:00・最近 3 天');
   } finally {
     delete globalThis.localStorage; delete globalThis.document; delete globalThis.window;
   }

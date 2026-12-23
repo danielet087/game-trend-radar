@@ -6,7 +6,7 @@ import { HOUR } from './metrics.js';
 import { unpackFacts } from './plan-view.js';
 import { shortDate } from './verdict-words.js';
 import { SLOT_DAYS, SLOT_DEFAULTS, VIEWER_CHOICES, busiestSlot, slotHours, slotLabel, slotNumbers, slotOf } from './stream-slot-model.js';
-import { onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
+import { channelFields, onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js';
 
 // 什麼時候開: the viewer's usual audience and stream slot (60 viewers and
 // 11:00～15:00 by default), its numbers and place, and one other slot of the
@@ -15,7 +15,6 @@ import { onMyChannelChange, readMyChannel, saveMyChannel } from './my-channel.js
 // (verdict-file.js). The audience and slot are 我的台 (my-channel.js), shared
 // with 開台選題; the address keeps this page's own choice too.
 
-const hh = hour => `${String(hour).padStart(2, '0')}:00`;
 const people = value => { const text = compactCount(value); return `${text}${text.endsWith('萬') ? '' : ' '}人`; };
 
 /** One hour's place from channelsAboveRange: "第 9 名", or "第 6～9 名" between two tiers. */
@@ -27,24 +26,12 @@ export function placeText(range) {
 /** "14:00" in Taiwan time. */
 export const hourText = at => new Date(at + 8 * HOUR).toISOString().slice(11, 16);
 
-function options(select, values, label) {
-  select.replaceChildren(...values.map(value => {
-    const option = node('option', '', label(value));
-    option.value = String(value);
-    return option;
-  }));
-}
-
 export function createStreamSlots({ $, params, onChange, onMove, signal }) {
   const panel = $('slotPanel'), tiles = $('slotTiles'), status = $('slotStatus'), info = $('slotInfo');
   const viewersSelect = $('slotViewers'), startSelect = $('slotStart'), endSelect = $('slotEnd'), compareSelect = $('slotCompare');
-  options(viewersSelect, VIEWER_CHOICES, value => `${value} 人`);
-  options(startSelect, Array.from({ length: 24 }, (_, i) => i), hh);
-  options(endSelect, Array.from({ length: 24 }, (_, i) => i + 1), hh);
-  const saved = readMyChannel(), chosen = Number(params.get('slot_viewers'));
-  viewersSelect.value = String(VIEWER_CHOICES.includes(chosen) ? chosen : saved.viewers);
-  const initial = slotOf(params.get('slot_start') ?? String(saved.start), params.get('slot_end') ?? String(saved.end));
-  startSelect.value = String(initial.start); endSelect.value = String(initial.end);
+  const fields = channelFields([viewersSelect, startSelect, endSelect]), saved = readMyChannel(), chosen = Number(params.get('slot_viewers'));
+  fields.show({ viewers: VIEWER_CHOICES.includes(chosen) ? chosen : saved.viewers,
+    ...slotOf(params.get('slot_start') ?? String(saved.start), params.get('slot_end') ?? String(saved.end)) });
   // The published result of the game: undefined while it loads, null when it cannot be read.
   let result, facts = null, region = 'global';
 
@@ -60,8 +47,7 @@ export function createStreamSlots({ $, params, onChange, onMove, signal }) {
     compareSelect.value = /^(auto|\d{1,2})$/.test(previous) && (previous === 'auto' || Number(previous) < 24) ? previous : 'auto';
   }
 
-  const slot = () => slotOf(startSelect.value, endSelect.value);
-  const channel = () => ({ viewers: Number(viewersSelect.value), ...slot() });
+  const slot = () => slotOf(startSelect.value, endSelect.value), channel = fields.read;
 
   function tile(numbers, label, more) {
     const box = node('div', 'tw-slot-tile');
@@ -128,8 +114,7 @@ export function createStreamSlots({ $, params, onChange, onMove, signal }) {
   onMyChannelChange(next => {
     const now = channel();
     if (now.viewers === next.viewers && now.start === next.start && now.end === next.end) return;
-    viewersSelect.value = String(next.viewers);
-    startSelect.value = String(next.start); endSelect.value = String(next.end);
+    fields.show(next);
     for (const [key, value, fallback] of [['slot_viewers', next.viewers, SLOT_DEFAULTS.viewers], ['slot_start', next.start, SLOT_DEFAULTS.start],
       ['slot_end', next.end, SLOT_DEFAULTS.end]]) if (params.has(key) || value !== fallback) change(key, String(value), fallback);
     compareOptions(); onMove(channel()); render();

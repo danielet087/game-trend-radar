@@ -51,7 +51,7 @@ export async function publishPlans(page: Page) {
       if (only) {
         const source = (games[only]?.admission_sources ?? []).find((value: string) => value.startsWith('steam:'))?.slice(6);
         const appid = games[only]?.release_reference?.steam_appid ?? source;
-        await Promise.all([get('twitch-launch-curves.json'), ...(appid ? [get(`games/${appid}.json`)] : [])]);
+        await Promise.all([...['twitch-launch-curves', 'steam_references', 'twitch_profiles'].map(path => get(`${path}.json`)), ...(appid ? [get(`games/${appid}.json`)] : [])]);
       }
       return { files, now: new Date(now).toISOString() };
     }, { day, only, curves }).catch(() => null);

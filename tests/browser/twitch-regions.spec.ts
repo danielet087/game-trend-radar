@@ -152,3 +152,37 @@ test('the planning list and the archive keep separate region choices', async ({ 
   await expect(page.locator('#planCurrent')).toBeVisible();
   await expect(page.locator('#audienceRegion')).toHaveValue('zh');
 });
+
+test('the region chosen on the list opens the next visit and 詳細分析; an address that names one comes first', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-31T00:20:00Z'));
+  await publishPlans(page);
+  const region = page.locator('#audienceRegion'), here = page.locator('#pageRegion [aria-pressed="true"]');
+  await page.goto('stream-planning.html');
+  await expect(region).toHaveValue('both');
+  await region.selectOption('zh');
+  await page.goto('stream-planning.html');
+  await expect(region).toHaveValue('zh');
+  // 詳細分析 from a page that names no region. A look at the other one there is for that game, and a reload keeps it.
+  await page.goto('twitch-game.html?game=1');
+  await expect(here).toHaveText('中文區');
+  await page.locator('#pageRegion [data-region="global"]').click();
+  await page.reload();
+  await expect(here).toHaveText('全球');
+  // A link with both regions shows both, there and back, and changes nothing here.
+  await page.goto('stream-planning.html?region=both&open=none,unknown');
+  await expect(region).toHaveValue('both');
+  await page.locator('#gameSort').selectOption('viewers');
+  await expect(page).toHaveURL(/region=both/);
+  await page.locator('.tw-plan-card[data-game="1"]').getByRole('link', { name: /詳細分析/ }).click();
+  await page.locator('#historyBack').click();
+  await expect(page).toHaveURL(/stream-planning\.html\?.*region=both/);
+  await expect(page.locator('html')).toHaveAttribute('data-content-ready', '1');
+  await expect(region).toHaveValue('both');
+  await page.goto('stream-planning.html');
+  await expect(region).toHaveValue('zh');
+  await region.selectOption('both');
+  await expect(page).not.toHaveURL(/region=/);
+  await page.goto('stream-planning.html');
+  await expect(page.locator('html')).toHaveAttribute('data-content-ready', '1');
+  await expect(region).toHaveValue('both');
+});

@@ -91,7 +91,7 @@ export function overviewQuery(search) {
   // the current hour's median, viewers or channels.
   const sorts = input.get('view') === 'streamer' ? PLANNING_SORTS : ['median', 'viewers', 'streamers'];
   if (sorts.includes(input.get('sort'))) output.set('sort', input.get('sort'));
-  if (['global', 'zh', 'compare'].includes(input.get('region'))) output.set('region', input.get('region'));
+  if (['global', 'zh', 'compare', 'both'].includes(input.get('region'))) output.set('region', input.get('region'));
   if (['global', 'zh', 'compare'].includes(input.get('archive_region'))) output.set('archive_region', input.get('archive_region'));
   const view = input.get('view');
   if (['archive', 'streamer'].includes(view)) output.set('view', view);

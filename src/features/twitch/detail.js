@@ -16,6 +16,7 @@ import { gameMeta } from './verdict-words.js';
 import { doorMark, doorWords } from './prerelease-words.js';
 import { cooldownRecord, validVerdict, verdictPath } from './verdict-file.js';
 import { setCanonical } from '../../shared/canonical.js';
+import { setting } from '../../shared/settings.js';
 
 // Older links named a region per block (summary_region, history_region…) or
 // "compare"; the page now has one region for everything.
@@ -33,7 +34,8 @@ export function initTwitchDetail() {
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search), events = new AbortController();
   const id = canonicalID(params.get('game')), cache = new Map(), back = overviewQuery(params.get('back') || '');
-  let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh'));
+  // Without one in the address, the region this visitor keeps on 開台選題; looking at the other one here does not change that.
+  let region = regionOf(params.get('region') ?? LEGACY_SCOPES.map(key => params.get(key)).find(value => value === 'zh') ?? setting('region'));
   const verdict = createGameVerdict({ $, signal: events.signal,
     onOpenRecord() { const more = $('moreCooldown'); more.open = true; more.scrollIntoView({ block: 'start' }); } });
   const slots = createStreamSlots({ $, params, onChange: syncURL, onMove: channel => verdict.setChannel(channel), signal: events.signal });
@@ -62,10 +64,13 @@ export function initTwitchDetail() {
   // Every way back lands on 開台選題: its list, or its history archive tab.
   $('historyBack').href = planningRedirectHref(back);
   $('historyBack').textContent = backView === 'archive' ? '← 歷史資料庫' : '← 開台選題';
+  // The game's own page: its address comes with the result, and the simple page of its Twitch data stands in until then.
+  $('gamePageLink').href = `./game.html?twitch=${id}`;
+  $('gamePageLink').hidden = !id;
   function syncURL() {
     params.set('game', id);
     for (const key of [...LEGACY_SCOPES, ...LEGACY_CHART]) params.delete(key);
-    if (region === 'global') params.delete('region'); else params.set('region', region);
+    params.set('region', region);
     const next = new URLSearchParams(back).toString();
     if (next) params.set('back', next); else params.delete('back');
     history.replaceState(null, '', location.pathname + '?' + params + location.hash);
@@ -233,12 +238,17 @@ export function initTwitchDetail() {
       }
       if (!resultLoader) {
         let pending;
-        resultLoader = () => pending ||= read(verdictPath(id), value => validVerdict(value, id)).catch(error => { pending = null; throw error; });
+        resultLoader = () => pending ||= read(verdictPath(id), value => validVerdict(value, id))
+          .then(result => { if (result.page) $('gamePageLink').href = result.page; return result; })
+          .catch(error => { pending = null; throw error; });
       }
       window = windowFor(params, index, game);
       const name = game.display_name || game.name;
       document.title = name + '｜Twitch 遊戲頁｜新作發售雷達'; $('pageTitle').textContent = name;
       setCanonical(`./twitch-game.html?game=${id}`);
+      // By the category's own name, which is what Twitch's address takes.
+      $('gameTwitchLink').href = `https://www.twitch.tv/directory/game/${encodeURIComponent(game.name)}`;
+      $('gameTwitchLink').hidden = false;
       metaLine = metaOf(); metaDoor = null;
       showMeta();
       $('historyUpdated').textContent = time(index.generated_at).slice(5) + ' 更新';

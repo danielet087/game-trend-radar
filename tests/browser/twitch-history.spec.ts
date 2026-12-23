@@ -18,7 +18,7 @@ function fixtures() {
   }
   return {
     index: { schema_version: 1, timezone: 'Asia/Taipei', generated_at: hours['2026-10-22T07:00:00Z'], months: { '2026-10': hours },
-      games: { '42': { name: '測試遊戲', archive_eligible: true, months: ['2026-10'], first_hour: Object.keys(rows).at(-1), last_hour: Object.keys(rows)[0] } } },
+      games: { '42': { name: 'Test Game: &', display_name: '測試遊戲', archive_eligible: true, months: ['2026-10'], first_hour: Object.keys(rows).at(-1), last_hour: Object.keys(rows)[0] } } },
     chunk: { schema_version: 1, timezone: 'Asia/Taipei', game_id: '42', month: '2026-10', hours: rows },
   };
 }
@@ -66,6 +66,26 @@ test('history ranges, range figures, hourly table, export and return filters wor
   await page.locator('#moreHistory > summary').click();
   await expect(page.locator('#historyStart')).toHaveValue('2026-10-21');
   expect(failures).toEqual([]);
+});
+
+// 2026-12-23, the owner: 「詳細分析加上回遊戲頁和到 Twitch 的連結」.
+test('leads to the game\'s own page, which leads back, and to its category on Twitch', async ({ page }) => {
+  const { index } = fixtures(), record: Record<string, unknown> = index.games['42'], own = page.locator('#gamePageLink');
+  await page.route('**/data/twitch_series/index.json', route => route.fulfill({ json: index }));
+  // Twitch's address takes the category's name, not ours. No list has the game: the simple page of its Twitch data.
+  await page.goto('twitch-game.html?game=42');
+  await expect(page.locator('#gameTwitchLink')).toHaveAttribute('href', 'https://www.twitch.tv/directory/game/Test%20Game%3A%20%26');
+  await expect(page.locator('#verdictPanel')).toBeVisible();
+  await expect(own).toHaveAttribute('href', './game.html?twitch=42');
+  const { games } = await (await page.request.get('data/catalog.json')).json(), listed = games.find((game: any) => game.followers >= 5000 && !game.twitch_admission);
+  record.steam_appids = [String(listed.appid)];
+  await page.goto('twitch-game.html?game=42&region=zh&range=24h');
+  await expect(own).toHaveAttribute('href', new RegExp(`^\\./game-${listed.appid}\\.html`));
+  await own.click();
+  await expect(page).toHaveURL(new RegExp(`/game-${listed.appid}\\.html`));
+  await page.getByRole('link', { name: '← 返回詳細分析', exact: true }).click();
+  await expect(page).toHaveURL(/twitch-game\.html\?game=42&region=zh&range=24h$/);
+  await expect(page.locator('#pageTitle')).toHaveText('測試遊戲');
 });
 
 test('mobile history fits the viewport', async ({ page }) => {

@@ -35,10 +35,13 @@ test('all supplementary modes work without changing the URL, data reads or CSV',
   const failures: string[] = [], dataReads: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
   page.on('request', request => { if (request.url().includes('/data/twitch_series/')) dataReads.push(request.url()); });
+  // publishPlans reads the same files through the page for its result: count from when that is done.
+  const result = page.waitForResponse(/\/twitch_verdicts\/42\./);
   await page.goto('twitch-game.html?region=global&game=42&back=view%3Darchive%26q%3DTest#historyStatistics');
   const stats = page.locator('#historyStatistics');
   await expect(stats).toBeVisible();
   await expect(stats).toHaveAttribute('data-statistics-mode', 'distribution');
+  await result;
   const originalURL = page.url(), reads = dataReads.length;
   await stats.getByRole('button', { name: '熱度動能', exact: true }).click();
   await expect(stats).toHaveAttribute('data-statistics-mode', 'trend');

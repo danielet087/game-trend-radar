@@ -62,6 +62,12 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 .tw-plan-channel-fields label { display:flex; align-items:center; gap:6px; color:var(--blue-34); font-size:var(--text-sm); }
 .tw-plan-channel-fields select { min-height:44px; max-width:100%; padding:0 8px; border:1px solid var(--sand-85); border-radius:var(--radius-md);
   background:var(--white); color:var(--ink); font:inherit; font-size:var(--text-sm); }
+/* Until it is set, a line under it (from 900px at the end of its row) asks for it. */
+.tw-plan-channel-ask { display:flex; align-items:center; gap:8px 12px; margin:8px 0 0; padding:6px 6px 6px 14px; border-radius:var(--radius-md);
+  background:var(--violet-21); color:var(--white); font-size:var(--text-sm); font-weight:700; line-height:1.5; }
+.tw-plan-channel-ask button { flex:none; min-height:36px; margin-left:auto; padding:0 14px; border:0; border-radius:var(--radius-pill); background:var(--white);
+  color:var(--violet-21); font:inherit; cursor:pointer; }
+html[data-own~="set"] .tw-plan-channel-ask { display:none; }
 
 /* The four families of labels, each with a small title above its chips. */
 .tw-plan-family { flex:none; display:flex; flex-direction:column; gap:5px; }
@@ -80,10 +86,12 @@ body[data-page="stream-planning"]::after { top:84px; height:var(--plan-wash,424p
 /* The foot of the page waits below the screen while the list loads, instead of jumping away when it comes. */
 .tw-plan-results[aria-busy="true"]:empty { min-height:100vh; }
 .tw-plan-results[aria-busy="true"]:empty::before { content:""; display:block; height:120px; border-radius:var(--radius-lg); background:var(--gray-95); }
-/* The page comes with today's list for the default 我的台 (scripts/first_screens.mjs). For a visitor's own the
-   cards stand empty until its list is in; another address keeps the whole place empty. */
+/* The page comes with today's list for the default 我的台 in both regions (scripts/first_screens.mjs). For a visitor's
+   own channel or region the cards stand empty until its list is in; another address keeps the whole place empty. */
 html[data-first-screen="off"] #streamTrendResults,
-html[data-own-channel] :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,#planChannelSummary,#planChannelFields select,.tw-plan-chip-count) { visibility:hidden; }
+html:is([data-own~="channel"],[data-own~="region"]) :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,.tw-plan-chip-count),
+html[data-own~="channel"] :is(#planChannelSummary,#planChannelFields select),
+html[data-own~="region"] #audienceRegion { visibility:hidden; }
 .tw-plan-group { display:flex; flex-direction:column; gap:12px; }
 .tw-plan-group-head h2,.tw-plan-loading h2 { margin:0; font-size:var(--text-lg); font-weight:700; }
 /* Title, how many and the rule in one line (the rule is in the ⓘ on a phone). */
@@ -246,6 +254,7 @@ html[data-own-channel] :is(.tw-plan-group-head,.tw-plan-fold,.tw-plan-card > *,#
   .tw-plan-channel-label { display:inline-flex; align-items:center; gap:6px; color:var(--violet-21); font-size:var(--text-sm); font-weight:700; }
   .tw-plan-channel-toggle { display:none; }
   .tw-plan-channel-fields,.tw-plan-channel.is-open .tw-plan-channel-fields { display:contents; }
+  .tw-plan-channel-ask { margin:0 0 0 auto; padding-block:4px; }
   /* The filters join the tools row. */
   .tw-plan-filters { display:contents; }
   .tw-plan-tools { gap:8px 12px; }

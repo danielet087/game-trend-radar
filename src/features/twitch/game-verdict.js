@@ -10,6 +10,7 @@ import { latestRanks, slotHours, slotLabel } from './stream-slot-model.js';
 import { adviceOf, shortDate, verdictState } from './verdict-words.js';
 import { CHECK_TITLES, LABELS, checkText, fitHeadline, fitText, slotTrend } from './fit-words.js';
 import { regionDayOf } from './region-day.js';
+import { channelNote } from './my-channel.js';
 import { channelResult } from './verdict-file.js';
 
 // The Twitch game page's top: 適不適合你開 (both regions' labels for 我的台, as
@@ -535,7 +536,7 @@ export function createGameVerdict({ $, onOpenRecord, signal }) {
       return;
     }
     regions.append(regionBox('global', verdicts.global, judged), regionBox('zh', verdicts.zh, judged));
-    const setting = node('p', 'tw-fit-setting', `照「我的台」算：平常 ${fmt(channel.viewers)} 人・${slotLabel(channel)}・最近 3 天`);
+    const setting = node('p', 'tw-fit-setting', channelNote(channel, '・最近 3 天'));
     verdictPanel.dataset.group = judged.fit[region][0] === 'pre' ? preGroup(verdicts[region]) : judged.fit[region][0];
     verdictPanel.replaceChildren(wrap, regions, ...(Number.isFinite(judged.slot[region]?.viewers) ? [] : [hourTiles()]), setting);
     verdictPanel.hidden = false;
