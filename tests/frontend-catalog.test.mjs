@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { RadarData as D } from '../src/domain/index.mjs';
 import { RadarDiscovery as R } from '../src/features/discovery/index.js';
 import { FilterState, PAGE_SIZE } from '../src/features/catalog/filter-state.ts';
-import { cardDate, selectCatalog } from '../src/features/catalog/selectors.ts';
+import { cardDate, otherMonths, selectCatalog } from '../src/features/catalog/selectors.ts';
 import { GameCard } from '../src/features/catalog/GameCard.ts';
 import { normalizeCatalog, catalogEntity, catalogCardDate } from '../src/features/catalog/boundary.ts';
 import { artShape } from '../src/shared/artwork.js';
@@ -135,6 +135,21 @@ test('TAG 探索 lists the games to come, those that are out or all, and says ho
   assert.deepEqual(pick('q=遊戲範例&tag=Puzzle').periods,{future:0,past:1,all:1});
   assert.equal(pick('period=all&sort=name').items.length,7);
   assert.equal(selectCatalog(data,filters('all'),D,R,new Set()).periods,undefined);
+});
+
+test("the calendar's search counts the other months' games: once each, none that this month has, from today both ways", () => {
+  const game=(appid,date,identityKey=`game:${appid}`)=>({appid,identityKey,date});
+  const october=[game(2,TODAY),game(3,'2026-10-20')];
+  const every=[game(1,'2026-09-03'),...october,game(4,'2026-09-28'),game(5,'2027-03-05'),game(5,'2027-01-28'),game(6,'2026-12-01'),game(7,'2026-09-01','game:3')];
+  assert.deepEqual(otherMonths(every,october,TODAY).map(row=>[row.appid,row.date]),
+    [[6,'2026-12-01'],[5,'2027-01-28'],[4,'2026-09-28'],[1,'2026-09-03']]);
+  assert.deepEqual(otherMonths(every,every,TODAY),[]);
+  // Asked for no month, the calendar's own rules give the matches of every month.
+  const rows=[raw({appid:1,name:'Alpha',release_start:'2026-10-20'}),raw({appid:2,name:'Alpha Two',release_start:'2026-12-20'}),
+    raw({appid:3,name:'Beta',release_start:'2026-12-21'}),raw({appid:4,name:'Alpha Zero',release_start:'2026-09-20'})];
+  const data=D.datasets({games:rows},null), pick=month=>selectCatalog(data,filters('home','month=2026-10&q=alpha'),D,R,new Set(),null,month).items;
+  assert.deepEqual(pick(undefined).map(row=>row.appid),[1]);
+  assert.deepEqual(otherMonths(pick(''),pick(undefined),TODAY).map(row=>row.appid),[2,4]);
 });
 
 test('a TAG finds a collection by the TAGs on its card, as the numbers count it', () => {

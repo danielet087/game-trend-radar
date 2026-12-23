@@ -44,10 +44,18 @@ export function fillDays(games: CatalogGame[], listed: number, least: number): C
   return games.filter(game => game.date <= last);
 }
 
+/** What the calendar's other months have of `events`, the matches of every month: each game once, and not one that this month's
+    `releases` have. From today both ways: the next ones first, then those that came, the latest first. */
+export function otherMonths(events: CatalogGame[], releases: CatalogGame[], today: string): CatalogGame[] {
+  const key = (game: CatalogGame) => String(game.identityKey || game.appid), counted = new Set(releases.map(key));
+  return [...events].sort((a, b) => a.date < today || b.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
+    .filter(game => !counted.has(key(game)) && !!counted.add(key(game)));
+}
+
 /** `source` is what the page lists before its filters. `periods`: TAG 探索's switch, the games each side has with the filters. */
 interface Selection { source: CatalogGame[]; items: CatalogGame[]; events: CatalogGame[]; periods?: Record<string, number> }
 
-/** `month`: the calendar's, unless another is asked for. `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
+/** `month`: the calendar's, unless another is asked for ('' for all of them). `shift` moves release events of the calendar and the day page, and adds the days demos went up, before they are picked by day (early-play.ts, demo.ts). */
 export function selectCatalog(data: CatalogDataset | null, filters: FilterState, domain: CatalogAPI,
   discovery: CatalogAPI, saved: Set<number | string>, shift: ((games: CatalogGame[]) => CatalogGame[]) | null = null,
   month: string = filters.state.month): Selection {

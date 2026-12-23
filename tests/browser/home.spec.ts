@@ -374,3 +374,49 @@ test('an NS2 game listed by IGDB PopScore shows its rank on the strip, the card 
   const entry = page.locator('.calendar-day .day-game').filter({ hasText: '熱度範例' });
   await expect(entry).toHaveAttribute('title', /IGDB 熱度前 8%/);
 });
+
+test("the calendar's search says how many games other months have, and leads to them", async ({ page }) => {
+  await open(page, fixtureTime);
+  const search = page.locator('#searchInput'), count = page.locator('#resultCount'), others = page.locator('#otherMonths');
+  await expect(count).toHaveText(/^本月 \d+ 筆發售/);
+  await expect(others).toBeHidden();
+  await search.fill('II');
+  // From today both ways: the next one first, then those that came, the latest first.
+  await expect(others.locator('span').first()).toHaveText('11 月沒有。其他月份有 3 款：');
+  await expect(others.getByRole('button')).toHaveText([/^Titan Quest II2027\/01\/19$/, /^Minecraft Dungeons II09\/29$/, /09\/15$/]);
+  await expect(others.getByRole('link')).toHaveCount(0);
+  await expect(count).toHaveText(/^本月 0 筆發售 \/ \d+ 筆發售$/);
+  await others.getByRole('button', { name: 'Titan Quest II' }).click();
+  await expect(page.locator('.month-tab[aria-current="true"]')).toHaveText('1月');
+  await expect(page.locator('.month-tab[aria-current="true"]')).toBeFocused();
+  await expect(page.locator('#calendarGrid .day-game')).toHaveCount(1);
+  await expect(page.locator('#calendarGrid .day-game')).toContainText('Titan Quest II');
+  // A month that has one says it in a line, and the games' list has them all.
+  await expect(others).toHaveText('其他月份還有 2 款在全部遊戲看 →');
+  await others.getByRole('link').click();
+  await expect(page).toHaveURL(/games\.html\?q=II$/);
+  for (const name of ['Titan Quest II', 'Minecraft Dungeons II']) await expect(page.locator('#gamesGrid .game-card').filter({ hasText: name })).toHaveCount(1);
+});
+
+test('on a phone, a month before the tabs opens too, and words no month has say so', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await open(page, fixtureTime);
+  const search = page.locator('#searchInput'), others = page.locator('#otherMonths'), empty = page.locator('#gamesGrid .empty-state');
+  await search.fill('Halloween');
+  await expect(empty.locator('h3')).toHaveText('這個月沒有符合的遊戲');
+  const lead = others.getByRole('button', { name: 'Halloween: The Game' });
+  expect((await lead.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await lead.click();
+  await expect(page.locator('#monthLabel')).toHaveText('2026.09');
+  await expect(page.locator('#prevMonth')).toBeFocused();
+  await expect(page.locator('#gamesGrid .game-card')).toHaveCount(1);
+  await expect(others).toBeHidden();
+  await search.fill('zzzz');
+  await expect(empty.locator('h3')).toHaveText('每個月都沒有符合的遊戲');
+  await expect(page.locator('#resultCount')).toHaveText(/ · 其他月份也沒有$/);
+  await expect(others).toBeHidden();
+  // 只看收藏 without words: this month has none of the saved games.
+  await page.evaluate(() => localStorage.setItem('game-trend-radar:saved:v1', '[3219630]'));
+  await page.goto('index.html?saved=1');
+  await expect(others.locator('span').first()).toHaveText('11 月沒有。其他月份有 1 款：');
+});
