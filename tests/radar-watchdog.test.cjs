@@ -29,7 +29,7 @@ function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues =
       async createOrUpdateFileContents(args) { calls.push(['write', args]); },
     },
     actions: {
-      async listWorkflowRunsForRepo({ actor }) { assert.equal(actor, 'danielet087'); return { data: { workflow_runs: runs } }; },
+      async listWorkflowRunsForRepo({ repo, actor }) { assert.equal(actor, 'danielet087'); assert.equal(repo, 'game-trend-radar-twitch-backend'); return { data: { workflow_runs: runs } }; },
       async listWorkflowRuns({ repo, workflow_id, actor }) { assert.equal(actor, 'danielet087'); return { data: { workflow_runs: scheduled[`${repo}/${workflow_id}`] || [] } }; },
     },
     issues: {
@@ -50,7 +50,7 @@ function fakeGithub({ files = {}, dirs = {}, runs = [], scheduled = {}, issues =
   };
   return { github, calls, fetchImpl };
 }
-const context = { repo: { owner: 'danielet087', repo: 'game-trend-radar' } };
+const context = { repo: { owner: 'danielet087', repo: 'game-trend-radar-twitch-backend' } };
 const core = { info() {}, warning() {} };
 
 test('receipts alert only past their limit or without a valid time', () => {
@@ -277,16 +277,22 @@ test('only "none" or a full timestamp counts as a scheduler token report', () =>
   for (const value of [undefined, '', 'unknown', '2026-12-01', 'none; rm -rf']) assert.equal(W.schedulerReport(value, NOW), null);
 });
 
+test('nothing is read from the site\'s own repository through the API', () => {
+  const code = require('node:fs').readFileSync(require.resolve('../scripts/radar-watchdog.cjs'), 'utf8');
+  assert.doesNotMatch(code, /["\'`]game-trend-radar["\'`]/);
+});
+
 test('a scheduler report is stored only when it changes and later runs use the stored one', async () => {
   const files = { ...healthyCredentials(), ...Object.fromEntries(W.RECEIPTS.map(item => [`game-trend-radar@main:${item.path}`, { [item.field]: hoursAgo(1) }])) };
   const dispatched = soon => ({ ...context, payload: { inputs: { scheduler_token_expires_at: soon } } });
   let fake = fakeGithub({ files });
   await W.run({ ...fake, context: dispatched(daysFromNow(5)), core, now: NOW });
   const write = fake.calls.find(([name]) => name === 'write')[1];
+  assert.equal(write.repo, 'game-trend-radar-twitch-backend');
   assert.equal(write.branch, 'radar-notification-state');
   assert.equal(write.path, W.SCHEDULER_PATH);
   assert.match(fake.calls.find(([name]) => name === 'create')[1].body, /Worker secret `GITHUB_ACTIONS_TOKEN`/);
-  files[`game-trend-radar@radar-notification-state:${W.SCHEDULER_PATH}`] = JSON.parse(Buffer.from(write.content, 'base64').toString('utf8'));
+  files[`game-trend-radar-twitch-backend@radar-notification-state:${W.SCHEDULER_PATH}`] = JSON.parse(Buffer.from(write.content, 'base64').toString('utf8'));
   for (const run of [dispatched(daysFromNow(5)), context]) {
     fake = fakeGithub({ files });
     await W.run({ ...fake, context: run, core, now: NOW });

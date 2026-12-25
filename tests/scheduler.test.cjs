@@ -31,7 +31,7 @@ function maintenance(workflow, repo, slot, overrides = {}) {
     event: 'workflow_dispatch', created_at: new Date(created).toISOString(), run_started_at: new Date(created + 15000).toISOString(),
     updated_at: new Date(created + 120000).toISOString(), status: 'completed', conclusion: 'success', ...overrides }, repo);
 }
-const CREDENTIAL_REPOS = [['game-trend-radar', 'credentials_frontend'], ['game-trend-radar-backend', 'credentials_backend'],
+const CREDENTIAL_REPOS = [['game-trend-radar-backend', 'credentials_backend'],
   ['game-trend-radar-twitch-backend', 'credentials_twitch'], ['game-trend-radar-content-backend', 'credentials_content']];
 
 test('queue validation rejects unknown counts, missing items and duplicate AppIDs', () => {
@@ -328,53 +328,50 @@ test('maintenance jobs get their own lanes and the four credential checks share 
   assert.deepEqual(times('credentials'), ['2026-10-02T21:30:00.000Z']);
   assert.deepEqual(lanes.find(lane => lane.job.id === 'credentials').members.map(job => job.id), CREDENTIAL_REPOS.map(([, id]) => id));
   for (const [repo, id] of CREDENTIAL_REPOS) assert.equal(maintenance('credential-expiry.yml', repo, '2026-10-02T21:30:00Z').job_id, id);
-  assert.equal(maintenance('radar-watchdog.yml', 'game-trend-radar', '2026-10-03T02:17:00Z').job_id, 'frontend_watchdog');
-  assert.equal(maintenance('pages-deploy.yml', 'game-trend-radar', '2026-10-03T02:30:00Z').job_id, 'frontend_pages');
+  assert.equal(maintenance('radar-watchdog.yml', 'game-trend-radar-twitch-backend', '2026-10-03T02:17:00Z').job_id, 'frontend_watchdog');
+  assert.equal(maintenance('pages-deploy.yml', 'game-trend-radar-twitch-backend', '2026-10-03T02:30:00Z').job_id, 'frontend_pages');
   assert.equal(maintenance('archive-twitch-history.yml', 'game-trend-radar-twitch-backend', '2026-10-02T19:30:00Z').job_id, 'twitch_archive');
   assert.equal(maintenance('storage-evidence-retention.yml', 'game-trend-radar-backend', '2026-10-02T20:30:00Z').job_id, 'storage_retention');
   assert.equal(maintenance('radar-watchdog.yml', 'game-trend-radar-backend', '2026-10-03T02:17:00Z'), null);
 });
 
-test('credential lane shows the most urgent of its four checks and every result in the note', () => {
+test('credential lane shows the most urgent of its three checks and every result in the note', () => {
   const slot = '2026-10-02T21:30:00Z';
   const runs = CREDENTIAL_REPOS.map(([repo]) => maintenance('credential-expiry.yml', repo, slot));
   const credentials = (observed, at = now) => buildSlots('2026-10-03', observed, queue(), null, at).find(lane => lane.job.id === 'credentials').slots[0];
   let point = credentials(runs);
   assert.equal(point.state, 'success');
-  assert.equal(point.text, '4 個儲存庫皆為「流程完成」');
+  assert.equal(point.text, '3 個儲存庫皆為「流程完成」');
   assert.equal(point.run, undefined);
   const failed = maintenance('credential-expiry.yml', 'game-trend-radar-twitch-backend', slot, { conclusion: 'failure' });
-  point = credentials([runs[0], runs[1], failed, runs[3]]);
+  point = credentials([runs[0], failed, runs[2]]);
   assert.equal(point.state, 'interrupted');
   assert.equal(point.run.id, failed.id);
-  assert.equal(point.text, '前端：流程完成；Steam 後端：流程完成；Twitch／IGDB：執行失敗；內容：流程完成');
-  const active = maintenance('credential-expiry.yml', 'game-trend-radar', slot, { status: 'in_progress', conclusion: null });
-  point = credentials([active, runs[1], failed, runs[3]]);
+  assert.equal(point.text, 'Steam 後端：流程完成；Twitch／IGDB：執行失敗；內容：流程完成');
+  const active = maintenance('credential-expiry.yml', 'game-trend-radar-backend', slot, { status: 'in_progress', conclusion: null });
+  point = credentials([active, failed, runs[2]]);
   assert.equal(point.state, 'running');
   assert.equal(point.run, undefined);
-  point = credentials(runs.slice(0, 3));
+  point = credentials(runs.slice(0, 2));
   assert.equal(point.state, 'unknown');
   assert.match(point.text, /；內容：此時段尚未觀測到執行紀錄$/);
   point = credentials([], Date.parse('2026-10-02T21:00:00Z'));
   assert.equal(point.state, 'planned');
-  assert.equal(point.text, '4 個儲存庫皆為「原定時段，尚未到期」');
+  assert.equal(point.text, '3 個儲存庫皆為「原定時段，尚未到期」');
 });
 
-test('a code push deploy running when :30 comes due covers the hourly deploy slot', () => {
+test('a deploy by hand running when :30 comes due covers the hourly deploy slot', () => {
   const lane = observed => buildSlots('2026-10-03', observed, queue(), null, now).find(row => row.job.id === 'frontend_pages');
-  const dispatched = maintenance('pages-deploy.yml', 'game-trend-radar', '2026-10-03T01:30:00Z');
+  const dispatched = maintenance('pages-deploy.yml', 'game-trend-radar-twitch-backend', '2026-10-03T01:30:00Z');
   assert.equal(lane([dispatched]).slots[9].text, '流程完成');
-  const push = maintenance('pages-deploy.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:29:00Z', updated_at: '2026-10-03T02:32:00Z' });
-  assert.equal(lane([push]).slots[10].state, 'success');
-  assert.equal(lane([push]).slots[10].text, '流程完成（程式更新觸發的執行涵蓋此時段）');
-  assert.equal(lane([push]).slots[11].state, 'unknown');
-  const event = eventHistory(queue(), [push], null, now).find(item => item.id === 'run-' + push.id);
-  assert.equal(event.routine, true);
-  assert.match(event.detail, /^程式更新觸發 → /);
-  const insights = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:19:00Z' });
+  const byHand = maintenance('pages-deploy.yml', 'game-trend-radar-twitch-backend', null, { created_at: '2026-10-03T02:29:00Z', updated_at: '2026-10-03T02:32:00Z' });
+  assert.equal(lane([byHand]).slots[10].state, 'success');
+  assert.equal(lane([byHand]).slots[10].text, '流程完成（手動執行涵蓋此時段）');
+  assert.equal(lane([byHand]).slots[11].state, 'unknown');
+  const insights = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'push', created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:19:00Z' });
   assert.match(eventHistory(queue(), [insights], null, now).find(item => item.id === 'run-' + insights.id).detail, /^資料更新觸發 → /);
   // A pull request's own check is nobody's manual run; one that failed is still listed.
-  const checked = conclusion => eventHistory(queue(), [maintenance('radar-watchdog.yml', 'game-trend-radar', null, { event: 'pull_request', conclusion, created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:17:00Z' })], null, now)
+  const checked = conclusion => eventHistory(queue(), [maintenance('radar-watchdog.yml', 'game-trend-radar-twitch-backend', null, { event: 'pull_request', conclusion, created_at: '2026-10-03T02:16:00Z', updated_at: '2026-10-03T02:17:00Z' })], null, now)
     .find(item => item.job_id === 'frontend_watchdog');
   assert.deepEqual([checked('success').routine, checked('failure').routine], [true, false]);
   assert.match(checked('failure').detail, /^改程式時的檢查 → /);
@@ -382,14 +379,14 @@ test('a code push deploy running when :30 comes due covers the hourly deploy slo
 
 test('a GitHub fallback cron run stands in for a missing Worker slot, and only for maintenance jobs', () => {
   const lane = (observed, id) => buildSlots('2026-10-03', observed, queue(), null, now).find(row => row.job.id === id);
-  const fallback = maintenance('radar-watchdog.yml', 'game-trend-radar', null, { event: 'schedule', created_at: '2026-10-03T03:13:44Z' });
+  const fallback = maintenance('radar-watchdog.yml', 'game-trend-radar-twitch-backend', null, { event: 'schedule', created_at: '2026-10-03T03:13:44Z' });
   assert.equal(fallback.slot, 'manual');
   let watchdog = lane([fallback], 'frontend_watchdog');
   assert.equal(watchdog.slots[10].state, 'success');
   assert.equal(watchdog.slots[10].text, '流程完成（GitHub 備援排程）');
   assert.equal(watchdog.slots[10].run.id, fallback.id);
   assert.equal(watchdog.slots[11].state, 'unknown');
-  const dispatched = maintenance('radar-watchdog.yml', 'game-trend-radar', '2026-10-03T02:17:00Z');
+  const dispatched = maintenance('radar-watchdog.yml', 'game-trend-radar-twitch-backend', '2026-10-03T02:17:00Z');
   watchdog = lane([fallback, dispatched], 'frontend_watchdog');
   assert.equal(watchdog.slots[10].run.id, dispatched.id);
   assert.equal(watchdog.slots[10].text, '流程完成');
@@ -397,14 +394,14 @@ test('a GitHub fallback cron run stands in for a missing Worker slot, and only f
   assert.equal(lane([retention], 'storage_retention').slots[0].text, '流程完成（GitHub 備援排程）');
   const yesterday = maintenance('storage-evidence-retention.yml', 'game-trend-radar-backend', null, { event: 'schedule', created_at: '2026-10-02T15:59:00Z' });
   assert.equal(lane([yesterday], 'storage_retention').slots[0].state, 'unknown');
-  const insights = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'schedule', created_at: '2026-10-03T02:20:00Z' });
+  const insights = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'schedule', created_at: '2026-10-03T02:20:00Z' });
   assert.equal(lane([insights], 'frontend_insights').slots[10].state, 'unknown');
   assert.match(eventHistory(queue(), [fallback], null, now).find(event => event.id === 'run-' + fallback.id).detail, /^GitHub 備援排程 → 11:13 開始 → 11:15 結束/);
 });
 
 test('a data-push insights run that was running at :17 covers that slot, and only for insights', () => {
   const insights = (observed, at = now) => buildSlots('2026-10-03', observed, queue(), null, at).find(lane => lane.job.id === 'frontend_insights');
-  const push = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:15:37Z', updated_at: '2026-10-03T02:18:40Z' });
+  const push = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'push', created_at: '2026-10-03T02:15:37Z', updated_at: '2026-10-03T02:18:40Z' });
   assert.equal(push.slot, 'manual');
   let lane = insights([push]);
   assert.equal(lane.slots[10].state, 'success');
@@ -412,13 +409,13 @@ test('a data-push insights run that was running at :17 covers that slot, and onl
   assert.equal(lane.slots[10].run.id, push.id);
   assert.equal(lane.slots[9].state, 'unknown');
   assert.equal(lane.slots[11].state, 'unknown');
-  const early = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:10:00Z', updated_at: '2026-10-03T02:16:59Z' });
+  const early = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'push', created_at: '2026-10-03T02:10:00Z', updated_at: '2026-10-03T02:16:59Z' });
   assert.equal(insights([early]).slots[10].state, 'unknown', 'a run that ended before :17 did not cover it');
-  const dispatched = maintenance('radar-insights.yml', 'game-trend-radar', '2026-10-03T02:17:00Z');
+  const dispatched = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', '2026-10-03T02:17:00Z');
   lane = insights([push, dispatched]);
   assert.equal(lane.slots[10].run.id, dispatched.id);
   assert.equal(lane.slots[10].text, '流程完成');
-  const running = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T02:15:37Z', status: 'in_progress', conclusion: null });
+  const running = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'push', created_at: '2026-10-03T02:15:37Z', status: 'in_progress', conclusion: null });
   assert.equal(insights([running], Date.parse('2026-10-03T02:16:00Z')).slots[10].state, 'planned', 'a slot that has not come due is not covered');
   assert.equal(insights([running], Date.parse('2026-10-03T02:20:00Z')).slots[10].text, '執行中（資料更新觸發的執行涵蓋此時段）');
   const manualDaily = maintenance('steam-two-phase.yml', 'game-trend-radar-backend', null, { created_at: '2026-10-02T21:55:00Z', updated_at: '2026-10-02T22:20:00Z' });
@@ -433,8 +430,8 @@ test('automatic successes are routine; failures, manual runs, Followers misses a
   const failed = twitch('2026-10-03T06:00:00Z');
   failed.conclusion = 'failure';
   const manual = maintenance('collect.yml', 'game-trend-radar-twitch-backend', null, { created_at: '2026-10-03T06:30:00Z' });
-  const push = maintenance('radar-insights.yml', 'game-trend-radar', null, { event: 'push', created_at: '2026-10-03T06:40:00Z' });
-  const fallback = maintenance('radar-watchdog.yml', 'game-trend-radar', null, { event: 'schedule', created_at: '2026-10-03T06:50:00Z' });
+  const push = maintenance('radar-insights.yml', 'game-trend-radar-twitch-backend', null, { event: 'push', created_at: '2026-10-03T06:40:00Z' });
+  const fallback = maintenance('radar-watchdog.yml', 'game-trend-radar-twitch-backend', null, { event: 'schedule', created_at: '2026-10-03T06:50:00Z' });
   const q = queue();
   q.events = [{ at: '2026-10-03T07:01:00Z', appid: 10, name: 'Game A', status: 'ok', official_followers: 6200 },
               { at: '2026-10-03T07:02:00Z', appid: 11, name: 'Game B', status: 'rate_limited', http: 429 }];

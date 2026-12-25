@@ -5,17 +5,10 @@ run-name: "Deploy site to Pages | ${{ inputs.verify_live && format('verify live 
 # database. Only the files listed in "Assemble the public files" go out; the
 # source, scripts, tests and notes never do (owner 2026-12-22).
 #
-# Until the repository's Pages source is set to "GitHub Actions", pushes stop
-# after a few seconds and a manual run only builds the artifact; deploy-pages
-# runs only once Actions is the source. verify_live builds the commit the live
-# site was built from and compares every file with what Pages serves now.
-#
-# Data commits (only data/**) do not deploy one by one: every deploy changes
-# every file's ETag, so browsers download all data again. The Cloudflare
-# scheduler dispatches one deploy each hour at :30 that publishes everything
-# committed since, so data reaches the site within about an hour. Any push
-# that changes something outside data/** (code, pages, workflows) still
-# deploys at once; pull requests carry the static build they need.
+# Only by hand, as the way back to github.io (2026-12-25): the hourly deploy
+# runs in game-trend-radar-twitch-backend, from its own pages-deploy.yml.
+# verify_live builds the commit the live site was built from and compares
+# every file with what it serves now.
 #
 # Since the host move (2026-12-21) the site lives on its own Cloudflare Worker
 # (config/site.json primary: cloudflare). The cloudflare job publishes the
@@ -30,9 +23,6 @@ run-name: "Deploy site to Pages | ${{ inputs.verify_live && format('verify live 
 # code still deploys (scripts/live_site_data.py). live_data runs that path on
 # purpose as a drill.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['data/**']
   workflow_dispatch:
     inputs:
       verify_live:
