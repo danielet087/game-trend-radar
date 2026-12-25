@@ -3,9 +3,6 @@ name: Verify Python publication contracts
 on:
   pull_request:
     paths: ['scripts/*.py', 'scripts/*.mjs', 'src/features/twitch/**', 'src/domain/**', 'tests/test_*.py', 'tests/fixtures/**', 'requirements-core.txt', '.github/workflows/**']
-  push:
-    branches: [main]
-    paths: ['scripts/*.py', 'scripts/*.mjs', 'src/features/twitch/**', 'src/domain/**', 'tests/test_*.py', 'tests/fixtures/**', 'requirements-core.txt', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:

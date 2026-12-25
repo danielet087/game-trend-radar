@@ -88,7 +88,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('#foundGames')).toContainText(/鬼武者 Way of the Sword .*查過，[\d,]+ 人/);
     for (const id of ['timeline', 'queue', 'review', 'sources']) await expect(page.locator('#' + id)).toBeHidden();
     // Nothing opened: GitHub is asked once, for the alert.
-    expect(state.requests).toEqual(['/repos/danielet087/game-trend-radar/issues']);
+    expect(state.requests).toEqual(['/repos/danielet087/game-trend-radar-twitch-backend/issues']);
     expect(await noSideScroll(page)).toBe(true);
 
     // One detail at a time; the timeline reads the runs only now.
@@ -96,7 +96,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('#scheduleTimeline .lane:not(.lane-hours)')).toHaveCount(14);
     await expect(page.locator('#scheduleTimeline a.cell.is-done')).toHaveAttribute('href', /actions\/runs\/51$/);
     await expect(page.locator('#recheckNote')).toHaveText('要回查的清單：今天需回查 763 款，已完成 12 · 尚待 751。');
-    expect(state.requests.filter(path => path.endsWith('/runs'))).toHaveLength(4);
+    expect(state.requests.filter(path => path.endsWith('/runs'))).toHaveLength(3);
     expect(await noSideScroll(page)).toBe(true);
     await page.locator('[data-panel="queue"]').click();
     await expect(page.locator('#timeline')).toBeHidden();
@@ -127,7 +127,7 @@ for (const width of [1440, 390]) {
     state.files['twitch_collection_status.json'] = { completed_at: '2026-12-01T04:14:00Z', run_id: '77' };
     state.files['rule_status.json'] = review(['ok', 'watch']);
     state.parked.push({ appid: 77, name: 'Paused Game', reason: 'missing_official_group_id' });
-    state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar/issues/9', created_at: '2026-12-01T07:17:00Z',
+    state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar-twitch-backend/issues/9', created_at: '2026-12-01T07:17:00Z',
       body: '<!-- radar-watchdog keys=["receipt:a"] -->\n1 項異常：\n\n- Twitch 每小時收集：超過 3 小時沒有更新\n' }];
     await serve(page, state);
     await page.goto('scheduler.html');
@@ -162,7 +162,7 @@ test('a 429 from Steam is one orange line with when and how the queue goes on', 
   const state = site(), queue = state.files['scheduler_queue_status.json'] as object;
   Object.defineProperty(state.files, 'scheduler_queue_status.json', { value: { ...queue, cooldown: { active: true, until: '2026-12-01T19:00:00Z', reason: 'steam_http_429' },
     follower_limit: { per_run: 7, workflow_per_run: 8, quiet_since: null, block: { since: '2026-12-01T07:05:00Z', job: 'queue', per_run: 8, failed_days: 0 } } } });
-  state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar/issues/9', created_at: '2026-12-01T07:17:00Z',
+  state.issues = [{ html_url: 'https://github.com/danielet087/game-trend-radar-twitch-backend/issues/9', created_at: '2026-12-01T07:17:00Z',
     body: '<!-- radar-watchdog keys=["followers:blocked"] -->\n1 項異常：\n\n- Steam Followers：被 Steam 擋下，先停到 2026-12-02 03:00\n' }];
   await serve(page, state);
   await page.goto('scheduler.html');

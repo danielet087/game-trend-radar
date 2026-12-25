@@ -60,7 +60,7 @@ async function readAlert() {
   const settle = value => { state.alert = { at: now, ...value }; storageWrite(key, state.alert); };
   if (now < ratePauseUntil) { settle({ status: "unreadable", value: null }); return; }
   try {
-    const response = await github(`https://api.github.com/repos/${OWNER}/game-trend-radar/issues?labels=radar-watchdog&state=open&creator=${encodeURIComponent("github-actions[bot]")}&per_page=5`, now);
+    const response = await github(`https://api.github.com/repos/${OWNER}/game-trend-radar-twitch-backend/issues?labels=radar-watchdog&state=open&creator=${encodeURIComponent("github-actions[bot]")}&per_page=5`, now);
     const issues = await response.json(); if (!Array.isArray(issues)) throw new Error("shape");
     settle({ status: "read", value: parseAlert(issues) });
   } catch { settle({ status: "unreadable", value: null }); }

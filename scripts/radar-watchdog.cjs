@@ -6,16 +6,16 @@
 // expiry records, the standby database's size and last full check, the main
 // database's use this month, recent workflow runs and the live Pages deployment.
 // Collector jobs use continue-on-error, so their runs stay green; these signals do not.
-// Findings go to one labelled issue that is opened, updated and closed here.
+// Findings go to one labelled issue in the repository this runs in.
 // Its only write besides the issue is the scheduler token's reported expiry
 // date on the notification-state branch.
 
 const LABEL = "radar-watchdog";
 const OWNER = "danielet087";
-const FRONTEND = "game-trend-radar";
+// The site's own jobs, this check among them, run in this public repository.
+const JOBS_REPO = "game-trend-radar-twitch-backend";
 const COUNTER_BRANCH = "radar-notification-state";
-const COUNTER_REPOS = ["game-trend-radar-backend", "game-trend-radar-twitch-backend",
-  "game-trend-radar-content-backend", FRONTEND];
+const COUNTER_REPOS = ["game-trend-radar-backend", JOBS_REPO, "game-trend-radar-content-backend"];
 // Each of these runs credential-expiry.yml daily and keeps the result here.
 const CREDENTIAL_REPOS = COUNTER_REPOS;
 const CREDENTIAL_PATH = "credentials/status.json";
@@ -295,7 +295,7 @@ async function readSite(fetchImpl, path, now) {
 
 async function readScheduler(github) {
   try {
-    const { data } = await github.rest.repos.getContent({ owner: OWNER, repo: FRONTEND, path: SCHEDULER_PATH, ref: COUNTER_BRANCH });
+    const { data } = await github.rest.repos.getContent({ owner: OWNER, repo: JOBS_REPO, path: SCHEDULER_PATH, ref: COUNTER_BRANCH });
     if (!data || data.type !== "file" || typeof data.content !== "string" || !data.sha) throw new Error("invalid scheduler record");
     return { value: JSON.parse(Buffer.from(data.content, "base64").toString("utf8")), sha: data.sha };
   } catch (error) {
@@ -305,7 +305,7 @@ async function readScheduler(github) {
 }
 
 async function storeScheduler(github, report, sha) {
-  await github.rest.repos.createOrUpdateFileContents({ owner: OWNER, repo: FRONTEND, path: SCHEDULER_PATH,
+  await github.rest.repos.createOrUpdateFileContents({ owner: OWNER, repo: JOBS_REPO, path: SCHEDULER_PATH,
     branch: COUNTER_BRANCH, message: "Record the Cloudflare scheduler token's reported expiry",
     content: Buffer.from(JSON.stringify(report, null, 2) + "\n").toString("base64"), ...(sha ? { sha } : {}) });
 }
@@ -332,7 +332,7 @@ async function collect(github, fetchImpl = globalThis.fetch, now = Date.now()) {
   // The owner's runs only: anyone can open a pull request whose run is listed here too.
   let pages = [];
   try {
-    pages = (await github.rest.actions.listWorkflowRunsForRepo({ owner: OWNER, repo: FRONTEND, actor: OWNER, per_page: 50 })).data.workflow_runs;
+    pages = (await github.rest.actions.listWorkflowRunsForRepo({ owner: OWNER, repo: JOBS_REPO, actor: OWNER, per_page: 50 })).data.workflow_runs;
   } catch (error) { errors.push(`Pages runs: ${error.message}`); }
   // Left undefined when the check itself fails, so it is reported as unavailable.
   let deployment;

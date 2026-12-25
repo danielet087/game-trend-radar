@@ -61,7 +61,7 @@ Twitch 新作觀測 2026-11-29 併入開台選題（`stream-planning.html`）：
 - `data/twitch_history/YYYY-MM-DD.json`：台灣日期的逐時紀錄，只在展開歷史時讀取截止快照最近 24 小時涵蓋的日期檔。
 - `data/youtube_live.json`：既有 YouTube 直播資料。
 
-前端只讀取公開靜態 JSON；API 收集由後端專案負責。`radar-insights.yml` 每小時第 17 分由同一 Cloudflare 控制器觸發，從已發布的 JSON 推導雷達動態與成長資料。收錄尚未完成時，網站會顯示「新作持續收錄中」與更新時間，詳細說明收在「關於資料」。
+前端只讀取公開靜態 JSON；API 收集由後端專案負責。`radar-insights.yml`（在 Twitch 後端的程式庫跑）每小時第 17 分由同一 Cloudflare 控制器觸發，從已發布的 JSON 推導雷達動態與成長資料。收錄尚未完成時，網站會顯示「新作持續收錄中」與更新時間，詳細說明收在「關於資料」。
 
 Twitch 遊戲頁摺起來的「每天與每小時的走勢」：選 24 小時、7 天、30 天或自訂日期（最多 31 天），看這段時間總觀眾的最高、平均、最後一筆與有紀錄的小時數；每小時明細列出總觀眾、開台數、單台觀眾中位數與紀錄狀態，可下載 CSV。缺測、該次未入列、未完整的篩選中位數留空，不補零。走勢圖在上方「每天」卡片（每天／每小時）；這區原本自己的折線圖（`chart.js`）2026-12-02 拿掉，剩下的時段數值與狀態說明在 `src/features/twitch/hour-values.js`。
 
@@ -90,9 +90,11 @@ node --test tests/*.test.cjs
 
 ## GitHub Pages
 
-網站由 `pages-deploy.yml`（GitHub Actions）部署 main 分支的 commit，只放網頁、`assets/` 和資料庫裡的資料；原始碼、腳本、測試和筆記不會放上網站（清單在 `Assemble the public files` 那一步）。前端程式更新由 `frontend-build.yml` 建置、驗證及同步 main 根目錄的 HTML 與 `assets/app`，完成後立即部署。
+2026-12-25 起，每小時的部署、動態和健康檢查（`pages-deploy.yml`、`radar-insights.yml`、`radar-watchdog.yml`）都在公開的 [game-trend-radar-twitch-backend](https://github.com/danielet087/game-trend-radar-twitch-backend) 跑，用唯讀的 `FRONTEND_READ_TOKEN` 讀這裡的 main。這裡沒有定時工作，只留 PR 檢查，和一份手動的 `pages-deploy.yml` 當退回 github.io 的退路。
 
-只改 `data/**` 的資料 commit 不會各自觸發部署（每次部署都會讓瀏覽器重新下載全部資料）：Cloudflare 排程每小時 :30 派發一次部署，把這一小時的資料更新一起上線，所以資料最晚約一小時後出現在網站。其他 push（程式、頁面、workflow）仍立即部署。最近一次成功上線超過 3 小時，健康檢查（`radar-watchdog.yml`）會開警示 issue。
+網站由 `pages-deploy.yml`（GitHub Actions）部署 main 分支的 commit，只放網頁、`assets/` 和資料庫裡的資料；原始碼、腳本、測試和筆記不會放上網站（清單在 `Assemble the public files` 那一步）。前端程式更新由 PR 帶著建置好的根目錄 HTML 與 `assets/app`，`frontend-build.yml` 在 PR 上驗證。合併後不會自動部署：等下一個 :30，或到 Twitch 後端手動派一次 `pages-deploy.yml`。
+
+資料更新不會各自觸發部署（每次部署都會讓瀏覽器重新下載全部資料）：Cloudflare 排程每小時 :30 派發一次部署，把這一小時的資料更新一起上線，所以資料最晚約一小時後出現在網站。最近一次成功上線超過 3 小時，健康檢查（`radar-watchdog.yml`）會開警示 issue。
 
 網站：<https://radar.gametrend.workers.dev/game-trend-radar/>。
 

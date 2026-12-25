@@ -90,7 +90,7 @@ function renderFreshness(now) {
   });
   const alert = state.alert.value, lines = alert?.lines.length ?? 0;
   const upkeep = alert ? (view.status.state === "stopped" ? "stopped" : "late") : state.alert.status === "read" ? "ok" : "unknown";
-  const said = alert ? `<a href="${esc(alert.url || `https://github.com/danielet087/game-trend-radar/issues`)}" ${OUT}>健康檢查有 ${lines || 1} 個警示 <span aria-hidden="true">↗</span></a>` : ALERT_ROW[state.alert.status] ?? "健康檢查沒有警示";
+  const said = alert ? `<a href="${esc(alert.url || `https://github.com/danielet087/game-trend-radar-twitch-backend/issues`)}" ${OUT}>健康檢查有 ${lines || 1} 個警示 <span aria-hidden="true">↗</span></a>` : ALERT_ROW[state.alert.status] ?? "健康檢查沒有警示";
   list.push(`<li class="fresh-row is-upkeep"><div class="fresh-line">${icon(upkeep)}<span class="fresh-name">維護工作</span><span class="fresh-said">${said}</span><span class="toggle-mark is-empty" aria-hidden="true"></span></div></li>`);
   const focused = globalThis.document?.activeElement?.dataset?.source;
   put("freshRows", list.join(""));

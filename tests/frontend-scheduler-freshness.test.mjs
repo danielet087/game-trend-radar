@@ -110,7 +110,7 @@ test('a site that stopped is one thing, not seven', () => {
   assert.deepEqual([result.stopped.map(item => item.id), result.late.length, result.unreadable.length], [['site'], 0, 0]);
 });
 
-const issue = (...lines) => [{ html_url: 'https://github.com/danielet087/game-trend-radar/issues/9', created_at: iso('2026-12-22 09:17'),
+const issue = (...lines) => [{ html_url: 'https://github.com/danielet087/game-trend-radar-twitch-backend/issues/9', created_at: iso('2026-12-22 09:17'),
   body: W.issueBody(lines.map((text, index) => ({ key: 'k' + index, text })), now) }];
 test('the watchdog\'s alert joins the source it is about, and stands alone otherwise', () => {
   const twitch = 'Twitch 每小時收集：超過 3 小時沒有更新', other = '資料庫每日清理：超過 2 天沒有成功 <b>x</b>';

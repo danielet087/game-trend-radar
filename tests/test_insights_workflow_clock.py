@@ -155,14 +155,6 @@ class InsightsWorkflowClockTests(unittest.TestCase):
         # The workspace is a fresh directory apart from the code checkout, removed afterwards.
         self.assertTrue(all(ROOT not in root.parents and not root.exists() for root in state["roots"]))
 
-    def test_workflow_invokes_the_production_module(self):
-        workflow = (ROOT / ".github/workflows/radar-insights.yml").read_text()
-        self.assertIn("python -m scripts.publish_radar_insights", workflow)
-        # Database only: no push trigger, no write access to the repository, no old switches.
-        self.assertNotIn("push:", workflow)
-        self.assertNotIn("RADAR_DATABASE_", workflow)
-        self.assertIn("permissions:\n  contents: read\n", workflow)
-
     def test_a_writer_first_across_taiwan_midnight_keeps_one_clock_and_succeeds(self):
         error, state, receipt, output = self.run_workflow(conflicts=1)
         self.assertIsNone(error)
