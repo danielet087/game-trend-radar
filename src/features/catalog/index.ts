@@ -10,7 +10,7 @@ import { createTagExplorer } from '../tags/tag-explorer';
 import { createCatalogFavorites } from '../favorites/catalog-favorites';
 import { createCardFactory } from './GameCard';
 import { REMINDER_MEMORY, REMINDER_TITLES, createEarlyPlayReminder, earlyEvents, gameEarlyPlay } from './early-play';
-import { demoEvents, isDemoEvent } from './demo';
+import { demoEvents, isDemoEvent, playableDemos } from './demo';
 import { FilterState, MONTH_PATTERN, PAGE_SIZE } from './filter-state';
 import { cardsByDay, fillDays, otherMonths, selectCatalog } from './selectors';
 import { element as $, node, emptyState, createNotifier } from './dom';
@@ -71,6 +71,7 @@ export function initCatalogPage(context: CatalogContext = {}) {
     subscribeSaved: listener => collection.subscribeSaved(listener),
     artwork: context.artwork || RadarArtwork,
     earlyPlay: game => gameEarlyPlay(storeDocument.value, game, D, Date.now()),
+    playableDemos: mode === 'home' || mode === 'date' ? game => playableDemos(storeDocument.value, game, Date.now()) : undefined,
     todayLabel: game => todayLabel.value?.(game) ?? null });
   const calendar = createCalendarFeature(D, filters, state, motion);
   const tags = mode === 'explore' ? createTagExplorer(R, filters, changeFilters, notify) : null;
