@@ -1,4 +1,5 @@
 import { storeFacts, taipeiDate } from '../detail/store.js';
+import { playstationDemo } from '../detail/console-offers.js';
 import type { CatalogAPI, CatalogGame } from './types';
 
 // Steam demos on the calendar (2026-12-04, the owner: 「在月曆上標註是TAG上架日期」):
@@ -54,4 +55,17 @@ export function demoEvents(games: CatalogGame[], document: unknown, D: CatalogAP
       dateReleases: rows, demo: { releasedAt: demo.releasedAt, platform: 'PS5', url: demo.url } as DemoEvent } as CatalogGame];
   });
   return [...steam, ...playstation];
+}
+
+/**
+ * The platforms whose free demo can be played now, as the game page's 「Demo
+ * 試玩」 line names them (2026-12-25, the owner: 「不同平台 也希望在月曆這邊顯示
+ * 有試玩可以玩 就不用每個遊戲頁點進去查看」): on any platform's day, and after
+ * the launch too. Only Steam's and the Taiwan PlayStation Store's demos are
+ * known, so a platform left out is not known to have none.
+ */
+export function playableDemos(document: unknown, game: CatalogGame, now: number): string[] {
+  const appid = Number(game.source === 'nintendo' ? game.steamAppid : game.appid);
+  const steam = document && Number.isSafeInteger(appid) && appid > 0 ? storeFacts(document, appid)?.demo : null;
+  return [...(steam && steam.releasedAt <= now ? ['Steam'] : []), ...(playstationDemo(game, now) ? ['PS5'] : [])];
 }

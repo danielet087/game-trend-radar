@@ -45,6 +45,7 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   const row = page.locator('#gamesGrid.schedule-list .game-card[data-appid="2223980"]').filter({ has: page.locator('.card-demo-tag') });
   await expect(row.locator('.card-demo-tag')).toBeVisible();
   await expect(row.locator('.card-demo-lead')).toHaveText('Steam 免費試玩版');
+  await expect(row.locator('.card-demos')).toHaveCount(0);
 
   await page.goto('date.html?date=2026-10-11');
   const card = page.locator('#gamesGrid .game-card[data-appid="2223980"]');
@@ -58,6 +59,26 @@ test('月曆 and 每日發售 put a game on the day its demo went up, tagged Dem
   await expect(card.locator('.card-early')).toHaveCount(0);
   await expect(card.locator('.card-meta')).not.toContainText('10/20');
   await expect(page.locator('#resultCount')).toHaveText('0 款・1 個 Demo');
+});
+
+// 2026-12-25, the owner: 「不同平台 也希望在月曆這邊顯示有試玩可以玩 就不用每個遊戲頁點進去查看」.
+for (const width of [1280, 390]) test(`月曆's list and 每日發售 name the platforms whose demo can be played, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await open(page, 'index.html?view=list&month=2026-10');
+  const launch = page.locator('#gamesGrid.schedule-list .game-card[data-appid="2223980"]').filter({ hasNot: page.locator('.card-demo-tag') });
+  await expect(launch.locator('.card-demos')).toBeVisible();
+  await expect(launch.locator('.card-demos')).toHaveText('Demo 試玩Steam');
+  await expect(launch.locator('.card-demos')).toHaveAttribute('title', 'Steam 有免費 Demo，現在就能試玩。其他平台有沒有 Demo 還查不到');
+  // A game without a known demo says nothing, not 「沒有」.
+  await expect(page.locator('#gamesGrid .game-card').filter({ hasNot: page.locator('.card-demos') }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.goto('date.html?date=2026-10-20');
+  const cards = page.locator('#gamesGrid .game-card');
+  await expect(cards.filter({ hasText: 'Nomad Drive' }).locator('.card-demos b')).toHaveText(['Steam']);
+  // The other lists stay as they were.
+  await page.goto('upcoming.html');
+  await expect(page.locator('#gamesGrid .game-card').first()).toBeVisible();
+  await expect(page.locator('.card-demos')).toHaveCount(0);
 });
 
 // 2026-12-06, the owner: one line under the title, 「Demo 試玩」 and its platforms

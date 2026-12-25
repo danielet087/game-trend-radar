@@ -201,3 +201,8 @@ test('the game page shows a version out before the calendar and Nintendo Japan l
   await expect(tab.locator('#gameHeroOthers')).toContainText('NS2 版2025.06.05（四）已發售');
   await expect(tab.locator('#gameVersionRows')).not.toContainText('日期未收錄');
 });
+
+test('月曆\'s list names PS5 on a game whose PS5 demo can be played', async ({ page: tab }) => {
+  await open(tab, 'date.html?date=2026-12-12');
+  await expect(tab.locator('#gamesGrid .game-card').filter({ hasText: '白銀之城' }).locator('.card-demos b')).toHaveText(['PS5']);
+});

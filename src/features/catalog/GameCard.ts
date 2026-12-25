@@ -17,6 +17,8 @@ export interface CardEnvironment {
   artwork: { load: (image: HTMLImageElement, game: CatalogGame, options: any) => void };
   /** Steam Advance Access still ahead or open (early-play.ts); reactive, so cards add it when the file arrives. */
   earlyPlay?: (game: CatalogGame) => EarlyPlayInfo | null;
+  /** 月曆's list and 每日發售: the platforms whose free demo can be played now (demo.ts); reactive too. */
+  playableDemos?: (game: CatalogGame) => string[];
   /** 我的收藏: what 開台選題 says today of a game that is out, in place of 已上市 (favorites/saved-games.ts); reactive too. */
   todayLabel?: (game: CatalogGame) => { group: string; text: string } | null;
 }
@@ -102,6 +104,8 @@ export const GameCard = defineComponent({
       // day only that the store has it.
       const early = moved || demo ? null : env.earlyPlay?.(game) ?? null;
       const store = early?.platform || 'Steam';
+      // A demo's own day already says whose it is; a game listed for its demo too.
+      const demos = listing ? [] : (env.playableDemos?.(game) || []).filter(platform => !demo || platform !== (demo.platform || 'Steam'));
       const steamDay = shownPlatforms.length ? shownPlatforms.includes(store) : store === 'Steam' && game.source !== 'nintendo';
       const nativePlatforms = (game.releasePlatforms || []).filter(platform => NATIVE_PLATFORMS.includes(platform));
       const nativeEvent = event && nativePlatforms.length > 0 && !game.releasePlatforms?.includes('Steam');
@@ -203,6 +207,8 @@ export const GameCard = defineComponent({
                 earlyChip(early, !steamDay)) : null,
               moved ? h('span', { class: 'card-early-lead', title: earlyDayDetail(moved) }, earlyDayLead(moved)) : null,
               demo ? h('span', { class: 'card-early-lead card-demo-lead', title: demoDayDetail(demo) }, `${demo.platform || 'Steam'} 免費試玩版`) : null,
+              demos.length ? h('span', { class: 'card-demos', title: `${demos.join('、')} 有免費 Demo，現在就能試玩。其他平台有沒有 Demo 還查不到` },
+                ['Demo 試玩', ...demos.map(platform => h('b', platform))]) : null,
               listing ? h('span', { class: 'card-early-lead card-demo-lead', title: 'Steam 已經推出免費 Demo，現在就能試玩' }, '有免費 Demo 可以玩') : null,
             ]),
             metric ? h('div', { class: 'card-interest' }, [h('span', { class: 'card-followers', title: ranked?.title }, ranked

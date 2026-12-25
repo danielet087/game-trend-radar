@@ -265,6 +265,23 @@
 /* A demo going up (demo.ts) wears the calendar's Demo color. */
 .card-demo-tag { background: var(--purple-39); }
 .card-demo-lead { color: var(--purple-39); }
+/* The platforms whose free demo can be played now, on any platform's day. */
+.card-demos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--purple-39);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.6;
+}
+.card-demos b {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--purple-95);
+}
 /* A day that is not a Taiwan day says whose it is ("全球日期"). */
 .card-release-basis {
   padding: 0 5px;
