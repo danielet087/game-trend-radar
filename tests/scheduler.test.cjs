@@ -54,10 +54,10 @@ test('queued workflow has no actual start and large run IDs retain canonical lin
 test('Twitch whole-hour batch maps to the :05 scheduled point, without inventing other successes', () => {
   const observed = run('collect.yml', 'game-trend-radar-twitch-backend', { run_started_at: '2026-10-03T07:06:00Z' });
   const lanes = buildSlots('2026-10-03', [observed], queue(), null, now);
-  // Fourteen lanes: the nine data lanes (85, with the description refresh and the recheck inventory)
+  // Fifteen lanes: the ten data lanes (92, with the description refresh and the recheck inventory)
   // plus the hourly watchdog and site deploy (24 each), the archive, the retention and the shared
   // credential lane (1 each).
-  assert.equal(lanes.flatMap(l => l.slots).length, 136);
+  assert.equal(lanes.flatMap(l => l.slots).length, 143);
   const twitch = lanes.find(l => l.job.id === 'twitch');
   assert.equal(twitch.slots[15].state, 'success');
   assert.equal(twitch.slots[15].at, Date.parse('2026-10-03T07:05:00Z'));

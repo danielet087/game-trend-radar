@@ -18,7 +18,7 @@ const icon = state => `<svg class="state-icon is-${state}" viewBox="0 0 24 24" r
 const OUT = 'target="_blank" rel="noopener noreferrer"';
 // The lanes in the page's own words; the timeline's data keeps the jobs' names.
 const LANE_NAMES = { steam_daily: "Steam 新遊戲", steam_rechecks: "要回查的清單", steam_growth: "Steam 成長", steam_catchup: "Steam Followers",
-  twitch: "Twitch 觀看人數", frontend_insights: "動態與成長榜", steam_content: "內容對帳", steam_descriptions: "遊戲介紹", nintendo_daily: "主機新作",
+  twitch: "Twitch 觀看人數", frontend_insights: "動態與成長榜", steam_content: "內容對帳", steam_descriptions: "遊戲介紹", nintendo_daily: "主機新作", nintendo_watch: "任天堂開賣",
   frontend_pages: "網站上線", frontend_watchdog: "健康檢查", twitch_archive: "Twitch 封存", storage_retention: "資料庫清理", credentials: "憑證檢查" };
 const CELL = { success: "done", skipped: "skipped", planned: "planned", running: "running", interrupted: "failed", waiting: "partial", unknown: "unknown" };
 const STATE_LABEL = { success: "已完成", interrupted: "已中斷", running: "進行中", waiting: "等待", skipped: "已略過", unknown: "待確認" };

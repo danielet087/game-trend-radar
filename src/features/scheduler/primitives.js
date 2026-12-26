@@ -11,6 +11,7 @@ const JOBS = Object.freeze([
   { id: "steam_content", name: "內容對帳與發布", repo: "game-trend-radar-content-backend", workflow: "steam-catalog-reconcile.yml", hours: [7, 19], minute: 30, note: "每日 07:30、19:30" },
   { id: "steam_descriptions", name: "遊戲簡介更新", repo: "game-trend-radar-content-backend", workflow: "steam-description-refresh.yml", hours: [1, 7, 13, 19], minute: 30, note: "01:30／07:30／13:30／19:30 · 官方中文與英文原文回查" },
   { id: "nintendo_daily", name: "IGDB 主機新作", repo: "game-trend-radar-twitch-backend", workflow: "collect-nintendo.yml", hours: [8], minute: 30, note: "每日 08:30 · NS／NS2／PS5" },
+  { id: "nintendo_watch", name: "任天堂開賣時間", repo: "game-trend-radar-twitch-backend", workflow: "watch-nintendo-launches.yml", hours: [0, 1, 2, 3, 4, 22, 23], minute: 5, note: "22:05–04:05，每小時 · 沒有遊戲要上市的晚上馬上結束" },
   // Maintenance runs. The Worker dispatches them; each workflow also keeps GitHub's
   // own best-effort cron as a fallback, so a fallback run can stand in for a slot.
   { id: "frontend_watchdog", name: "整體健康檢查", repo: "game-trend-radar-twitch-backend", workflow: "radar-watchdog.yml", hours: Array.from({ length: 24 }, (_, i) => i), minute: 17, maintenance: true, fallbackCron: true, note: "每小時 :17 · 發現異常時更新警示 issue" },
