@@ -93,7 +93,7 @@ for (const width of [1440, 390]) {
 
     // One detail at a time; the timeline reads the runs only now.
     await page.locator('[data-panel="timeline"]').click();
-    await expect(page.locator('#scheduleTimeline .lane:not(.lane-hours)')).toHaveCount(14);
+    await expect(page.locator('#scheduleTimeline .lane:not(.lane-hours)')).toHaveCount(15);
     await expect(page.locator('#scheduleTimeline a.cell.is-done')).toHaveAttribute('href', /actions\/runs\/51$/);
     await expect(page.locator('#recheckNote')).toHaveText('要回查的清單：今天需回查 763 款，已完成 12 · 尚待 751。');
     expect(state.requests.filter(path => path.endsWith('/runs'))).toHaveLength(3);

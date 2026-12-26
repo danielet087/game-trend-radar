@@ -58,7 +58,7 @@ test('Twitch whole-hour batch maps to the :05 scheduled point, without inventing
   const observed = run('collect.yml', 'game-trend-radar-twitch-backend', { run_started_at: '2026-10-03T07:06:00Z' });
   const lanes = buildSlots('2026-10-03', [observed], queue(), null, now);
   // Nine data lanes (85 slots), the hourly watchdog and site deploy (24 each), three daily lanes.
-  assert.equal(lanes.flatMap(l => l.slots).length, 136);
+  assert.equal(lanes.flatMap(l => l.slots).length, 143);
   const twitch = lanes.find(l => l.job.id === 'twitch');
   assert.equal(twitch.slots[15].state, 'success');
   assert.equal(twitch.slots[15].at, Date.parse('2026-10-03T07:05:00Z'));
@@ -605,7 +605,7 @@ test('the timeline draws 24 cells a lane, the credential checks as one, a failed
   const failed = maintenance('collect.yml', 'game-trend-radar-twitch-backend', '2026-10-03T06:00:00Z', { conclusion: 'failure' });
   state.runs = [failed, ...CREDENTIAL_REPOS.map(([repo]) => maintenance('credential-expiry.yml', repo, '2026-10-02T21:30:00Z'))];
   const lanes = drawTimeline(state)('scheduleTimeline').innerHTML.split('<div class="lane').slice(2);
-  assert.equal(lanes.length, 14);
+  assert.equal(lanes.length, 15);
   assert.match(lanes[0], /^ is-failed"><span class="lane-name">Twitch 觀看人數/);
   assert.ok(lanes.every(lane => lane.match(/class="cell/g).length === 24));
   assert.match(lanes[0], new RegExp(`<a class="cell is-failed"[^>]*href="${failed.url}"`));
